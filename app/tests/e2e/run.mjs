@@ -255,7 +255,7 @@ try {
   await E.page.getByRole('button', { name: '▶ 시작' }).click();
   await E.page.locator('.result-line').or(E.page.getByRole('button', { name: '✋ 멈춤' })).first().waitFor({ timeout: 15000 });
   if (await E.page.getByRole('button', { name: '✋ 멈춤' }).isVisible()) await E.page.getByRole('button', { name: '✋ 멈춤' }).click();
-  await E.page.locator('.result-line').waitFor({ timeout: 60000 });
+  await E.page.locator('.result-line').waitFor({ timeout: 150000 }); // 안 고르면 5초마다 계속: 꽝이 나올 때까지
   log('다 같이 욕심 주사위: 멈춤 · 라운드 결과 OK');
 
   // ── 2단계: 추이니우 (사람 둘 + NPC 둘) ──
