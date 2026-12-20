@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  LOCAL_GAMES, act, advance, pendingHumans, pendingSeats, startLocal, viewOf, type LocalSeat, type LocalSession,
+  LOCAL_GAMES, act, advance, pendingHumans, pendingSeats, soloClock, startLocal, viewOf, type LocalSeat, type LocalSession,
 } from '../../src/local/session';
 import { npcDecide as ocDecide } from '../../src/engine/onecardMath';
 import { npcView } from '../../src/engine/onecard';
@@ -10,6 +10,8 @@ import { swSource } from '../../src/pwa/swPlugin';
 import type { OnecardState } from '../../src/engine/onecard';
 import type { ChuiniuState } from '../../src/engine/chuiniu';
 import type { CardFields } from '../../src/engine/ruleCards';
+import type { MiniState } from '../../src/engine/minigames';
+import { SOLO_KINDS } from '../../src/engine/miniMath';
 
 const human = (id: string, name: string): LocalSeat => ({ id, name, face: '🐻', bg: '#fff', color: '#fff', isNpc: false });
 const npc = (id: string): LocalSeat => ({ id, name: 'NPC', face: '🦉', bg: '#eee', color: '#ccc', isNpc: true, npcLevel: 'normal' });
@@ -28,6 +30,8 @@ function humanMove(s: LocalSession, seat: string): Record<string, unknown> {
       const c = cnDecide(npcInput(s.full as unknown as ChuiniuState, seat), 'normal', 1).choice;
       return c.type === 'bid' ? { type: 'bid', count: c.count, face: c.face, zhai: c.zhai } : { type: 'kai' };
     }
+    case 'minigames':
+      return { type: 'result', v: st.kind === 'reaction' ? 260 : 45 };
     case 'blackjack':
       return st.phase === 'bet' ? { type: 'bet', amount: 10 } : st.phase === 'insurance' ? { type: 'insure', yes: false } : { type: 'stand' };
     default:
@@ -45,7 +49,7 @@ function tryMove(s: LocalSession, seat: string): LocalSession {
 }
 
 describe('폰 하나 모드 (설계안 2-6)', () => {
-  it('인터넷 없이 네 게임 모두 끝까지 된다 (사람 둘 + NPC 하나)', () => {
+  it('인터넷 없이 다섯 게임 모두 끝까지 된다 (사람 둘 + NPC 하나)', () => {
     for (const game of LOCAL_GAMES) {
       let s = startLocal(game, seats, {}, 11);
       let humanTurns = 0;
@@ -97,6 +101,52 @@ describe('폰 하나 모드 (설계안 2-6)', () => {
     expect((next.full as unknown as CardFields).ruleCard).toBe(pick);
     expect(next.chips).toEqual(chips);
     expect((next.full as unknown as OnecardState).bank.L0.n).toBe(chips.L0.n);
+  });
+});
+
+describe('폰 하나 모드 미니게임 (한 명씩)', () => {
+  it('반응속도 · 연타 · 흔들기만 나오고, 다른 게임을 골라도 연속 모드로 바꾼다', () => {
+    let s = startLocal('minigames', seats, { pick: 'nunchi', rounds: 7 }, 9);
+    const st = () => s.full as unknown as MiniState;
+    expect(st().s.solo).toBe('on');
+    expect(st().s.pick).toBe('series');
+    for (let i = 0; i < 20_000 && st().phase !== 'final'; i++) {
+      const p = pendingHumans(s);
+      s = p.length > 0 ? tryMove(s, p[0]) : advance(s, 250);
+    }
+    expect(st().phase).toBe('final');
+    expect(st().kinds.length).toBe(7);
+    for (const k of st().kinds) expect(SOLO_KINDS).toContain(k);
+    expect(startLocal('minigames', seats, { pick: 'mash' }, 1).full).toMatchObject({ s: { pick: 'mash' } });
+  });
+
+  it('차례인 사람이 「시작」을 누를 때까지 시계가 멈추고, 낸 결과는 순위에 들어간다', () => {
+    let s = startLocal('minigames', seats, { pick: 'reaction', rounds: 3 }, 4);
+    while (pendingHumans(s).length === 0) s = advance(s, 250);
+    expect(pendingHumans(s)).toEqual(['L0', 'L1']);
+    const t = s.clock;
+    for (let i = 0; i < 100; i++) s = advance(s, 250);
+    expect(s.clock).toBe(t);
+    // 아빠는 폰 안 시계로 180ms, 엄마는 부정출발
+    s = act(s, 'L0', { type: 'result', v: 180 }) as LocalSession;
+    expect(s.clock).toBeGreaterThanOrEqual((s.full as unknown as MiniState).greenAt);
+    expect(pendingHumans(s)).toEqual(['L1']);
+    s = act(s, 'L1', { type: 'result', v: -1 }) as LocalSession;
+    expect(pendingHumans(s)).toEqual([]);
+    for (let i = 0; i < 200 && (s.full as unknown as MiniState).phase === 'go'; i++) s = advance(s, 250);
+    const m = s.full as unknown as MiniState;
+    expect(m.phase).toBe('result');
+    expect(m.res.L0).toBe(180);
+    expect(m.rank.L1).toBe(3);
+  });
+
+  it('연타 결과는 끝난 뒤로 시계를 옮겨서 받는다', () => {
+    let s = startLocal('minigames', [human('A', '가'), human('B', '나')], { pick: 'mash', rounds: 3 }, 2);
+    while (pendingHumans(s).length === 0) s = advance(s, 250);
+    const m = s.full as unknown as MiniState;
+    expect(soloClock(s)).toBe(m.endAt);
+    const r = act(s, 'A', { type: 'result', v: 77 });
+    expect('error' in r).toBe(false);
   });
 });
 

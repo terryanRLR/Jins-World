@@ -4,9 +4,10 @@
 import { GAMES, type AnyRules } from '../engine/registry';
 import { cardFits, pickedCard, type CardFields } from '../engine/ruleCards';
 import { isError, type BaseState, type Chips, type Ctx, type NpcLevel, type SeatInfo } from '../engine/types';
+import { SOLO_KINDS, type MiniKind } from '../engine/miniMath';
 
-/** 폰 하나 모드로 할 수 있는 게임. 미니게임 마당은 모두 동시에 하는 게임이라 아직 뺀다 */
-export const LOCAL_GAMES = ['dice', 'chuiniu', 'blackjack', 'onecard'];
+/** 폰 하나 모드로 할 수 있는 게임. 미니게임 마당은 한 명씩 해도 되는 것(반응속도 · 연타 · 흔들기)만 */
+export const LOCAL_GAMES = ['dice', 'chuiniu', 'blackjack', 'onecard', 'minigames'];
 
 export interface LocalSeat {
   id: string;
@@ -30,6 +31,10 @@ export interface LocalSession {
 /** 폰 하나 모드에서 바꾸는 스위치: 원카드 외치기는 폰 하나로는 못 겨뤄서 끈다 */
 export function localSettings(game: string, settings: Record<string, unknown>): Record<string, unknown> {
   if (game === 'onecard') return { ...settings, call: 'off' };
+  if (game === 'minigames') {
+    const pick = settings.pick as MiniKind | 'series' | undefined;
+    return { ...settings, solo: 'on', pick: pick && pick !== 'series' && SOLO_KINDS.includes(pick) ? pick : 'series' };
+  }
   return settings;
 }
 
@@ -96,6 +101,11 @@ export function pendingSeats(full: BaseState): string[] {
       const pl = (st.players ?? {}) as Record<string, { done: boolean }>;
       return phase === 'play' ? P.filter((x) => !pl[x]?.done) : [];
     }
+    case 'minigames': {
+      // 한 명씩: 아직 결과를 안 낸 사람 (NPC 결과는 정해 둔 시각에 들어온다)
+      const res = (st.res ?? {}) as Record<string, number>;
+      return phase === 'go' && SOLO_KINDS.includes(st.kind as MiniKind) ? P.filter((x) => res[x] === undefined) : [];
+    }
     default:
       return [];
   }
@@ -118,12 +128,23 @@ export function advance(s0: LocalSession, dt: number): LocalSession {
 }
 
 /** 폰을 든 사람의 행동 */
-export function act(s: LocalSession, seat: string, action: Record<string, unknown>): LocalSession | { error: string } {
-  const rules = rulesOf(s.game);
+export function act(s0: LocalSession, seat: string, action: Record<string, unknown>): LocalSession | { error: string } {
+  const rules = rulesOf(s0.game);
+  const s = s0.game === 'minigames' && action.type === 'result' ? { ...s0, clock: soloClock(s0) } : s0;
   const r = rules.apply(s.full, seat, action, ctxOf(s));
   if (isError(r)) return r;
   // Firebase 를 거치는 온라인과 똑같이: 저장 가능한 모양으로 한 번 바꿨다가 되돌린다
   return saveChips({ ...s, full: rules.normalize(JSON.parse(JSON.stringify(r))) });
+}
+
+/**
+ * 미니게임을 한 명씩 할 때: 그 사람은 폰 안에서 자기 시계로 하고 결과만 낸다.
+ * 규칙 코드는 「초록 뒤 · 끝난 뒤 · 마감 전」에 낸 결과만 받으니, 세션 시계를 그 사이로 옮긴다.
+ */
+export function soloClock(s: LocalSession): number {
+  const st = s.full as unknown as { kind?: string; greenAt?: number; endAt?: number; deadline?: number };
+  const want = st.kind === 'reaction' ? st.greenAt ?? 0 : st.endAt ?? 0;
+  return Math.min(Math.max(s.clock, want), st.deadline ?? Number.MAX_SAFE_INTEGER);
 }
 
 /** 화면에 넘길 것 (온라인과 같은 모양) */
