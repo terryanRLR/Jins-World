@@ -440,3 +440,14 @@ button.card { border: none; padding: 0; font: inherit; cursor: pointer; }
 .entrance .e-chute { display: flex; flex-direction: column; align-items: center; font-size: 40px; line-height: 1; animation: e-fall 1.4s cubic-bezier(.3,.7,.4,1) both; }
 .entrance .e-chute .e-face { font-size: 30px; }
 @keyframes e-fall { from { transform: translateY(-60vh) rotate(-8deg); } 60% { transform: translateY(6px) rotate(6deg); } to { transform: translateY(0) rotate(0); } }
+
+/* ── 오늘의 기록 (설계안 7-3) ── */
+.rec-sheet { max-height: 85vh; overflow-y: auto; text-align: left; }
+.rec-sheet section { margin-top: 10px; }
+.rec-sheet h3 { margin: 6px 0; font-size: 15px; }
+.rec-mvp { text-align: center; padding: 12px; margin-top: 8px; border-radius: var(--radius); background: rgba(255,224,102,.15); border: 1px solid #ffe066; }
+.rec-mvp-crown { font-size: 14px; color: #ffe066; font-weight: 800; }
+.rec-mvp-name { font-size: 24px; font-weight: 900; margin: 2px 0; }
+.rec-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.rec-list li.me b { color: #ffe066; }
+.rec-time { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }

@@ -3,7 +3,7 @@
 // 게임 상태가 전부 Firebase 에 있어서, 심판 폰이 바뀌어도 새 심판이 secret 을 읽고 그대로 이어 간다.
 import {
   get, onChildAdded, orderByChild, orderByKey, endAt, query, ref, remove,
-  serverTimestamp, update, type Unsubscribe,
+  serverTimestamp, set, startAt, update, type Unsubscribe,
 } from 'firebase/database';
 import { getDb } from './firebase';
 import { serverNow } from './time';
@@ -11,6 +11,9 @@ import { GAMES, type AnyRules } from '../engine/registry';
 import { isError, type BaseState, type Chips, type Ctx, type SeatInfo } from '../engine/types';
 import { newSeed } from '../engine/rng';
 import { cardFits, pickedCard } from '../engine/ruleCards';
+import {
+  type DayRecord, addGame, gameEntry, newLines, normalizeRecord, tally, tallyThrow,
+} from '../engine/record';
 import { awayMs, type Presence } from './takeover';
 import type { Meta, Player } from './room';
 
@@ -44,6 +47,10 @@ export class Referee {
   private timers: ReturnType<typeof setInterval>[] = [];
   private stopped = false;
   private lastActiveAt = 0;
+  /** 오늘의 기록 (설계안 7-3). 바뀌면 housekeeping 때 쓴다 */
+  private rec: DayRecord | null = null;
+  private recDirty = false;
+  private seenFx = new Set<string>();
 
   constructor(
     private code: string,
@@ -86,7 +93,17 @@ export class Referee {
       this.full = rules.normalize(val.full);
       this.session = val.session ?? -1;
     }
+    const rec = await get(ref(db, `${this.base}/record`)).catch(() => null);
+    this.rec = normalizeRecord(rec?.val(), serverNow());
     this.offs.push(
+      // 던지기를 센다 (오늘의 기록: 토마토를 가장 많이 맞은 사람)
+      onChildAdded(query(ref(db, `${this.base}/fx`), orderByChild('at'), startAt(serverNow() - 1500)), (c) => {
+        const f = c.val() as { seat?: string; to?: string; emoji?: string } | null;
+        if (!f?.to || !f.seat || this.seenFx.has(c.key!) || !this.rec) return;
+        this.seenFx.add(c.key!);
+        tallyThrow(this.rec, f.seat, f.to, f.emoji === '🍅');
+        this.recDirty = true;
+      }),
       onChildAdded(query(ref(db, `${this.base}/actions`), orderByKey()), (c) => {
         const a = c.val() as { seat: string; uid: string; type: string } & Record<string, unknown>;
         this.enqueue(() => this.handleAction(c.key!, a));
@@ -117,6 +134,7 @@ export class Referee {
       if (pv !== null) updates[`private/${seat}`] = clean(pv);
     }
     await update(ref(getDb(), this.base), updates);
+    this.noteRecord(this.full, rules.normalize(full));
     this.full = rules.normalize(full);
     // 배틀칩은 따로 쓴다: 보안 규칙을 아직 새로 게시하지 않은 방이라도 게임은 멈추지 않게
     const chips = rules.chips?.(full);
@@ -170,6 +188,20 @@ export class Referee {
     if (next) await this.commit(next);
   }
 
+  /** 새 기록 줄 · 끝난 게임을 오늘의 기록에 더한다 */
+  private noteRecord(prev: BaseState | null, next: BaseState) {
+    if (!this.rec) return;
+    const names: Record<string, string> = {};
+    for (const [seat, p] of Object.entries(this.view().players)) names[seat] = p.name;
+    const lines = newLines(prev?.game === next.game ? prev.log : [], next.log);
+    if (tally(this.rec, lines, next as BaseState & Record<string, unknown>, names)) this.recDirty = true;
+    const phase = (next as { phase?: string }).phase;
+    if (phase === 'final' && (prev as { phase?: string } | null)?.phase !== 'final') {
+      const g = gameEntry(next as BaseState & { bank?: Record<string, Chips> }, serverNow());
+      if (g && addGame(this.rec, `s${this.session}`, g)) this.recDirty = true;
+    }
+  }
+
   /** 오래된 리액션 지우기 · 채팅 50개 넘으면 지우기 · 마지막 활동 시각 (방 청소 기준) */
   private async housekeeping() {
     const db = getDb();
@@ -193,6 +225,11 @@ export class Referee {
         [`${this.base}/meta/lastActive`]: serverTimestamp(),
         [`roomIndex/${this.code}`]: serverTimestamp(),
       }));
+    }
+    // 오늘의 기록은 따로 쓴다: 보안 규칙을 아직 새로 게시하지 않은 방이라도 게임은 멈추지 않게
+    if (this.recDirty && this.rec) {
+      this.recDirty = false;
+      jobs.push(set(ref(db, `${this.base}/record`), clean(this.rec)).catch(() => {}));
     }
     await Promise.all(jobs);
   }

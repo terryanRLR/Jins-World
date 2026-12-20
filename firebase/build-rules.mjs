@@ -116,6 +116,8 @@ const rules = {
           $seat: { '.validate': "newData.child('n').isNumber() && newData.child('debt').isNumber()" },
         },
         state: { '.read': M, '.write': REF },
+        // 오늘의 기록 (설계안 7-3): 심판이 적고 방 사람이 본다
+        record: { '.read': M, '.write': REF },
         private: {
           $seat: {
             '.read': `${AUTH} && ${R}.child('players').child($seat).child('uid').val() === auth.uid`,
