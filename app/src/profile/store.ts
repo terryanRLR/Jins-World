@@ -1,5 +1,6 @@
 // 폰에만 저장하는 것들: 프로필 · 설정 · 마지막 방 (설계안 4장, 2-5)
 import type { NameParts } from './name';
+import type { Deco } from './deco';
 import { FACES, BGS, ACCS, COLORS } from '../data/names';
 
 export interface Avatar { face: string; bg: string; acc: string }
@@ -8,6 +9,8 @@ export interface Profile {
   parts: NameParts;
   avatar: Avatar;
   color: string;
+  /** 말풍선 꾸미기 (설계안 5-2). 없으면 기본 */
+  deco?: Deco;
 }
 
 export interface Settings {

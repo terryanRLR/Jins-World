@@ -7,6 +7,7 @@ import { getDb } from './firebase';
 import { serverNow } from './time';
 import { composeName } from '../profile/name';
 import { getProgress } from '../profile/myProgress';
+import { normalizeDeco, type Deco } from '../profile/deco';
 import { loadSettings, type Profile, type Avatar } from '../profile/store';
 import { APP_VERSION } from '../version';
 import { RULES_VERSION } from '../engine/registry';
@@ -47,6 +48,8 @@ export interface Player {
   title?: string;
   /** 나한테 던지기 금지 (설계안 5-4) */
   noThrow?: boolean;
+  /** 말풍선 꾸미기 (설계안 5-2) */
+  deco?: Deco;
 }
 
 export interface ChatMsg { seat: string; uid: string; text: string; at?: number }
@@ -68,6 +71,7 @@ export function playerRecord(profile: Profile, uid: string, role: Player['role']
     auto: n.auto,
     avatar: profile.avatar,
     color: profile.color,
+    deco: normalizeDeco(profile.deco),
     role,
     isNpc: false,
     joinedAt: serverTimestamp(),
@@ -204,7 +208,7 @@ export function updateMyPlayer(code: string, seat: string, patch: Partial<Player
 
 export function updateProfileInRoom(code: string, seat: string, profile: Profile) {
   const n = composeName(profile.parts, profile.avatar.face);
-  return updateMyPlayer(code, seat, { name: n.text, auto: n.auto, avatar: profile.avatar, color: profile.color });
+  return updateMyPlayer(code, seat, { name: n.text, auto: n.auto, avatar: profile.avatar, color: profile.color, deco: normalizeDeco(profile.deco) });
 }
 
 export async function leaveRoom(code: string, seat: string, uid: string) {

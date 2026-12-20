@@ -24,7 +24,7 @@ export function Seat(props: {
   const badge = player.brb ? '🚽' : away ? '💤' : player.isNpc ? '🤖' : undefined;
   return (
     <div class={`seat${me ? ' me' : ''}${active ? ' active' : ''}`} id={`seat-${id}`}>
-      <Bubble msg={bubble} />
+      <Bubble msg={bubble} deco={player.deco} color={player.color} />
       <div class="seat-avatar" {...press}>
         <Avatar avatar={player.avatar} size={size} dim={away || player.brb} ring={active ? '#ffe066' : player.color} badge={badge} />
       </div>
