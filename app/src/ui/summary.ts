@@ -37,6 +37,22 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return `딜러 ${e.n > 21 ? '버스트 💥' : e.n}${who ? ` · 🏆 ${who}` : ' · 딜러 승'}`;
     case 'shuffle':
       return '🔀 카드를 다시 섞었어요';
+    case 'otake':
+      return `${who} 공격 받아서 ${e.n}장 먹음`;
+    case 'oatk':
+      return `⚔️ ${who} 공격! (${e.n}장)`;
+    case 'oblock':
+      return `🛡 ${who} 3으로 막음`;
+    case 'ocall':
+      return `☝️ ${who} 원카드!`;
+    case 'ocatch':
+      return `🫵 ${names[e.seats?.[0] ?? ''] ?? '?'}이(가) ${names[e.seats?.[1] ?? ''] ?? '?'} 원카드를 잡음 (1장 벌칙)`;
+    case 'obust':
+      return `💥 ${who} 파산 (${e.n}장)`;
+    case 'owin':
+      return `🏆 ${who} 다 냈다! +${e.n} 🪙`;
+    case 'oshuffle':
+      return null;
     case 'final':
       return '🏁 게임 끝!';
     default:
