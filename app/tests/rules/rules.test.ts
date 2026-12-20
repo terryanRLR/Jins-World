@@ -182,6 +182,30 @@ describe('배틀칩 · 스위치', () => {
   });
 });
 
+describe('던지기 (fx 에 to)', () => {
+  const fx = (uid: string, seat: string, to: string, emoji = '🍅') => ({ seat, uid, emoji, to, at: TS });
+  it('내 자리에서 남의 자리로 던진다', async () => {
+    await seed();
+    await assertSucceeds(db('u2').ref(`${room}/fx/t1`).set(fx('u2', 's2', 's1')));
+  });
+  it('나한테 · 없는 자리에 · 남의 자리인 척 던질 수 없다', async () => {
+    await seed();
+    await assertFails(db('u2').ref(`${room}/fx/t1`).set(fx('u2', 's2', 's2')));
+    await assertFails(db('u2').ref(`${room}/fx/t2`).set(fx('u2', 's2', 's9')));
+    await assertFails(db('u2').ref(`${room}/fx/t3`).set(fx('u2', 's1', 's2')));
+  });
+  it('「나한테 던지기 금지」를 켠 사람에게는 못 던지고, 리액션은 그대로 된다', async () => {
+    await seed((d) => { (d.players as Record<string, Record<string, unknown>>).s1.noThrow = true; });
+    await assertFails(db('u2').ref(`${room}/fx/t1`).set(fx('u2', 's2', 's1')));
+    await assertSucceeds(db('u2').ref(`${room}/fx/r1`).set({ seat: 's2', uid: 'u2', emoji: '😂', at: TS }));
+  });
+  it('던지기 금지는 내 자리에서 스스로 켜고 끈다', async () => {
+    await seed();
+    await assertSucceeds(db('u1').ref(`${room}/players/s1/noThrow`).set(true));
+    await assertFails(db('u2').ref(`${room}/players/s1/noThrow`).set(false));
+  });
+});
+
 describe('업적 · 칭호 (내 코드)', () => {
   const P = 'profiles/K7QM4X2B';
   const rec = { v: 1, at: TS, title: 'bjgod', c: { bjgod: 5 }, got: { bjgod: TS } };

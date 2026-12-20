@@ -7,7 +7,7 @@ import { getDb } from './firebase';
 import { serverNow } from './time';
 import { composeName } from '../profile/name';
 import { getProgress } from '../profile/myProgress';
-import type { Profile, Avatar } from '../profile/store';
+import { loadSettings, type Profile, type Avatar } from '../profile/store';
 import { APP_VERSION } from '../version';
 import { RULES_VERSION } from '../engine/registry';
 import type { Presence, Role } from './takeover';
@@ -45,10 +45,13 @@ export interface Player {
   rulesVersion?: number;
   /** 고른 칭호 id (설계안 7-1) */
   title?: string;
+  /** 나한테 던지기 금지 (설계안 5-4) */
+  noThrow?: boolean;
 }
 
 export interface ChatMsg { seat: string; uid: string; text: string; at?: number }
-export interface FxMsg { seat: string; uid: string; emoji: string; at?: number }
+/** 리액션 · 던지기. to 가 있으면 던지기 (설계안 5-4) */
+export interface FxMsg { seat: string; uid: string; emoji: string; to?: string; at?: number }
 export interface Claim { uid: string; name: string; at?: number }
 export interface SitRequest { seat: string; name: string; at?: number }
 
@@ -73,6 +76,7 @@ export function playerRecord(profile: Profile, uid: string, role: Player['role']
     appVersion: APP_VERSION,
     rulesVersion: RULES_VERSION,
     title: getProgress().title,
+    noThrow: loadSettings().noThrow === true,
   };
 }
 
@@ -285,6 +289,11 @@ export function sendChat(code: string, seat: string, uid: string, text: string) 
 }
 export function sendFx(code: string, seat: string, uid: string, emoji: string) {
   return push(r(`${room(code)}/fx`), { seat, uid, emoji, at: serverTimestamp() });
+}
+
+/** 던지기: 내 자리에서 to 자리로 */
+export function sendThrow(code: string, seat: string, uid: string, emoji: string, to: string) {
+  return push(r(`${room(code)}/fx`), { seat, uid, emoji, to, at: serverTimestamp() });
 }
 export function sendAction(code: string, seat: string, uid: string, action: Record<string, unknown>) {
   return push(r(`${room(code)}/actions`), { ...action, seat, uid, at: serverTimestamp() });

@@ -28,7 +28,9 @@ import { MiniGame } from './MiniGame';
 import { RuleBadge, RuleCardPick } from './RuleCards';
 import type { CardOffer } from '../engine/ruleCards';
 import { freshText, useAchievementTracker } from './Achievements';
-import { useProgress } from '../profile/myProgress';
+import { record, useProgress } from '../profile/myProgress';
+import { ThrowLayer, ThrowMenu, ThrowProvider } from './Throw';
+import { BLOCK_TEXT, THROW_COOLDOWN_MS, npcReaction, throwBlock, type Throwable } from '../engine/throwing';
 
 /** 소리 · 요약에 쓰는 게임 상태의 공통 부분 */
 type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | MiniView) & { session?: number };
@@ -221,6 +223,24 @@ export function Room(props: {
     play('win');
   });
   const myTitle = useProgress().progress.title;
+
+  // ── 던지기 (설계안 5-4) ──
+  const [throwAt, setThrowAt] = useState<string | null>(null);
+  const lastThrow = useRef(0);
+  const doThrow = (t: Throwable) => {
+    const to = throwAt;
+    setThrowAt(null);
+    if (!to || !mySeat) return;
+    const why = throwBlock(mySeat, to, d.players[to], lastThrow.current, Date.now());
+    if (why) { flash(BLOCK_TEXT[why]); return; }
+    lastThrow.current = Date.now();
+    play('tap');
+    void R.sendThrow(code, mySeat, uid, t.emoji, to).catch(() => flash(BLOCK_TEXT.blocked));
+    if (t.mark === 'tomato') {
+      const fresh = record(['tomato']);
+      if (fresh.length > 0) { setToast(freshText(fresh)); setTimeout(() => setToast(null), 3500); }
+    }
+  };
   useEffect(() => {
     if (!mySeat || !me || (me.title ?? '') === myTitle) return;
     void R.updateMyPlayer(code, mySeat, { title: myTitle }).catch(() => {});
@@ -252,6 +272,7 @@ export function Room(props: {
   const status = d.meta.status;
 
   return (
+    <ThrowProvider canTarget={(s) => s !== mySeat && !!d.players[s] && !d.players[s].noThrow} open={(s) => setThrowAt(s)}>
     <div class="screen room">
       <header class="room-head">
         <button class="chip ghost" onClick={() => { if (confirm('방에서 나갈까요?')) { void R.leaveRoom(code, mySeat, uid); saveLast(null); props.onLeave(); } }}>← 나가기</button>
@@ -370,6 +391,16 @@ export function Room(props: {
         onSend={(t) => { play('tap'); void R.sendChat(code, mySeat, uid, t); }}
         onClose={() => setChatOpen(false)} />
       <FxLayer fx={d.fx} onIncoming={(f) => { if (f.seat !== mySeat && !together) play('react'); }} />
+      <ThrowLayer fx={d.fx} mySeat={mySeat} together={together} onHit={(f) => {
+        // 심판 폰이 NPC 대신 리액션 (설계안 6-2: 토마토를 맞으면 😱)
+        const target = f.to ? d.players[f.to] : undefined;
+        const r = npcReaction(f.emoji);
+        if (isRef && f.to && target?.isNpc && r) setTimeout(() => { void R.sendFx(code, f.to!, uid, r).catch(() => {}); }, 500);
+      }} />
+      {throwAt && d.players[throwAt] && (
+        <ThrowMenu name={names[throwAt] ?? ''} waitMs={Math.max(0, THROW_COOLDOWN_MS - (Date.now() - lastThrow.current))}
+          onPick={doThrow} onClose={() => setThrowAt(null)} />
+      )}
 
       {me.brb && status === 'playing' && (
         <div class="modal-backdrop">
@@ -430,6 +461,13 @@ export function Room(props: {
             <label class="row switch"><span>진동 (안드로이드)</span>
               <input type="checkbox" checked={settings.vibrate} onChange={(e) => { const s = { ...settings, vibrate: (e.target as HTMLInputElement).checked }; setSettings(s); saveSettings(s); }} />
             </label>
+            <label class="row switch"><span>나한테 던지기 금지</span>
+              <input type="checkbox" checked={!!me.noThrow} onChange={(e) => {
+                const v = (e.target as HTMLInputElement).checked;
+                const s = { ...settings, noThrow: v }; setSettings(s); saveSettings(s);
+                void R.updateMyPlayer(code, mySeat, { noThrow: v });
+              }} />
+            </label>
             <button class="btn" onClick={() => { setSettingsOpen(false); props.onEditProfile(); }}>✏️ 내 프로필 바꾸기</button>
             <p class="hint">버전 {APP_VERSION} · {isRef ? '이 폰이 지금 심판을 보고 있어요' : '심판은 다른 폰이 보고 있어요'}</p>
           </div>
@@ -438,5 +476,6 @@ export function Room(props: {
 
       {toast && <div class="toast">{toast}</div>}
     </div>
+    </ThrowProvider>
   );
 }

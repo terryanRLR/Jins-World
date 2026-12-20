@@ -139,7 +139,7 @@
           ],
           "$id": {
             ".write": "((auth != null && root.child('rooms').child($code).child('meta/ref/uid').val() === auth.uid) && !newData.exists()) || (!data.exists() && (auth != null && root.child('rooms').child($code).child('members').child(auth.uid).isString() && root.child('rooms').child($code).child('players').child(root.child('rooms').child($code).child('members').child(auth.uid).val()).child('uid').val() === auth.uid) && newData.child('uid').val() === auth.uid)",
-            ".validate": "!newData.exists() || (newData.child('emoji').isString() && newData.child('emoji').val().length <= 16)"
+            ".validate": "!newData.exists() || (newData.child('emoji').isString() && newData.child('emoji').val().length <= 16 && (!newData.child('to').exists() || (newData.child('to').isString() && root.child('rooms').child($code).child('players').child(newData.child('seat').val()).child('uid').val() === auth.uid && newData.child('to').val() !== newData.child('seat').val() && root.child('rooms').child($code).child('players').child(newData.child('to').val()).child('uid').exists() && root.child('rooms').child($code).child('players').child(newData.child('to').val()).child('noThrow').val() !== true)))"
           }
         },
         "errors": {
