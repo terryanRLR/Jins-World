@@ -189,3 +189,32 @@ export function npcExpr(dice: number[], target: number, level: NpcLevel, rng: nu
   const r = rngInt(rng, 0, level === 'normal' ? Math.min(3, byDist.length - 1) : all.length - 1);
   return { expr: (level === 'normal' ? byDist : all)[r.value].expr, rng: r.state };
 }
+
+// ── 다 같이 욕심 주사위 (확장안 2-2) ──
+/** 멈출 문턱. 꽝이 1이면 남은 눈 2~6 (평균 4), 6이면 1~5 (평균 3) → 기대값이 0이 되는 곳이 20 · 15 쯤 */
+export function greedHold(bad: 1 | 6): number {
+  return bad === 6 ? 15 : 20;
+}
+
+/**
+ * NPC 가 이번 굴림 뒤 멈출지 (true = 멈춤).
+ * 쉬움 = 아무 때나 멈춤, 보통 = 이번 라운드 15점 넘으면 멈춤,
+ * 어려움 = 기대값 문턱을 목표까지 남은 점수와 1등과의 차이로 바꾼다.
+ */
+export function npcGreed(
+  level: NpcLevel, run: number, total: number, goal: number, best: number, bad: 1 | 6, rng: number,
+): { stop: boolean; rng: number } {
+  if (run <= 0) return { stop: false, rng };
+  if (level === 'easy') {
+    const r = rngNext(rng);
+    return { stop: r.value < 0.3, rng: r.state };
+  }
+  if (total + run >= goal) return { stop: true, rng };
+  if (level === 'normal') return { stop: run >= 15, rng };
+  let hold = greedHold(bad);
+  const behind = best - total;
+  if (best >= goal - 10 && behind > 0) hold += 15; // 누가 곧 끝낸다: 크게 노린다
+  else if (behind >= 20) hold += 5;
+  else if (total - best >= 15) hold -= 5; // 앞서면 조심
+  return { stop: run >= Math.min(hold, goal - total), rng };
+}

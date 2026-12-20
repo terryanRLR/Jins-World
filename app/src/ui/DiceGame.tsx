@@ -94,6 +94,8 @@ export function DiceGame(props: {
   onAction: (a: DiceAction) => void;
   onAgain: () => void;
   onLobby: () => void;
+  /** 폰 하나 모드: 버튼 위에 차례인 사람 이름 */
+  local?: boolean;
 }) {
   const { state: st, players, names, mySeat, now } = props;
   const [reroll, setReroll] = useState<boolean[]>([]);
@@ -111,11 +113,23 @@ export function DiceGame(props: {
   const showAll = st.phase !== 'play';
   const nDice = diceCount(st.s);
   const pot = st.pot + st.carry;
+  const greed = st.s.mode === 'greed';
+  const bad = st.s.bad ?? 1;
+  const lastRoll = st.shared[0] ?? 0;
+  const busted = greed && lastRoll === bad && st.gRolls.length > 0;
 
   // ── 가운데 안내 ──
   let center = null;
   if (st.s.mode === 'big' && st.op) {
     center = <div class="roulette" key={`op${st.round}`}>🎰 이번 계산: <b>{OP_LABEL[st.op as Op]}</b></div>;
+  } else if (greed) {
+    center = (
+      <div class="target-box greed">
+        <div>🐷 목표 <b>{st.s.goal}</b>점 · 꽝 {PIPS[bad]}</div>
+        {lastRoll > 0 ? <Dice dice={[lastRoll]} size="big" win={!busted} /> : <div class="cup">🥤</div>}
+        {busted ? <b class="minus">💥 꽝! 안 멈춘 사람은 0점</b> : st.gRolls.length > 0 && <span class="hint">이번 라운드: {st.gRolls.map((v) => PIPS[v]).join(' ')}</span>}
+      </div>
+    );
   } else if (st.s.mode === 'duel' && st.dir) {
     center = <div class="roulette" key={`dir${st.round}`}>🎰 이번에는 <b>{st.dir === 'low' ? '⬇️ 작은 수' : '⬆️ 큰 수'}</b>가 이겨요</div>;
   } else if (st.s.mode === 'target') {
@@ -140,7 +154,23 @@ export function DiceGame(props: {
 
   // ── 내 조작 ──
   let controls = null;
-  if (st.phase === 'play' && iPlay && me && !me.done) {
+  if (greed && st.phase === 'play' && iPlay && me) {
+    const who = props.local ? <b>{names[mySeat]}</b> : null;
+    if (me.out === 'stop') controls = <div class="hint">✋ 저금했어요 (+{me.run ?? 0}) · 남은 사람을 지켜봐요</div>;
+    else if (me.out === 'bust') controls = <div class="hint">💥 꽝… 이번 라운드는 0점. 다음 라운드를 기다려요</div>;
+    else if (me.done) controls = <div class="hint">🎲 다음 굴림을 기다리는 중… (이번 라운드 {me.run ?? 0}점)</div>;
+    else {
+      controls = (
+        <div class="my-dice">
+          <div class="hint">{who} 이번 라운드 <b>{me.run ?? 0}</b>점 · 저금 {st.gTotal[mySeat] ?? 0}점 → 멈추면 {(st.gTotal[mySeat] ?? 0) + (me.run ?? 0)}점</div>
+          <div class="actions">
+            <button class="btn primary big" onClick={() => { play('tap'); props.onAction({ type: 'bank' }); }}>✋ 멈춤</button>
+            <button class="btn big" onClick={() => { play('dice'); props.onAction({ type: 'go' }); }}>🎲 계속!</button>
+          </div>
+        </div>
+      );
+    }
+  } else if (st.phase === 'play' && iPlay && me && !me.done) {
     if (st.s.mode === 'big' || st.s.mode === 'hand' || st.s.mode === 'duel') {
       if (me.dice.length === 0) {
         controls = <button class="btn primary huge" onClick={() => { play('dice'); props.onAction({ type: 'roll' }); }}>🎲 굴리기</button>;
@@ -191,7 +221,11 @@ export function DiceGame(props: {
   // ── 결과 줄 ──
   let resultLine = null;
   if (st.phase === 'tiebreak') resultLine = <div class="result-line">동점! {st.tie.map((x) => names[x]).join(' · ')} 한 번 더 굴려요 🎲</div>;
-  if (st.phase === 'result') {
+  if (st.phase === 'result' && greed) {
+    resultLine = st.winners.length === 0
+      ? <div class="result-line">이번 라운드는 아무도 저금 못 했어요 🐷</div>
+      : <div class="result-line">🏆 이번 라운드 최고 저금: {st.winners.map((w) => `${names[w] ?? '?'} +${st.players[w]?.run ?? 0}`).join(' · ')}</div>;
+  } else if (st.phase === 'result') {
     resultLine = st.winners.length === 0
       ? <div class="result-line">아무도 못 이겼어요 · 🪙 {st.carry} 이월!</div>
       : <div class="result-line">🏆 {st.winners.map((w) => `${names[w] ?? '?'} +${st.payout[w] ?? 0}`).join(' · ')} 🪙</div>;
@@ -211,7 +245,7 @@ export function DiceGame(props: {
             <li key={r.seat} class={r.seat === mySeat ? 'mine' : ''}>
               <span>{['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`} {names[r.seat]}</span>
               <span class={r.gain >= 0 ? 'plus' : 'minus'}>{r.gain >= 0 ? '+' : ''}{r.gain}</span>
-              <small>🪙 {r.n}{r.debt > 0 ? ` (빚 ${r.debt})` : ''}</small>
+              <small>{greed ? `🐷 ${st.gTotal[r.seat] ?? 0}점 · ` : ''}🪙 {r.n}{r.debt > 0 ? ` (빚 ${r.debt})` : ''}</small>
             </li>
           ))}
         </ol>
@@ -228,7 +262,7 @@ export function DiceGame(props: {
   return (
     <div class="dice-game">
       <div class="round-head">
-        <b>{st.round}/{st.s.rounds}라운드 · {info.emoji} {info.title}</b>
+        <b>{greed ? `${st.round}라운드` : `${st.round}/${st.s.rounds}라운드`} · {info.emoji} {info.title}</b>
         <span class="head-right">
           {st.phase === 'play' && <span class={`timer${left <= 5 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>
@@ -247,6 +281,10 @@ export function DiceGame(props: {
           const tie = st.phase === 'tiebreak' && st.tie.includes(seat);
           let body = null;
           if (!inRound) body = <span class="hint">다음 판</span>;
+          else if (greed) {
+            const icon = ps?.out === 'stop' ? '✋' : ps?.out === 'bust' ? '💥' : '🐷';
+            body = <><b class="val">{st.gTotal[seat] ?? 0}점</b> <span class={ps?.out === 'bust' ? 'minus' : ''}>{icon} {ps?.out === 'bust' ? 0 : `+${ps?.run ?? 0}`}</span></>;
+          }
           else if (tie && st.tieRolls[seat]) body = <><Dice dice={st.tieRolls[seat]} /> <b class="val">{valueLabel(st, st.tieRolls[seat])}</b></>;
           else if (st.s.mode === 'big' || st.s.mode === 'hand' || st.s.mode === 'duel') {
             body = ps?.dice.length ? <><Dice dice={ps.dice} win={win} /> <b class="val">{valueLabel(st, ps.dice)}</b></> : <span class="hint">…</span>;
@@ -280,7 +318,9 @@ export function DiceGame(props: {
           <div class="modal">
             <b>{info.emoji} {info.title}</b>
             <p class="rule-text">{info.help}</p>
-            <p class="hint">주사위 {nDice}개 · {st.s.rounds}라운드 · 한 라운드에 🪙 {st.s.bet}씩 걸어요. 모자라면 가족 대출 500!</p>
+            <p class="hint">{greed
+              ? `목표 ${st.s.goal}점 · 꽝 ${bad} · 처음에 🪙 ${st.s.bet * 5}씩 걸고 끝에 순위대로 나눠요. 모자라면 가족 대출 500!`
+              : `주사위 ${nDice}개 · ${st.s.rounds}라운드 · 한 라운드에 🪙 ${st.s.bet}씩 걸어요. 모자라면 가족 대출 500!`}</p>
             <button class="btn primary" onClick={() => setHelp(false)}>알겠어</button>
           </div>
         </div>

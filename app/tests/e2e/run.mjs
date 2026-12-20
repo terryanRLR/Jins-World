@@ -248,6 +248,16 @@ try {
   await E.page.locator('.result-line').filter({ hasText: /🏆|동점/ }).waitFor({ timeout: 20000 });
   log('한 방 대결: 굴리기 · 결과 OK');
 
+  // 다 같이 욕심 주사위: 한 사람은 멈추고, 한 사람은 계속 (라운드 결과까지)
+  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await E.page.getByRole('button', { name: /욕심 주사위/ }).click();
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  await E.page.locator('.result-line').or(E.page.getByRole('button', { name: '✋ 멈춤' })).first().waitFor({ timeout: 15000 });
+  if (await E.page.getByRole('button', { name: '✋ 멈춤' }).isVisible()) await E.page.getByRole('button', { name: '✋ 멈춤' }).click();
+  await E.page.locator('.result-line').waitFor({ timeout: 60000 });
+  log('다 같이 욕심 주사위: 멈춤 · 라운드 결과 OK');
+
   // ── 2단계: 추이니우 (사람 둘 + NPC 둘) ──
   await E.page.getByRole('button', { name: '대기실로' }).click();
   await E.page.getByLabel('게임 고르기').selectOption('chuiniu');
