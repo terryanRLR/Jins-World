@@ -20,6 +20,14 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return `동점! ${who} 다시 굴림`;
     case 'loan':
       return `${who} 가족 대출 🪙 ${e.n}`;
+    case 'kai':
+      return `${names[e.seats?.[0] ?? ''] ?? '?'} 카이! → ${names[e.seats?.[1] ?? ''] ?? '?'}`;
+    case 'pi':
+      return `${names[e.seats?.[0] ?? ''] ?? '?'} 피! → ${names[e.seats?.[1] ?? ''] ?? '?'}`;
+    case 'cres':
+      return `🏆 ${names[e.seats?.[0] ?? ''] ?? '?'} 승 · 😭 ${names[e.seats?.[1] ?? ''] ?? '?'} 짐 (${e.n}개였음)`;
+    case 'cout':
+      return `${who} 주사위를 다 잃었어요`;
     case 'final':
       return '🏁 게임 끝!';
     default:

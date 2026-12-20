@@ -202,3 +202,36 @@ h3 { font-size: 15px; color: var(--muted); margin-top: 18px; }
 
 .room-head .chip { white-space: nowrap; }
 .row > b { flex: 0 0 auto; white-space: nowrap; }
+
+/* 추이니우 */
+.setting-label { display: flex; flex-direction: column; flex: 0 1 auto; min-width: 0; }
+.setting-label small { color: var(--muted); font-size: 12px; }
+.bid-now { text-align: center; margin: 0 0 10px; animation: pop .25s ease-out; }
+.bid-big { font-size: 26px; font-weight: 800; color: var(--gold); }
+.bid-count-up { font-size: 22px; font-weight: 800; margin-top: 4px; }
+.bid-count-up.yes { color: #8ce99a; }
+.bid-count-up.no { color: #ff8787; }
+.cup-closed { font-size: 30px; display: inline-flex; align-items: flex-end; gap: 2px; }
+.cup-closed small { font-size: 12px; color: var(--muted); }
+.cup-open { animation: pop .3s ease-out; }
+.die.hit { color: var(--gold); text-shadow: 0 0 8px rgba(255,224,102,.8); }
+.said { font-size: 11px; color: var(--gold); white-space: nowrap; max-width: 104px; overflow: hidden; text-overflow: ellipsis; }
+.my-cup { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 12px; padding: 8px; border-radius: 16px; background: var(--panel); }
+.bid-picker { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+.bid-row { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.bid-label { color: var(--muted); }
+.bid-count { font-size: 34px; min-width: 52px; text-align: center; }
+.bid-faces { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.face-btn { font-size: 40px; line-height: 1; aspect-ratio: 1; border-radius: 14px; border: 3px solid transparent; background: rgba(255,255,255,.12); }
+.face-btn.on { border-color: var(--gold); background: rgba(255,224,102,.2); }
+.face-btn:disabled { opacity: .25; }
+.kai-row { margin-top: 0; flex-wrap: nowrap; }
+.kai-row .btn { flex: 1; }
+.btn.kai { background: #e03131; color: #fff; }
+.btn.pi { background: #f76707; color: #fff; }
+.pi-box { text-align: center; display: flex; flex-direction: column; gap: 6px; }
+.bid-log { list-style: none; padding: 0; margin: 12px 0 0; font-size: 13px; color: var(--muted); text-align: center; line-height: 1.7; }
+.chuiniu .dice { flex-wrap: wrap; justify-content: center; max-width: 104px; }
+.chuiniu .cup-open .die { font-size: 19px; }
+.bid-faces .face-btn { min-width: 0; padding: 0; font-size: 34px; }
+.bid-picker { min-width: 0; }

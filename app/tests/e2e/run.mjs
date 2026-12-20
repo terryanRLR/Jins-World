@@ -236,6 +236,58 @@ try {
   for (const p of [E, F]) await p.page.locator('.choices button').first().click({ timeout: 8000 });
   await E.page.locator('.result-line').filter({ hasText: /🏆|이월/ }).waitFor({ timeout: 20000 });
   log('홀짝 · 높낮이: 고르기 · 결과 OK');
+
+  // ── 2단계: 추이니우 (사람 둘 + NPC 둘) ──
+  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await E.page.getByLabel('게임 고르기').selectOption('chuiniu');
+  await E.page.locator('.row', { hasText: '판 수' }).getByRole('button', { name: '3', exact: true }).click();
+  await F.page.locator('.row', { hasText: '판 수' }).getByText('3', { exact: true }).waitFor();
+  await F.page.getByText('짜이').first().waitFor(); // 스위치 설명이 방장 아닌 사람에게도 보인다
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.screenshot({ path: `${SHOTS}/10-추이니우-대기실.png` });
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+
+  // 내 컵은 나에게만: 내 주사위 5개는 보이고, 남의 컵은 닫혀 있다
+  for (const p of [E, F]) {
+    await p.page.locator('.my-cup .die').first().waitFor({ timeout: 8000 });
+    assert.equal(await p.page.locator('.my-cup .die').count(), 5);
+    assert.equal(await p.page.locator('.cup-open').count(), 0);
+  }
+  const eDice = await E.page.locator('.my-cup').textContent();
+  log('추이니우: 내 컵만 보임 OK');
+
+  // 차례가 오면 번갈아 부르기 · 카이. 3판이 끝날 때까지
+  const acts = new Map([[E, 0], [F, 0]]);
+  let sawPicker = false;
+  let sawReveal = false;
+  const until = Date.now() + 150_000;
+  while (Date.now() < until) {
+    if (await E.page.locator('.ranking').isVisible()) break;
+    if (!sawReveal && await E.page.locator('.cup-open').first().isVisible()) {
+      sawReveal = true;
+      await sleep(4500);
+      await E.page.screenshot({ path: `${SHOTS}/12-추이니우-열기.png` });
+      assert.ok(await E.page.locator('.cup-open').count() >= 2);
+    }
+    for (const p of [E, F]) {
+      const kai = p.page.getByRole('button', { name: '카이! 🫵' });
+      const bid = p.page.getByRole('button', { name: /📣 부르기/ });
+      if (!(await bid.isVisible())) continue;
+      if (!sawPicker) { sawPicker = true; await p.page.screenshot({ path: `${SHOTS}/11-추이니우-부르기.png` }); }
+      const n = acts.get(p);
+      acts.set(p, n + 1);
+      if (n % 2 === 1 && await kai.isVisible()) await kai.click();
+      else if (await bid.isEnabled()) await bid.click();
+      else await kai.click();
+      await sleep(300);
+    }
+    await sleep(300);
+  }
+  await E.page.locator('.ranking').waitFor({ timeout: 5000 });
+  assert.ok(sawPicker && sawReveal);
+  assert.equal(await E.page.locator('.ranking li').count(), 4);
+  await E.page.screenshot({ path: `${SHOTS}/13-추이니우-끝.png` });
+  log(`추이니우: 부르기 · 카이 · 컵 열기 · 3판 끝 OK (사람 행동 ${acts.get(E) + acts.get(F)}번, 처음 내 컵 ${eDice?.replace(/\s+/g, ' ')})`);
 } catch (e) {
   failed = true;
   console.error('✗ 실패:', e);

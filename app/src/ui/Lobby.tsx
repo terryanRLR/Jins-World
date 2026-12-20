@@ -96,7 +96,7 @@ export function Lobby(props: {
           const cur = { ...(rules?.defaultSettings as Record<string, unknown> ?? {}), ...props.settings };
           return schema.filter((d) => !d.showIf || d.showIf(cur)).map((d) => (
             <div key={d.key} class="row">
-              <b>{d.label}</b>
+              {d.help ? <span class="setting-label"><b>{d.label}</b><small>{d.help}</small></span> : <b>{d.label}</b>}
               {isHost ? (
                 <div class="chips seg">
                   {d.options.map((o) => (

@@ -17,9 +17,11 @@ import { missedSince } from './summary';
 import type { PracticeState } from '../engine/practice';
 import type { DiceState } from '../engine/dice';
 import { DiceGame } from './DiceGame';
+import type { ChuiniuState } from '../engine/chuiniu';
+import { ChuiniuGame } from './ChuiniuGame';
 
 /** 소리 · 요약에 쓰는 게임 상태의 공통 부분 */
-type GameView = (PracticeState | Omit<DiceState, 'rng'>) & { session?: number };
+type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'>) & { session?: number };
 import { GAMES } from '../engine/registry';
 
 function useNow(ms = 500) {
@@ -261,6 +263,14 @@ export function Room(props: {
             {d.meta.game === 'dice' ? (
               <DiceGame
                 state={st as Omit<DiceState, 'rng'> | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
+                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
+                onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
+                onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
+                onLobby={() => R.backToLobby(code, d.players)}
+              />
+            ) : d.meta.game === 'chuiniu' ? (
+              <ChuiniuGame
+                state={st as Omit<ChuiniuState, 'rng'> | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
                 mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
                 onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
                 onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
