@@ -33,5 +33,11 @@ export const GAME_LIST: { id: string; title: string; emoji: string; ready: boole
   { id: 'practice', title: '연습 주사위', emoji: '🎯', ready: true },
 ];
 
+/** 「🎲 주사위 마당」 같은 게임 이름 (모르는 id 면 그대로) */
+export function gameTitleOf(id: string): string {
+  const g = GAME_LIST.find((x) => x.id === id);
+  return g ? `${g.emoji} ${g.title}` : id;
+}
+
 /** 방 안 폰들이 같은 규칙으로 도는지 확인하는 값 */
 export const RULES_VERSION = Object.values(GAMES).reduce((sum, g) => sum + g.rulesVersion, SHARED_RULES_VERSION);
