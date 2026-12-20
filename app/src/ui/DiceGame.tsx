@@ -1,7 +1,7 @@
 // 주사위 마당 화면 (설계안 1-1, 3-2)
 import { useEffect, useState } from 'preact/hooks';
 import type { DiceAction, DiceState, GuessQ } from '../engine/dice';
-import { GUESS_CHOICES, MODE_INFO, guessLine } from '../engine/dice';
+import { MODE_INFO, diceCount, guessChoices, guessLine } from '../engine/dice';
 import { OP_LABEL, OPS, evalExpr, handOf, opValue, type Op, type Tok } from '../engine/diceMath';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
@@ -13,13 +13,30 @@ type View = Omit<DiceState, 'rng'>;
 
 function guessLabel(choice: string, dice: number): string {
   const line = guessLine(dice);
-  return ({ odd: '홀', even: '짝', high: `${line}보다 큼`, low: `${line}보다 작음`, exact: `딱 ${line}` } as Record<string, string>)[choice] ?? choice;
+  if (/^[1-6]$/.test(choice)) return `${PIPS[Number(choice)]} ${choice}`;
+  const one = dice === 1;
+  return ({
+    odd: '홀', even: '짝',
+    high: one ? '큼 (4~6)' : `${line}보다 큼`, low: one ? '작음 (1~3)' : `${line}보다 작음`, exact: `딱 ${line}`,
+    z12: '1 · 2', z34: '3 · 4', z56: '5 · 6',
+  } as Record<string, string>)[choice] ?? choice;
+}
+
+function questionText(q: GuessQ, dice: number): string {
+  if (dice === 1) {
+    return ({
+      oddeven: '홀일까, 짝일까?', highlow: '클까(4~6), 작을까(1~3)?',
+      zone: '1 · 2 / 3 · 4 / 5 · 6 중 어디?', face: '무슨 눈이 나올까?',
+    } as Record<GuessQ, string>)[q];
+  }
+  return q === 'oddeven' ? '합이 홀일까, 짝일까?' : `합이 ${guessLine(dice)}보다 클까, 작을까?`;
 }
 
 function valueLabel(st: View, d: number[]): string {
   if (d.length === 0) return '';
   if (st.s.mode === 'hand') return handOf(d).label;
   if (st.s.mode === 'big') return String(opValue((st.op || 'sum') as Op, d));
+  if (st.s.mode === 'duel') return String(d[0]);
   return '';
 }
 
@@ -92,13 +109,15 @@ export function DiceGame(props: {
     .sort(([, a], [, b]) => (a.joinedAt ?? 0) - (b.joinedAt ?? 0));
   const myPrivate = props.priv && props.priv.round === st.round ? props.priv : null;
   const showAll = st.phase !== 'play';
-  const nDice = st.s.mode === 'hand' ? 3 : st.s.dice;
+  const nDice = diceCount(st.s);
   const pot = st.pot + st.carry;
 
   // ── 가운데 안내 ──
   let center = null;
   if (st.s.mode === 'big' && st.op) {
     center = <div class="roulette" key={`op${st.round}`}>🎰 이번 계산: <b>{OP_LABEL[st.op as Op]}</b></div>;
+  } else if (st.s.mode === 'duel' && st.dir) {
+    center = <div class="roulette" key={`dir${st.round}`}>🎰 이번에는 <b>{st.dir === 'low' ? '⬇️ 작은 수' : '⬆️ 큰 수'}</b>가 이겨요</div>;
   } else if (st.s.mode === 'target') {
     center = (
       <div class="target-box">
@@ -111,8 +130,8 @@ export function DiceGame(props: {
     const sum = st.shared.reduce((a, b) => a + b, 0);
     center = (
       <div class="target-box">
-        <div>🔮 {q === 'oddeven' ? '합이 홀일까, 짝일까?' : `합이 ${guessLine(st.s.dice)}보다 클까, 작을까?`}</div>
-        {showAll && st.shared.length > 0 ? <><Dice dice={st.shared} size="big" /> <b>합 {sum}</b></> : <div class="cup">🥤</div>}
+        <div>🔮 {questionText(q, nDice)}</div>
+        {showAll && st.shared.length > 0 ? <><Dice dice={st.shared} size="big" /> <b>{nDice === 1 ? `눈 ${sum}` : `합 ${sum}`}</b></> : <div class="cup">🥤</div>}
       </div>
     );
   } else if (st.s.mode === 'hand') {
@@ -122,7 +141,7 @@ export function DiceGame(props: {
   // ── 내 조작 ──
   let controls = null;
   if (st.phase === 'play' && iPlay && me && !me.done) {
-    if (st.s.mode === 'big' || st.s.mode === 'hand') {
+    if (st.s.mode === 'big' || st.s.mode === 'hand' || st.s.mode === 'duel') {
       if (me.dice.length === 0) {
         controls = <button class="btn primary huge" onClick={() => { play('dice'); props.onAction({ type: 'roll' }); }}>🎲 굴리기</button>;
       } else {
@@ -148,11 +167,12 @@ export function DiceGame(props: {
       }
     } else if (st.s.mode === 'guess') {
       const q = (st.question || 'oddeven') as GuessQ;
+      const cs = guessChoices(q, nDice);
       controls = (
-        <div class="choices">
-          {GUESS_CHOICES[q].map((c) => (
+        <div class={`choices${cs.length > 3 ? ' grid' : ''}`}>
+          {cs.map((c) => (
             <button key={c} class={`btn big ${c === 'exact' ? '' : 'primary'}`} onClick={() => { play('tap'); props.onAction({ type: 'pick', choice: c }); }}>
-              {guessLabel(c, st.s.dice)}{c === 'exact' ? ' 🎯' : ''}
+              {guessLabel(c, nDice)}{c === 'exact' ? ' 🎯' : ''}
             </button>
           ))}
         </div>
@@ -161,7 +181,7 @@ export function DiceGame(props: {
       controls = <ExprBuilder dice={st.shared} target={st.target} onSubmit={(e) => { play('tap'); props.onAction({ type: 'submit', expr: e }); }} />;
     }
   } else if (st.phase === 'play' && iPlay) {
-    const mine = myPrivate?.pick ? `내 답: ${guessLabel(myPrivate.pick, st.s.dice)} · `
+    const mine = myPrivate?.pick ? `내 답: ${guessLabel(myPrivate.pick, nDice)} · `
       : myPrivate?.expr ? `내 식: ${myPrivate.expr.join(' ')} = ${myPrivate.value} · ` : '';
     controls = <div class="hint">{mine}다른 사람을 기다리는 중…</div>;
   } else if (st.phase === 'play') {
@@ -228,10 +248,10 @@ export function DiceGame(props: {
           let body = null;
           if (!inRound) body = <span class="hint">다음 판</span>;
           else if (tie && st.tieRolls[seat]) body = <><Dice dice={st.tieRolls[seat]} /> <b class="val">{valueLabel(st, st.tieRolls[seat])}</b></>;
-          else if (st.s.mode === 'big' || st.s.mode === 'hand') {
+          else if (st.s.mode === 'big' || st.s.mode === 'hand' || st.s.mode === 'duel') {
             body = ps?.dice.length ? <><Dice dice={ps.dice} win={win} /> <b class="val">{valueLabel(st, ps.dice)}</b></> : <span class="hint">…</span>;
           } else if (st.s.mode === 'guess') {
-            body = ps?.pick && ps.pick !== 'hidden' ? <b class="val">{guessLabel(ps.pick, st.s.dice)}</b> : ps?.done ? <span>✔ 골랐음</span> : <span class="hint">…</span>;
+            body = ps?.pick && ps.pick !== 'hidden' ? <b class="val">{guessLabel(ps.pick, nDice)}</b> : ps?.done ? <span>✔ 골랐음</span> : <span class="hint">…</span>;
           } else {
             body = showAll && ps?.expr?.length ? <span class="val small">{ps.expr.join('')}={ps.value}</span> : ps?.done ? <span>✔ 냈음</span> : <span class="hint">…</span>;
           }

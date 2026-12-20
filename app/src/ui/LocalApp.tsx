@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { GAMES, GAME_LIST } from '../engine/registry';
 import type { NpcLevel } from '../engine/types';
+import { shownValue } from '../engine/types';
 import { TITLES } from '../data/names';
 import type { Player } from '../net/room';
 import type { Profile } from '../profile/store';
@@ -119,7 +120,7 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
             {d.help ? <span class="setting-label"><b>{d.label}</b><small>{d.help}</small></span> : <b>{d.label}</b>}
             <div class="chips seg">
               {d.options.filter((o) => !(game === 'minigames' && d.key === 'pick' && o.value !== 'series' && !SOLO_KINDS.includes(o.value as MiniKind))).map((o) => (
-                <button key={String(o.value)} class={`chip${cur[d.key] === o.value ? ' on' : ''}`}
+                <button key={String(o.value)} class={`chip${shownValue(d, cur) === o.value ? ' on' : ''}`}
                   onClick={() => { play('tap'); setSettings({ ...settings, [game]: { ...(settings[game] ?? {}), [d.key]: o.value } }); }}>{o.label}</button>
               ))}
             </div>
