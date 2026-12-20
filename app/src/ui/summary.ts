@@ -28,6 +28,15 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return `🏆 ${names[e.seats?.[0] ?? ''] ?? '?'} 승 · 😭 ${names[e.seats?.[1] ?? ''] ?? '?'} 짐 (${e.n}개였음)`;
     case 'cout':
       return `${who} 주사위를 다 잃었어요`;
+    case 'bjnat':
+      return `🂡 ${who} 블랙잭!`;
+    case 'dbj':
+      return '딜러 블랙잭 😱';
+    case 'bjres':
+      if (!e.n) return null; // 딜러 블랙잭은 dbj 로 이미 말했다
+      return `딜러 ${e.n > 21 ? '버스트 💥' : e.n}${who ? ` · 🏆 ${who}` : ' · 딜러 승'}`;
+    case 'shuffle':
+      return '🔀 카드를 다시 섞었어요';
     case 'final':
       return '🏁 게임 끝!';
     default:

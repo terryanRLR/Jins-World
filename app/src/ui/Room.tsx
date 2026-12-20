@@ -19,9 +19,11 @@ import type { DiceState } from '../engine/dice';
 import { DiceGame } from './DiceGame';
 import type { ChuiniuState } from '../engine/chuiniu';
 import { ChuiniuGame } from './ChuiniuGame';
+import type { BlackjackState } from '../engine/blackjack';
+import { BlackjackGame } from './BlackjackGame';
 
 /** 소리 · 요약에 쓰는 게임 상태의 공통 부분 */
-type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'>) & { session?: number };
+type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'>) & { session?: number };
 import { GAMES } from '../engine/registry';
 
 function useNow(ms = 500) {
@@ -171,8 +173,10 @@ export function Room(props: {
     const key = `${st.session}:${st.round}:${st.phase}`;
     if (key === lastRound.current) return;
     lastRound.current = key;
-    if ((st.phase === 'roll' || st.phase === 'play') && st.participants?.includes(mySeat)) { play('ding'); buzz([30, 50, 30]); }
-    if (st.phase === 'result' && st.participants?.includes(mySeat)) play(st.winners?.includes(mySeat) ? 'win' : 'lose');
+    // 블랙잭은 걸기 · 보험 · 고르기마다 화면이 스스로 소리를 낸다 (이긴 사람이 여럿이고 비김도 있어서)
+    const own = st.game === 'blackjack';
+    if (!own && (st.phase === 'roll' || st.phase === 'play') && st.participants?.includes(mySeat)) { play('ding'); buzz([30, 50, 30]); }
+    if (!own && st.phase === 'result' && st.participants?.includes(mySeat)) play('winners' in st && st.winners?.includes(mySeat) ? 'win' : 'lose');
     if (st.phase === 'final') play('win');
   }, [st?.session, st?.round, st?.phase]);
   const lastChat = useRef<string | null>(null);
@@ -271,6 +275,14 @@ export function Room(props: {
             ) : d.meta.game === 'chuiniu' ? (
               <ChuiniuGame
                 state={st as Omit<ChuiniuState, 'rng'> | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
+                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
+                onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
+                onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
+                onLobby={() => R.backToLobby(code, d.players)}
+              />
+            ) : d.meta.game === 'blackjack' ? (
+              <BlackjackGame
+                state={st as Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | null} players={d.players} names={names} away={away} bubbles={bubbles}
                 mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
                 onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
                 onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}

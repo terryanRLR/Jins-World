@@ -235,3 +235,31 @@ h3 { font-size: 15px; color: var(--muted); margin-top: 18px; }
 .chuiniu .cup-open .die { font-size: 19px; }
 .bid-faces .face-btn { min-width: 0; padding: 0; font-size: 34px; }
 .bid-picker { min-width: 0; }
+
+/* 블랙잭 */
+.dealer { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0 0 12px; padding: 10px; border-radius: 20px; background: rgba(0,0,0,.18); }
+.dealer-name { font-weight: 800; }
+.cards { display: inline-flex; gap: 3px; flex-wrap: wrap; justify-content: center; }
+.card { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 30px; height: 42px; border-radius: 6px; background: #fff; color: #1b1b1b; font-size: 14px; line-height: 1; box-shadow: 0 2px 4px rgba(0,0,0,.35); animation: drop .3s ease-out; }
+.card b { font-size: 15px; }
+.card small { font-size: 13px; }
+.card.red { color: #d6336c; }
+.card.back { background: repeating-linear-gradient(45deg, #c92a2a, #c92a2a 4px, #e03131 4px, #e03131 8px); color: transparent; }
+.card.big { width: 52px; height: 74px; border-radius: 10px; }
+.card.big b { font-size: 26px; }
+.card.big small { font-size: 22px; }
+.dealer .card { width: 40px; height: 56px; }
+.dealer .card b { font-size: 20px; }
+.bj-seat { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 42px; }
+.bj-hand { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 2px; border-radius: 8px; }
+.bj-hand.active { outline: 2px solid var(--gold); }
+.bj-hand.bust .cards, .bj-hand.lose .cards, .bj-hand.surrender .cards { opacity: .55; }
+.bj-hand.win .bj-total, .bj-hand.bj .bj-total { color: var(--gold); }
+.bj-total { font-size: 13px; font-weight: 800; }
+.bj-out { font-size: 12px; font-weight: 700; }
+.bj-mine { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.bj-mine .bj-total { font-size: 22px; }
+.bj-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.bj-bet { display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center; }
+.bet-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.bet-chip { min-width: 84px; min-height: 56px; font-size: 18px; border-radius: 999px; background: rgba(255,224,102,.2); border: 2px dashed var(--gold); }

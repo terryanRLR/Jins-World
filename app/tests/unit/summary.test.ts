@@ -16,4 +16,15 @@ describe('놓친 일 요약', () => {
     expect(missedSince(log, 0, names, 2)).toHaveLength(2);
     expect(missedSince(undefined, 0, names)).toEqual([]);
   });
+  it('블랙잭 기록', () => {
+    const bj = [
+      { at: 10, kind: 'bjnat', seats: ['a'] },
+      { at: 20, kind: 'bjres', seats: ['a'], n: 23 },
+      { at: 30, kind: 'dbj' },
+      { at: 40, kind: 'bjres', seats: [], n: 0 },
+      { at: 50, kind: 'bjres', seats: [], n: 19 },
+      { at: 60, kind: 'shuffle' },
+    ];
+    expect(missedSince(bj, 0, names)).toEqual(['🂡 엄마 블랙잭!', '딜러 버스트 💥 · 🏆 엄마', '딜러 블랙잭 😱', '딜러 19 · 딜러 승', '🔀 카드를 다시 섞었어요']);
+  });
 });
