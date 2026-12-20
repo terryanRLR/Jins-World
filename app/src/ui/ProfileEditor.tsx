@@ -5,6 +5,31 @@ import { composeName, suggestParts, NAME_MAX, charCount, clampChars, type NamePa
 import type { Profile } from '../profile/store';
 import { Avatar } from './Avatar';
 import { play } from '../sound/sfx';
+import { BUBBLES, ENTRANCES, TEXT_COLORS, isOpen, normalizeDeco, textColorOf, unlockText, type DecoItem } from '../profile/deco';
+import { useProgress } from '../profile/myProgress';
+import { Bubble } from './Social';
+
+/** 말풍선 모양 · 입장 효과 고르기. 잠긴 것은 🔒 와 여는 법 */
+function DecoGrid(props: { label: string; items: DecoItem[]; value: string; got: Record<string, number>; onPick: (id: string) => void }) {
+  const [hint, setHint] = useState('');
+  return (
+    <div class="part">
+      <div class="part-label">{props.label}</div>
+      <div class="deco-grid">
+        {props.items.map((it) => {
+          const open = isOpen(it, props.got);
+          return (
+            <button key={it.id} class={`deco-cell${props.value === it.id ? ' on' : ''}${open ? '' : ' locked'}`}
+              onClick={() => (open ? props.onPick(it.id) : setHint(unlockText(it)))} aria-label={it.name}>
+              <span>{open ? it.icon : '🔒'}</span><small>{it.name}</small>
+            </button>
+          );
+        })}
+      </div>
+      {hint && <p class="hint">{hint}</p>}
+    </div>
+  );
+}
 
 function PartField(props: {
   label: string;
@@ -60,6 +85,9 @@ export function ProfileEditor(props: {
   const [more, setMore] = useState(!props.quick);
   const setParts = (patch: Partial<NameParts>) => setP({ ...p, parts: { ...p.parts, ...patch } });
   const name = composeName(p.parts, p.avatar.face);
+  const got = useProgress().progress.got;
+  const deco = normalizeDeco(p.deco, got);
+  const setDeco = (patch: Partial<typeof deco>) => { play('tap'); setP({ ...p, deco: { ...deco, ...patch } }); };
 
   return (
     <div class="screen profile">
@@ -126,12 +154,27 @@ export function ProfileEditor(props: {
                 onClick={() => setP({ ...p, color: c })} aria-label={`내 색 ${c}`} />
             ))}
           </div>
+
+          <h3>말풍선 꾸미기</h3>
+          <div class="deco-preview">
+            <Bubble msg={{ seat: '', uid: '', text: '한 판 더!' }} deco={deco} color={p.color} />
+          </div>
+          <DecoGrid label="모양" items={BUBBLES} value={deco.bubble} got={got} onPick={(id) => setDeco({ bubble: id })} />
+          <div class="part-label">글자색</div>
+          <div class="grid swatches">
+            {TEXT_COLORS.map((c) => (
+              <button key={c.id} class={`swatch text-swatch${deco.text === c.id ? ' on' : ''}`}
+                style={{ color: textColorOf({ ...deco, text: c.id }, p.color).dark }}
+                onClick={() => setDeco({ text: c.id })} aria-label={`글자색 ${c.name}`}>가</button>
+            ))}
+          </div>
+          <DecoGrid label="입장 효과" items={ENTRANCES} value={deco.entrance} got={got} onPick={(id) => setDeco({ entrance: id })} />
         </>
       )}
 
       <div class="actions sticky">
         {props.onCancel && <button class="btn ghost" onClick={props.onCancel}>취소</button>}
-        <button class="btn primary big" onClick={() => props.onSubmit(p)}>{props.submitLabel}</button>
+        <button class="btn primary big" onClick={() => props.onSubmit({ ...p, deco: normalizeDeco(p.deco, got) })}>{props.submitLabel}</button>
       </div>
     </div>
   );

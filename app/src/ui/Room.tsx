@@ -30,6 +30,7 @@ import type { CardOffer } from '../engine/ruleCards';
 import { freshText, useAchievementTracker } from './Achievements';
 import { record, useProgress } from '../profile/myProgress';
 import { ThrowLayer, ThrowMenu, ThrowProvider } from './Throw';
+import { EntranceLayer } from './Entrance';
 import { BLOCK_TEXT, THROW_COOLDOWN_MS, npcReaction, throwBlock, type Throwable } from '../engine/throwing';
 
 /** 소리 · 요약에 쓰는 게임 상태의 공통 부분 */
@@ -391,6 +392,7 @@ export function Room(props: {
         onSend={(t) => { play('tap'); void R.sendChat(code, mySeat, uid, t); }}
         onClose={() => setChatOpen(false)} />
       <FxLayer fx={d.fx} onIncoming={(f) => { if (f.seat !== mySeat && !together) play('react'); }} />
+      <EntranceLayer players={d.players} names={names} mySeat={mySeat} sound={together} />
       <ThrowLayer fx={d.fx} mySeat={mySeat} together={together} onHit={(f) => {
         // 심판 폰이 NPC 대신 리액션 (설계안 6-2: 토마토를 맞으면 😱)
         const target = f.to ? d.players[f.to] : undefined;

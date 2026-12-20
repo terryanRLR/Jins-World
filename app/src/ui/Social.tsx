@@ -1,5 +1,6 @@
 // 채팅 · 빠른 말 · 이모지 리액션 (설계안 5-1, 5-3)
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { normalizeDeco, textColorOf } from '../profile/deco';
 import type { ChatMsg, FxMsg } from '../net/room';
 import { play } from '../sound/sfx';
 import { emojiOnly as isEmojiOnly } from '../engine/ruleCards';
@@ -22,10 +23,17 @@ export function useBubbles(chat: (ChatMsg & { id: string })[], now: number): Rec
   return out;
 }
 
-export function Bubble(props: { msg?: ChatMsg }) {
+/** 말풍선. deco · color 를 주면 꾸민 모양 (설계안 5-2) */
+export function Bubble(props: { msg?: ChatMsg; deco?: unknown; color?: string }) {
   if (!props.msg) return null;
   const big = isSingleEmoji(props.msg.text);
-  return <div class={`bubble${big ? ' big' : ''}`}>{props.msg.text}</div>;
+  const deco = normalizeDeco(props.deco);
+  const c = textColorOf(deco, props.color ?? '#888');
+  return (
+    <div class={`bubble shape-${deco.bubble}${big ? ' big' : ''}`} style={{ '--bc': c.dark, '--bcl': c.light }}>
+      {props.msg.text}
+    </div>
+  );
 }
 
 export function ChatSheet(props: {
