@@ -447,6 +447,41 @@ try {
   await E.page.locator('.rule-badge').waitFor({ timeout: 10000 });
   log('룰 카드: 꼴찌가 고르기 · 다음 판에 붙기 OK');
   log(`미니게임 마당: 연속 3판 · 보너스 OK (본 게임: ${[...seen].join(', ')})`);
+
+  // ── 폰 하나 모드: 인터넷을 끊고 폰 한 대로 원카드 한 판 (설계안 2-6, 11장 6단계 기준) ──
+  const L = await newPhone('폰하나');
+  await L.page.goto(BASE);
+  await L.page.getByRole('button', { name: /폰 하나로 하기/ }).waitFor({ timeout: 15000 });
+  await L.ctx.setOffline(true);
+  await L.page.getByRole('button', { name: /폰 하나로 하기/ }).click();
+  await L.page.getByRole('button', { name: '+ 엄마' }).click();
+  await L.page.getByLabel('게임 고르기').selectOption('onecard');
+  await L.page.screenshot({ path: `${SHOTS}/28-폰하나-준비.png` });
+  await L.page.getByRole('button', { name: /▶ 시작/ }).click();
+  let covers = 0;
+  let localPlays = 0;
+  const localUntil = Date.now() + 240_000;
+  while (Date.now() < localUntil) {
+    if (await L.page.locator('.ranking').isVisible()) break;
+    const cover = L.page.locator('.local-cover .btn');
+    if (await cover.isVisible()) {
+      if (covers === 0) await L.page.screenshot({ path: `${SHOTS}/29-폰하나-가림.png` });
+      covers++;
+      await cover.click();
+      continue;
+    }
+    const can = L.page.locator('.oc-hand button.card.can');
+    const draw = L.page.getByRole('button', { name: /먹/ });
+    if (await can.count() > 0) { localPlays++; await can.first().click(); }
+    else if (await draw.isVisible()) await draw.click();
+    const pick = L.page.locator('.suit-key').first();
+    if (await pick.isVisible()) await pick.click();
+    await sleep(200);
+  }
+  await L.page.locator('.ranking').waitFor({ timeout: 5000 });
+  assert.ok(covers >= 2, '차례가 바뀔 때 가림 화면이 나온다');
+  await L.page.screenshot({ path: `${SHOTS}/30-폰하나-끝.png` });
+  log(`폰 하나 모드: 인터넷 끊고 원카드 한 판 OK (가림 화면 ${covers}번, 낸 카드 ${localPlays}장)`);
 } catch (e) {
   failed = true;
   console.error('✗ 실패:', e);

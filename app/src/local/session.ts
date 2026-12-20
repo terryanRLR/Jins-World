@@ -1,0 +1,135 @@
+// 폰 하나 돌려 쓰기 (설계안 2-6): 인터넷 없이 폰 한 대로 논다. Firebase 는 쓰지 않는다.
+// 온라인 심판과 같은 규칙 코드를 폰 안에서 돌린다. 화면도 온라인 게임 화면을 그대로 쓴다.
+// 사람 차례에는 시계를 멈춘다: 폰을 넘겨 받는 동안 제한시간이 흐르지 않게 (시간이 흐르는 건 NPC 차례 · 연출뿐).
+import { GAMES, type AnyRules } from '../engine/registry';
+import { cardFits, pickedCard, type CardFields } from '../engine/ruleCards';
+import { isError, type BaseState, type Chips, type Ctx, type NpcLevel, type SeatInfo } from '../engine/types';
+
+/** 폰 하나 모드로 할 수 있는 게임. 미니게임 마당은 모두 동시에 하는 게임이라 아직 뺀다 */
+export const LOCAL_GAMES = ['dice', 'chuiniu', 'blackjack', 'onecard'];
+
+export interface LocalSeat {
+  id: string;
+  name: string;
+  face: string;
+  bg: string;
+  color: string;
+  isNpc: boolean;
+  npcLevel?: NpcLevel;
+}
+
+export interface LocalSession {
+  game: string;
+  seats: LocalSeat[];
+  /** 이 세션 안의 시계 (ms). 사람 차례에는 멈춘다 */
+  clock: number;
+  full: BaseState;
+  chips: Record<string, Chips>;
+}
+
+/** 폰 하나 모드에서 바꾸는 스위치: 원카드 외치기는 폰 하나로는 못 겨뤄서 끈다 */
+export function localSettings(game: string, settings: Record<string, unknown>): Record<string, unknown> {
+  if (game === 'onecard') return { ...settings, call: 'off' };
+  return settings;
+}
+
+export function seatInfos(seats: LocalSeat[]): SeatInfo[] {
+  return seats.map((x) => ({ id: x.id, isNpc: x.isNpc, role: 'player', awayMs: 0, brb: false, ...(x.isNpc ? { npcLevel: x.npcLevel ?? 'normal' } : {}) }));
+}
+
+export function ctxOf(s: Pick<LocalSession, 'clock' | 'seats' | 'chips'>): Ctx {
+  return { now: s.clock, seats: seatInfos(s.seats), chips: s.chips };
+}
+
+const rulesOf = (game: string): AnyRules => GAMES[game];
+
+/** 새 게임. prev 가 있으면 배틀칩과 꼴찌가 고른 룰 카드를 이어 간다 (온라인 심판과 같다) */
+export function startLocal(game: string, seats: LocalSeat[], settings: Record<string, unknown>, seed: number, prev?: LocalSession): LocalSession {
+  const rules = rulesOf(game);
+  const chips = prev ? { ...prev.chips } : {};
+  const card = prev ? pickedCard(prev.full) : '';
+  const s = {
+    ...(rules.defaultSettings as object),
+    ...localSettings(game, settings),
+    ...(card && cardFits(card, game) ? { _card: card } : {}),
+  };
+  const clock = prev ? prev.clock + 1000 : 1_000;
+  const base = { game, seats, clock, chips };
+  const full = rules.normalize(rules.init(s, ctxOf(base), seed >>> 0));
+  return { ...base, full };
+}
+
+function saveChips(s: LocalSession): LocalSession {
+  const c = rulesOf(s.game).chips?.(s.full);
+  return c ? { ...s, chips: { ...s.chips, ...c } } : s;
+}
+
+type Any = Record<string, unknown>;
+
+/**
+ * 지금 손을 기다리는 사람 (자리 순서). 차례 게임은 차례인 사람, 동시에 하는 게임은 아직 안 한 사람.
+ * 게임이 끝났으면 룰 카드를 고를 꼴찌.
+ */
+export function pendingSeats(full: BaseState): string[] {
+  const st = full as unknown as Any;
+  const phase = st.phase as string;
+  const P = (st.participants ?? []) as string[];
+  if (phase === 'final') {
+    const o = (full as unknown as CardFields).cardOffer;
+    return o && !o.pick ? [o.picker] : [];
+  }
+  switch (full.game) {
+    case 'chuiniu':
+      if (phase === 'play') return [st.turn as string];
+      if (phase === 'pi') return [st.bidder as string];
+      return [];
+    case 'onecard':
+      return phase === 'play' ? [st.turn as string] : [];
+    case 'blackjack': {
+      const pl = (st.players ?? {}) as Record<string, { bet: number; insured: number; hands: { done: boolean }[] }>;
+      if (phase === 'bet') return P.filter((x) => (pl[x]?.bet ?? 0) === 0);
+      if (phase === 'insurance') return P.filter((x) => (pl[x]?.insured ?? 0) === 0);
+      if (phase === 'play') return P.filter((x) => !(pl[x] && pl[x].hands.length > 0 && pl[x].hands.every((h) => h.done)));
+      return [];
+    }
+    case 'dice': {
+      const pl = (st.players ?? {}) as Record<string, { done: boolean }>;
+      return phase === 'play' ? P.filter((x) => !pl[x]?.done) : [];
+    }
+    default:
+      return [];
+  }
+}
+
+/** 기다리는 사람 중 사람(NPC 아님) */
+export function pendingHumans(s: Pick<LocalSession, 'full' | 'seats'>): string[] {
+  const human = new Set(s.seats.filter((x) => !x.isNpc).map((x) => x.id));
+  return pendingSeats(s.full).filter((x) => human.has(x));
+}
+
+/** 시간을 흘린다. 사람 손을 기다리는 동안은 시계가 멈춘다 */
+export function advance(s0: LocalSession, dt: number): LocalSession {
+  const waiting = pendingHumans(s0).length > 0;
+  const s = waiting ? s0 : { ...s0, clock: s0.clock + dt };
+  const rules = rulesOf(s.game);
+  const next = rules.tick(s.full, ctxOf(s));
+  if (!next) return s;
+  return saveChips({ ...s, full: rules.normalize(JSON.parse(JSON.stringify(next))) });
+}
+
+/** 폰을 든 사람의 행동 */
+export function act(s: LocalSession, seat: string, action: Record<string, unknown>): LocalSession | { error: string } {
+  const rules = rulesOf(s.game);
+  const r = rules.apply(s.full, seat, action, ctxOf(s));
+  if (isError(r)) return r;
+  // Firebase 를 거치는 온라인과 똑같이: 저장 가능한 모양으로 한 번 바꿨다가 되돌린다
+  return saveChips({ ...s, full: rules.normalize(JSON.parse(JSON.stringify(r))) });
+}
+
+/** 화면에 넘길 것 (온라인과 같은 모양) */
+export function viewOf(s: LocalSession, viewer: string): { state: unknown; priv: unknown } {
+  const rules = rulesOf(s.game);
+  const state = rules.normalize(JSON.parse(JSON.stringify(rules.publicView(s.full))));
+  const priv = viewer ? rules.privateView(s.full, viewer) : null;
+  return { state, priv: priv === null ? null : JSON.parse(JSON.stringify(priv)) };
+}

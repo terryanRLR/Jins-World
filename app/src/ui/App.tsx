@@ -13,6 +13,7 @@ import {
 import { Home } from './Home';
 import { ProfileEditor } from './ProfileEditor';
 import { Room } from './Room';
+import { LocalApp } from './LocalApp';
 import { Avatar } from './Avatar';
 import { play, unlockAudio } from '../sound/sfx';
 
@@ -25,7 +26,8 @@ type View =
   | { k: 'busy'; text: string }
   | { k: 'reclaim'; code: string; gone: string[]; others: string[]; players: Record<string, R.Player>; presence: Record<string, Presence>; meta: R.Meta }
   | { k: 'waitClaim'; code: string; seat: string }
-  | { k: 'room'; code: string };
+  | { k: 'room'; code: string }
+  | { k: 'local' };
 
 function codeFromUrl(): string | null {
   const q = new URLSearchParams(location.search);
@@ -54,13 +56,21 @@ export function App() {
   // 시작: 로그인 → 링크에 방 번호가 있으면 바로 들어간다 (버튼 없이, 설계안 2-5의 2번)
   useEffect(() => {
     if (!online) { setView(profile ? { k: 'home' } : { k: 'profile', quick: false, after: { k: 'home' } }); return; }
+    // 인터넷이 없으면(비행기 모드) 로그인을 기다리지 않고 첫 화면으로: 폰 하나 모드는 인터넷 없이 된다 (설계안 2-6)
+    let shown = false;
+    const showHome = () => { if (!shown) { shown = true; setView(profile ? { k: 'home' } : { k: 'profile', quick: false, after: { k: 'home' } }); } };
+    if (!navigator.onLine) showHome();
+    const slow = setTimeout(showHome, 6000);
     signIn().then((u) => {
+      clearTimeout(slow);
       setUid(u);
+      // 이미 첫 화면을 보여 줬으면(인터넷이 늦게 붙음) 화면은 그대로 두고 로그인만 해 둔다. 링크로 왔으면 그 방으로
+      if (shown && !codeFromUrl()) return;
       const code = codeFromUrl();
       if (!profile) setView({ k: 'profile', quick: !!code, after: code ? { k: 'join', code } : { k: 'home' } });
       else if (code) void enter(code, u, profile);
       else setView({ k: 'home' });
-    }).catch(() => { say('로그인에 실패했어요. 인터넷을 확인해 주세요'); setView({ k: 'home' }); });
+    }).catch(() => { clearTimeout(slow); say('로그인에 실패했어요. 인터넷을 확인해 주세요'); if (!shown) setView({ k: 'home' }); });
   }, []);
 
   async function enter(code: string, u = uid!, p = profile!) {
@@ -144,8 +154,12 @@ export function App() {
           onJoin={(code) => enter(code)}
           onResume={() => enter(loadLast()!.code)}
           onEditProfile={() => setView({ k: 'profile', quick: false, after: { k: 'home' } })}
+          onLocal={() => setView({ k: 'local' })}
         />
       );
+      break;
+    case 'local':
+      body = <LocalApp profile={profile ?? randomProfile()} onExit={() => setView({ k: 'home' })} />;
       break;
     case 'profile':
       body = (

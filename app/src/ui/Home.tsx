@@ -13,6 +13,7 @@ export function Home(props: {
   onJoin: (code: string) => void;
   onResume: () => void;
   onEditProfile: () => void;
+  onLocal: () => void;
 }) {
   const [code, setCode] = useState('');
   const name = composeName(props.profile.parts, props.profile.avatar.face).text;
@@ -64,6 +65,11 @@ export function Home(props: {
           </form>
         </div>
       )}
+      <div class="home-actions local-entry">
+        <button class="btn big ghost" onClick={() => { unlockAudio(); play('tap'); props.onLocal(); }}>
+          📱 폰 하나로 하기 (인터넷 없이)
+        </button>
+      </div>
     </div>
   );
 }
