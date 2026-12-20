@@ -325,3 +325,15 @@ button.card { border: none; padding: 0; font: inherit; cursor: pointer; }
 .mini-ask input { flex: 1; min-height: 48px; border-radius: 12px; border: none; padding: 0 12px; font-size: 16px; background: rgba(255,255,255,.92); color: #222; }
 .mini-mark { font-size: 20px; min-height: 24px; }
 .center-line { text-align: center; margin: 24px 0; }
+
+/* 룰 카드 (설계안 7-2) */
+.rule-badge { text-align: center; font-size: 13px; font-weight: 700; color: #1b1b1b; background: var(--gold); border-radius: 999px; padding: 4px 12px; margin: 0 auto 8px; width: fit-content; }
+.rule-pick { display: flex; flex-direction: column; gap: 8px; margin: 14px 0; padding: 12px; border-radius: 18px; background: var(--panel); text-align: center; }
+.rule-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.rule-card { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 140px; padding: 10px 6px; border: none; border-radius: 14px; background: #fff; color: #1b1b1b; box-shadow: 0 3px 8px rgba(0,0,0,.35); animation: drop .35s ease-out; }
+.rule-card b { font-size: 14px; word-break: keep-all; }
+.rule-card small { font-size: 11px; color: #555; word-break: keep-all; }
+.rule-card:disabled { opacity: 1; }
+.rule-card.on { outline: 3px solid var(--accent); transform: translateY(-6px); }
+.rule-card.off { opacity: .4; }
+.rule-emoji { font-size: 30px; }

@@ -1,5 +1,6 @@
 // 「놓친 일 요약」(설계안 2-5의 1번): 자리 비운 동안 게임 기록을 사람 말로 바꾼다.
 import type { LogEntry } from '../engine/types';
+import { RULE_CARDS } from '../engine/ruleCards';
 
 export function describe(e: LogEntry, names: Record<string, string>): string | null {
   const who = (e.seats ?? []).map((s) => names[s] ?? '나간 사람').join(', ');
@@ -53,6 +54,8 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return `🏆 ${who} 다 냈다! +${e.n} 🪙`;
     case 'oshuffle':
       return null;
+    case 'ostuck':
+      return '🂠 카드가 다 떨어져서 손패가 가장 적은 사람이 1등';
     case 'mround':
       return `⚡ ${e.n}판 시작`;
     case 'mres':
@@ -67,6 +70,10 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return null;
     case 'mfinal':
       return who ? `🏁 미니게임 1등 ${who}` : null;
+    case 'card': {
+      const c = RULE_CARDS[e.n ?? -1];
+      return c ? `🃏 ${who} 룰 카드: ${c.title}` : null;
+    }
     case 'final':
       return '🏁 게임 끝!';
     default:

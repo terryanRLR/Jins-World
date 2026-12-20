@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ChatMsg, FxMsg } from '../net/room';
 import { play } from '../sound/sfx';
+import { emojiOnly as isEmojiOnly } from '../engine/ruleCards';
 
 export const QUICK_COMMON = ['빨리 해~', 'ㅋㅋㅋㅋ', '봐줘~', '한 판 더!', '잘했어 👍', '억울해 😭', '잠깐만!', '화장실 🚽'];
 export const REACTIONS = ['😂', '👏', '🎉', '😡', '😱', '💖'];
@@ -33,6 +34,8 @@ export function ChatSheet(props: {
   names: Record<string, string>;
   colors: Record<string, string>;
   extraQuick?: string[];
+  /** 룰 카드 「이모지로만 말하기」 */
+  emojiOnly?: boolean;
   onSend: (text: string) => void;
   onClose: () => void;
 }) {
@@ -45,6 +48,7 @@ export function ChatSheet(props: {
   const send = (t: string) => {
     const v = t.trim();
     if (!v) return;
+    if (props.emojiOnly && !isEmojiOnly(v)) { play('error'); return; }
     props.onSend(v);
     setText('');
   };
@@ -65,14 +69,15 @@ export function ChatSheet(props: {
           ))}
         </div>
         <div class="chips quick">
-          {[...(props.extraQuick ?? []), ...QUICK_COMMON].map((q) => (
+          {props.emojiOnly && <span class="hint">😶 이번 판은 이모지만 쓸 수 있어요</span>}
+          {(props.emojiOnly ? REACTIONS : [...(props.extraQuick ?? []), ...QUICK_COMMON]).map((q) => (
             <button key={q} class="chip" onClick={() => send(q)}>{q}</button>
           ))}
         </div>
         <form class="chat-input" onSubmit={(e) => { e.preventDefault(); send(text); }}>
           <input value={text} maxLength={30} placeholder="30글자까지"
             onInput={(e) => setText((e.target as HTMLInputElement).value)} aria-label="채팅 입력" />
-          <button class="btn primary" disabled={!text.trim()}>보내기</button>
+          <button class="btn primary" disabled={!text.trim() || (props.emojiOnly && !isEmojiOnly(text))}>보내기</button>
         </form>
       </div>
     </div>

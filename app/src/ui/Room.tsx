@@ -25,6 +25,8 @@ import type { OnecardState } from '../engine/onecard';
 import { OnecardGame } from './OnecardGame';
 import type { MiniState } from '../engine/minigames';
 import { MiniGame } from './MiniGame';
+import { RuleBadge, RuleCardPick } from './RuleCards';
+import type { CardOffer } from '../engine/ruleCards';
 
 /** 소리 · 요약에 쓰는 게임 상태의 공통 부분 */
 type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | MiniView) & { session?: number };
@@ -272,6 +274,7 @@ export function Room(props: {
           />
         ) : (
           <>
+            {st?.phase !== 'final' && <RuleBadge id={(st as { ruleCard?: string } | null)?.ruleCard} />}
             {d.meta.game === 'dice' ? (
               <DiceGame
                 state={st as Omit<DiceState, 'rng'> | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
@@ -319,6 +322,10 @@ export function Room(props: {
                 onRoll={() => { play('dice'); buzz(15); void R.sendAction(code, mySeat, uid, { type: 'roll' }); }}
               />
             )}
+            {st?.phase === 'final' && (
+              <RuleCardPick offer={(st as { cardOffer?: CardOffer | null }).cardOffer} names={names} mySeat={mySeat}
+                onPick={(id) => { void R.sendAction(code, mySeat, uid, { type: 'card', id }); }} />
+            )}
             {st?.phase !== 'final' && <div class="game-tools">
               {me.role === 'player' && (
                 <button class="chip" onClick={() => {
@@ -346,6 +353,7 @@ export function Room(props: {
         onChat={() => { setChatOpen(true); setUnread(false); }}
       />
       <ChatSheet open={chatOpen} chat={d.chat} names={names} colors={colors}
+        emojiOnly={status === 'playing' && st?.phase !== 'final' && (st as { ruleCard?: string } | null)?.ruleCard === 'emoji'}
         onSend={(t) => { play('tap'); void R.sendChat(code, mySeat, uid, t); }}
         onClose={() => setChatOpen(false)} />
       <FxLayer fx={d.fx} onIncoming={(f) => { if (f.seat !== mySeat && !together) play('react'); }} />

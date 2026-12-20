@@ -1,0 +1,237 @@
+// 룰 카드 (설계안 7-2): 게임이 끝나면 꼴찌(같으면 룰렛)에게 카드 3장이 나온다. 1장을 고르면 다음 판에 붙는다.
+// 룰 카드 = 스위치 묶음 + 재미 규칙. 그래서 카드를 더하기 쉽다 (카드 목록은 data 가 아니라 여기: 스위치를 바꾸는 함수가 있어서).
+// 모든 게임 규칙을 감싸서(withRuleCards) 끝난 상태에 카드를 붙이고, 고르기 행동을 받고, 다음 판 시작 때 스위치를 바꾼다.
+import { rngInt, rngNext } from './rng';
+import { type BaseState, type Ctx, type GameRules, type LogEntry, isError, needsProxy, pushLog } from './types';
+
+type S = Record<string, unknown>;
+
+export interface RuleCard {
+  id: string;
+  title: string;
+  text: string;
+  emoji: string;
+  /** 붙는 게임. 'all' 이면 모든 게임 (공통 카드) */
+  games: string[] | 'all';
+  /** 스위치를 바꾼다. 그 게임에 맞지 않으면 null */
+  apply: (s: S, game: string) => S | null;
+}
+
+const set = (patch: S) => (s: S) => ({ ...s, ...patch });
+
+export const RULE_CARDS: RuleCard[] = [
+  // ── 공통 ──
+  { id: 'emoji', emoji: '😶', title: '이모지로만 말하기', text: '이번 판은 채팅에 이모지만 쓸 수 있어요', games: 'all', apply: (s) => s },
+  {
+    id: 'halftime', emoji: '⏩', title: '제한시간 절반', text: '생각할 시간이 반으로 줄어요', games: ['chuiniu', 'onecard'],
+    apply: (s) => (typeof s.time === 'number' ? { ...s, time: Math.max(5, Math.round(s.time / 2)) } : null),
+  },
+  // ── 블랙잭 ──
+  { id: 'bj-soft17', emoji: '🂡', title: '딜러가 소프트 17에서도 받기', text: 'A 가 들어간 17이면 딜러가 한 장 더', games: ['blackjack'], apply: set({ soft17: 'hit' }) },
+  { id: 'bj-surrender', emoji: '🏳️', title: '항복 켜기', text: '처음 두 장을 보고 반을 돌려받고 포기할 수 있어요', games: ['blackjack'], apply: set({ surrender: 'on' }) },
+  { id: 'bj-insurance', emoji: '🛡', title: '보험 켜기', text: '딜러가 A 를 보이면 보험을 걸 수 있어요', games: ['blackjack'], apply: set({ insurance: 'on' }) },
+  // ── 추이니우 ──
+  { id: 'cn-zhai', emoji: '🚫', title: '짜이 켜기', text: '「짜이!」를 붙이면 1이 만능이 아니에요', games: ['chuiniu'], apply: set({ zhai: 'on' }) },
+  { id: 'cn-shunzi', emoji: '🔢', title: '순쯔 인정', text: '1-2-3-4-5 는 0개로 쳐요', games: ['chuiniu'], apply: set({ shunzi: 'on' }) },
+  { id: 'cn-pi', emoji: '🔥', title: '피 켜기', text: '카이하면서 벌칙 2배를 걸 수 있어요', games: ['chuiniu'], apply: set({ pi: 'on' }) },
+  // ── 원카드 ──
+  { id: 'oc-no7', emoji: '7️⃣', title: '7 모양 바꾸기 없음', text: '7 은 그냥 카드예요', games: ['onecard'], apply: set({ seven: 'off' }) },
+  { id: 'oc-double', emoji: '⚔️', title: '공격 카드 장수 2배', text: 'A 6장 · 2 4장 · 조커 10 · 14장', games: ['onecard'], apply: set({ atk: 'double' }) },
+  { id: 'oc-bust15', emoji: '💥', title: '15장 넘으면 파산', text: '파산 기준이 15장으로 내려가요', games: ['onecard'], apply: set({ bust: 15 }) },
+  // ── 주사위 마당 ──
+  { id: 'dc-prod', emoji: '✖️', title: '곱하기만', text: '큰 수 대결 룰렛이 곱하기만 나와요', games: ['dice'], apply: set({ ops: 'prod' }) },
+  { id: 'dc-three', emoji: '🎲', title: '주사위 3개 고정', text: '주사위를 3개씩 굴려요', games: ['dice'], apply: set({ dice: 3 }) },
+  { id: 'dc-noreroll', emoji: '🙅', title: '다시 굴리기 금지', text: '한 번 굴리면 끝이에요', games: ['dice'], apply: set({ rerolls: 0 }) },
+  // ── 미니게임 마당 ──
+  { id: 'mg-bonus', emoji: '💰', title: '은행 보너스 2배', text: '1 · 2 · 3등이 100 · 60 · 20 을 받아요', games: ['minigames'], apply: set({ bonus: 'double' }) },
+  { id: 'mg-short', emoji: '⏱', title: '짧게 3판', text: '연속 모드를 3판만 해요', games: ['minigames'], apply: set({ rounds: 3 }) },
+  { id: 'mg-noshake', emoji: '📵', title: '흔들기 빼기', text: '연속 모드에 흔들기왕이 안 나와요', games: ['minigames'], apply: set({ shake: 'off' }) },
+];
+
+export const cardById = (id: string | undefined) => RULE_CARDS.find((c) => c.id === id);
+
+/** 이 게임에 붙을 수 있는 카드 */
+export function cardsFor(game: string, defaults: S): RuleCard[] {
+  return RULE_CARDS.filter((c) => (c.games === 'all' || c.games.includes(game)) && c.apply({ ...defaults }, game) !== null);
+}
+
+/** 카드를 붙인 스위치 */
+export function applyCard(id: string | undefined, game: string, settings: S): S {
+  const c = cardById(id);
+  if (!c || (c.games !== 'all' && !c.games.includes(game))) return settings;
+  return c.apply({ ...settings }, game) ?? settings;
+}
+
+export interface CardOffer {
+  /** 고르는 사람 (꼴찌) */
+  picker: string;
+  offers: string[];
+  /** 고른 카드 ('' 이면 아직) */
+  pick: string;
+  at: number;
+  /** 꼴찌가 여럿이라 룰렛으로 뽑았다 */
+  roulette: boolean;
+}
+
+export interface CardFields {
+  /** 이번 판에 붙은 카드 */
+  ruleCard: string;
+  /** 끝난 뒤 나온 카드 */
+  cardOffer: CardOffer | null;
+}
+
+export const NPC_PICK_MS = 2_500;
+
+type Any = BaseState & Record<string, unknown>;
+
+/**
+ * 끝난 게임에서 자리별 점수 (클수록 좋음). 꼴찌를 찾는 데 쓴다.
+ * 배틀칩 게임은 이번 게임에서 늘어난 배틀칩, 미니게임은 총점, 추이니우 주사위 빼기는 남은 주사위.
+ */
+export function standings(st: Any): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (st.game === 'minigames') {
+    for (const [x, v] of Object.entries((st.total ?? {}) as Record<string, number>)) out[x] = v;
+    return out;
+  }
+  const s = (st.s ?? {}) as S;
+  if (st.game === 'chuiniu' && s.lose === 'dice') {
+    const alive = (st.alive ?? {}) as Record<string, number>;
+    const gone = (st.out ?? []) as string[];
+    for (const [x, n] of Object.entries(alive)) out[x] = n > 0 ? 100 + n : gone.indexOf(x); // 먼저 탈락할수록 낮다
+    return out;
+  }
+  const bank = (st.bank ?? {}) as Record<string, { n: number; debt: number }>;
+  const start = (st.startNet ?? {}) as Record<string, number>;
+  for (const [x, b] of Object.entries(bank)) out[x] = b.n - b.debt - (start[x] ?? b.n - b.debt);
+  return out;
+}
+
+/** 꼴찌 (같으면 룰렛) */
+export function pickLast(st: Any, seats: string[], rng: number): { seat: string; roulette: boolean; rng: number } | null {
+  const sc = standings(st);
+  const cand = seats.filter((x) => sc[x] !== undefined);
+  if (cand.length < 2) return null;
+  const low = Math.min(...cand.map((x) => sc[x]));
+  const last = cand.filter((x) => sc[x] === low);
+  const r = rngInt(rng, 0, last.length - 1);
+  return { seat: last[r.value], roulette: last.length > 1, rng: r.state };
+}
+
+function drawOffers(game: string, defaults: S, rng0: number): { offers: string[]; rng: number } {
+  const pool = cardsFor(game, defaults).map((c) => c.id);
+  let rng = rng0;
+  const offers: string[] = [];
+  while (offers.length < 3 && pool.length > 0) {
+    const r = rngInt(rng, 0, pool.length - 1);
+    rng = r.state;
+    offers.push(pool.splice(r.value, 1)[0]);
+  }
+  return { offers, rng };
+}
+
+const strip = <T extends Any>(st: T & Partial<CardFields>): T => {
+  const { ruleCard: _r, cardOffer: _c, ...rest } = st;
+  return rest as unknown as T;
+};
+
+/** 게임 규칙을 감싸서 룰 카드를 붙인다. settings._card 로 다음 판 카드를 받는다 */
+export function withRuleCards<St extends BaseState, A, Se>(rules: GameRules<St, A, Se>): GameRules<St & CardFields, A | { type: 'card'; id: string }, Se & { _card?: string }> {
+  const keep = (inner: St, from: CardFields): St & CardFields => ({ ...inner, ruleCard: from.ruleCard, cardOffer: from.cardOffer });
+  const defaults = rules.defaultSettings as unknown as S;
+  const pick = (st: St & CardFields, id: string, now: number): St & CardFields => {
+    const offer = st.cardOffer!;
+    const log = pushLog(st.log, { at: now, kind: 'card', seats: [offer.picker], n: RULE_CARDS.findIndex((c) => c.id === id) } as LogEntry);
+    return { ...st, log, cardOffer: { ...offer, pick: id } };
+  };
+  return {
+    ...rules,
+    defaultSettings: rules.defaultSettings as Se & { _card?: string },
+    init(settings, ctx, seed) {
+      const { _card, ...rest } = (settings ?? {}) as S;
+      const card = typeof _card === 'string' ? cardById(_card) : undefined;
+      const s = card ? applyCard(card.id, rules.id, { ...defaults, ...rest }) : rest;
+      const st = rules.init(s as unknown as Se, ctx, seed);
+      return { ...st, ruleCard: card && (card.games === 'all' || card.games.includes(rules.id)) ? card.id : '', cardOffer: null };
+    },
+    apply(st, seat, a, ctx) {
+      const act = a as { type?: string; id?: string };
+      if (act?.type === 'card') {
+        const offer = st.cardOffer;
+        if (!offer || (st as unknown as { phase?: string }).phase !== 'final') return { error: '지금은 룰 카드를 고를 수 없어요' };
+        if (seat !== offer.picker) return { error: '꼴찌만 룰 카드를 골라요' };
+        if (offer.pick) return { error: '이미 골랐어요' };
+        if (!offer.offers.includes(String(act.id))) return { error: '없는 카드예요' };
+        return pick(st, String(act.id), ctx.now);
+      }
+      const r = rules.apply(strip(st as St & CardFields & Any) as St, seat, a as A, ctx);
+      return isError(r) ? r : keep(r, st);
+    },
+    tick(st, ctx) {
+      const inner = strip(st as St & CardFields & Any) as St;
+      const next = rules.tick(inner, ctx);
+      let out: St & CardFields = next ? keep(next, st) : st;
+      const phase = (out as unknown as { phase?: string }).phase;
+      if (phase !== 'final') return next ? out : null;
+      // 끝났으면 꼴찌에게 카드 3장
+      if (!out.cardOffer) {
+        const seats = ctx.seats.filter((x) => x.role === 'player').map((x) => x.id);
+        const base = typeof (out as unknown as { rng?: number }).rng === 'number' ? (out as unknown as { rng: number }).rng : ctx.now >>> 0;
+        const last = pickLast(out as unknown as Any, seats, rngNext(base).state);
+        if (!last) return next ? out : null;
+        const d = drawOffers(rules.id, defaults, last.rng);
+        if (d.offers.length === 0) return next ? out : null;
+        return { ...out, cardOffer: { picker: last.seat, offers: d.offers, pick: '', at: ctx.now, roulette: last.roulette } };
+      }
+      // NPC 나 자리를 비운 사람이 꼴찌면 대신 고른다 (보통 NPC 처럼: 첫 장)
+      const o = out.cardOffer;
+      if (!o.pick) {
+        const info = ctx.seats.find((x) => x.id === o.picker);
+        const auto = !info || info.isNpc || needsProxy(info);
+        if (auto && ctx.now >= o.at + NPC_PICK_MS) {
+          const r = rngInt(o.at >>> 0, 0, o.offers.length - 1);
+          out = pick(out, o.offers[r.value], ctx.now);
+          return out;
+        }
+      }
+      return next ? out : null;
+    },
+    publicView(st) {
+      const pv = rules.publicView(strip(st as St & CardFields & Any) as St) as object;
+      return { ...pv, ruleCard: st.ruleCard, cardOffer: st.cardOffer };
+    },
+    privateView(st, seat) {
+      return rules.privateView(strip(st as St & CardFields & Any) as St, seat);
+    },
+    chips: rules.chips ? (st) => rules.chips!(strip(st as St & CardFields & Any) as St) : undefined,
+    normalize(raw) {
+      const r = (raw ?? {}) as Partial<CardFields>;
+      const o = r.cardOffer as CardOffer | null | undefined;
+      return {
+        ...rules.normalize(raw),
+        ruleCard: r.ruleCard ?? '',
+        cardOffer: o ? { picker: o.picker ?? '', offers: o.offers ?? [], pick: o.pick ?? '', at: o.at ?? 0, roulette: !!o.roulette } : null,
+      };
+    },
+  };
+}
+
+/** 끝난 게임에서 고른 카드 (다음 판에 넘긴다) */
+export function pickedCard(st: unknown): string {
+  const o = (st as Partial<CardFields> | null)?.cardOffer;
+  return o?.pick ?? '';
+}
+
+/** 그 카드를 이 게임에 붙일 수 있나 (게임을 바꾸면 공통 카드만 이어진다) */
+export function cardFits(id: string, game: string): boolean {
+  const c = cardById(id);
+  return !!c && (c.games === 'all' || c.games.includes(game));
+}
+
+/** 이모지만 있는 말인가 (「이모지로만 말하기」 카드). 글자 · 숫자가 하나라도 있으면 아니다 */
+export function emojiOnly(text: string): boolean {
+  const t = text.trim();
+  return t.length > 0 && !/[\p{L}\p{N}]/u.test(t);
+}
+
+export type { Ctx };
