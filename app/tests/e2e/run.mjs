@@ -338,6 +338,56 @@ try {
   assert.equal(await E.page.locator('.ranking li').count(), 4);
   await E.page.screenshot({ path: `${SHOTS}/18-블랙잭-끝.png` });
   log(`블랙잭: 걸기 · 딜러 카드 엎음 · 히트/스탠드 · 결과 · 5판 끝 OK (히트 ${hits}번)`);
+
+  // ── 4단계: 원카드 (사람 둘 + NPC 둘, 1판) ──
+  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await E.page.getByLabel('게임 고르기').selectOption('onecard');
+  await E.page.locator('.row', { hasText: '제한시간' }).getByRole('button', { name: '10초', exact: true }).click();
+  await F.page.locator('.row', { hasText: '제한시간' }).getByText('10초', { exact: true }).waitFor();
+  await F.page.getByText('원카드 외치기').first().waitFor();
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.screenshot({ path: `${SHOTS}/19-원카드-대기실.png` });
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+
+  // 내 손패 7장은 나에게만, 남은 장수만 보인다
+  for (const p of [E, F]) {
+    await p.page.locator('.oc-hand .card').first().waitFor({ timeout: 8000 });
+    assert.equal(await p.page.locator('.oc-hand .card').count(), 7);
+    assert.ok(await p.page.locator('.oc-count').count() >= 3);
+  }
+  log('원카드: 내 손패만 보임 OK');
+
+  let ocPlays = 0;
+  let ocDraws = 0;
+  let sawTurn = false;
+  let sawResult2 = false;
+  const ocUntil = Date.now() + 300_000;
+  while (Date.now() < ocUntil) {
+    if (await E.page.locator('.ranking').isVisible()) break;
+    if (!sawResult2 && await E.page.locator('.result-line').isVisible()) {
+      sawResult2 = true;
+      await E.page.screenshot({ path: `${SHOTS}/21-원카드-결과.png` });
+    }
+    for (const p of [E, F]) {
+      const mine = p.page.locator('.oc-call.mine');
+      if (await mine.isVisible()) { await mine.click(); continue; }
+      const pick = p.page.locator('.suit-key').first();
+      if (await pick.isVisible()) { await pick.click(); continue; }
+      const drawBtn = p.page.getByRole('button', { name: /먹/ });
+      if (!(await drawBtn.isVisible())) continue;
+      if (!sawTurn) { sawTurn = true; await p.page.screenshot({ path: `${SHOTS}/20-원카드-차례.png` }); }
+      const can = p.page.locator('.oc-hand button.card.can');
+      if (await can.count() > 0) { ocPlays++; await can.first().click(); }
+      else { ocDraws++; await drawBtn.click(); }
+      await sleep(300);
+    }
+    await sleep(300);
+  }
+  await E.page.locator('.ranking').waitFor({ timeout: 5000 });
+  assert.ok(sawTurn && sawResult2);
+  assert.equal(await E.page.locator('.ranking li').count(), 4);
+  await E.page.screenshot({ path: `${SHOTS}/22-원카드-끝.png` });
+  log(`원카드: 내기 · 먹기 · 원카드 · 결과 · 끝 OK (사람이 낸 것 ${ocPlays}번, 먹은 것 ${ocDraws}번)`);
 } catch (e) {
   failed = true;
   console.error('✗ 실패:', e);
