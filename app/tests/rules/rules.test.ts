@@ -181,3 +181,38 @@ describe('배틀칩 · 스위치', () => {
     await assertSucceeds(db('u1').ref(`${room}/settings/dice/mode`).set('target'));
   });
 });
+
+describe('업적 · 칭호 (내 코드)', () => {
+  const P = 'profiles/K7QM4X2B';
+  const rec = { v: 1, at: TS, title: 'bjgod', c: { bjgod: 5 }, got: { bjgod: TS } };
+  it('로그인한 사람은 코드로 기록을 만들고, 코드를 아는 사람은 읽고 더한다', async () => {
+    await assertSucceeds(db('u1').ref(P).set(rec));
+    await assertSucceeds(db('u2').ref(P).once('value'));
+    await assertSucceeds(db('u2').ref(`${P}/c/loan`).set(2));
+    await assertSucceeds(db('u2').ref(P).update({ title: '', at: TS }));
+  });
+  it('로그인 안 하면 못 읽고 못 쓴다', async () => {
+    await assertFails(env.unauthenticatedContext().database().ref(P).set(rec));
+    await env.withSecurityRulesDisabled(async (ctx) => { await ctx.database().ref(P).set({ ...rec, at: 1, got: { bjgod: 1 } }); });
+    await assertFails(env.unauthenticatedContext().database().ref(P).once('value'));
+  });
+  it('profiles 전체 목록은 아무도 못 본다', async () => {
+    await assertSucceeds(db('u1').ref(P).set(rec));
+    await assertFails(db('u1').ref('profiles').once('value'));
+  });
+  it('기록을 통째로 지울 수 없다', async () => {
+    await assertSucceeds(db('u1').ref(P).set(rec));
+    await assertFails(db('u1').ref(P).remove());
+  });
+  it('코드 모양이 틀리거나, 모르는 칸 · 이상한 값은 막는다', async () => {
+    await assertFails(db('u1').ref('profiles/K7QM4X2').set(rec));
+    await assertFails(db('u1').ref('profiles/K7QM4X2O').set(rec));
+    await assertFails(db('u1').ref(P).set({ ...rec, extra: 1 }));
+    await assertFails(db('u1').ref(P).set({ c: { bjgod: 1 } }));
+    await assertSucceeds(db('u1').ref(P).set(rec));
+    await assertFails(db('u1').ref(`${P}/c/bjgod`).set(-1));
+    await assertFails(db('u1').ref(`${P}/c/bjgod`).set('많이'));
+    await assertFails(db('u1').ref(`${P}/c/BAD_KEY`).set(1));
+    await assertFails(db('u1').ref(`${P}/title`).set('가'.repeat(13)));
+  });
+});

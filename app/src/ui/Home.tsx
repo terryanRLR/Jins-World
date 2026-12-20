@@ -3,6 +3,8 @@ import type { LastRoom, Profile } from '../profile/store';
 import { composeName } from '../profile/name';
 import { Avatar } from './Avatar';
 import { play, unlockAudio } from '../sound/sfx';
+import { titleText } from '../engine/achievements';
+import { useProgress } from '../profile/myProgress';
 
 export function Home(props: {
   profile: Profile;
@@ -14,9 +16,11 @@ export function Home(props: {
   onResume: () => void;
   onEditProfile: () => void;
   onLocal: () => void;
+  onAch: () => void;
 }) {
   const [code, setCode] = useState('');
   const name = composeName(props.profile.parts, props.profile.avatar.face).text;
+  const title = titleText(useProgress().progress.title);
   const canResume = props.last && Date.now() - props.last.at < 86_400_000;
 
   return (
@@ -68,6 +72,9 @@ export function Home(props: {
       <div class="home-actions local-entry">
         <button class="btn big ghost" onClick={() => { unlockAudio(); play('tap'); props.onLocal(); }}>
           📱 폰 하나로 하기 (인터넷 없이)
+        </button>
+        <button class="btn big ghost" onClick={() => { unlockAudio(); play('tap'); props.onAch(); }}>
+          🏅 내 칭호{title ? ` · ${title}` : ''}
         </button>
       </div>
     </div>

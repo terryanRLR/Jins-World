@@ -6,6 +6,7 @@ import {
 import { getDb } from './firebase';
 import { serverNow } from './time';
 import { composeName } from '../profile/name';
+import { getProgress } from '../profile/myProgress';
 import type { Profile, Avatar } from '../profile/store';
 import { APP_VERSION } from '../version';
 import { RULES_VERSION } from '../engine/registry';
@@ -42,6 +43,8 @@ export interface Player {
   brb?: boolean;
   appVersion?: string;
   rulesVersion?: number;
+  /** 고른 칭호 id (설계안 7-1) */
+  title?: string;
 }
 
 export interface ChatMsg { seat: string; uid: string; text: string; at?: number }
@@ -69,6 +72,7 @@ export function playerRecord(profile: Profile, uid: string, role: Player['role']
     brb: false,
     appVersion: APP_VERSION,
     rulesVersion: RULES_VERSION,
+    title: getProgress().title,
   };
 }
 

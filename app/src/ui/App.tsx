@@ -13,6 +13,7 @@ import {
 import { Home } from './Home';
 import { ProfileEditor } from './ProfileEditor';
 import { Room } from './Room';
+import { AchievementScreen } from './Achievements';
 import { LocalApp } from './LocalApp';
 import { Avatar } from './Avatar';
 import { play, unlockAudio } from '../sound/sfx';
@@ -27,7 +28,8 @@ type View =
   | { k: 'reclaim'; code: string; gone: string[]; others: string[]; players: Record<string, R.Player>; presence: Record<string, Presence>; meta: R.Meta }
   | { k: 'waitClaim'; code: string; seat: string }
   | { k: 'room'; code: string }
-  | { k: 'local' };
+  | { k: 'local' }
+  | { k: 'ach' };
 
 function codeFromUrl(): string | null {
   const q = new URLSearchParams(location.search);
@@ -155,8 +157,12 @@ export function App() {
           onResume={() => enter(loadLast()!.code)}
           onEditProfile={() => setView({ k: 'profile', quick: false, after: { k: 'home' } })}
           onLocal={() => setView({ k: 'local' })}
+          onAch={() => setView({ k: 'ach' })}
         />
       );
+      break;
+    case 'ach':
+      body = <AchievementScreen online={online && !!uid && navigator.onLine} onBack={() => setView({ k: 'home' })} />;
       break;
     case 'local':
       body = <LocalApp profile={profile ?? randomProfile()} onExit={() => setView({ k: 'home' })} />;

@@ -1,5 +1,34 @@
 {
   "rules": {
+    "profiles": {
+      "$code": {
+        ".read": "auth != null && $code.matches(/^[A-HJ-NP-Z2-9]{8}$/)",
+        ".write": "auth != null && newData.exists()",
+        ".validate": "$code.matches(/^[A-HJ-NP-Z2-9]{8}$/) && newData.hasChildren(['v', 'at'])",
+        "v": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100"
+        },
+        "at": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+        },
+        "title": {
+          ".validate": "newData.isString() && newData.val().length <= 12 && newData.val().matches(/^[a-z0-9]*$/)"
+        },
+        "c": {
+          "$k": {
+            ".validate": "$k.matches(/^[a-z0-9]{1,12}$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"
+          }
+        },
+        "got": {
+          "$k": {
+            ".validate": "$k.matches(/^[a-z0-9]{1,12}$/) && newData.isNumber() && newData.val() <= now + 60000"
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
     "roomIndex": {
       ".read": "auth != null",
       ".indexOn": [
