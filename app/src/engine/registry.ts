@@ -3,6 +3,7 @@ import { dice } from './dice';
 import { chuiniu } from './chuiniu';
 import { blackjack } from './blackjack';
 import { onecard } from './onecard';
+import { minigames } from './minigames';
 import type { BaseState, GameRules } from './types';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -13,6 +14,7 @@ export const GAMES: Record<string, AnyRules> = {
   chuiniu: chuiniu as unknown as AnyRules,
   blackjack: blackjack as unknown as AnyRules,
   onecard: onecard as unknown as AnyRules,
+  minigames: minigames as unknown as AnyRules,
   practice: practice as unknown as AnyRules,
 };
 
@@ -22,7 +24,7 @@ export const GAME_LIST: { id: string; title: string; emoji: string; ready: boole
   { id: 'chuiniu', title: '추이니우', emoji: '🥤', ready: true },
   { id: 'blackjack', title: '블랙잭', emoji: '🂡', ready: true },
   { id: 'onecard', title: '원카드', emoji: '🃏', ready: true },
-  { id: 'minigames', title: '미니게임 마당', emoji: '⚡', ready: false },
+  { id: 'minigames', title: '미니게임 마당', emoji: '⚡', ready: true },
   { id: 'practice', title: '연습 주사위', emoji: '🎯', ready: true },
 ];
 

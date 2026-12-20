@@ -138,8 +138,10 @@ export class Referee {
     if (!meta || meta.status !== 'playing' || !rules || !this.full || this.session !== meta.session) {
       return fail('지금은 게임 중이 아니에요');
     }
-    const { seat: _s, uid: _u, at: _at, ...action } = a;
-    const res = rules.apply(this.full, a.seat, action, this.ctx());
+    const { seat: _s, uid: _u, at, ...action } = a;
+    // 눈치게임은 서버가 찍은 시각(받은 순서가 아니라 누른 순서)으로 판정한다 (설계안 1-5)
+    const withAt = action.type === 'press' && typeof at === 'number' ? { ...action, at } : action;
+    const res = rules.apply(this.full, a.seat, withAt, this.ctx());
     if (isError(res)) return fail(res.error);
     await this.commit(res, drop);
   }

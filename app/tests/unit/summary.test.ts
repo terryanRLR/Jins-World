@@ -42,4 +42,15 @@ describe('놓친 일 요약', () => {
       '☝️ 엄마 원카드!', '💥 아빠 파산 (21장)', '🏆 엄마 다 냈다! +100 🪙',
     ]);
   });
+  it('미니게임 기록', () => {
+    const m = [
+      { at: 10, kind: 'mround', n: 2 },
+      { at: 20, kind: 'mfalse', seats: ['b'] },
+      { at: 30, kind: 'mres', seats: ['a'], n: 2 },
+      { at: 40, kind: 'mboom', seats: ['b'] },
+      { at: 50, kind: 'mmiss', seats: ['b'] },
+      { at: 60, kind: 'mfinal', seats: ['a', 'b'] },
+    ];
+    expect(missedSince(m, 0, names, 10)).toEqual(['⚡ 2판 시작', '🚦 아빠 부정출발!', '🏆 엄마 (2판)', '💣 아빠 펑!', '🏁 미니게임 1등 엄마, 아빠']);
+  });
 });
