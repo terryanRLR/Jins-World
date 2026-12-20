@@ -1,0 +1,49 @@
+// 룰 카드 화면 (설계안 7-2): 끝난 화면 밑에 꼴찌가 고를 카드 3장, 게임 중에는 붙은 카드 띠
+import { useEffect } from 'preact/hooks';
+import { cardById, type CardOffer } from '../engine/ruleCards';
+import { buzz, play } from '../sound/sfx';
+
+export function RuleBadge(props: { id?: string }) {
+  const c = cardById(props.id);
+  if (!c) return null;
+  return <div class="rule-badge" title={c.text}>🃏 룰 카드: {c.emoji} {c.title}</div>;
+}
+
+export function RuleCardPick(props: {
+  offer?: CardOffer | null;
+  names: Record<string, string>;
+  mySeat: string;
+  onPick: (id: string) => void;
+}) {
+  const o = props.offer;
+  const mine = !!o && o.picker === props.mySeat && !o.pick;
+  useEffect(() => { if (mine) { play('ding'); buzz([30, 50, 30]); } }, [mine]);
+  if (!o) return null;
+  const who = props.names[o.picker] ?? '?';
+  const picked = cardById(o.pick);
+  return (
+    <div class="rule-pick">
+      <b>🃏 룰 카드</b>
+      <div class="hint">
+        {picked ? `${who} 이(가) 골랐어요. 한 판 더 하면 붙어요 (게임을 바꾸면 공통 카드만)`
+          : mine ? `꼴찌${o.roulette ? ' (룰렛 당첨)' : ''}! 다음 판 규칙을 하나 골라요`
+            : `꼴찌${o.roulette ? ' (룰렛 당첨)' : ''} ${who} 이(가) 다음 판 규칙을 고르는 중…`}
+      </div>
+      <div class="rule-cards">
+        {o.offers.map((id) => {
+          const c = cardById(id);
+          if (!c) return null;
+          const on = o.pick === id;
+          return (
+            <button key={id} class={`rule-card${on ? ' on' : ''}${o.pick && !on ? ' off' : ''}`} disabled={!mine}
+              onClick={() => { play('tap'); props.onPick(id); }}>
+              <span class="rule-emoji">{c.emoji}</span>
+              <b>{c.title}</b>
+              <small>{c.text}</small>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

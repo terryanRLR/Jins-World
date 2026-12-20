@@ -96,6 +96,8 @@ export interface OnecardState extends BaseState {
   payout: Record<string, number>;
   lastLoser: string;
   proxy: Record<string, boolean>;
+  /** 덱이 다 떨어져서 아무도 못 먹고 넘긴 횟수 (모두 한 번씩 그러면 판을 끝낸다) */
+  stuck: number;
   npcAt: number;
   bank: Record<string, Chips>;
   startNet: Record<string, number>;
@@ -240,7 +242,7 @@ function startRound(st0: OnecardState, ctx: Ctx): OnecardState {
     round, phase: 'play', phaseAt: ctx.now, deadline: ctx.now + st.s.time * 1000,
     participants, out: [], hands, deck, pile: [top], suit: suitOf(top), attack: 0, turn, dir: 1,
     lastSeat: '', lastCards: [], callSeat: '', callAt: 0, callNpc: {}, played, lacks,
-    winners: [], ranking: [], payout: {}, proxy: {},
+    winners: [], ranking: [], payout: {}, proxy: {}, stuck: 0,
     rng: d.rng, log: pushLog(st.log, { at: ctx.now, kind: 'round', n: round }),
   }, ctx.now);
 }
@@ -324,7 +326,7 @@ function doPlay(st0: OnecardState, seat: string, cards: Card[], pick: number | u
     ...st0,
     hands: { ...st0.hands, [seat]: hand },
     pile: [...st0.pile, ...cards],
-    played, lacks, suit, attack: eff.attack, lastSeat: seat, lastCards: cards, log,
+    played, lacks, suit, attack: eff.attack, lastSeat: seat, lastCards: cards, log, stuck: 0,
   };
   if (st.callSeat && st.callSeat !== seat && (st.hands[st.callSeat]?.length ?? 0) !== 1) st = { ...st, callSeat: '', callAt: 0, callNpc: {} };
   if (hand.length === 0) return endRound(st, seat, now);
@@ -345,10 +347,20 @@ function doDraw(st0: OnecardState, seat: string, now: number): OnecardState {
     l[st0.suit] = 1;
     st = { ...st, lacks: { ...st.lacks, [seat]: l } };
   }
+  const before = st.hands[seat]?.length ?? 0;
   st = drawCards(st, seat, n, now);
-  st = { ...st, lastSeat: seat, lastCards: [] };
+  const got = (st.hands[seat]?.length ?? 0) - before;
+  st = { ...st, lastSeat: seat, lastCards: [], stuck: got > 0 ? 0 : st.stuck + 1 };
   st = checkBust(st, seat, now);
   if (st.phase !== 'play') return st;
+  // 카드가 모두 손에 있어서 아무도 못 먹고 한 바퀴 돌면, 손패가 가장 적은 사람이 1등 (차례 순서로 앞선 사람)
+  const alive = aliveOf(st);
+  if (st.stuck >= alive.length) {
+    const fewest = Math.min(...alive.map((x) => st.hands[x]?.length ?? 0));
+    const order = [seat, ...alive.map((_, i) => nextFrom(st, seat, i + 1, st.dir))];
+    const winner = order.find((x) => (st.hands[x]?.length ?? 0) === fewest)!;
+    return endRound({ ...st, log: pushLog(st.log, { at: now, kind: 'ostuck' }) }, winner, now);
+  }
   if (st.turn === seat) st = { ...st, turn: nextFrom(st, seat, 1, st.dir) };
   return thinkAt({ ...st, deadline: now + st.s.time * 1000 }, now);
 }
@@ -429,7 +441,7 @@ export const onecard: GameRules<OnecardState, OnecardAction, Partial<OnecardSett
       game: 'onecard', s, round: 0, phase: 'wait', phaseAt: ctx.now, deadline: 0,
       participants: [], out: [], hands: {}, deck: [], pile: [], suit: -1, attack: 0, turn: '', dir: 1,
       lastSeat: '', lastCards: [], callSeat: '', callAt: 0, callNpc: {}, played: {}, lacks: {},
-      winners: [], ranking: [], payout: {}, lastLoser: '', proxy: {}, npcAt: 0,
+      winners: [], ranking: [], payout: {}, lastLoser: '', proxy: {}, stuck: 0, npcAt: 0,
       bank, startNet, rng: seed >>> 0, log: [],
     };
     return startRound(st, ctx);
@@ -560,6 +572,7 @@ export const onecard: GameRules<OnecardState, OnecardAction, Partial<OnecardSett
       payout: r.payout ?? {},
       lastLoser: r.lastLoser ?? '',
       proxy: r.proxy ?? {},
+      stuck: r.stuck ?? 0,
       npcAt: r.npcAt ?? 0,
       bank,
       startNet: r.startNet ?? {},

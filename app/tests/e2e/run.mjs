@@ -433,6 +433,19 @@ try {
   assert.equal(await E.page.locator('.ranking li').count(), 4);
   assert.ok(await E.page.getByText(/은행 보너스/).count() >= 1);
   await E.page.screenshot({ path: `${SHOTS}/26-미니게임-끝.png` });
+
+  // ── 6단계: 룰 카드 (끝난 화면에 꼴찌가 고를 카드 3장) ──
+  await E.page.locator('.rule-pick').waitFor({ timeout: 8000 });
+  assert.equal(await E.page.locator('.rule-card').count(), 3);
+  for (const p of [E, F]) {
+    const mine = p.page.locator('.rule-card:not([disabled])').first();
+    if (await mine.isVisible()) await mine.click();
+  }
+  await E.page.locator('.rule-card.on').waitFor({ timeout: 10000 });
+  await E.page.screenshot({ path: `${SHOTS}/27-룰카드.png` });
+  await E.page.getByRole('button', { name: '🔁 한 판 더' }).click();
+  await E.page.locator('.rule-badge').waitFor({ timeout: 10000 });
+  log('룰 카드: 꼴찌가 고르기 · 다음 판에 붙기 OK');
   log(`미니게임 마당: 연속 3판 · 보너스 OK (본 게임: ${[...seen].join(', ')})`);
 } catch (e) {
   failed = true;

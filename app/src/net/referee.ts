@@ -10,6 +10,7 @@ import { serverNow } from './time';
 import { GAMES, type AnyRules } from '../engine/registry';
 import { isError, type BaseState, type Chips, type Ctx, type SeatInfo } from '../engine/types';
 import { newSeed } from '../engine/rng';
+import { cardFits, pickedCard } from '../engine/ruleCards';
 import { awayMs, type Presence } from './takeover';
 import type { Meta, Player } from './room';
 
@@ -154,8 +155,14 @@ export class Referee {
     if (!rules) return;
     const ctx = this.ctx();
     if (!this.full || this.full.game !== meta.game || this.session !== meta.session) {
+      // 지난 게임 꼴찌가 고른 룰 카드를 이번 판에 붙인다 (게임을 바꾸면 공통 카드만, 설계안 7-2)
+      const card = pickedCard(this.full);
       this.session = meta.session;
-      const settings = { ...(rules.defaultSettings as object), ...(this.view().settings?.[meta.game] ?? {}) };
+      const settings = {
+        ...(rules.defaultSettings as object),
+        ...(this.view().settings?.[meta.game] ?? {}),
+        ...(card && cardFits(card, meta.game) ? { _card: card } : {}),
+      };
       await this.commit(rules.init(settings, ctx, newSeed()));
       return;
     }

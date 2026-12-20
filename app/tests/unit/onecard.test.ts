@@ -262,6 +262,20 @@ describe('원카드 · 한 판', () => {
   });
 });
 
+describe('원카드 · 덱이 바닥날 때', () => {
+  it('카드가 모두 손에 있어서 아무도 못 먹고 한 바퀴 돌면, 손패가 가장 적은 사람이 1등', () => {
+    // 사람 셋이 아무것도 안 하고 파산도 없으면 카드가 바닥난다
+    let st = start({ bust: 0 });
+    let now = 0;
+    for (let i = 0; i < 5000 && st.phase === 'play'; i++) { now += 1000; st = onecard.tick(st, ctx(now, three)) ?? st; }
+    expect(st.phase).toBe('result');
+    expect(st.log.some((e) => e.kind === 'ostuck')).toBe(true);
+    const fewest = Math.min(...['a', 'b', 'c'].map((x) => st.hands[x].length));
+    expect(st.hands[st.winners[0]]).toHaveLength(fewest);
+    expect(cardTotal(st)).toBe(DECK_SIZE);
+  });
+});
+
 describe('원카드 · 원카드 외치기', () => {
   it('1장 남으면 내가 먼저 누르면 괜찮고, 남이 먼저 누르면 1장 벌칙', () => {
     let st = setup(start(), { a: ['♥5', '♥6'], b: ['♣3', '♥4'], c: ['♦6'] }, '♥9');
