@@ -288,6 +288,56 @@ try {
   assert.equal(await E.page.locator('.ranking li').count(), 4);
   await E.page.screenshot({ path: `${SHOTS}/13-추이니우-끝.png` });
   log(`추이니우: 부르기 · 카이 · 컵 열기 · 3판 끝 OK (사람 행동 ${acts.get(E) + acts.get(F)}번, 처음 내 컵 ${eDice?.replace(/\s+/g, ' ')})`);
+
+  // ── 3단계: 블랙잭 (사람 둘 + NPC 둘, 5판) ──
+  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await E.page.getByLabel('게임 고르기').selectOption('blackjack');
+  await E.page.locator('.row', { hasText: '판 수' }).getByRole('button', { name: '5', exact: true }).click();
+  await F.page.locator('.row', { hasText: '판 수' }).getByText('5', { exact: true }).waitFor();
+  await F.page.getByText('더블다운').first().waitFor();
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.screenshot({ path: `${SHOTS}/14-블랙잭-대기실.png` });
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+
+  // 걸기: 둘 다 고른다
+  await E.page.getByRole('button', { name: '🪙 50', exact: true }).click({ timeout: 8000 });
+  await E.page.screenshot({ path: `${SHOTS}/15-블랙잭-걸기.png` });
+  await F.page.getByRole('button', { name: '🪙 10', exact: true }).click({ timeout: 8000 });
+
+  // 카드를 받으면 딜러 두 번째 카드는 엎어져 있다 (내가 고르는 동안)
+  let sawHidden = false;
+  let sawResult = false;
+  let hits = 0;
+  const bjUntil = Date.now() + 150_000;
+  while (Date.now() < bjUntil) {
+    if (await E.page.locator('.ranking').isVisible()) break;
+    if (!sawResult && await E.page.locator('.bj-out').first().isVisible()) {
+      sawResult = true;
+      await E.page.screenshot({ path: `${SHOTS}/17-블랙잭-결과.png` });
+    }
+    for (const p of [E, F]) {
+      const bet = p.page.getByRole('button', { name: '🪙 10', exact: true });
+      if (await bet.isVisible() && await bet.isEnabled()) { await bet.click(); continue; }
+      const stand = p.page.getByRole('button', { name: '✋ 스탠드' });
+      if (!(await stand.isVisible())) continue;
+      if (!sawHidden) {
+        sawHidden = true;
+        assert.equal(await p.page.locator('.dealer .card.back').count(), 1, '딜러 두 번째 카드가 엎어져 있다');
+        assert.equal(await p.page.locator('.dealer .card:not(.back)').count(), 1);
+        await p.page.screenshot({ path: `${SHOTS}/16-블랙잭-고르기.png` });
+      }
+      // 엄마 쪽은 처음에 한 번 히트해 본다
+      if (p === E && hits === 0) { hits++; await p.page.getByRole('button', { name: '👆 히트' }).click(); }
+      else await stand.click();
+      await sleep(300);
+    }
+    await sleep(300);
+  }
+  await E.page.locator('.ranking').waitFor({ timeout: 5000 });
+  assert.ok(sawHidden && sawResult);
+  assert.equal(await E.page.locator('.ranking li').count(), 4);
+  await E.page.screenshot({ path: `${SHOTS}/18-블랙잭-끝.png` });
+  log(`블랙잭: 걸기 · 딜러 카드 엎음 · 히트/스탠드 · 결과 · 5판 끝 OK (히트 ${hits}번)`);
 } catch (e) {
   failed = true;
   console.error('✗ 실패:', e);
