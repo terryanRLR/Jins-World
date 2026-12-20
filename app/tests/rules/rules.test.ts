@@ -182,6 +182,17 @@ describe('배틀칩 · 스위치', () => {
   });
 });
 
+describe('오늘의 기록', () => {
+  it('심판만 쓰고, 방 사람만 본다', async () => {
+    await seed();
+    const rec = { v: 1, since: 1, games: { s0: { game: 'dice', at: 1, net: { s1: 50 }, win: ['s1'] } } };
+    await assertFails(db('u2').ref(`${room}/record`).set(rec));
+    await assertSucceeds(db('u1').ref(`${room}/record`).set(rec));
+    await assertSucceeds(db('u2').ref(`${room}/record`).once('value'));
+    await assertFails(db('u9').ref(`${room}/record`).once('value'));
+  });
+});
+
 describe('던지기 (fx 에 to)', () => {
   const fx = (uid: string, seat: string, to: string, emoji = '🍅') => ({ seat, uid, emoji, to, at: TS });
   it('내 자리에서 남의 자리로 던진다', async () => {

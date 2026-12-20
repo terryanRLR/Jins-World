@@ -109,6 +109,10 @@
           ".read": "(auth != null && root.child('rooms').child($code).child('members').child(auth.uid).isString() && root.child('rooms').child($code).child('players').child(root.child('rooms').child($code).child('members').child(auth.uid).val()).child('uid').val() === auth.uid)",
           ".write": "(auth != null && root.child('rooms').child($code).child('meta/ref/uid').val() === auth.uid)"
         },
+        "record": {
+          ".read": "(auth != null && root.child('rooms').child($code).child('members').child(auth.uid).isString() && root.child('rooms').child($code).child('players').child(root.child('rooms').child($code).child('members').child(auth.uid).val()).child('uid').val() === auth.uid)",
+          ".write": "(auth != null && root.child('rooms').child($code).child('meta/ref/uid').val() === auth.uid)"
+        },
         "private": {
           "$seat": {
             ".read": "auth != null && root.child('rooms').child($code).child('players').child($seat).child('uid').val() === auth.uid",

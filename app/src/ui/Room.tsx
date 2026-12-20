@@ -31,6 +31,7 @@ import { freshText, useAchievementTracker } from './Achievements';
 import { record, useProgress } from '../profile/myProgress';
 import { ThrowLayer, ThrowMenu, ThrowProvider } from './Throw';
 import { EntranceLayer } from './Entrance';
+import { DayRecordSheet } from './DayRecord';
 import { BLOCK_TEXT, THROW_COOLDOWN_MS, npcReaction, throwBlock, type Throwable } from '../engine/throwing';
 
 /** 소리 · 요약에 쓰는 게임 상태의 공통 부분 */
@@ -249,6 +250,7 @@ export function Room(props: {
 
   // ── 내 차례 · 내 상태 ──
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [recordOpen, setRecordOpen] = useState(false);
   const [settings, setSettings] = useState(loadSettings());
   const newerVersion = Object.values(d.players).some((p) => !p.isNpc && p.appVersion && compareVersion(p.appVersion, APP_VERSION) > 0);
   const myRequest = me?.role === 'spectator' && d.myRequest;
@@ -279,6 +281,7 @@ export function Room(props: {
         <button class="chip ghost" onClick={() => { if (confirm('방에서 나갈까요?')) { void R.leaveRoom(code, mySeat, uid); saveLast(null); props.onLeave(); } }}>← 나가기</button>
         <div class="room-code">방 <b>{code}</b></div>
         <button class="chip" onClick={share}>📣 카톡 부르기</button>
+        <button class="chip ghost" onClick={() => { play('tap'); setRecordOpen(true); }} aria-label="오늘의 기록">📊</button>
         <button class="chip ghost" onClick={() => setSettingsOpen(true)} aria-label="설정">⚙</button>
       </header>
 
@@ -476,6 +479,7 @@ export function Room(props: {
         </div>
       )}
 
+      {recordOpen && <DayRecordSheet code={code} names={names} mySeat={mySeat} onClose={() => setRecordOpen(false)} />}
       {toast && <div class="toast">{toast}</div>}
     </div>
     </ThrowProvider>
