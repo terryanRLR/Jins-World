@@ -1,0 +1,168 @@
+// 보안 규칙 시험 (Firebase 에뮬레이터에서): npm run test:rules
+import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import {
+  assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment,
+} from '@firebase/rules-unit-testing';
+
+let env: RulesTestEnvironment;
+const TS = { '.sv': 'timestamp' };
+const CODE = '4827';
+const room = `rooms/${CODE}`;
+
+const db = (uid: string) => env.authenticatedContext(uid).database();
+
+function player(uid: string, extra: Record<string, unknown> = {}) {
+  return { uid, name: uid, role: 'player', isNpc: false, joinedAt: 1, ...extra };
+}
+
+async function seed(extra: (d: Record<string, unknown>) => void = () => {}) {
+  const data: Record<string, unknown> = {
+    meta: {
+      host: { seat: 's1', uid: 'u1' }, ref: { seat: 's1', uid: 'u1' },
+      status: 'lobby', lastActive: Date.now(), approvalInLobby: false,
+    },
+    players: { s1: player('u1'), s2: player('u2', { joinedAt: 2 }) },
+    members: { u1: 's1', u2: 's2' },
+    presence: { u1: { online: true, at: Date.now() }, u2: { online: true, at: Date.now() } },
+  };
+  extra(data);
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.database().ref(room).set(data);
+  });
+}
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-jins-world',
+    database: {
+      host: '127.0.0.1', port: 9000,
+      rules: readFileSync(new URL('../../../firebase/database.rules.json', import.meta.url), 'utf8'),
+    },
+  });
+});
+afterAll(async () => { await env.cleanup(); });
+beforeEach(async () => { await env.clearDatabase(); });
+
+describe('방 만들기', () => {
+  it('빈 코드면 만든 사람이 방장 · 심판으로 방을 만든다', async () => {
+    const d = db('u1');
+    await assertSucceeds(d.ref(`roomIndex/${CODE}`).set(Date.now()));
+    await assertSucceeds(d.ref(room).update({
+      meta: { host: { seat: 's1', uid: 'u1' }, ref: { seat: 's1', uid: 'u1' }, status: 'lobby', lastActive: TS },
+      'players/s1': player('u1'),
+      'members/u1': 's1',
+    }));
+  });
+  it('남을 방장으로 적거나, 있는 방의 meta 를 덮어쓸 수 없다', async () => {
+    await assertFails(db('u1').ref(room).update({
+      meta: { host: { seat: 's1', uid: 'u9' }, ref: { seat: 's1', uid: 'u1' }, status: 'lobby' },
+    }));
+    await seed();
+    await assertFails(db('u2').ref(`${room}/meta`).set({ host: { seat: 's2', uid: 'u2' }, ref: { seat: 's2', uid: 'u2' } }));
+  });
+  it('쓰고 있는 방 번호는 못 가져가고, 24시간 지난 번호는 가져간다', async () => {
+    await env.withSecurityRulesDisabled((c) => c.database().ref(`roomIndex/${CODE}`).set(Date.now()));
+    await assertFails(db('u9').ref(`roomIndex/${CODE}`).set(Date.now()));
+    await env.withSecurityRulesDisabled((c) => c.database().ref(`roomIndex/${CODE}`).set(Date.now() - 90_000_000));
+    await assertSucceeds(db('u9').ref(`roomIndex/${CODE}`).set(Date.now()));
+  });
+  it('24시간 넘게 안 쓴 방만 지울 수 있다', async () => {
+    await seed();
+    await assertFails(db('u9').ref(room).remove());
+    await seed((d) => { (d.meta as Record<string, unknown>).lastActive = Date.now() - 90_000_000; });
+    await assertSucceeds(db('u9').ref(room).remove());
+  });
+});
+
+describe('들어가기', () => {
+  it('대기실이면 바로 자리에 앉는다', async () => {
+    await seed();
+    await assertSucceeds(db('u3').ref(room).update({ 'players/s3': player('u3'), 'members/u3': 's3' }));
+  });
+  it('게임 중이면 관전으로만 들어오고, 방장이 승인하면 앉는다', async () => {
+    await seed((d) => { (d.meta as Record<string, unknown>).status = 'playing'; });
+    await assertFails(db('u3').ref(room).update({ 'players/s3': player('u3'), 'members/u3': 's3' }));
+    await assertSucceeds(db('u3').ref(room).update({ 'players/s3': player('u3', { role: 'spectator' }), 'members/u3': 's3' }));
+    await assertFails(db('u3').ref(`${room}/players/s3/role`).set('player'));
+    await assertSucceeds(db('u1').ref(`${room}/players/s3/role`).set('player'));
+  });
+  it('남의 자리를 가리키는 members 는 못 쓴다', async () => {
+    await seed();
+    await assertFails(db('u3').ref(`${room}/members/u3`).set('s1'));
+  });
+  it('NPC 는 방장만 넣는다', async () => {
+    await seed();
+    await assertFails(db('u2').ref(`${room}/players/n1`).set(player('npc', { isNpc: true })));
+    await assertSucceeds(db('u1').ref(`${room}/players/n1`).set(player('npc', { isNpc: true })));
+  });
+});
+
+describe('자리 되찾기', () => {
+  it('주인이 접속해 있으면 못 가져간다', async () => {
+    await seed();
+    await assertFails(db('u9').ref(room).update({ 'players/s2/uid': 'u9', 'members/u9': 's2' }));
+  });
+  it('주인이 끊겼으면 가져간다', async () => {
+    await seed((d) => { (d.presence as Record<string, unknown>).u2 = { online: false, at: 1 }; });
+    await assertSucceeds(db('u9').ref(room).update({ 'players/s2/uid': 'u9', 'members/u9': 's2' }));
+  });
+  it('주인이 화면을 10초 넘게 뒤로 보냈으면 가져간다', async () => {
+    await seed((d) => { (d.presence as Record<string, unknown>).u2 = { online: true, at: 1, awayAt: Date.now() - 20_000 }; });
+    await assertSucceeds(db('u9').ref(room).update({ 'players/s2/uid': 'u9', 'members/u9': 's2' }));
+  });
+  it('주인은 자기 자리를 다른 폰에 넘겨줄 수 있다', async () => {
+    await seed();
+    await assertSucceeds(db('u2').ref(`${room}/players/s2/uid`).set('u9'));
+  });
+  it('NPC 자리는 되찾기로 못 가져간다', async () => {
+    await seed((d) => { (d.players as Record<string, unknown>).n1 = player('npc', { isNpc: true }); });
+    await assertFails(db('u9').ref(`${room}/players/n1/uid`).set('u9'));
+  });
+});
+
+describe('심판 넘겨받기', () => {
+  it('심판이 접속해 있으면 못 가져간다', async () => {
+    await seed();
+    await assertFails(db('u2').ref(`${room}/meta/ref`).set({ seat: 's2', uid: 'u2' }));
+  });
+  it('심판이 끊기면 방 사람이 가져간다 (방 밖 사람은 못 함)', async () => {
+    await seed((d) => { (d.presence as Record<string, unknown>).u1 = { online: false, at: 1 }; });
+    await assertFails(db('u9').ref(`${room}/meta/ref`).set({ seat: 'x', uid: 'u9' }));
+    await assertSucceeds(db('u2').ref(`${room}/meta/ref`).set({ seat: 's2', uid: 'u2' }));
+  });
+  it('심판만 게임 상태 · 비밀 상태를 쓴다', async () => {
+    await seed();
+    await assertFails(db('u2').ref(`${room}/state`).set({ round: 9 }));
+    await assertSucceeds(db('u1').ref(`${room}/state`).set({ round: 1 }));
+    await assertFails(db('u2').ref(`${room}/secret`).once('value'));
+    await assertSucceeds(db('u1').ref(`${room}/secret`).set({ full: { rng: 1 } }));
+  });
+});
+
+describe('숨은 정보 · 행동 · 채팅', () => {
+  it('내 손패는 나만 본다', async () => {
+    await seed();
+    await env.withSecurityRulesDisabled((c) => c.database().ref(`${room}/private/s2`).set({ hand: [1, 2] }));
+    await assertSucceeds(db('u2').ref(`${room}/private/s2`).once('value'));
+    await assertFails(db('u1').ref(`${room}/private/s2`).once('value'));
+  });
+  it('행동은 내 자리로만 보낸다', async () => {
+    await seed();
+    await assertSucceeds(db('u2').ref(`${room}/actions/a1`).set({ seat: 's2', uid: 'u2', type: 'roll' }));
+    await assertFails(db('u2').ref(`${room}/actions/a2`).set({ seat: 's1', uid: 'u2', type: 'roll' }));
+    await assertFails(db('u2').ref(`${room}/actions/a3`).set({ seat: 's1', uid: 'u1', type: 'roll' }));
+  });
+  it('방 사람만 채팅을 보고 쓴다. 30글자까지', async () => {
+    await seed();
+    await assertSucceeds(db('u2').ref(`${room}/chat/c1`).set({ seat: 's2', uid: 'u2', text: '빨리 해~' }));
+    await assertFails(db('u2').ref(`${room}/chat/c2`).set({ seat: 's2', uid: 'u2', text: '가'.repeat(31) }));
+    await assertFails(db('u9').ref(`${room}/chat`).once('value'));
+    await assertFails(db('u9').ref(`${room}/chat/c3`).set({ seat: 's2', uid: 'u9', text: 'hi' }));
+  });
+  it('presence 는 내 것만 쓴다', async () => {
+    await seed();
+    await assertSucceeds(db('u2').ref(`${room}/presence/u2`).update({ awayAt: TS }));
+    await assertFails(db('u2').ref(`${room}/presence/u1`).update({ online: false }));
+  });
+});

@@ -1,0 +1,35 @@
+# Jin's world — 작업 규칙
+
+> 가족 모임용 웹 파티게임. **설계안은 비공개 Design 저장소의 `가족게임/설계안.md`** 에 있다 (v1, 2026-12-20 확정).
+> 설계를 바꿀 일이 생기면 그 설계안을 먼저 고치고, 이 파일의 요약을 맞춘다.
+
+## 꼭 지킬 것
+- **규칙 코드(`app/src/engine/`)는 화면 · 네트워크를 모른다.** 게임마다 `GameRules`(init · apply · tick · publicView · privateView · normalize)만 만든다. 순수 함수여야 한다.
+- 난수는 `engine/rng.ts` 의 시드 난수만 쓴다 (`Math.random` 금지). 난수 상태는 게임 상태 안에 둔다.
+- 숨은 정보(손패 · 덱 · 주사위)는 `publicView` 에 넣지 않는다. NPC 도 `publicView`/`privateView` 로 받은 것만 쓴다.
+- Firebase 는 빈 배열 · 빈 객체를 지운다 → 읽은 상태는 반드시 `normalize` 를 거친다.
+- 하우스룰은 전부 스위치. **기본값은 바닐라** (원카드 바닐라는 J · Q · K · 7 포함).
+- 거는 칩 이름은 **배틀칩** (가짜 칩, 돈 아님).
+- 보안 규칙은 `firebase/build-rules.mjs` 를 고치고 `node firebase/build-rules.mjs` 로 만든다. `database.rules.json` 을 손으로 고치지 않는다.
+- 남의 그림 · 소리(카톡 이모티콘 등)는 쓰지 않는다. 공개 라이선스 자료는 `THIRD_PARTY.md` 에 적는다. 그림 원본은 Design 저장소 `가족게임/그림/` 에서 만든다.
+- 「미니게임 천국」 등 이미 있는 게임의 이름 · 캐릭터 · 그림을 따라 하지 않는다.
+- 화면 글 · 커밋 메시지는 쉬운 한국어. 줄바꿈은 LF.
+
+## 구조
+```
+app/src/engine/   규칙 코드 (types.ts 의 GameRules) · registry.ts 에 게임 등록
+app/src/net/      Firebase · 방(room.ts) · 숨은 방장(referee.ts) · 넘겨받기(takeover.ts) · 접속 표시(presence.ts)
+app/src/ui/       화면 (Preact)
+app/src/profile/  이름 조합 · 폰에 저장하는 것
+app/src/sound/    합성 효과음 · 진동
+app/tests/        unit(규칙) · rules(보안 규칙) · e2e(브라우저 여러 개)
+firebase/         보안 규칙
+```
+
+## 시험 (app 폴더에서)
+- `npm test` · `npm run test:rules` · `npm run test:e2e` · `npm run build`
+- 에뮬레이터는 Java 25 이상이 필요하다.
+- 새 게임을 넣으면: 규칙 시험(unit) + NPC 자동 대전(난이도 순서대로 승률이 나오는지)을 함께 넣는다.
+
+## 단계 (설계안 11장)
+0 바탕 ✅ → 1 주사위 마당 → 2 추이니우 → 3 블랙잭 → 4 원카드 → 5 미니게임 마당 → 6 꾸미기와 재미

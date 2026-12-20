@@ -1,0 +1,28 @@
+{
+  "name": "jins-world",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:emu": "firebase emulators:exec --project demo-jins-world --only database,auth \"vite --mode emulator\"",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run tests/unit",
+    "test:rules": "firebase emulators:exec --project demo-jins-world --only database \"vitest run tests/rules\"",
+    "test:e2e": "firebase emulators:exec --project demo-jins-world --only database,auth \"node tests/e2e/run.mjs\""
+  },
+  "dependencies": {
+    "firebase": "^13.5.1",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.21",
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@preact/preset-vite": "^2.10.6",
+    "firebase-tools": "^16.0.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

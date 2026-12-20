@@ -1,0 +1,179 @@
+// 숨은 방장(심판) (설계안 2-2).
+// 심판 폰만 이 코드를 돌린다: 행동을 읽어 규칙 코드에 넣고, 결과를 state(모두) · private(본인) · secret(심판만)에 나눠 쓴다.
+// 게임 상태가 전부 Firebase 에 있어서, 심판 폰이 바뀌어도 새 심판이 secret 을 읽고 그대로 이어 간다.
+import {
+  get, onChildAdded, orderByChild, orderByKey, endAt, query, ref, remove,
+  serverTimestamp, update, type Unsubscribe,
+} from 'firebase/database';
+import { getDb } from './firebase';
+import { serverNow } from './time';
+import { GAMES, type AnyRules } from '../engine/registry';
+import { isError, type BaseState, type Ctx, type SeatInfo } from '../engine/types';
+import { newSeed } from '../engine/rng';
+import { awayMs, type Presence } from './takeover';
+import type { Meta, Player } from './room';
+
+export interface RoomView {
+  meta: Meta | null;
+  players: Record<string, Player>;
+  presence: Record<string, Presence>;
+}
+
+/** Firebase 는 undefined 를 못 쓴다. JSON 으로 한 번 걸러서 쓴다. */
+const clean = <T,>(v: T): T => JSON.parse(JSON.stringify(v ?? null));
+
+export function seatInfos(view: RoomView, now: number): SeatInfo[] {
+  return Object.entries(view.players).map(([id, p]) => ({
+    id,
+    isNpc: !!p.isNpc,
+    role: p.role,
+    awayMs: p.isNpc ? 0 : awayMs(view.presence[p.uid], now),
+    brb: !!p.brb,
+  }));
+}
+
+export class Referee {
+  private full: BaseState | null = null;
+  private session = -1;
+  private chain: Promise<void> = Promise.resolve();
+  private offs: Unsubscribe[] = [];
+  private timers: ReturnType<typeof setInterval>[] = [];
+  private stopped = false;
+  private lastActiveAt = 0;
+
+  constructor(
+    private code: string,
+    private uid: string,
+    private view: () => RoomView,
+  ) {}
+
+  private get base() {
+    return `rooms/${this.code}`;
+  }
+
+  private rules(): AnyRules | null {
+    const game = this.view().meta?.game;
+    return game ? GAMES[game] ?? null : null;
+  }
+
+  private ctx(): Ctx {
+    const now = serverNow();
+    return { now, seats: seatInfos(this.view(), now) };
+  }
+
+  private enqueue(job: () => Promise<void>) {
+    this.chain = this.chain.then(async () => {
+      if (this.stopped) return;
+      try {
+        await job();
+      } catch (e) {
+        // 심판 자리를 잃었으면 (권한 거절) 멈춘다. 다른 폰이 이어받는다.
+        console.warn('[심판]', e);
+      }
+    });
+  }
+
+  async start() {
+    const db = getDb();
+    const secret = await get(ref(db, `${this.base}/secret`)).catch(() => null);
+    const val = secret?.val() as { full?: unknown; session?: number } | null;
+    const rules = this.rules();
+    if (val?.full && rules) {
+      this.full = rules.normalize(val.full);
+      this.session = val.session ?? -1;
+    }
+    this.offs.push(
+      onChildAdded(query(ref(db, `${this.base}/actions`), orderByKey()), (c) => {
+        const a = c.val() as { seat: string; uid: string; type: string } & Record<string, unknown>;
+        this.enqueue(() => this.handleAction(c.key!, a));
+      }),
+    );
+    this.timers.push(setInterval(() => this.enqueue(() => this.tick()), 500));
+    this.timers.push(setInterval(() => this.enqueue(() => this.housekeeping()), 3000));
+    this.enqueue(() => this.tick());
+  }
+
+  stop() {
+    this.stopped = true;
+    this.offs.forEach((off) => off());
+    this.timers.forEach((t) => clearInterval(t));
+  }
+
+  private async commit(next: BaseState, extra: Record<string, unknown> = {}) {
+    const rules = this.rules()!;
+    const full = clean(next);
+    const updates: Record<string, unknown> = {
+      'secret/full': full,
+      'secret/session': this.session,
+      state: clean({ ...(rules.publicView(full) as object), session: this.session }),
+      ...extra,
+    };
+    for (const seat of Object.keys(this.view().players)) {
+      const pv = rules.privateView(full, seat);
+      if (pv !== null) updates[`private/${seat}`] = clean(pv);
+    }
+    await update(ref(getDb(), this.base), updates);
+    this.full = rules.normalize(full);
+  }
+
+  private async handleAction(key: string, a: { seat: string; uid: string; type: string } & Record<string, unknown>) {
+    const meta = this.view().meta;
+    const rules = this.rules();
+    const player = this.view().players[a.seat];
+    const drop = { [`actions/${key}`]: null };
+    const fail = (msg: string) =>
+      update(ref(getDb(), this.base), { ...drop, [`errors/${a.seat}`]: { msg, at: serverTimestamp() } });
+
+    if (!player || player.uid !== a.uid) return fail('이 자리의 주인이 아니에요');
+    if (!meta || meta.status !== 'playing' || !rules || !this.full || this.session !== meta.session) {
+      return fail('지금은 게임 중이 아니에요');
+    }
+    const { seat: _s, uid: _u, at: _at, ...action } = a;
+    const res = rules.apply(this.full, a.seat, action, this.ctx());
+    if (isError(res)) return fail(res.error);
+    await this.commit(res, drop);
+  }
+
+  private async tick() {
+    const meta = this.view().meta;
+    if (!meta || meta.ref?.uid !== this.uid) return;
+    if (meta.status !== 'playing') return;
+    const rules = this.rules();
+    if (!rules) return;
+    const ctx = this.ctx();
+    if (!this.full || this.full.game !== meta.game || this.session !== meta.session) {
+      this.session = meta.session;
+      await this.commit(rules.init(rules.defaultSettings, ctx, newSeed()));
+      return;
+    }
+    const next = rules.tick(this.full, ctx);
+    if (next) await this.commit(next);
+  }
+
+  /** 오래된 리액션 지우기 · 채팅 50개 넘으면 지우기 · 마지막 활동 시각 (방 청소 기준) */
+  private async housekeeping() {
+    const db = getDb();
+    const now = serverNow();
+    const oldFx = await get(query(ref(db, `${this.base}/fx`), orderByChild('at'), endAt(now - 6000)));
+    const jobs: Promise<unknown>[] = [];
+    oldFx.forEach((c) => {
+      jobs.push(remove(c.ref));
+    });
+    const chat = await get(query(ref(db, `${this.base}/chat`), orderByKey()));
+    const extra = chat.size - 50;
+    if (extra > 0) {
+      let i = 0;
+      chat.forEach((c) => {
+        if (i++ < extra) jobs.push(remove(c.ref));
+      });
+    }
+    if (now - this.lastActiveAt > 60_000) {
+      this.lastActiveAt = now;
+      jobs.push(update(ref(db), {
+        [`${this.base}/meta/lastActive`]: serverTimestamp(),
+        [`roomIndex/${this.code}`]: serverTimestamp(),
+      }));
+    }
+    await Promise.all(jobs);
+  }
+}

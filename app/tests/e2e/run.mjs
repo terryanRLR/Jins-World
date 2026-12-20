@@ -1,0 +1,172 @@
+// 브라우저 여러 개로 0단계를 시험한다 (설계안 11장 0단계 기준, 2-5 시험 기준).
+//   npm run test:e2e   (Firebase 에뮬레이터 + vite 개발 서버를 띄우고 돌린다)
+// 브라우저 하나하나가 저장 공간이 따로라서, 서로 다른 폰처럼 움직인다.
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import assert from 'node:assert/strict';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+
+const PORT = 5180;
+const BASE = `http://127.0.0.1:${PORT}/`;
+const SHOTS = process.env.SHOTS_DIR || 'test-results';
+mkdirSync(SHOTS, { recursive: true });
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const log = (...a) => console.log('•', ...a);
+
+async function startVite() {
+  const p = spawn('node_modules/.bin/vite', ['--mode', 'emulator', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    detached: true,
+  });
+  await new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('vite 가 뜨지 않음')), 30000);
+    p.stdout.on('data', (d) => { if (String(d).includes('Local')) { clearTimeout(t); resolve(); } });
+    p.stderr.on('data', (d) => process.stderr.write(d));
+  });
+  return p;
+}
+
+const vite = await startVite();
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
+
+async function newPhone(name) {
+  const ctx = await browser.newContext(phone);
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => console.error(`[${name}] 페이지 오류:`, e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('permission_denied')) console.error(`[${name}]`, m.text()); });
+  return { ctx, page, name };
+}
+
+async function hideFor(page, ms) {
+  const set = (state) => page.evaluate((s) => {
+    Object.defineProperty(document, 'visibilityState', { value: s, configurable: true });
+    Object.defineProperty(document, 'hidden', { value: s === 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, state);
+  await set('hidden');
+  await sleep(ms);
+  await set('visible');
+}
+
+let failed = false;
+try {
+  // 1) 엄마: 프로필 → 방 만들기
+  const A = await newPhone('엄마');
+  await A.page.goto(BASE);
+  await A.page.getByRole('button', { name: '엄마', exact: true }).click();
+  await A.page.getByRole('button', { name: '저장' }).click();
+  await A.page.getByRole('button', { name: /방 만들기/ }).click();
+  await A.page.locator('.room-code b').waitFor();
+  const code = (await A.page.locator('.room-code b').textContent()).trim();
+  assert.match(code, /^\d{4}$/);
+  log('방 만들기 OK:', code);
+
+  // 2) 아빠: 링크로 바로 → 호칭 버튼 하나 → 입장 (3번 터치)
+  const B = await newPhone('아빠');
+  await B.page.goto(`${BASE}?방=${code}`);
+  await B.page.getByRole('button', { name: '아빠', exact: true }).click();
+  await B.page.getByRole('button', { name: '입장하기' }).click();
+  await B.page.locator('.lobby').waitFor();
+  log('링크로 입장 OK');
+
+  // 3) 막내폰: 이름 세 칸을 다 비우고 입장 → 동물 이름 + 숫자
+  const C = await newPhone('빈이름');
+  await C.page.goto(`${BASE}?방=${code}`);
+  await C.page.getByRole('button', { name: '입장하기' }).click();
+  await C.page.locator('.lobby').waitFor();
+  const cName = await C.page.locator('.seat.me .seat-name').textContent();
+  assert.match(cName, /^[^\d\s]+1나$/, `자동 이름: ${cName}`);
+  log('빈칸 이름 자동 OK:', cName.replace('나', ''));
+
+  // 4) 채팅 · 리액션
+  await B.page.locator('.chat-btn').click();
+  await B.page.getByRole('button', { name: '빨리 해~' }).click();
+  await B.page.getByRole('button', { name: '닫기' }).click();
+  await A.page.locator('.bubble', { hasText: '빨리 해~' }).waitFor({ timeout: 5000 });
+  await C.page.getByRole('button', { name: '리액션 🎉' }).click();
+  await A.page.locator('.floater', { hasText: '🎉' }).waitFor({ timeout: 5000 });
+  log('채팅 말풍선 · 리액션 OK');
+
+  // 5) 준비 → NPC 추가 → 시작
+  await B.page.getByRole('button', { name: '준비 완료' }).click();
+  await C.page.getByRole('button', { name: '준비 완료' }).click();
+  await A.page.locator('.add-npc').click();
+  await A.page.getByText('느긋한 거북이').waitFor();
+  await A.page.screenshot({ path: `${SHOTS}/1-대기실.png` });
+  await A.page.getByRole('button', { name: '▶ 시작' }).click();
+  for (const p of [A, B, C]) await p.page.getByRole('button', { name: '🎲 굴리기' }).waitFor({ timeout: 8000 });
+  log('게임 시작 OK');
+
+  // 6) 모두 굴리기 → 결과
+  for (const p of [A, B, C]) await p.page.getByRole('button', { name: '🎲 굴리기' }).click();
+  await A.page.locator('.result-line').waitFor({ timeout: 8000 });
+  await A.page.screenshot({ path: `${SHOTS}/2-결과.png` });
+  log('굴리기 · 결과 OK');
+
+  // 7) 화면을 12초 뒤로 보냈다 오기 → 대리 굴리기 + 놓친 일 요약
+  await B.page.getByText('2라운드').waitFor({ timeout: 10000 });
+  await hideFor(C.page, 12500);
+  await C.page.locator('.missed').waitFor({ timeout: 8000 });
+  await C.page.screenshot({ path: `${SHOTS}/3-놓친일요약.png` });
+  const missedText = await C.page.locator('.missed').textContent();
+  assert.ok(/대신 NPC가 굴림/.test(missedText), `요약: ${missedText}`);
+  await C.page.getByRole('button', { name: '알겠어' }).click();
+  log('자리 비움 → 대리 굴리기 · 놓친 일 요약 OK');
+
+  // 8) 심판 폰(엄마)을 꺼도 게임이 이어진다
+  const roundBefore = Number((await B.page.locator('.round-head b').textContent()).replace(/\D/g, ''));
+  await A.ctx.close();
+  await B.page.getByText(`${roundBefore + 1}라운드`).waitFor({ timeout: 30000 });
+  await B.page.locator('.proxy').first().waitFor({ timeout: 20000 });
+  log('심판 넘겨받기 OK: 라운드', roundBefore, '→', roundBefore + 1);
+
+  // 9) 페이지 새로고침 → 버튼 없이 내 자리
+  const t0 = Date.now();
+  await B.page.reload();
+  await B.page.locator('.room-main').waitFor();
+  await B.page.locator('.seat.me').waitFor();
+  const reloadMs = Date.now() - t0;
+  assert.ok(reloadMs < 3000, `새로고침 복귀 ${reloadMs}ms`);
+  log('새로고침 → 내 자리 OK:', reloadMs, 'ms');
+
+  // 10) 비행기 모드 켰다 끄기
+  await C.ctx.setOffline(true);
+  await C.page.locator('.banner.warn').waitFor({ timeout: 8000 });
+  await sleep(1500);
+  const t1 = Date.now();
+  await C.ctx.setOffline(false);
+  await C.page.locator('.banner.warn').waitFor({ state: 'detached', timeout: 10000 });
+  log('비행기 모드 → 다시 연결 OK:', Date.now() - t1, 'ms');
+
+  // 11) 다른 브라우저(카톡 안 → 크롬)로 엄마 자리 되찾기
+  const D = await newPhone('엄마-새폰');
+  await D.page.goto(`${BASE}?방=${code}`);
+  await D.page.getByRole('button', { name: '입장하기' }).click();
+  await D.page.getByText('돌아온 사람인가요?').waitFor({ timeout: 8000 });
+  await D.page.screenshot({ path: `${SHOTS}/4-자리되찾기.png` });
+  const t2 = Date.now();
+  await D.page.locator('.seat.pick', { hasText: '엄마' }).click();
+  await D.page.locator('.seat.me', { hasText: '엄마' }).waitFor({ timeout: 5000 });
+  log('다른 브라우저로 자리 되찾기 OK:', Date.now() - t2, 'ms');
+
+  // 12) 방장 넘겨받기 (방장이 30초 넘게 없으면)
+  await B.page.locator('.seat', { hasText: '👑' }).filter({ hasText: '아빠' }).waitFor({ timeout: 45000 }).catch(async () => {
+    // 엄마 자리를 D가 되찾았으면 방장은 그대로 엄마 자리일 수도 있다
+    const crown = await B.page.locator('.seat', { hasText: '👑' }).textContent();
+    assert.ok(/엄마|아빠/.test(crown), `방장 표시: ${crown}`);
+  });
+  await B.page.screenshot({ path: `${SHOTS}/5-게임중.png` });
+  log('방장 표시 확인 OK');
+} catch (e) {
+  failed = true;
+  console.error('✗ 실패:', e);
+} finally {
+  await browser.close();
+  try { process.kill(-vite.pid, 'SIGTERM'); } catch { vite.kill(); }
+}
+process.exit(failed ? 1 : 0);

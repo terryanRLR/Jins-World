@@ -1,0 +1,60 @@
+// 폰에만 저장하는 것들: 프로필 · 설정 · 마지막 방 (설계안 4장, 2-5)
+import type { NameParts } from './name';
+import { FACES, BGS, ACCS, COLORS } from '../data/names';
+
+export interface Avatar { face: string; bg: string; acc: string }
+
+export interface Profile {
+  parts: NameParts;
+  avatar: Avatar;
+  color: string;
+}
+
+export interface Settings {
+  sound: boolean;
+  vibrate: boolean;
+}
+
+export interface LastRoom {
+  code: string;
+  at: number;
+  /** 화면을 뒤로 보낸 서버 시각. 돌아왔을 때 「놓친 일 요약」에 쓴다 */
+  hiddenAt?: number;
+}
+
+const K = { profile: 'jw.profile', settings: 'jw.settings', last: 'jw.last', hint: 'jw.inappHint' };
+
+function read<T>(key: string): T | null {
+  try {
+    const v = localStorage.getItem(key);
+    return v ? (JSON.parse(v) as T) : null;
+  } catch {
+    return null;
+  }
+}
+function write(key: string, v: unknown) {
+  try {
+    if (v === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(v));
+  } catch {
+    /* 저장 공간이 막힌 브라우저는 그냥 넘어간다 */
+  }
+}
+
+export function randomProfile(): Profile {
+  const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+  return {
+    parts: { mod: '', title: '', emoji: '' },
+    avatar: { face: pick(FACES).emoji, bg: pick(BGS), acc: ACCS[0] },
+    color: pick(COLORS),
+  };
+}
+
+export const loadProfile = () => read<Profile>(K.profile);
+export const saveProfile = (p: Profile) => write(K.profile, p);
+export const loadSettings = (): Settings => ({ sound: true, vibrate: true, ...(read<Settings>(K.settings) ?? {}) });
+export const saveSettings = (s: Settings) => write(K.settings, s);
+export const loadLast = () => read<LastRoom>(K.last);
+export const saveLast = (l: LastRoom | null) => write(K.last, l);
+export const inAppHintSeen = () => read<boolean>(K.hint) === true;
+export const markInAppHintSeen = () => write(K.hint, true);

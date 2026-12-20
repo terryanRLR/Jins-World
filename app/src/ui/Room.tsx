@@ -1,0 +1,356 @@
+// 방 화면: 대기실 / 게임 + 채팅 · 리액션 + 빠른 복귀 장치 (설계안 2-2, 2-5, 3장, 5장)
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useRoom } from '../net/useRoom';
+import { startPresence } from '../net/presence';
+import { Referee, type RoomView } from '../net/referee';
+import { awayMs, decideTakeover } from '../net/takeover';
+import { serverNow } from '../net/time';
+import * as R from '../net/room';
+import { displayNames } from '../profile/name';
+import { loadLast, loadSettings, saveLast, saveSettings, type Profile } from '../profile/store';
+import { APP_VERSION, compareVersion } from '../version';
+import { buzz, play } from '../sound/sfx';
+import { Lobby } from './Lobby';
+import { PracticeGame } from './PracticeGame';
+import { ChatSheet, FxLayer, ReactionBar, useBubbles } from './Social';
+import { missedSince } from './summary';
+import type { PracticeState } from '../engine/practice';
+import { GAMES } from '../engine/registry';
+
+function useNow(ms = 500) {
+  const [now, setNow] = useState(serverNow());
+  useEffect(() => {
+    const t = setInterval(() => setNow(serverNow()), ms);
+    return () => clearInterval(t);
+  }, [ms]);
+  return now;
+}
+
+export function Room(props: {
+  code: string;
+  uid: string;
+  profile: Profile;
+  onLeave: (message?: string) => void;
+  onEditProfile: () => void;
+}) {
+  const { code, uid } = props;
+  const d = useRoom(code, uid);
+  const now = useNow();
+  const mySeat = d.mySeat && d.players[d.mySeat]?.uid === uid ? d.mySeat : null;
+  const me = mySeat ? d.players[mySeat] : null;
+  const isHost = d.meta?.host?.uid === uid;
+  const isRef = d.meta?.ref?.uid === uid;
+  const together = (d.meta?.soundMode ?? 'together') === 'together';
+
+  // 최신 방 모습을 심판 · 타이머가 읽을 수 있게
+  const viewRef = useRef<RoomView>({ meta: null, players: {}, presence: {} });
+  viewRef.current = { meta: d.meta, players: d.players, presence: d.presence };
+
+  // ── 방이 없어졌거나 내 자리를 잃음 ──
+  const seenSeat = useRef(false);
+  useEffect(() => {
+    if (d.loaded && d.gone) props.onLeave('방이 없어졌어요');
+    if (mySeat) seenSeat.current = true;
+    else if (seenSeat.current && Object.keys(d.players).length > 0) {
+      props.onLeave('다른 폰으로 자리가 옮겨졌어요');
+    }
+  }, [d.loaded, d.gone, mySeat, d.players]);
+
+  // ── 접속 표시 · 마지막 방 저장 ──
+  useEffect(() => {
+    if (!mySeat) return;
+    saveLast({ ...(loadLast() ?? {}), code, at: Date.now() });
+    return startPresence(code, uid, mySeat);
+  }, [code, uid, mySeat]);
+  useEffect(() => {
+    const t = setInterval(() => {
+      const l = loadLast();
+      if (l?.code === code) saveLast({ ...l, at: Date.now() });
+    }, 30_000);
+    return () => clearInterval(t);
+  }, [code]);
+
+  // ── 숨은 방장(심판) ──
+  useEffect(() => {
+    if (!isRef || !mySeat) return;
+    const ref = new Referee(code, uid, () => viewRef.current);
+    void ref.start();
+    return () => ref.stop();
+  }, [isRef, mySeat, code, uid]);
+
+  // ── 심판 · 방장 넘겨받기 (1초마다) ──
+  useEffect(() => {
+    if (!mySeat) return;
+    const t = setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      const v = viewRef.current;
+      if (!v.meta) return;
+      const dec = decideTakeover({ ref: v.meta.ref, host: v.meta.host, players: v.players, presence: v.presence, now: serverNow(), myUid: uid });
+      if (dec.ref) void R.takeRole(code, 'ref', mySeat, uid, v.meta.ref.uid);
+      if (dec.host) void R.takeRole(code, 'host', mySeat, uid, v.meta.host.uid);
+    }, 1000);
+    return () => clearInterval(t);
+  }, [mySeat, code, uid]);
+
+  // ── 화면 꺼짐 방지 ──
+  useEffect(() => {
+    let lock: { release: () => Promise<void> } | null = null;
+    const req = async () => {
+      try {
+        if (document.visibilityState === 'visible' && 'wakeLock' in navigator) {
+          lock = await (navigator as unknown as { wakeLock: { request: (t: string) => Promise<{ release: () => Promise<void> }> } }).wakeLock.request('screen');
+        }
+      } catch { /* 지원 안 하면 넘어간다 */ }
+    };
+    void req();
+    document.addEventListener('visibilitychange', req);
+    return () => { document.removeEventListener('visibilitychange', req); void lock?.release().catch(() => {}); };
+  }, []);
+
+  // ── 이름 · 자리 비움 ──
+  const names = useMemo(
+    () => displayNames(Object.entries(d.players).map(([id, p]) => ({ id, name: p.name, auto: p.auto, joinedAt: p.joinedAt }))),
+    [d.players],
+  );
+  const colors = useMemo(() => Object.fromEntries(Object.entries(d.players).map(([id, p]) => [id, p.color])), [d.players]);
+  const away = useMemo(() => {
+    const out: Record<string, boolean> = {};
+    for (const [seat, p] of Object.entries(d.players)) {
+      out[seat] = !p.isNpc && awayMs(d.presence[p.uid], now) > 10_000; // 10초 안은 티 안 나게
+    }
+    return out;
+  }, [d.players, d.presence, now]);
+  const bubbles = useBubbles(d.chat, now);
+
+  // ── 돌아왔을 때: 다시 연결 중 띠 · 놓친 일 요약 ──
+  const [offlineSince, setOfflineSince] = useState<number | null>(null);
+  useEffect(() => {
+    if (!d.connected) setOfflineSince((v) => v ?? Date.now());
+    else setOfflineSince(null);
+  }, [d.connected]);
+  const showReconnect = offlineSince !== null && Date.now() - offlineSince > 600 && document.visibilityState === 'visible';
+
+  const [missed, setMissed] = useState<string[] | null>(null);
+  const missedSinceRef = useRef<number | null>(loadLast()?.code === code ? loadLast()?.hiddenAt ?? null : null);
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === 'visible') missedSinceRef.current = loadLast()?.hiddenAt ?? null;
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+  useEffect(() => {
+    const since = missedSinceRef.current;
+    if (since === null || !d.state) return;
+    if (serverNow() - since < 10_000) { missedSinceRef.current = null; return; }
+    const lines = missedSince((d.state as { log?: [] }).log, since, names);
+    missedSinceRef.current = null;
+    const l = loadLast();
+    if (l) saveLast({ ...l, hiddenAt: undefined });
+    if (lines.length > 0) setMissed(lines);
+  }, [d.state, now]);
+
+  // ── 소리: 내 차례 · 결과 · 남의 채팅/리액션 ──
+  // Firebase 는 빈 목록을 지워서 보내므로, 규칙 코드의 normalize 로 빈칸을 채운 뒤 화면에 넘긴다
+  const st = useMemo(() => {
+    if (!d.state || !d.meta) return null;
+    const rules = GAMES[d.meta.game];
+    if (!rules || (d.state as { game?: string }).game !== d.meta.game) return null;
+    return { ...(rules.normalize(d.state) as PracticeState), session: (d.state as { session?: number }).session };
+  }, [d.state, d.meta?.game]);
+  const lastRound = useRef<string>('');
+  useEffect(() => {
+    if (!st || !mySeat || d.meta?.status !== 'playing') return;
+    const key = `${st.session}:${st.round}:${st.phase}`;
+    if (key === lastRound.current) return;
+    lastRound.current = key;
+    if (st.phase === 'roll' && st.participants?.includes(mySeat)) { play('ding'); buzz([30, 50, 30]); }
+    if (st.phase === 'result' && st.participants?.includes(mySeat)) play(st.winners?.includes(mySeat) ? 'win' : 'lose');
+  }, [st?.session, st?.round, st?.phase]);
+  const lastChat = useRef<string | null>(null);
+  const [unread, setUnread] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  useEffect(() => {
+    const m = d.chat[d.chat.length - 1];
+    if (!m || m.id === lastChat.current) return;
+    const first = lastChat.current === null;
+    lastChat.current = m.id;
+    if (first || m.seat === mySeat) return;
+    if (!chatOpen) setUnread(true);
+    if (!together) play('pop');
+  }, [d.chat]);
+
+  // ── 오류 알림 ──
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!d.error || !mySeat) return;
+    setToast(d.error.msg);
+    play('error');
+    const t = setTimeout(() => { setToast(null); void R.clearError(code, mySeat); }, 2500);
+    return () => clearTimeout(t);
+  }, [d.error?.at]);
+  const flash = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 2200); };
+
+  // ── 내 차례 · 내 상태 ──
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settings, setSettings] = useState(loadSettings());
+  const newerVersion = Object.values(d.players).some((p) => !p.isNpc && p.appVersion && compareVersion(p.appVersion, APP_VERSION) > 0);
+  const myRequest = me?.role === 'spectator' && d.myRequest;
+  const claim = mySeat ? d.claims[mySeat] : undefined;
+  const requests = Object.entries(d.requests);
+
+  if (!d.loaded || !d.meta) return <div class="screen center"><div class="spinner" />방에 들어가는 중…</div>;
+  if (!mySeat || !me) return <div class="screen center"><div class="spinner" />자리를 확인하는 중…</div>;
+
+  const share = async () => {
+    play('tap');
+    const url = new URL(location.href);
+    url.search = '';
+    url.searchParams.set('방', code);
+    const text = `🎲 Jin's world ${code} — 눌러서 들어와!`;
+    try {
+      if (navigator.share) await navigator.share({ title: "Jin's world", text, url: url.toString() });
+      else { await navigator.clipboard.writeText(`${text} ${url}`); flash('링크를 복사했어요. 카톡에 붙여 넣어 주세요'); }
+    } catch { /* 공유 창을 닫았다 */ }
+  };
+
+  const status = d.meta.status;
+
+  return (
+    <div class="screen room">
+      <header class="room-head">
+        <button class="chip ghost" onClick={() => { if (confirm('방에서 나갈까요?')) { void R.leaveRoom(code, mySeat, uid); saveLast(null); props.onLeave(); } }}>← 나가기</button>
+        <div class="room-code">방 <b>{code}</b></div>
+        <button class="chip" onClick={share}>📣 카톡으로 부르기</button>
+        <button class="chip ghost" onClick={() => setSettingsOpen(true)} aria-label="설정">⚙</button>
+      </header>
+
+      {showReconnect && <div class="banner warn">다시 연결 중…</div>}
+      {newerVersion && (
+        <div class="banner">
+          새 버전이 있어요 {status === 'lobby'
+            ? <button class="chip" onClick={() => location.reload()}>새로고침</button>
+            : <small>(판이 끝나면 새로고침해 주세요)</small>}
+        </div>
+      )}
+
+      <main class="room-main">
+        {status === 'lobby' ? (
+          <Lobby
+            meta={d.meta} players={d.players} names={names} away={away} bubbles={bubbles}
+            mySeat={mySeat} isHost={isHost} requested={myRequest}
+            onReady={(v) => R.updateMyPlayer(code, mySeat, { ready: v })}
+            onAddNpc={() => R.addNpc(code, d.players)}
+            onRemoveSeat={(seat) => R.removeSeat(code, seat)}
+            onPickGame={(id) => R.setMeta(code, { game: id })}
+            onStart={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
+            onSetting={(patch) => R.setMeta(code, patch)}
+            onRequestSit={() => { void R.requestSit(code, uid, mySeat, names[mySeat]); flash('방장에게 요청했어요'); }}
+          />
+        ) : (
+          <>
+            <PracticeGame
+              state={st} players={d.players} names={names} away={away} bubbles={bubbles}
+              mySeat={mySeat} hostSeat={d.meta.host?.seat} now={now}
+              onRoll={() => { play('dice'); buzz(15); void R.sendAction(code, mySeat, uid, { type: 'roll' }); }}
+            />
+            <div class="game-tools">
+              {me.role === 'player' && (
+                <button class="chip" onClick={() => {
+                  const v = !me.brb;
+                  void R.updateMyPlayer(code, mySeat, { brb: v });
+                  if (v) void R.sendChat(code, mySeat, uid, '잠깐 다녀올게 🚽');
+                }}>
+                  {me.brb ? '다시 참가' : '🚽 잠깐 다녀올게'}
+                </button>
+              )}
+              {me.role === 'spectator' && (
+                <button class="chip" disabled={myRequest} onClick={() => { void R.requestSit(code, uid, mySeat, names[mySeat]); flash('방장에게 요청했어요'); }}>
+                  {myRequest ? '승인 기다리는 중…' : '자리에 앉기 요청'}
+                </button>
+              )}
+              {isHost && <button class="chip ghost" onClick={() => R.backToLobby(code, d.players)}>대기실로</button>}
+            </div>
+          </>
+        )}
+      </main>
+
+      <ReactionBar
+        unread={unread}
+        onReact={(e) => R.sendFx(code, mySeat, uid, e)}
+        onChat={() => { setChatOpen(true); setUnread(false); }}
+      />
+      <ChatSheet open={chatOpen} chat={d.chat} names={names} colors={colors}
+        onSend={(t) => { play('tap'); void R.sendChat(code, mySeat, uid, t); }}
+        onClose={() => setChatOpen(false)} />
+      <FxLayer fx={d.fx} onIncoming={(f) => { if (f.seat !== mySeat && !together) play('react'); }} />
+
+      {me.brb && status === 'playing' && (
+        <div class="modal-backdrop">
+          <div class="modal">
+            <div class="big-emoji">🚽</div>
+            <p>잠깐 쉬는 중이에요. 이번 판은 NPC가 대신 하고, 다음 판부터 빠져요.</p>
+            <button class="btn primary big" onClick={() => R.updateMyPlayer(code, mySeat, { brb: false })}>다시 참가</button>
+          </div>
+        </div>
+      )}
+
+      {missed && (
+        <div class="modal-backdrop" onClick={() => setMissed(null)}>
+          <div class="modal">
+            <b>자리 비운 동안</b>
+            <ul class="missed">{missed.map((m, i) => <li key={i}>{m}</li>)}</ul>
+            <button class="btn primary" onClick={() => setMissed(null)}>알겠어</button>
+          </div>
+        </div>
+      )}
+
+      {claim && claim.uid !== uid && (
+        <div class="modal-backdrop">
+          <div class="modal">
+            <p><b>{claim.name}</b>(이)가 다른 폰에서 이 자리로 돌아오려고 해요. 자리를 넘겨줄까요?</p>
+            <div class="actions">
+              <button class="btn ghost" onClick={() => R.answerClaim(code, mySeat, claim.uid, false)}>아니요</button>
+              <button class="btn primary" onClick={() => R.answerClaim(code, mySeat, claim.uid, true)}>넘겨주기</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isHost && requests.length > 0 && (
+        <div class="modal-backdrop">
+          <div class="modal">
+            <b>자리에 앉고 싶어 해요</b>
+            {requests.map(([rUid, rq]) => (
+              <div key={rUid} class="row">
+                <span>{names[rq.seat] ?? rq.name}</span>
+                <span>
+                  <button class="chip ghost" onClick={() => R.answerSit(code, rUid, rq.seat, false)}>거절</button>
+                  <button class="chip on" onClick={() => R.answerSit(code, rUid, rq.seat, true)}>승인</button>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {settingsOpen && (
+        <div class="modal-backdrop" onClick={() => setSettingsOpen(false)}>
+          <div class="modal" onClick={(e) => e.stopPropagation()}>
+            <b>설정</b>
+            <label class="row switch"><span>효과음</span>
+              <input type="checkbox" checked={settings.sound} onChange={(e) => { const s = { ...settings, sound: (e.target as HTMLInputElement).checked }; setSettings(s); saveSettings(s); }} />
+            </label>
+            <label class="row switch"><span>진동 (안드로이드)</span>
+              <input type="checkbox" checked={settings.vibrate} onChange={(e) => { const s = { ...settings, vibrate: (e.target as HTMLInputElement).checked }; setSettings(s); saveSettings(s); }} />
+            </label>
+            <button class="btn" onClick={() => { setSettingsOpen(false); props.onEditProfile(); }}>✏️ 내 프로필 바꾸기</button>
+            <p class="hint">버전 {APP_VERSION} · {isRef ? '이 폰이 지금 심판을 보고 있어요' : '심판은 다른 폰이 보고 있어요'}</p>
+          </div>
+        </div>
+      )}
+
+      {toast && <div class="toast">{toast}</div>}
+    </div>
+  );
+}
