@@ -32,13 +32,17 @@ import { record, useProgress } from '../profile/myProgress';
 import { ThrowLayer, ThrowMenu, ThrowProvider } from './Throw';
 import { EntranceLayer } from './Entrance';
 import { DayRecordSheet } from './DayRecord';
+import { SharePhoto } from './SharePhoto';
+import { gameEntry } from '../engine/record';
+import { fileName, resultCard } from '../engine/shareCard';
+import { RULE_CARDS } from '../engine/ruleCards';
 import { BLOCK_TEXT, THROW_COOLDOWN_MS, npcReaction, throwBlock, type Throwable } from '../engine/throwing';
 
 /** 소리 · 요약에 쓰는 게임 상태의 공통 부분 */
 type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | MiniView) & { session?: number };
 type MiniView = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue'>;
 type OnecardView = Omit<OnecardState, 'rng' | 'deck' | 'hands' | 'callNpc'>;
-import { GAMES } from '../engine/registry';
+import { GAMES, gameTitleOf } from '../engine/registry';
 
 function useNow(ms = 500) {
   const [now, setNow] = useState(serverNow());
@@ -251,6 +255,9 @@ export function Room(props: {
   // ── 내 차례 · 내 상태 ──
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [recordOpen, setRecordOpen] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
+  // 끝난 게임의 결과 (사진으로 저장용, 설계안 7-3)
+  const resultEntry = st && st.phase === 'final' ? gameEntry(st as unknown as Parameters<typeof gameEntry>[0], st.log?.[st.log.length - 1]?.at ?? serverNow()) : null;
   const [settings, setSettings] = useState(loadSettings());
   const newerVersion = Object.values(d.players).some((p) => !p.isNpc && p.appVersion && compareVersion(p.appVersion, APP_VERSION) > 0);
   const myRequest = me?.role === 'spectator' && d.myRequest;
@@ -359,6 +366,9 @@ export function Room(props: {
                 mySeat={mySeat} hostSeat={d.meta.host?.seat} now={now}
                 onRoll={() => { play('dice'); buzz(15); void R.sendAction(code, mySeat, uid, { type: 'roll' }); }}
               />
+            )}
+            {st?.phase === 'final' && resultEntry && (
+              <button class="btn ghost share-result" onClick={() => { play('tap'); setPhotoOpen(true); }}>📸 결과 사진으로 저장</button>
             )}
             {st?.phase === 'final' && (
               <RuleCardPick offer={(st as { cardOffer?: CardOffer | null }).cardOffer} names={names} mySeat={mySeat}
@@ -479,6 +489,14 @@ export function Room(props: {
         </div>
       )}
 
+      {photoOpen && resultEntry && d.meta && (
+        <SharePhoto
+          card={resultCard(gameTitleOf(d.meta.game), resultEntry, names, {
+            at: resultEntry.at,
+            ruleCard: RULE_CARDS.find((c) => c.id === (st as { cardOffer?: CardOffer | null } | null)?.cardOffer?.pick)?.title,
+          })}
+          fileName={fileName('result', resultEntry.at)} onClose={() => setPhotoOpen(false)} />
+      )}
       {recordOpen && <DayRecordSheet code={code} names={names} mySeat={mySeat} onClose={() => setRecordOpen(false)} />}
       {toast && <div class="toast">{toast}</div>}
     </div>

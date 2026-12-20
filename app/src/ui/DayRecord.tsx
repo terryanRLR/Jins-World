@@ -2,16 +2,13 @@
 import { useEffect, useState } from 'preact/hooks';
 import { onValue, ref } from 'firebase/database';
 import { getDb } from '../net/firebase';
+import { dayCard, fileName } from '../engine/shareCard';
+import { SharePhoto } from './SharePhoto';
 import { serverNow } from '../net/time';
-import { GAME_LIST } from '../engine/registry';
+import { gameTitleOf as gameTitle } from '../engine/registry';
 import {
   type DayRecord, funStats, mvp, normalizeRecord, standings, topHighlights,
 } from '../engine/record';
-
-const gameTitle = (id: string) => {
-  const g = GAME_LIST.find((x) => x.id === id);
-  return g ? `${g.emoji} ${g.title}` : id;
-};
 
 const clock = (at: number) => {
   const d = new Date(at);
@@ -35,6 +32,7 @@ function useDayRecord(code: string, open: boolean): { rec: DayRecord | null; den
 
 export function DayRecordSheet(props: { code: string; names: Record<string, string>; mySeat: string; onClose: () => void }) {
   const { rec, denied } = useDayRecord(props.code, true);
+  const [photo, setPhoto] = useState(false);
   const nameOf = (seat: string) => props.names[seat] ?? rec?.names[seat] ?? '나간 사람';
 
   let body;
@@ -109,7 +107,14 @@ export function DayRecordSheet(props: { code: string; names: Record<string, stri
       <div class="modal rec-sheet" onClick={(e) => e.stopPropagation()}>
         <b>📊 오늘의 기록</b>
         {body}
+        {rec && !denied && (
+          <button class="btn primary" onClick={() => setPhoto(true)}>📸 사진으로 저장</button>
+        )}
         <button class="btn" onClick={props.onClose}>닫기</button>
+        {photo && rec && (
+          <SharePhoto card={dayCard(rec, props.names, gameTitle, serverNow())} fileName={fileName('day', serverNow())}
+            onClose={() => setPhoto(false)} />
+        )}
       </div>
     </div>
   );
