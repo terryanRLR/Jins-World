@@ -459,3 +459,13 @@ button.card { border: none; padding: 0; font: inherit; cursor: pointer; }
 .share-actions .btn { flex: 1 1 40%; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; color: inherit; }
 .share-actions .btn.primary { color: #1b1b1b; }
 .share-result { display: block; margin: 10px auto 0; }
+
+/* ── 연승 불꽃 (설계안 7-5) ── */
+.seat-avatar { position: relative; }
+.seat-fire { position: absolute; top: -10px; right: -12px; z-index: 4; display: inline-flex; align-items: flex-end; line-height: 1; filter: drop-shadow(0 0 4px rgba(255,120,0,.8)); animation: flicker .6s ease-in-out infinite alternate; pointer-events: none; }
+.seat-fire b { font-size: 11px; color: #fff; background: #e8590c; border-radius: 8px; padding: 1px 4px; margin-left: -4px; }
+.seat-fire.lv1 { font-size: 18px; }
+.seat-fire.lv2 { font-size: 26px; }
+.seat-fire.lv3 { font-size: 36px; top: -18px; right: -18px; }
+@keyframes flicker { from { transform: scale(1) rotate(-4deg); } to { transform: scale(1.12) rotate(4deg); } }
+.fire-out { position: fixed; transform: translate(-50%, -50%); font-size: 44px; z-index: 62; pointer-events: none; animation: stain 2.2s forwards; }

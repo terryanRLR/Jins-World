@@ -194,12 +194,19 @@ export class Referee {
     const names: Record<string, string> = {};
     for (const [seat, p] of Object.entries(this.view().players)) names[seat] = p.name;
     const lines = newLines(prev?.game === next.game ? prev.log : [], next.log);
-    if (tally(this.rec, lines, next as BaseState & Record<string, unknown>, names)) this.recDirty = true;
+    // 연승 불꽃 · 명장면은 바로 보이게 곧장 쓴다 (설계안 7-5)
+    if (tally(this.rec, lines, next as BaseState & Record<string, unknown>, names)) this.flushRecord();
     const phase = (next as { phase?: string }).phase;
     if (phase === 'final' && (prev as { phase?: string } | null)?.phase !== 'final') {
       const g = gameEntry(next as BaseState & { bank?: Record<string, Chips> }, serverNow());
       if (g && addGame(this.rec, `s${this.session}`, g)) this.recDirty = true;
     }
+  }
+
+  private flushRecord() {
+    if (!this.rec) return;
+    this.recDirty = false;
+    void set(ref(getDb(), `${this.base}/record`), clean(this.rec)).catch(() => {});
   }
 
   /** 오래된 리액션 지우기 · 채팅 50개 넘으면 지우기 · 마지막 활동 시각 (방 청소 기준) */
