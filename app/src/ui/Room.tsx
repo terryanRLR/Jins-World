@@ -27,6 +27,8 @@ import type { MiniState } from '../engine/minigames';
 import { MiniGame } from './MiniGame';
 import { RuleBadge, RuleCardPick } from './RuleCards';
 import type { CardOffer } from '../engine/ruleCards';
+import { freshText, useAchievementTracker } from './Achievements';
+import { useProgress } from '../profile/myProgress';
 
 /** 소리 · 요약에 쓰는 게임 상태의 공통 부분 */
 type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | MiniView) & { session?: number };
@@ -212,6 +214,17 @@ export function Room(props: {
     return () => clearTimeout(t);
   }, [d.error?.at]);
   const flash = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 2200); };
+
+  // ── 업적 · 칭호 (설계안 7-1): 해낸 일을 세고, 고른 칭호를 이름 아래에 붙인다 ──
+  useAchievementTracker(st, mySeat, d.meta?.status === 'playing' && me?.role === 'player', (ids) => {
+    setToast(freshText(ids)); setTimeout(() => setToast(null), 3500);
+    play('win');
+  });
+  const myTitle = useProgress().progress.title;
+  useEffect(() => {
+    if (!mySeat || !me || (me.title ?? '') === myTitle) return;
+    void R.updateMyPlayer(code, mySeat, { title: myTitle }).catch(() => {});
+  }, [mySeat, me?.title, myTitle]);
 
   // ── 내 차례 · 내 상태 ──
   const [settingsOpen, setSettingsOpen] = useState(false);

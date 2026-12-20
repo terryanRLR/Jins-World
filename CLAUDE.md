@@ -23,7 +23,7 @@
 app/src/engine/   규칙 코드 (types.ts 의 GameRules) · registry.ts 에 게임 등록
 app/src/net/      Firebase · 방(room.ts) · 숨은 방장(referee.ts) · 넘겨받기(takeover.ts) · 접속 표시(presence.ts)
 app/src/ui/       화면 (Preact)
-app/src/profile/  이름 조합 · 폰에 저장하는 것
+app/src/profile/  이름 조합 · 폰에 저장하는 것 · 업적 기록과 내 코드
 app/src/sound/    합성 효과음 · 진동
 app/src/local/    폰 하나 모드 (인터넷 없이, 같은 규칙 코드를 폰 안에서)
 app/src/pwa/      서비스 워커 (빌드 때 vite.config 가 sw.js 를 만든다)

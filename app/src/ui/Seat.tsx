@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import type { Player } from '../net/room';
 import { Avatar } from './Avatar';
 import { Bubble } from './Social';
+import { SeatTitle } from './Achievements';
 import type { ChatMsg } from '../net/room';
 
 /** 테이블 위 한 자리: 아바타 · 이름 · 상태 표시 · 말풍선 */
@@ -28,6 +29,7 @@ export function Seat(props: {
         {name}
         {me && <span class="me-tag">나</span>}
       </div>
+      {!player.isNpc && <SeatTitle id={player.title} />}
       {props.children}
     </div>
   );

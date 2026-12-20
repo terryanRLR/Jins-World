@@ -11,6 +11,8 @@ const M = `(${AUTH} && ${R}.child('members').child(auth.uid).isString() && ${R}.
 const REF = `(${AUTH} && ${R}.child('meta/ref/uid').val() === auth.uid)`;
 const HOST = `(${AUTH} && ${R}.child('meta/host/uid').val() === auth.uid)`;
 const DAY = 86400000;
+// 「내 코드」에 쓰는 글자: 헷갈리는 0 O 1 I 는 뺐다 (app/src/profile/progress.ts 와 같아야 한다)
+const CODE_CHARS = 'A-HJ-NP-Z2-9';
 
 /** uid 표현식의 주인이 ms 넘게 자리를 비웠나 (끊김 · 화면 뒤로 보냄) */
 const gone = (uidExpr, ms) => {
@@ -30,6 +32,25 @@ const roleTakeover = (ms) =>
 
 const rules = {
   rules: {
+    // 업적 · 칭호 (설계안 7-1): 「내 코드」 하나에 한 사람 기록. 코드를 아는 사람만 읽고 쓴다.
+    // profiles 전체는 아무도 못 읽는다 (코드 목록을 훔쳐볼 수 없게). 지우기도 못 한다.
+    profiles: {
+      $code: {
+        '.read': `${AUTH} && $code.matches(/^[${CODE_CHARS}]{8}$/)`,
+        '.write': `${AUTH} && newData.exists()`,
+        '.validate': `$code.matches(/^[${CODE_CHARS}]{8}$/) && newData.hasChildren(['v', 'at'])`,
+        v: { '.validate': 'newData.isNumber() && newData.val() >= 1 && newData.val() <= 100' },
+        at: { '.validate': 'newData.isNumber() && newData.val() <= now + 60000' },
+        title: { '.validate': "newData.isString() && newData.val().length <= 12 && newData.val().matches(/^[a-z0-9]*$/)" },
+        c: {
+          $k: { '.validate': `$k.matches(/^[a-z0-9]{1,12}$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000` },
+        },
+        got: {
+          $k: { '.validate': `$k.matches(/^[a-z0-9]{1,12}$/) && newData.isNumber() && newData.val() <= now + 60000` },
+        },
+        $other: { '.validate': false },
+      },
+    },
     roomIndex: {
       '.read': AUTH,
       '.indexOn': ['.value'],
