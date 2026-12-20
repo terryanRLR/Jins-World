@@ -97,6 +97,7 @@ try {
   await C.page.getByRole('button', { name: '준비 완료' }).click();
   await A.page.locator('.add-npc').click();
   await A.page.getByText('느긋한 거북이').waitFor();
+  await A.page.getByLabel('게임 고르기').selectOption('practice');
   await A.page.screenshot({ path: `${SHOTS}/1-대기실.png` });
   await A.page.getByRole('button', { name: '▶ 시작' }).click();
   for (const p of [A, B, C]) await p.page.getByRole('button', { name: '🎲 굴리기' }).waitFor({ timeout: 8000 });
@@ -162,6 +163,79 @@ try {
   });
   await B.page.screenshot({ path: `${SHOTS}/5-게임중.png` });
   log('방장 표시 확인 OK');
+  for (const p of [B, C, D]) await p.ctx.close();
+
+  // ── 1단계: 주사위 마당 ──
+  const E = await newPhone('이모');
+  await E.page.goto(BASE);
+  await E.page.getByRole('button', { name: '이모', exact: true }).click();
+  await E.page.getByRole('button', { name: '저장' }).click();
+  await E.page.getByRole('button', { name: /방 만들기/ }).click();
+  await E.page.locator('.room-code b').waitFor();
+  const code2 = (await E.page.locator('.room-code b').textContent()).trim();
+  const F = await newPhone('삼촌');
+  await F.page.goto(`${BASE}?방=${code2}`);
+  await F.page.getByRole('button', { name: '삼촌', exact: true }).click();
+  await F.page.getByRole('button', { name: '입장하기' }).click();
+  await F.page.locator('.lobby').waitFor();
+  await E.page.locator('.add-npc').click();
+  await E.page.locator('.add-npc').click();
+  await E.page.getByText('꼼꼼 부엉이').waitFor();
+  await E.page.getByRole('button', { name: '3', exact: true }).click(); // 라운드 3
+  await F.page.locator('.row', { hasText: '라운드' }).getByText('3', { exact: true }).waitFor(); // 방장 아닌 사람에게도 보인다
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.screenshot({ path: `${SHOTS}/6-주사위마당-대기실.png` });
+
+  async function playBigRound(withReroll) {
+    for (const p of [E, F]) await p.page.getByRole('button', { name: '🎲 굴리기' }).click({ timeout: 15000 });
+    if (withReroll) {
+      await E.page.locator('.die-btn').first().click();
+      await E.page.screenshot({ path: `${SHOTS}/7a-다시굴리기고르기.png` });
+      await E.page.getByRole('button', { name: /고른 것 다시/ }).click();
+    } else {
+      await E.page.getByRole('button', { name: '✋ 이대로!' }).click();
+    }
+    await F.page.getByRole('button', { name: '✋ 이대로!' }).click();
+    await E.page.locator('.result-line').filter({ hasText: /🏆|이월/ }).waitFor({ timeout: 20000 });
+  }
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  await E.page.locator('.roulette').waitFor({ timeout: 8000 });
+  await playBigRound(true);
+  await E.page.screenshot({ path: `${SHOTS}/7-큰수대결.png` });
+  log('큰 수 대결: 굴리기 · 골라서 다시 굴리기 · 결과 OK');
+  await playBigRound(false);
+  await playBigRound(false);
+  await E.page.locator('.ranking').waitFor({ timeout: 20000 });
+  await E.page.screenshot({ path: `${SHOTS}/8-최종순위.png` });
+  const chipsSum = await E.page.locator('.ranking li').count();
+  assert.equal(chipsSum, 4);
+  log('3라운드 끝 → 최종 순위 OK');
+
+  // 목표 숫자 만들기
+  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await E.page.getByRole('button', { name: /목표 숫자 만들기/ }).click();
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  for (const p of [E, F]) {
+    await p.page.locator('.target').waitFor({ timeout: 8000 });
+    const keys = p.page.locator('.die-key');
+    await keys.nth(0).click();
+    await p.page.getByRole('button', { name: '×', exact: true }).click();
+    await keys.nth(1).click();
+    await p.page.getByRole('button', { name: /이 식으로 낼래요/ }).click();
+  }
+  await E.page.locator('.result-line').filter({ hasText: /🏆|이월/ }).waitFor({ timeout: 20000 });
+  await E.page.screenshot({ path: `${SHOTS}/9-목표숫자.png` });
+  log('목표 숫자 만들기: 식 내기 · 결과 OK');
+
+  // 홀짝 · 높낮이
+  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await E.page.getByRole('button', { name: /홀짝/ }).click();
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  for (const p of [E, F]) await p.page.locator('.choices button').first().click({ timeout: 8000 });
+  await E.page.locator('.result-line').filter({ hasText: /🏆|이월/ }).waitFor({ timeout: 20000 });
+  log('홀짝 · 높낮이: 고르기 · 결과 OK');
 } catch (e) {
   failed = true;
   console.error('✗ 실패:', e);

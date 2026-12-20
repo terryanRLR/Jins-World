@@ -1,0 +1,191 @@
+// 주사위 마당의 계산 · 족보 · 식 · NPC 판단 (설계안 1-1). 모두 순수 함수.
+import { rngInt, rngNext } from './rng';
+import type { NpcLevel } from './types';
+
+export type Op = 'sum' | 'prod' | 'sumprod' | 'range';
+
+export const OP_LABEL: Record<Op, string> = {
+  sum: '합',
+  prod: '곱',
+  sumprod: '합 × 곱',
+  range: '가장 큰 눈 − 가장 작은 눈',
+};
+
+export function opValue(op: Op, dice: number[]): number {
+  const sum = dice.reduce((a, b) => a + b, 0);
+  const prod = dice.reduce((a, b) => a * b, 1);
+  switch (op) {
+    case 'sum': return sum;
+    case 'prod': return prod;
+    case 'sumprod': return sum * prod;
+    case 'range': return Math.max(...dice) - Math.min(...dice);
+  }
+}
+
+// ── 족보 (주사위 3개): 세 개가 같음 > 연속 > 한 쌍 > 나머지 합 ──
+export interface Hand {
+  rank: 0 | 1 | 2 | 3;
+  /** 같은 족보끼리 비교할 숫자들 (앞에서부터) */
+  key: number[];
+  label: string;
+}
+
+export function handOf(dice: number[]): Hand {
+  const d = [...dice].sort((a, b) => b - a);
+  if (d.length === 3 && d[0] === d[1] && d[1] === d[2]) return { rank: 3, key: [d[0]], label: `${d[0]} 세 개!` };
+  if (d.length === 3 && d[0] - 1 === d[1] && d[1] - 1 === d[2]) return { rank: 2, key: [d[0]], label: `연속 ${d[2]}-${d[1]}-${d[0]}` };
+  const pair = d.find((x, i) => d.indexOf(x) !== i);
+  if (pair !== undefined) {
+    const kicker = d.find((x) => x !== pair) ?? 0;
+    return { rank: 1, key: [pair, kicker], label: `${pair} 한 쌍` };
+  }
+  return { rank: 0, key: [d.reduce((a, b) => a + b, 0), ...d], label: `합 ${d.reduce((a, b) => a + b, 0)}` };
+}
+
+export function compareHands(a: Hand, b: Hand): number {
+  if (a.rank !== b.rank) return a.rank - b.rank;
+  for (let i = 0; i < Math.max(a.key.length, b.key.length); i++) {
+    const x = (a.key[i] ?? 0) - (b.key[i] ?? 0);
+    if (x !== 0) return x;
+  }
+  return 0;
+}
+
+/** NPC 계산용 한 숫자 점수 (클수록 좋음) */
+export function handScore(dice: number[]): number {
+  const h = handOf(dice);
+  return h.rank * 1000 + (h.key[0] ?? 0) * 10 + (h.key[1] ?? 0) / 10;
+}
+
+// ── 목표 숫자 만들기: 식 ──
+export type Tok = number | '+' | '−' | '×';
+export const OPS: Tok[] = ['+', '−', '×'];
+
+/** × 먼저, 그다음 + − 를 왼쪽부터 */
+export function evalExpr(t: Tok[]): number | null {
+  if (t.length === 0 || t.length % 2 === 0) return null;
+  const nums: number[] = [];
+  const adds: Tok[] = [];
+  let cur = t[0];
+  if (typeof cur !== 'number') return null;
+  for (let i = 1; i < t.length; i += 2) {
+    const op = t[i];
+    const n = t[i + 1];
+    if (typeof op === 'number' || typeof n !== 'number') return null;
+    if (op === '×') cur = (cur as number) * n;
+    else {
+      nums.push(cur as number);
+      adds.push(op);
+      cur = n;
+    }
+  }
+  nums.push(cur as number);
+  let v = nums[0];
+  for (let i = 0; i < adds.length; i++) v = adds[i] === '+' ? v + nums[i + 1] : v - nums[i + 1];
+  return v;
+}
+
+/** 굴린 주사위를 모두 한 번씩 쓰고, + − × 만 썼는지 */
+export function validExpr(t: Tok[], dice: number[]): boolean {
+  if (t.length !== dice.length * 2 - 1) return false;
+  const used = t.filter((x, i) => i % 2 === 0) as unknown[];
+  if (used.some((x) => typeof x !== 'number')) return false;
+  if (t.some((x, i) => i % 2 === 1 && !OPS.includes(x))) return false;
+  const a = [...(used as number[])].sort();
+  const b = [...dice].sort();
+  return a.every((x, i) => x === b[i]);
+}
+
+function permutations(a: number[]): number[][] {
+  if (a.length <= 1) return [a];
+  const out: number[][] = [];
+  a.forEach((x, i) => {
+    for (const rest of permutations([...a.slice(0, i), ...a.slice(i + 1)])) out.push([x, ...rest]);
+  });
+  return out;
+}
+
+export function allExprs(dice: number[]): { expr: Tok[]; value: number }[] {
+  const out: { expr: Tok[]; value: number }[] = [];
+  const opsCombos = (n: number): Tok[][] => (n === 0 ? [[]] : opsCombos(n - 1).flatMap((c) => OPS.map((o) => [...c, o])));
+  for (const p of permutations(dice)) {
+    for (const ops of opsCombos(dice.length - 1)) {
+      const expr: Tok[] = [p[0]];
+      ops.forEach((o, i) => expr.push(o, p[i + 1]));
+      out.push({ expr, value: evalExpr(expr)! });
+    }
+  }
+  return out;
+}
+
+// ── NPC ──
+/** 주사위 중 keep 이 false 인 것을 다시 굴렸을 때 점수의 평균 */
+export function expectedAfterReroll(dice: number[], keep: boolean[], score: (d: number[]) => number): number {
+  const free = keep.map((k, i) => (k ? -1 : i)).filter((i) => i >= 0);
+  if (free.length === 0) return score(dice);
+  let total = 0;
+  let count = 0;
+  const cur = [...dice];
+  const walk = (j: number) => {
+    if (j === free.length) {
+      total += score(cur);
+      count++;
+      return;
+    }
+    for (let f = 1; f <= 6; f++) {
+      cur[free[j]] = f;
+      walk(j + 1);
+    }
+  };
+  walk(0);
+  return total / count;
+}
+
+/**
+ * 다시 굴릴지 정한다. null 이면 「이대로」. 아니면 남길 주사위.
+ * - 쉬움: 점수가 낮아 보이면 전부 다시 굴린다 (가끔 실수)
+ * - 보통: 「전부 남기기 / 전부 다시 / 같은 눈(없으면 가장 큰 눈)만 남기기」 중 평균이 높은 것
+ * - 어려움: 남기는 모든 경우를 다 따져서 평균이 가장 높은 것
+ */
+export function npcHold(
+  dice: number[], score: (d: number[]) => number, level: NpcLevel, rng: number,
+): { keep: boolean[] | null; rng: number } {
+  const n = dice.length;
+  const now = score(dice);
+  if (level === 'easy') {
+    const r = rngNext(rng);
+    const all = expectedAfterReroll(dice, dice.map(() => false), score);
+    const reroll = now < all * (0.6 + r.value * 0.8);
+    return { keep: reroll ? dice.map(() => false) : null, rng: r.state };
+  }
+  const masks: boolean[][] = [];
+  if (level === 'hard') {
+    for (let m = 0; m < 1 << n; m++) masks.push(dice.map((_, i) => ((m >> i) & 1) === 1));
+  } else {
+    // 보통: 「전부 남기기 / 전부 다시 / 같은 눈(없으면 가장 큰 눈)만 남기기」 셋 중에서
+    masks.push(dice.map(() => true), dice.map(() => false));
+    const dup = dice.find((x, i) => dice.indexOf(x) !== i);
+    const best = dice.indexOf(Math.max(...dice));
+    masks.push(dice.map((x, i) => (dup !== undefined ? x === dup : i === best)));
+  }
+  let bestMask: boolean[] | null = null;
+  let bestEv = now;
+  for (const m of masks) {
+    if (m.every((k) => k)) continue;
+    const ev = expectedAfterReroll(dice, m, score);
+    if (ev > bestEv + 1e-9) {
+      bestEv = ev;
+      bestMask = m;
+    }
+  }
+  return { keep: bestMask, rng };
+}
+
+/** 목표 숫자 식 고르기 */
+export function npcExpr(dice: number[], target: number, level: NpcLevel, rng: number): { expr: Tok[]; rng: number } {
+  const all = allExprs(dice);
+  const byDist = [...all].sort((a, b) => Math.abs(a.value - target) - Math.abs(b.value - target));
+  if (level === 'hard') return { expr: byDist[0].expr, rng };
+  const r = rngInt(rng, 0, level === 'normal' ? Math.min(3, byDist.length - 1) : all.length - 1);
+  return { expr: (level === 'normal' ? byDist : all)[r.value].expr, rng: r.state };
+}

@@ -10,12 +10,27 @@ export interface SeatInfo {
   awayMs: number;
   /** 「🚽 잠깐 다녀올게」를 누른 상태 */
   brb: boolean;
+  /** NPC 난이도 (설계안 6-1). 사람 자리는 없음 */
+  npcLevel?: NpcLevel;
 }
+
+export type NpcLevel = 'easy' | 'normal' | 'hard';
+
+/** 배틀칩 (설계안 7-6): 방 안에서 게임을 바꿔도 이어진다. debt 는 가족 대출 누적 */
+export interface Chips {
+  n: number;
+  debt: number;
+}
+
+export const START_CHIPS = 1000;
+export const LOAN = 500;
 
 export interface Ctx {
   /** 서버 시각(ms) */
   now: number;
   seats: SeatInfo[];
+  /** 방에 저장된 배틀칩 (자리별) */
+  chips?: Record<string, Chips>;
 }
 
 /** 게임 기록 한 줄. 이름은 화면에서 자리 id로 찾아 붙인다 (이름이 바뀌어도 맞게). */
@@ -31,6 +46,16 @@ export interface BaseState {
   log: LogEntry[];
 }
 
+/** 대기실 스위치 하나 (설계안: 하우스룰은 전부 스위치) */
+export interface SettingDef {
+  key: string;
+  label: string;
+  help?: string;
+  options: { value: string | number; label: string }[];
+  /** 다른 스위치 값에 따라 보일 때만 */
+  showIf?: (s: Record<string, unknown>) => boolean;
+}
+
 export type ApplyResult<S> = S | { error: string };
 
 export interface GameRules<S extends BaseState, A, Settings> {
@@ -39,6 +64,7 @@ export interface GameRules<S extends BaseState, A, Settings> {
   /** 규칙이 바뀌면 올린다. 방 안 폰들의 값이 다르면 시작을 막는다. */
   rulesVersion: number;
   defaultSettings: Settings;
+  settingsSchema?: SettingDef[];
   init(settings: Settings, ctx: Ctx, seed: number): S;
   /** 플레이어 행동 처리. 순수 함수: 같은 입력이면 같은 결과. */
   apply(state: S, seatId: string, action: A, ctx: Ctx): ApplyResult<S>;
@@ -48,6 +74,8 @@ export interface GameRules<S extends BaseState, A, Settings> {
   publicView(state: S): unknown;
   /** 그 자리 사람에게만 보이는 것 (손패 · 주사위). 없으면 null. */
   privateView(state: S, seatId: string): unknown | null;
+  /** 배틀칩을 쓰는 게임이면 지금 자리별 배틀칩. 심판이 방에 저장한다 */
+  chips?(state: S): Record<string, Chips> | null;
   /** Firebase는 빈 배열 · 빈 객체를 저장하지 않아서, 다시 읽은 상태의 빈칸을 채운다. */
   normalize(raw: unknown): S;
 }

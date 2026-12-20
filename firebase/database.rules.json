@@ -69,6 +69,13 @@
           ".read": "(auth != null && root.child('rooms').child($code).child('members').child(auth.uid).isString() && root.child('rooms').child($code).child('players').child(root.child('rooms').child($code).child('members').child(auth.uid).val()).child('uid').val() === auth.uid)",
           ".write": "(auth != null && root.child('rooms').child($code).child('meta/host/uid').val() === auth.uid)"
         },
+        "chips": {
+          ".read": "(auth != null && root.child('rooms').child($code).child('members').child(auth.uid).isString() && root.child('rooms').child($code).child('players').child(root.child('rooms').child($code).child('members').child(auth.uid).val()).child('uid').val() === auth.uid)",
+          ".write": "(auth != null && root.child('rooms').child($code).child('meta/ref/uid').val() === auth.uid)",
+          "$seat": {
+            ".validate": "newData.child('n').isNumber() && newData.child('debt').isNumber()"
+          }
+        },
         "state": {
           ".read": "(auth != null && root.child('rooms').child($code).child('members').child(auth.uid).isString() && root.child('rooms').child($code).child('players').child(root.child('rooms').child($code).child('members').child(auth.uid).val()).child('uid').val() === auth.uid)",
           ".write": "(auth != null && root.child('rooms').child($code).child('meta/ref/uid').val() === auth.uid)"

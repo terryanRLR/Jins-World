@@ -85,6 +85,11 @@ const rules = {
           },
         },
         settings: { '.read': M, '.write': HOST },
+        chips: {
+          '.read': M,
+          '.write': REF,
+          $seat: { '.validate': "newData.child('n').isNumber() && newData.child('debt').isNumber()" },
+        },
         state: { '.read': M, '.write': REF },
         private: {
           $seat: {

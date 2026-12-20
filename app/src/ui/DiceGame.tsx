@@ -1,0 +1,270 @@
+// 주사위 마당 화면 (설계안 1-1, 3-2)
+import { useEffect, useState } from 'preact/hooks';
+import type { DiceAction, DiceState, GuessQ } from '../engine/dice';
+import { GUESS_CHOICES, MODE_INFO, guessLine } from '../engine/dice';
+import { OP_LABEL, OPS, evalExpr, handOf, opValue, type Op, type Tok } from '../engine/diceMath';
+import type { ChatMsg, Player } from '../net/room';
+import { Seat } from './Seat';
+import { play } from '../sound/sfx';
+
+export const PIPS = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+
+type View = Omit<DiceState, 'rng'>;
+
+function guessLabel(choice: string, dice: number): string {
+  const line = guessLine(dice);
+  return ({ odd: '홀', even: '짝', high: `${line}보다 큼`, low: `${line}보다 작음`, exact: `딱 ${line}` } as Record<string, string>)[choice] ?? choice;
+}
+
+function valueLabel(st: View, d: number[]): string {
+  if (d.length === 0) return '';
+  if (st.s.mode === 'hand') return handOf(d).label;
+  if (st.s.mode === 'big') return String(opValue((st.op || 'sum') as Op, d));
+  return '';
+}
+
+function Dice(props: { dice: number[]; size?: 'small' | 'big'; win?: boolean }) {
+  return (
+    <span class={`dice-row ${props.size ?? 'small'}${props.win ? ' win' : ''}`}>
+      {props.dice.map((d, i) => <span key={i} class="die">{PIPS[d]}</span>)}
+    </span>
+  );
+}
+
+function ExprBuilder(props: { dice: number[]; target: number; onSubmit: (e: Tok[]) => void }) {
+  const [toks, setToks] = useState<{ t: Tok; die?: number }[]>([]);
+  const used = new Set(toks.filter((x) => x.die !== undefined).map((x) => x.die));
+  const expectNum = toks.length % 2 === 0;
+  const expr = toks.map((x) => x.t);
+  const complete = toks.length === props.dice.length * 2 - 1;
+  const value = complete ? evalExpr(expr) : null;
+  return (
+    <div class="expr">
+      <div class="expr-line">
+        {toks.length === 0 ? <span class="hint">주사위를 눌러 식을 만들어요</span> : expr.join(' ')}
+        {value !== null && <b> = {value}</b>}
+        {value !== null && <span class="hint"> (목표까지 {Math.abs(value - props.target)})</span>}
+      </div>
+      <div class="expr-keys">
+        {props.dice.map((d, i) => (
+          <button key={i} class="key die-key" disabled={!expectNum || used.has(i)}
+            onClick={() => { play('tap'); setToks([...toks, { t: d, die: i }]); }}>{PIPS[d]}</button>
+        ))}
+      </div>
+      <div class="expr-keys">
+        {OPS.map((o) => (
+          <button key={String(o)} class="key" disabled={expectNum || complete}
+            onClick={() => { play('tap'); setToks([...toks, { t: o }]); }}>{o}</button>
+        ))}
+        <button class="key" disabled={toks.length === 0} onClick={() => setToks(toks.slice(0, -1))} aria-label="하나 지우기">⌫</button>
+      </div>
+      <button class="btn primary big" disabled={!complete} onClick={() => props.onSubmit(expr)}>✋ 이 식으로 낼래요</button>
+    </div>
+  );
+}
+
+export function DiceGame(props: {
+  state: View | null;
+  priv: { round?: number; pick?: string | null; expr?: Tok[] | null; value?: number | null } | null;
+  players: Record<string, Player>;
+  names: Record<string, string>;
+  away: Record<string, boolean>;
+  bubbles: Record<string, ChatMsg>;
+  mySeat: string;
+  hostSeat?: string;
+  isHost: boolean;
+  now: number;
+  onAction: (a: DiceAction) => void;
+  onAgain: () => void;
+  onLobby: () => void;
+}) {
+  const { state: st, players, names, mySeat, now } = props;
+  const [reroll, setReroll] = useState<boolean[]>([]);
+  const [help, setHelp] = useState(false);
+  const me = st?.players[mySeat];
+  useEffect(() => setReroll([]), [st?.round, me?.dice?.join(',')]);
+
+  if (!st || st.game !== 'dice') return <div class="center hint">게임을 준비하고 있어요…</div>;
+  const info = MODE_INFO[st.s.mode];
+  const iPlay = st.participants.includes(mySeat);
+  const left = Math.max(0, Math.ceil((st.deadline - now) / 1000));
+  const seated = Object.entries(players).filter(([, p]) => p.role === 'player')
+    .sort(([, a], [, b]) => (a.joinedAt ?? 0) - (b.joinedAt ?? 0));
+  const myPrivate = props.priv && props.priv.round === st.round ? props.priv : null;
+  const showAll = st.phase !== 'play';
+  const nDice = st.s.mode === 'hand' ? 3 : st.s.dice;
+  const pot = st.pot + st.carry;
+
+  // ── 가운데 안내 ──
+  let center = null;
+  if (st.s.mode === 'big' && st.op) {
+    center = <div class="roulette" key={`op${st.round}`}>🎰 이번 계산: <b>{OP_LABEL[st.op as Op]}</b></div>;
+  } else if (st.s.mode === 'target') {
+    center = (
+      <div class="target-box">
+        <div>🎯 목표 <b class="target">{st.target}</b></div>
+        <Dice dice={st.shared} size="big" />
+      </div>
+    );
+  } else if (st.s.mode === 'guess') {
+    const q = (st.question || 'oddeven') as GuessQ;
+    const sum = st.shared.reduce((a, b) => a + b, 0);
+    center = (
+      <div class="target-box">
+        <div>🔮 {q === 'oddeven' ? '합이 홀일까, 짝일까?' : `합이 ${guessLine(st.s.dice)}보다 클까, 작을까?`}</div>
+        {showAll && st.shared.length > 0 ? <><Dice dice={st.shared} size="big" /> <b>합 {sum}</b></> : <div class="cup">🥤</div>}
+      </div>
+    );
+  } else if (st.s.mode === 'hand') {
+    center = <div class="roulette">👑 세 개 같음 &gt; 연속 &gt; 한 쌍 &gt; 합</div>;
+  }
+
+  // ── 내 조작 ──
+  let controls = null;
+  if (st.phase === 'play' && iPlay && me && !me.done) {
+    if (st.s.mode === 'big' || st.s.mode === 'hand') {
+      if (me.dice.length === 0) {
+        controls = <button class="btn primary huge" onClick={() => { play('dice'); props.onAction({ type: 'roll' }); }}>🎲 굴리기</button>;
+      } else {
+        const sel = me.dice.map((_, i) => !!reroll[i]);
+        controls = (
+          <div class="my-dice">
+            <div class="hint">다시 굴릴 주사위를 눌러요 · 지금 <b>{valueLabel(st, me.dice)}</b></div>
+            <div class="dice-pick">
+              {me.dice.map((d, i) => (
+                <button key={i} class={`die-btn${sel[i] ? ' sel' : ''}`} aria-label={`주사위 ${d}${sel[i] ? ' 다시 굴림' : ''}`}
+                  onClick={() => { play('tap'); const n = [...sel]; n[i] = !n[i]; setReroll(n); }}>{PIPS[d]}</button>
+              ))}
+            </div>
+            <div class="actions">
+              <button class="btn" disabled={!sel.some(Boolean)}
+                onClick={() => { play('dice'); props.onAction({ type: 'reroll', keep: sel.map((x) => !x) }); }}>
+                🎲 고른 것 다시 ({me.left}번 남음)
+              </button>
+              <button class="btn primary" onClick={() => { play('tap'); props.onAction({ type: 'stand' }); }}>✋ 이대로!</button>
+            </div>
+          </div>
+        );
+      }
+    } else if (st.s.mode === 'guess') {
+      const q = (st.question || 'oddeven') as GuessQ;
+      controls = (
+        <div class="choices">
+          {GUESS_CHOICES[q].map((c) => (
+            <button key={c} class={`btn big ${c === 'exact' ? '' : 'primary'}`} onClick={() => { play('tap'); props.onAction({ type: 'pick', choice: c }); }}>
+              {guessLabel(c, st.s.dice)}{c === 'exact' ? ' 🎯' : ''}
+            </button>
+          ))}
+        </div>
+      );
+    } else {
+      controls = <ExprBuilder dice={st.shared} target={st.target} onSubmit={(e) => { play('tap'); props.onAction({ type: 'submit', expr: e }); }} />;
+    }
+  } else if (st.phase === 'play' && iPlay) {
+    const mine = myPrivate?.pick ? `내 답: ${guessLabel(myPrivate.pick, st.s.dice)} · `
+      : myPrivate?.expr ? `내 식: ${myPrivate.expr.join(' ')} = ${myPrivate.value} · ` : '';
+    controls = <div class="hint">{mine}다른 사람을 기다리는 중…</div>;
+  } else if (st.phase === 'play') {
+    controls = <div class="hint">다음 라운드부터 같이 해요</div>;
+  }
+
+  // ── 결과 줄 ──
+  let resultLine = null;
+  if (st.phase === 'tiebreak') resultLine = <div class="result-line">동점! {st.tie.map((x) => names[x]).join(' · ')} 한 번 더 굴려요 🎲</div>;
+  if (st.phase === 'result') {
+    resultLine = st.winners.length === 0
+      ? <div class="result-line">아무도 못 이겼어요 · 🪙 {st.carry} 이월!</div>
+      : <div class="result-line">🏆 {st.winners.map((w) => `${names[w] ?? '?'} +${st.payout[w] ?? 0}`).join(' · ')} 🪙</div>;
+  }
+
+  // ── 끝 ──
+  if (st.phase === 'final') {
+    const rows = Object.keys(st.bank)
+      .filter((x) => players[x])
+      .map((x) => ({ seat: x, gain: st.bank[x].n - st.bank[x].debt - (st.startNet[x] ?? st.bank[x].n), n: st.bank[x].n, debt: st.bank[x].debt }))
+      .sort((a, b) => b.gain - a.gain);
+    return (
+      <div class="dice-game final">
+        <h2>🏁 {info.emoji} {info.title} 끝!</h2>
+        <ol class="ranking">
+          {rows.map((r, i) => (
+            <li key={r.seat} class={r.seat === mySeat ? 'mine' : ''}>
+              <span>{['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`} {names[r.seat]}</span>
+              <span class={r.gain >= 0 ? 'plus' : 'minus'}>{r.gain >= 0 ? '+' : ''}{r.gain}</span>
+              <small>🪙 {r.n}{r.debt > 0 ? ` (빚 ${r.debt})` : ''}</small>
+            </li>
+          ))}
+        </ol>
+        {props.isHost ? (
+          <div class="actions">
+            <button class="btn primary big" onClick={props.onAgain}>🔁 한 판 더</button>
+            <button class="btn ghost" onClick={props.onLobby}>대기실로</button>
+          </div>
+        ) : <p class="hint">방장이 다음 판을 고르고 있어요</p>}
+      </div>
+    );
+  }
+
+  return (
+    <div class="dice-game">
+      <div class="round-head">
+        <b>{st.round}/{st.s.rounds}라운드 · {info.emoji} {info.title}</b>
+        <span class="head-right">
+          {st.phase === 'play' && <span class={`timer${left <= 5 ? ' hurry' : ''}`}>⏱ {left}</span>}
+          <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>
+        </span>
+      </div>
+      {center}
+      {(st.phase === 'play' || st.phase === 'tiebreak') && (
+        <div class="pot">판돈 🪙 {pot}{st.carry > 0 ? ` (이월 ${st.carry} 포함)` : ''}</div>
+      )}
+
+      <div class="table">
+        {seated.map(([seat, p]) => {
+          const ps = st.players[seat];
+          const inRound = st.participants.includes(seat);
+          const win = st.phase === 'result' && st.winners.includes(seat);
+          const tie = st.phase === 'tiebreak' && st.tie.includes(seat);
+          let body = null;
+          if (!inRound) body = <span class="hint">다음 판</span>;
+          else if (tie && st.tieRolls[seat]) body = <><Dice dice={st.tieRolls[seat]} /> <b class="val">{valueLabel(st, st.tieRolls[seat])}</b></>;
+          else if (st.s.mode === 'big' || st.s.mode === 'hand') {
+            body = ps?.dice.length ? <><Dice dice={ps.dice} win={win} /> <b class="val">{valueLabel(st, ps.dice)}</b></> : <span class="hint">…</span>;
+          } else if (st.s.mode === 'guess') {
+            body = ps?.pick && ps.pick !== 'hidden' ? <b class="val">{guessLabel(ps.pick, st.s.dice)}</b> : ps?.done ? <span>✔ 골랐음</span> : <span class="hint">…</span>;
+          } else {
+            body = showAll && ps?.expr?.length ? <span class="val small">{ps.expr.join('')}={ps.value}</span> : ps?.done ? <span>✔ 냈음</span> : <span class="hint">…</span>;
+          }
+          return (
+            <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
+              away={props.away[seat]} bubble={props.bubbles[seat]}
+              active={st.phase === 'play' && inRound && !ps?.done}>
+              <div class={`dice${win ? ' win' : ''}`}>
+                {body}
+                {ps?.proxy && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
+              </div>
+              <div class="score">🪙 {st.bank[seat]?.n ?? '—'}{st.phase === 'result' && st.payout[seat] ? <b class="plus"> +{st.payout[seat]}</b> : ''}</div>
+              {win && <div class="crown">🏆</div>}
+            </Seat>
+          );
+        })}
+      </div>
+
+      <div class="actions column">
+        {controls}
+        {resultLine}
+      </div>
+
+      {help && (
+        <div class="modal-backdrop" onClick={() => setHelp(false)}>
+          <div class="modal">
+            <b>{info.emoji} {info.title}</b>
+            <p class="rule-text">{info.help}</p>
+            <p class="hint">주사위 {nDice}개 · {st.s.rounds}라운드 · 한 라운드에 🪙 {st.s.bet}씩 걸어요. 모자라면 가족 대출 500!</p>
+            <button class="btn primary" onClick={() => setHelp(false)}>알겠어</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

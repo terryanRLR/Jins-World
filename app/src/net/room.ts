@@ -10,6 +10,7 @@ import type { Profile, Avatar } from '../profile/store';
 import { APP_VERSION } from '../version';
 import { RULES_VERSION } from '../engine/registry';
 import type { Presence, Role } from './takeover';
+import type { NpcLevel } from '../engine/types';
 
 export const MAX_PLAYERS = 8;
 const DAY = 86_400_000;
@@ -35,6 +36,7 @@ export interface Player {
   role: 'player' | 'spectator';
   isNpc?: boolean;
   npc?: string;
+  npcLevel?: NpcLevel;
   joinedAt?: number;
   ready?: boolean;
   brb?: boolean;
@@ -112,7 +114,7 @@ export async function createRoom(profile: Profile, uid: string): Promise<string>
         host: { seat, uid },
         ref: { seat, uid },
         status: 'lobby',
-        game: 'practice',
+        game: 'dice',
         session: 0,
         approvalInLobby: false,
         soundMode: 'together',
@@ -222,6 +224,11 @@ export function setMeta(code: string, patch: Partial<Meta>) {
   return update(r(room(code)), flat);
 }
 
+/** 대기실 스위치 (방장) */
+export function setGameSetting(code: string, game: string, key: string, value: unknown) {
+  return update(r(room(code)), { [`settings/${game}/${key}`]: value });
+}
+
 export function startGame(code: string, game: string, session: number) {
   return setMeta(code, { status: 'playing', game, session: session + 1 });
 }
@@ -232,13 +239,16 @@ export function backToLobby(code: string, players: Record<string, Player>) {
   return update(r(room(code)), flat);
 }
 
-export const NPCS = [
-  { npc: 'turtle', name: '느긋한 거북이', face: '🐢', bg: '#d9f5c5' },
-  { npc: 'owl', name: '꼼꼼 부엉이', face: '🦉', bg: '#e3d7ff' },
-  { npc: 'fox', name: '허풍 여우', face: '🦊', bg: '#ffe8c2' },
-  { npc: 'rabbit', name: '겁쟁이 토끼', face: '🐰', bg: '#ffd6f0' },
-  { npc: 'tiger', name: '승부사 호랑이', face: '🐯', bg: '#fff6b3' },
+/** NPC 성격과 난이도 (설계안 6-1) */
+export const NPCS: { npc: string; name: string; face: string; bg: string; level: NpcLevel }[] = [
+  { npc: 'turtle', name: '느긋한 거북이', face: '🐢', bg: '#d9f5c5', level: 'easy' },
+  { npc: 'owl', name: '꼼꼼 부엉이', face: '🦉', bg: '#e3d7ff', level: 'normal' },
+  { npc: 'fox', name: '허풍 여우', face: '🦊', bg: '#ffe8c2', level: 'hard' },
+  { npc: 'rabbit', name: '겁쟁이 토끼', face: '🐰', bg: '#ffd6f0', level: 'easy' },
+  { npc: 'tiger', name: '승부사 호랑이', face: '🐯', bg: '#fff6b3', level: 'normal' },
 ];
+
+export const LEVEL_LABEL: Record<NpcLevel, string> = { easy: '쉬움', normal: '보통', hard: '어려움' };
 
 export function addNpc(code: string, players: Record<string, Player>) {
   const used = new Set(Object.values(players).map((p) => p.npc));
@@ -246,7 +256,7 @@ export function addNpc(code: string, players: Record<string, Player>) {
   const seat = newSeatId(code);
   return update(r(room(code)), {
     [`players/${seat}`]: {
-      uid: 'npc', name: pick.name, auto: false, npc: pick.npc, isNpc: true, role: 'player',
+      uid: 'npc', name: pick.name, auto: false, npc: pick.npc, npcLevel: pick.level, isNpc: true, role: 'player',
       avatar: { face: pick.face, bg: pick.bg, acc: '' }, color: '#adb5bd',
       joinedAt: serverTimestamp(), ready: true, brb: false,
     },

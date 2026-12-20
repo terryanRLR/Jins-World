@@ -6,6 +6,7 @@ import {
 } from 'firebase/database';
 import { getDb } from './firebase';
 import { serverNow } from './time';
+import type { Chips } from '../engine/types';
 import type { ChatMsg, Claim, FxMsg, Meta, Player, Presence, SitRequest } from './room';
 
 export interface RoomData {
@@ -22,6 +23,10 @@ export interface RoomData {
   mySeat: string | null;
   state: Record<string, unknown> | null;
   priv: unknown;
+  /** 게임별 대기실 스위치 */
+  settings: Record<string, Record<string, unknown>>;
+  /** 자리별 배틀칩 */
+  chips: Record<string, Chips>;
   chat: (ChatMsg & { id: string })[];
   fx: (FxMsg & { id: string })[];
   error: { msg: string; at: number } | null;
@@ -30,7 +35,7 @@ export interface RoomData {
 
 const empty: RoomData = {
   loaded: false, gone: false, meta: null, players: {}, presence: {}, claims: {}, requests: {},
-  approvals: {}, myRequest: false, mySeat: null, state: null, priv: null, chat: [], fx: [], error: null, connected: true,
+  approvals: {}, myRequest: false, mySeat: null, state: null, priv: null, settings: {}, chips: {}, chat: [], fx: [], error: null, connected: true,
 };
 
 export function useRoom(code: string, uid: string): RoomData {
@@ -62,7 +67,7 @@ export function useRoom(code: string, uid: string): RoomData {
   // 방 사람만 읽는 것
   useEffect(() => {
     if (!isMember || !d.mySeat) {
-      set({ state: null, priv: null, chat: [], fx: [], error: null });
+      set({ state: null, priv: null, settings: {}, chips: {}, chat: [], fx: [], error: null });
       return;
     }
     const db = getDb();
@@ -70,6 +75,8 @@ export function useRoom(code: string, uid: string): RoomData {
     const offs = [
       onValue(ref(db, `${base}/state`), (s) => set({ state: s.val() })),
       onValue(ref(db, `${base}/private/${seat}`), (s) => set({ priv: s.val() })),
+      onValue(ref(db, `${base}/settings`), (s) => set({ settings: s.val() ?? {} })),
+      onValue(ref(db, `${base}/chips`), (s) => set({ chips: s.val() ?? {} })),
       onValue(ref(db, `${base}/errors/${seat}`), (s) => set({ error: s.val() })),
       onValue(query(ref(db, `${base}/chat`), limitToLast(50)), (s) => {
         const list: (ChatMsg & { id: string })[] = [];

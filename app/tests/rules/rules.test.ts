@@ -166,3 +166,18 @@ describe('숨은 정보 · 행동 · 채팅', () => {
     await assertFails(db('u2').ref(`${room}/presence/u1`).update({ online: false }));
   });
 });
+
+describe('배틀칩 · 스위치', () => {
+  it('배틀칩은 심판만 쓰고, 방 사람만 본다', async () => {
+    await seed();
+    await assertFails(db('u2').ref(`${room}/chips/s2`).set({ n: 99999, debt: 0 }));
+    await assertSucceeds(db('u1').ref(`${room}/chips/s2`).set({ n: 990, debt: 0 }));
+    await assertSucceeds(db('u2').ref(`${room}/chips`).once('value'));
+    await assertFails(db('u9').ref(`${room}/chips`).once('value'));
+  });
+  it('스위치는 방장만 바꾼다', async () => {
+    await seed();
+    await assertFails(db('u2').ref(`${room}/settings/dice/mode`).set('target'));
+    await assertSucceeds(db('u1').ref(`${room}/settings/dice/mode`).set('target'));
+  });
+});

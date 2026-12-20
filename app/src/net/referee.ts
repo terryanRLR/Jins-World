@@ -8,7 +8,7 @@ import {
 import { getDb } from './firebase';
 import { serverNow } from './time';
 import { GAMES, type AnyRules } from '../engine/registry';
-import { isError, type BaseState, type Ctx, type SeatInfo } from '../engine/types';
+import { isError, type BaseState, type Chips, type Ctx, type SeatInfo } from '../engine/types';
 import { newSeed } from '../engine/rng';
 import { awayMs, type Presence } from './takeover';
 import type { Meta, Player } from './room';
@@ -17,6 +17,8 @@ export interface RoomView {
   meta: Meta | null;
   players: Record<string, Player>;
   presence: Record<string, Presence>;
+  settings: Record<string, Record<string, unknown>>;
+  chips: Record<string, Chips>;
 }
 
 /** Firebase 는 undefined 를 못 쓴다. JSON 으로 한 번 걸러서 쓴다. */
@@ -29,6 +31,7 @@ export function seatInfos(view: RoomView, now: number): SeatInfo[] {
     role: p.role,
     awayMs: p.isNpc ? 0 : awayMs(view.presence[p.uid], now),
     brb: !!p.brb,
+    ...(p.isNpc ? { npcLevel: p.npcLevel ?? 'normal' } : {}),
   }));
 }
 
@@ -58,7 +61,7 @@ export class Referee {
 
   private ctx(): Ctx {
     const now = serverNow();
-    return { now, seats: seatInfos(this.view(), now) };
+    return { now, seats: seatInfos(this.view(), now), chips: this.view().chips };
   }
 
   private enqueue(job: () => Promise<void>) {
@@ -114,6 +117,13 @@ export class Referee {
     }
     await update(ref(getDb(), this.base), updates);
     this.full = rules.normalize(full);
+    // 배틀칩은 따로 쓴다: 보안 규칙을 아직 새로 게시하지 않은 방이라도 게임은 멈추지 않게
+    const chips = rules.chips?.(full);
+    if (chips && Object.keys(chips).length > 0) {
+      const flat: Record<string, unknown> = {};
+      for (const [seat, c] of Object.entries(chips)) flat[`chips/${seat}`] = clean(c);
+      await update(ref(getDb(), this.base), flat).catch(() => {});
+    }
   }
 
   private async handleAction(key: string, a: { seat: string; uid: string; type: string } & Record<string, unknown>) {
@@ -143,7 +153,8 @@ export class Referee {
     const ctx = this.ctx();
     if (!this.full || this.full.game !== meta.game || this.session !== meta.session) {
       this.session = meta.session;
-      await this.commit(rules.init(rules.defaultSettings, ctx, newSeed()));
+      const settings = { ...(rules.defaultSettings as object), ...(this.view().settings?.[meta.game] ?? {}) };
+      await this.commit(rules.init(settings, ctx, newSeed()));
       return;
     }
     const next = rules.tick(this.full, ctx);
