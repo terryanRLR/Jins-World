@@ -24,7 +24,9 @@ export function rulesText(): string[] {
 }
 
 /** 서버 시각 t 까지 남은 ms (이 폰 시계 기준) */
-const untilServer = (t: number) => t - serverNow();
+/** 화면이 쓰는 시계. 온라인은 서버 시각, 폰 하나 모드는 그 화면이 준 시계 (MiniGame 의 clock) */
+let clockNow: () => number = serverNow;
+const untilServer = (t: number) => t - clockNow();
 
 /** 서버 시각 t 가 되면 한 번 부른다 */
 function useAtServer(t: number, fn: () => void, deps: unknown[]) {
@@ -84,7 +86,7 @@ function Reaction(props: { st: View; me: string; onAction: Act }) {
 /** 흔들기 센서 권한. 한 번 받으면 이 화면을 떠나기 전까지 쓴다 (아이폰은 버튼으로 받는다) */
 let shakeSensor: 'wait' | 'on' | 'off' = 'wait';
 
-async function askSensor(): Promise<'on' | 'off'> {
+export async function askSensor(): Promise<'on' | 'off'> {
   const D = (window as unknown as { DeviceMotionEvent?: { requestPermission?: () => Promise<string> } }).DeviceMotionEvent;
   if (!D) return (shakeSensor = 'off');
   try {
@@ -303,7 +305,10 @@ export function MiniGame(props: {
   onAction: Act;
   onAgain: () => void;
   onLobby: () => void;
+  /** 폰 하나 모드: 서버 시각 대신 쓸 시계 */
+  clock?: () => number;
 }) {
+  clockNow = props.clock ?? serverNow;
   const { state: st, players, names, mySeat, now } = props;
   const [help, setHelp] = useState(false);
   const key = st ? `${st.round}:${st.phase}` : '';
@@ -351,7 +356,7 @@ export function MiniGame(props: {
   if (st.phase === 'wait') {
     body = <div class="target-box"><div class="cup">⚡</div><div>두 명 이상 모이면 시작해요 (투표 · 밸런스는 사람 둘 이상)</div></div>;
   } else if (st.phase === 'intro' && info) {
-    const left = Math.max(1, Math.ceil((st.phaseAt + INTRO_MS - serverNow()) / 1000));
+    const left = Math.max(1, Math.ceil((st.phaseAt + INTRO_MS - clockNow()) / 1000));
     body = (
       <div class="mini-intro" key={st.round}>
         <div class="mini-emoji">{info.emoji}</div>

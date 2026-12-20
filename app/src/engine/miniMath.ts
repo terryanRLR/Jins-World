@@ -8,6 +8,8 @@ export type MiniKind = 'reaction' | 'nunchi' | 'mash' | 'shake' | 'bomb' | 'vote
 export const KINDS: MiniKind[] = ['reaction', 'nunchi', 'mash', 'shake', 'bomb', 'vote', 'balance'];
 /** NPC 가 끼지 않는 게임 (가족 이야기라서, 설계안 1-5) */
 export const HUMAN_ONLY: MiniKind[] = ['vote', 'balance'];
+/** 한 명씩 해도 되는 게임 (폰 하나 모드, 설계안 2-6: 반응속도 · 연타 · 흔들기) */
+export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake'];
 
 export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: string }> = {
   reaction: { title: '신호등 반응속도', emoji: '🚦', how: '빨강이 초록으로 바뀌는 순간 누르세요! 초록 전에 누르면 부정출발.' },

@@ -8,6 +8,7 @@ import {
   type MiniKind, type Press, type Quiz, HUMAN_ONLY, KINDS, MASH_MAX, REACTION_FALSE, REACTION_MAX_MS, REACTION_MIN_MS,
   SHAKE_MAX, judgeNunchi, makeQuiz, npcMash, npcNunchiDelay, npcQuiz, npcReaction, npcShake, quizAnswer, rankBy, reactionValue,
   NUNCHI_SAME_MS,
+  SOLO_KINDS,
 } from './miniMath';
 import { BALANCE_QUESTIONS, VOTE_QUESTIONS } from '../data/questions';
 import {
@@ -25,6 +26,8 @@ export interface MiniSettings {
   shake: OnOff;
   /** 은행 보너스: basic 50 · 30 · 10, double 100 · 60 · 20, off 없음 */
   bonus: 'basic' | 'double' | 'off';
+  /** 폰 하나 모드: 한 명씩 해도 되는 게임만 (반응속도 · 연타 · 흔들기) */
+  solo?: OnOff;
 }
 
 export const MINI_DEFAULTS: MiniSettings = { pick: 'series', rounds: 5, shake: 'on', bonus: 'basic' };
@@ -136,7 +139,9 @@ const humansOf = (seats: SeatInfo[]) => seats.filter((x) => !x.isNpc).map((x) =>
 /** 이번에 할 수 있는 게임 */
 export function allowedKinds(s: MiniSettings, humans: number): MiniKind[] {
   const base = s.pick === 'series' ? KINDS.filter((k) => k !== 'shake' || s.shake === 'on') : [s.pick];
-  return base.filter((k) => !HUMAN_ONLY.includes(k) || humans >= 2);
+  return base
+    .filter((k) => !HUMAN_ONLY.includes(k) || humans >= 2)
+    .filter((k) => s.solo !== 'on' || SOLO_KINDS.includes(k));
 }
 
 function markProxy(st: MiniState, seat: string, now: number): MiniState {

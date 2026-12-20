@@ -15,6 +15,9 @@ import { DiceGame } from './DiceGame';
 import { ChuiniuGame } from './ChuiniuGame';
 import { BlackjackGame } from './BlackjackGame';
 import { OnecardGame } from './OnecardGame';
+import { MiniGame, askSensor } from './MiniGame';
+import { GO_MS } from '../engine/minigames';
+import { KIND_INFO, REACTION_MAX_MS, SOLO_KINDS, type MiniKind } from '../engine/miniMath';
 import { RuleBadge, RuleCardPick } from './RuleCards';
 import type { CardFields } from '../engine/ruleCards';
 import { Avatar } from './Avatar';
@@ -115,14 +118,14 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
           <div key={d.key} class="row">
             {d.help ? <span class="setting-label"><b>{d.label}</b><small>{d.help}</small></span> : <b>{d.label}</b>}
             <div class="chips seg">
-              {d.options.map((o) => (
+              {d.options.filter((o) => !(game === 'minigames' && d.key === 'pick' && o.value !== 'series' && !SOLO_KINDS.includes(o.value as MiniKind))).map((o) => (
                 <button key={String(o.value)} class={`chip${cur[d.key] === o.value ? ' on' : ''}`}
                   onClick={() => { play('tap'); setSettings({ ...settings, [game]: { ...(settings[game] ?? {}), [d.key]: o.value } }); }}>{o.label}</button>
               ))}
             </div>
           </div>
         ))}
-        <p class="hint">미니게임 마당은 모두 동시에 하는 게임이라 폰 하나 모드에서는 아직 못 해요. 폰 하나로는 사람 차례에 시간이 멈춰요.</p>
+        <p class="hint">{game === 'minigames' ? '미니게임 마당은 한 명씩 하는 🚦 반응속도 · 👆 연타왕 · 📳 흔들기왕만 해요. 차례가 오면 「시작」을 눌러요.' : '폰 하나로는 사람 차례에 시간이 멈춰요.'}</p>
       </section>
 
       <div class="actions sticky">
@@ -186,6 +189,31 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
     setSess(r);
   };
   const again = () => { setViewer(''); setSess((s) => startLocal(s.game, s.seats, props.saved.settings[s.game] ?? {}, newSeed(), s)); };
+
+  // ── 미니게임 한 명씩: 그 사람이 「시작」을 누르면 폰 안 시계로 하고 결과만 낸다 ──
+  const full = sess.full as unknown as { phase?: string; kind?: string; round?: number };
+  const soloTurn = sess.game === 'minigames' && full.phase === 'go' && !!me && pending.includes(me);
+  const turnKey = `${full.round}:${me}`;
+  const [turn, setTurn] = useState<{ key: string; greenAt: number; goAt: number; endAt: number } | null>(null);
+  const turnOn = soloTurn && turn?.key === turnKey;
+  const startTurn = async () => {
+    unlockAudio();
+    play('tap');
+    if (full.kind === 'shake') await askSensor();
+    const t = Date.now();
+    // 반응속도: 1.5~4초 뒤 초록 (화면에서만 쓰는 무작위라 규칙 코드의 공정성과 상관없다)
+    setTurn({ key: turnKey, greenAt: t + 1500 + Math.random() * 2500, goAt: t + 3000, endAt: t + 3000 + GO_MS });
+  };
+  // 반응속도에서 끝까지 안 누르면 가장 느린 값으로 낸다 (폰 하나 모드는 시계가 멈춰 있어서)
+  useEffect(() => {
+    if (!turnOn || full.kind !== 'reaction' || !turn) return;
+    const id = setTimeout(() => {
+      if (pendingHumans(ref.current).includes(me)) onAction({ type: 'result', v: REACTION_MAX_MS });
+    }, Math.max(0, turn.greenAt - Date.now()) + REACTION_MAX_MS + 300);
+    return () => clearTimeout(id);
+  }, [turnOn, turn?.key]);
+  const miniState = turnOn && turn ? { ...(state as object), greenAt: turn.greenAt, goAt: turn.goAt, endAt: turn.endAt } : state;
+  const kindInfo = full.kind ? KIND_INFO[full.kind as MiniKind] : null;
   const common = {
     players, names, away: {}, bubbles: {}, mySeat: me, hostSeat: humans[0]?.id, isHost: true, now: sess.clock,
     onAction, onAgain: again, onLobby: props.onSetup,
@@ -195,7 +223,16 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
     : sess.game === 'dice' ? <DiceGame {...common} state={state as never} priv={priv as never} />
       : sess.game === 'chuiniu' ? <ChuiniuGame {...common} state={state as never} priv={priv as never} />
         : sess.game === 'blackjack' ? <BlackjackGame {...common} state={state as never} />
-          : <OnecardGame {...common} state={state as never} priv={priv as never} />;
+          : sess.game === 'onecard' ? <OnecardGame {...common} state={state as never} priv={priv as never} />
+            : soloTurn && !turnOn && kindInfo ? (
+              <div class="mini-intro">
+                <div class="mini-emoji">{kindInfo.emoji}</div>
+                <h2>{names[me]} 차례! {kindInfo.title}</h2>
+                <p>{kindInfo.how}</p>
+                <button class="btn primary huge" onClick={() => { void startTurn(); }}>준비됐어요, 시작! ▶</button>
+              </div>
+            )
+              : <MiniGame {...common} state={miniState as never} priv={priv as never} clock={turnOn ? () => Date.now() : () => ref.current.clock} />;
   const seatOf = (id: string) => props.saved.seats.find((x) => x.id === id)!;
   return (
     <div class="screen room local">
