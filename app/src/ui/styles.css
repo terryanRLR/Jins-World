@@ -296,3 +296,32 @@ button.card { border: none; padding: 0; font: inherit; cursor: pointer; }
 .suit-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .suit-key { font-size: 36px; background: #fff; color: #1b1b1b; }
 .suit-key.red { color: #d6336c; }
+
+/* 미니게임 마당 */
+.mini-box { display: flex; flex-direction: column; align-items: stretch; gap: 12px; margin: 8px 0 14px; text-align: center; }
+.mini-intro { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; margin: 8px 0 14px; animation: drop .4s ease-out; }
+.mini-intro p { margin: 0; color: var(--muted); max-width: 340px; }
+.mini-emoji { font-size: 72px; }
+.mini-count { font-size: 56px; font-weight: 900; color: var(--gold); font-variant-numeric: tabular-nums; }
+.mini-light { width: 100%; min-height: 260px; border: none; border-radius: 28px; background: #c92a2a; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.mini-light b { font-size: 40px; }
+.mini-light.green { background: #2f9e44; }
+.mini-light.false { background: #495057; }
+.mini-light:disabled { opacity: 1; }
+.mini-big { font-size: 72px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.mini-tap { min-height: 160px; font-size: 32px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.mini-shake { font-size: 64px; animation: wobble .3s ease-in-out infinite; }
+.mini-presses { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; min-height: 40px; }
+.mini-presses li { background: var(--panel); border-radius: 10px; padding: 6px 10px; text-align: left; }
+.mini-presses li.clash { color: #ff8787; }
+.mini-presses b { color: var(--gold); margin-right: 6px; }
+.mini-bomb { font-size: 80px; animation: wobble .5s ease-in-out infinite; }
+.mini-quiz { font-size: 36px; font-weight: 900; }
+.mini-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mini-balance { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.mini-balance .btn { min-height: 80px; font-size: 22px; }
+.mini-question { font-size: 22px; font-weight: 800; }
+.mini-ask { display: flex; gap: 8px; }
+.mini-ask input { flex: 1; min-height: 48px; border-radius: 12px; border: none; padding: 0 12px; font-size: 16px; background: rgba(255,255,255,.92); color: #222; }
+.mini-mark { font-size: 20px; min-height: 24px; }
+.center-line { text-align: center; margin: 24px 0; }

@@ -388,6 +388,52 @@ try {
   assert.equal(await E.page.locator('.ranking li').count(), 4);
   await E.page.screenshot({ path: `${SHOTS}/22-원카드-끝.png` });
   log(`원카드: 내기 · 먹기 · 원카드 · 결과 · 끝 OK (사람이 낸 것 ${ocPlays}번, 먹은 것 ${ocDraws}번)`);
+
+  // ── 5단계: 미니게임 마당 (사람 둘 + NPC 둘, 연속 모드 3판) ──
+  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await E.page.getByLabel('게임 고르기').selectOption('minigames');
+  await E.page.locator('.row', { hasText: '판 수' }).getByRole('button', { name: '3판', exact: true }).click();
+  await F.page.locator('.row', { hasText: '판 수' }).getByText('3판', { exact: true }).waitFor();
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.screenshot({ path: `${SHOTS}/23-미니게임-대기실.png` });
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  await E.page.locator('.mini-intro').waitFor({ timeout: 8000 });
+  await E.page.screenshot({ path: `${SHOTS}/24-미니게임-소개.png` });
+
+  const seen = new Set();
+  const miniUntil = Date.now() + 240_000;
+  while (Date.now() < miniUntil) {
+    if (await E.page.getByText('미니게임 마당 끝').isVisible()) break;
+    for (const p of [E, F]) {
+      const pg = p.page;
+      const click = async (loc, tag) => {
+        if (await loc.isVisible() && await loc.isEnabled()) {
+          if (!seen.has(tag)) { seen.add(tag); await pg.screenshot({ path: `${SHOTS}/25-미니게임-${tag}.png` }); }
+          await loc.click();
+          return true;
+        }
+        return false;
+      };
+      if (await click(pg.locator('.mini-light.green'), '반응속도')) continue;
+      if (await click(pg.getByRole('button', { name: /흔들기 준비/ }).first(), '흔들기')) continue;
+      const tap = pg.locator('.mini-tap');
+      if (await tap.isVisible() && await tap.isEnabled()) {
+        if (!seen.has('연타')) { seen.add('연타'); await pg.screenshot({ path: `${SHOTS}/25-미니게임-연타.png` }); }
+        for (let i = 0; i < 15; i++) await tap.dispatchEvent('pointerdown');
+        continue;
+      }
+      if (await click(pg.locator('.mini-box .btn.primary.huge').filter({ hasText: /^\d+!$/ }), '눈치')) continue;
+      if (await click(pg.locator('.mini-choices .btn').first(), '고르기')) continue;
+      if (await click(pg.locator('.mini-balance .btn').first(), '밸런스')) continue;
+      await click(pg.getByRole('button', { name: '이 질문으로 ▶' }), '투표');
+    }
+    await sleep(250);
+  }
+  await E.page.getByText('미니게임 마당 끝').waitFor({ timeout: 5000 });
+  assert.equal(await E.page.locator('.ranking li').count(), 4);
+  assert.ok(await E.page.getByText(/은행 보너스/).count() >= 1);
+  await E.page.screenshot({ path: `${SHOTS}/26-미니게임-끝.png` });
+  log(`미니게임 마당: 연속 3판 · 보너스 OK (본 게임: ${[...seen].join(', ')})`);
 } catch (e) {
   failed = true;
   console.error('✗ 실패:', e);

@@ -53,6 +53,20 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return `🏆 ${who} 다 냈다! +${e.n} 🪙`;
     case 'oshuffle':
       return null;
+    case 'mround':
+      return `⚡ ${e.n}판 시작`;
+    case 'mres':
+      return who ? `🏆 ${who} (${e.n}판)` : null;
+    case 'mfalse':
+      return `🚦 ${who} 부정출발!`;
+    case 'mboom':
+      return `💣 ${who} 펑!`;
+    case 'mask':
+      return `✍️ ${who} 질문을 바꿈`;
+    case 'mmiss':
+      return null;
+    case 'mfinal':
+      return who ? `🏁 미니게임 1등 ${who}` : null;
     case 'final':
       return '🏁 게임 끝!';
     default:

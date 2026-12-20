@@ -47,7 +47,7 @@ function noise(start: number, dur: number, gain = 0.12) {
   src.start(ac.currentTime + start);
 }
 
-export type Sfx = 'tap' | 'ding' | 'pop' | 'dice' | 'win' | 'lose' | 'join' | 'react' | 'error';
+export type Sfx = 'tap' | 'ding' | 'pop' | 'dice' | 'win' | 'lose' | 'join' | 'react' | 'error' | 'beep' | 'boom';
 
 const SOUNDS: Record<Sfx, () => void> = {
   tap: () => tone(880, 0, 0.05, 'triangle', 0.08),
@@ -59,6 +59,9 @@ const SOUNDS: Record<Sfx, () => void> = {
   join: () => { tone(660, 0, 0.1, 'sine', 0.14); tone(990, 0.08, 0.16, 'sine', 0.14); },
   react: () => tone(700 + Math.random() * 500, 0, 0.12, 'sine', 0.12, 1400),
   error: () => tone(200, 0, 0.18, 'square', 0.06),
+  // 미니게임 신호 「삐—!」 (설계안 8-2)
+  beep: () => tone(1320, 0, 0.45, 'square', 0.1),
+  boom: () => { noise(0, 0.6, 0.3); tone(90, 0, 0.6, 'sawtooth', 0.2, 40); },
 };
 
 export function play(name: Sfx) {
