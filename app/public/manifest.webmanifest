@@ -1,0 +1,17 @@
+{
+  "name": "Jin's world — 우리 가족 게임방",
+  "short_name": "Jin's world",
+  "description": "링크 하나로 다 같이 노는 주사위 · 카드 · 미니게임. 인터넷이 없으면 폰 하나로.",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#14382a",
+  "theme_color": "#14382a",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
