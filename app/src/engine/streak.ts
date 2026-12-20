@@ -1,0 +1,63 @@
+// 연승 불꽃 (설계안 7-5): 2연승부터 아바타에 🔥, 연승이 길수록 크다. 끊으면 「불 끈 사람 🧯」.
+// 순수 코드: 판 결과 기록 줄 하나를 보고 누가 이겼나 · 연승을 고친다. 저장은 오늘의 기록(engine/record.ts)과 함께.
+import type { LogEntry } from './types';
+
+/** 불이 꺼진 일 하나 */
+export interface FireOut {
+  at: number;
+  /** 연승이 끊긴 사람 */
+  out: string;
+  /** 끊기 전 연승 */
+  n: number;
+  /** 그 판을 이긴 사람 (끊은 사람). 없으면 빈 목록 (딜러 승 · 이월) */
+  by: string[];
+}
+
+/** 🔥 가 붙는 연승 */
+export const FIRE_FROM = 2;
+
+/**
+ * 이 기록 줄이 「한 판이 끝났다」는 줄이면 이긴 사람 목록을, 아니면 null.
+ * (주사위 마당 dwin · carry, 추이니우 cres, 블랙잭 bjres, 원카드 owin, 미니게임 mres)
+ */
+export function roundWinners(e: LogEntry): string[] | null {
+  switch (e.kind) {
+    case 'dwin':
+    case 'bjres':
+    case 'owin':
+    case 'mres':
+      return e.seats ?? [];
+    case 'carry':
+      return [];
+    case 'cres':
+      return e.seats?.[0] ? [e.seats[0]] : [];
+    default:
+      return null;
+  }
+}
+
+/**
+ * 한 판 결과로 연승을 고친다 (streak 를 바꾼다). 판에 낀 사람만 바뀐다.
+ * 이긴 사람은 +1, 진 사람은 0. 2연승 넘게 하다가 진 사람은 불이 꺼진 일로 돌려준다.
+ */
+export function applyRound(streak: Record<string, number>, winners: string[], players: string[], at: number): FireOut[] {
+  const out: FireOut[] = [];
+  for (const p of players) {
+    if (winners.includes(p)) {
+      streak[p] = (streak[p] ?? 0) + 1;
+    } else {
+      const n = streak[p] ?? 0;
+      if (n >= FIRE_FROM) out.push({ at, out: p, n, by: winners.filter((w) => w !== p) });
+      if (n !== 0) streak[p] = 0;
+    }
+  }
+  return out;
+}
+
+/** 불 크기 단계: 0 없음 · 1 (2연승) · 2 (3~4연승) · 3 (5연승부터) */
+export function fireLevel(n: number): 0 | 1 | 2 | 3 {
+  if (n < FIRE_FROM) return 0;
+  if (n < 3) return 1;
+  if (n < 5) return 2;
+  return 3;
+}

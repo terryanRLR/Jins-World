@@ -32,6 +32,7 @@ import { record, useProgress } from '../profile/myProgress';
 import { ThrowLayer, ThrowMenu, ThrowProvider } from './Throw';
 import { EntranceLayer } from './Entrance';
 import { DayRecordSheet } from './DayRecord';
+import { FireOutLayer, StreakCtx, useStreak } from './Streak';
 import { SharePhoto } from './SharePhoto';
 import { gameEntry } from '../engine/record';
 import { fileName, resultCard } from '../engine/shareCard';
@@ -256,6 +257,8 @@ export function Room(props: {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [recordOpen, setRecordOpen] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
+  // 연승 불꽃 (설계안 7-5)
+  const fireState = useStreak(code, !!mySeat);
   // 끝난 게임의 결과 (사진으로 저장용, 설계안 7-3)
   const resultEntry = st && st.phase === 'final' ? gameEntry(st as unknown as Parameters<typeof gameEntry>[0], st.log?.[st.log.length - 1]?.at ?? serverNow()) : null;
   const [settings, setSettings] = useState(loadSettings());
@@ -282,6 +285,7 @@ export function Room(props: {
   const status = d.meta.status;
 
   return (
+    <StreakCtx.Provider value={fireState.streak}>
     <ThrowProvider canTarget={(s) => s !== mySeat && !!d.players[s] && !d.players[s].noThrow} open={(s) => setThrowAt(s)}>
     <div class="screen room">
       <header class="room-head">
@@ -405,6 +409,7 @@ export function Room(props: {
         onSend={(t) => { play('tap'); void R.sendChat(code, mySeat, uid, t); }}
         onClose={() => setChatOpen(false)} />
       <FxLayer fx={d.fx} onIncoming={(f) => { if (f.seat !== mySeat && !together) play('react'); }} />
+      <FireOutLayer fire={fireState.fire} names={names} onText={(t) => { setToast(t); setTimeout(() => setToast(null), 3000); }} />
       <EntranceLayer players={d.players} names={names} mySeat={mySeat} sound={together} />
       <ThrowLayer fx={d.fx} mySeat={mySeat} together={together} onHit={(f) => {
         // 심판 폰이 NPC 대신 리액션 (설계안 6-2: 토마토를 맞으면 😱)
@@ -501,5 +506,6 @@ export function Room(props: {
       {toast && <div class="toast">{toast}</div>}
     </div>
     </ThrowProvider>
+    </StreakCtx.Provider>
   );
 }

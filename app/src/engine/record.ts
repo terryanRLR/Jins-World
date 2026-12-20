@@ -3,6 +3,7 @@
 // 저장은 net/referee.ts 가 rooms/{방}/record 에 한다.
 import type { BaseState, Chips, LogEntry } from './types';
 import { describe } from '../ui/summary';
+import { type FireOut, applyRound, roundWinners } from './streak';
 
 export interface GameEntry {
   game: string;
@@ -21,7 +22,7 @@ export interface Highlight {
   s: number;
 }
 
-export type StatKey = 'loan' | 'bj' | 'kai' | 'obust' | 'eat' | 'catch' | 'boom' | 'false' | 'thrown' | 'hit' | 'tomato';
+export type StatKey = 'loan' | 'bj' | 'kai' | 'obust' | 'eat' | 'catch' | 'boom' | 'false' | 'thrown' | 'hit' | 'tomato' | 'best' | 'putout';
 
 export interface DayRecord {
   v: number;
@@ -34,13 +35,17 @@ export interface DayRecord {
   hl: Highlight[];
   /** 자리별 마지막 이름 (나간 사람도 기록에 이름이 남게) */
   names: Record<string, string>;
+  /** 지금 연승 (설계안 7-5) */
+  streak: Record<string, number>;
+  /** 마지막으로 불이 꺼진 일 */
+  fire?: FireOut;
 }
 
 export const RECORD_VERSION = 1;
 const HL_KEEP = 6;
 export const MAX_GAMES = 60;
 
-export const emptyRecord = (now: number): DayRecord => ({ v: RECORD_VERSION, since: now, games: {}, c: {}, hl: [], names: {} });
+export const emptyRecord = (now: number): DayRecord => ({ v: RECORD_VERSION, since: now, games: {}, c: {}, hl: [], names: {}, streak: {} });
 
 /** Firebase 에서 온 값을 안전한 모양으로 (빈 칸은 지워져서 온다) */
 export function normalizeRecord(raw: unknown, now: number): DayRecord {
@@ -58,6 +63,8 @@ export function normalizeRecord(raw: unknown, now: number): DayRecord {
     c: r.c ?? {},
     hl: Array.isArray(r.hl) ? r.hl.filter((h) => h && typeof h.t === 'string') : Object.values(r.hl ?? {}),
     names: r.names ?? {},
+    streak: r.streak ?? {},
+    ...(r.fire && typeof r.fire.out === 'string' ? { fire: { at: r.fire.at ?? 0, out: r.fire.out, n: r.fire.n ?? 0, by: r.fire.by ?? [] } } : {}),
   };
 }
 
@@ -121,6 +128,24 @@ export function tally(rec: DayRecord, lines: LogEntry[], st: BaseState & Record<
       case 'mboom': bump(rec, s[0], 'boom'); changed = true; break;
       case 'mfalse': bump(rec, s[0], 'false'); changed = true; break;
       default: break;
+    }
+    const winners = roundWinners(e);
+    if (winners) {
+      const players = Array.isArray(st.participants) ? (st.participants as string[]) : winners;
+      const outs = applyRound(rec.streak, winners, players, e.at);
+      for (const w of winners) {
+        const n = rec.streak[w] ?? 0;
+        const c = rec.c[w] ?? {};
+        if (n > (c.best ?? 0)) { c.best = n; rec.c[w] = c; }
+      }
+      for (const f of outs) {
+        rec.fire = f;
+        for (const b of f.by) bump(rec, b, 'putout');
+        const who = f.by.map((b) => names[b] ?? rec.names[b] ?? '?').join(', ');
+        const t = who ? `🧯 ${who}이(가) ${names[f.out] ?? rec.names[f.out] ?? '?'}의 ${f.n}연승을 끊음` : `🧯 ${names[f.out] ?? '?'}의 ${f.n}연승이 끝남`;
+        rec.hl = [...rec.hl, { at: e.at, t, s: Math.min(5, f.n) }].sort((a, b) => b.s - a.s || b.at - a.at).slice(0, HL_KEEP);
+      }
+      changed = true;
     }
     const score = scoreOf(e, st as { caller?: string });
     if (score > 0) {
@@ -196,7 +221,9 @@ export function mvp(rec: DayRecord): Standing | null {
 
 export interface FunStat { key: StatKey; emoji: string; label: string; seat: string; n: number }
 
-const FUN: { key: StatKey; emoji: string; label: string }[] = [
+const FUN: { key: StatKey; emoji: string; label: string; min?: number }[] = [
+  { key: 'best', emoji: '🔥', label: '최고 연승', min: 2 },
+  { key: 'putout', emoji: '🧯', label: '불 끈 사람' },
   { key: 'tomato', emoji: '🍅', label: '토마토를 가장 많이 맞은 사람' },
   { key: 'thrown', emoji: '🎯', label: '가장 많이 던진 사람' },
   { key: 'loan', emoji: '🏦', label: '가족 은행 단골' },
@@ -214,7 +241,7 @@ export function funStats(rec: DayRecord): FunStat[] {
     let top: { seat: string; n: number } | null = null;
     for (const [seat, c] of Object.entries(rec.c)) {
       const n = c[f.key] ?? 0;
-      if (n > 0 && (!top || n > top.n)) top = { seat, n };
+      if (n >= (f.min ?? 1) && (!top || n > top.n)) top = { seat, n };
     }
     if (top) out.push({ ...f, ...top });
   }
