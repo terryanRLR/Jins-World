@@ -117,6 +117,7 @@ export function FxLayer(props: { fx: (FxMsg & { id: string })[]; onIncoming: (m:
     for (const f of props.fx) {
       if (seen.current.has(f.id)) continue;
       seen.current.add(f.id);
+      if (f.to) continue; // 던지기는 ThrowLayer 가 그린다
       props.onIncoming(f);
       const el = document.getElementById(`seat-${f.seat}`);
       const box = el?.getBoundingClientRect();

@@ -3,6 +3,7 @@ import type { Player } from '../net/room';
 import { Avatar } from './Avatar';
 import { Bubble } from './Social';
 import { SeatTitle } from './Achievements';
+import { useLongPress } from './Throw';
 import type { ChatMsg } from '../net/room';
 
 /** 테이블 위 한 자리: 아바타 · 이름 · 상태 표시 · 말풍선 */
@@ -19,11 +20,14 @@ export function Seat(props: {
   children?: ComponentChildren;
 }) {
   const { id, player, name, me, host, away, active, bubble, size = 56 } = props;
+  const press = useLongPress(id);
   const badge = player.brb ? '🚽' : away ? '💤' : player.isNpc ? '🤖' : undefined;
   return (
     <div class={`seat${me ? ' me' : ''}${active ? ' active' : ''}`} id={`seat-${id}`}>
       <Bubble msg={bubble} />
-      <Avatar avatar={player.avatar} size={size} dim={away || player.brb} ring={active ? '#ffe066' : player.color} badge={badge} />
+      <div class="seat-avatar" {...press}>
+        <Avatar avatar={player.avatar} size={size} dim={away || player.brb} ring={active ? '#ffe066' : player.color} badge={badge} />
+      </div>
       <div class="seat-name" style={{ color: player.color }}>
         {host && <span title="방장">👑</span>}
         {name}

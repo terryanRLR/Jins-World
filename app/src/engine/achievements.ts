@@ -23,6 +23,7 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'flash', title: '번개손', emoji: '⚡', how: '반응속도 200ms 미만', need: 1 },
   { id: 'math', title: '수학 천재', emoji: '🧮', how: '주사위 마당에서 목표 숫자를 딱 맞추기 3번', need: 3 },
   { id: 'loan', title: '가족 은행 단골', emoji: '🏦', how: '가족 대출 3번', need: 3 },
+  { id: 'tomato', title: '토마토 투수', emoji: '🍅', how: '토마토 50개 던지기', need: 50 },
 ];
 
 export const achById = (id: string): AchDef | undefined => ACHIEVEMENTS.find((a) => a.id === id);

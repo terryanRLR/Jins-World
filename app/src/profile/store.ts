@@ -13,6 +13,8 @@ export interface Profile {
 export interface Settings {
   sound: boolean;
   vibrate: boolean;
+  /** 나한테 던지기 금지 (설계안 5-4) */
+  noThrow?: boolean;
 }
 
 export interface LastRoom {

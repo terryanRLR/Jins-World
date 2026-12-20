@@ -27,6 +27,10 @@ const seatCreate = `(!data.exists() && newData.child('uid').val() === auth.uid &
 const seatSelf = `(data.child('uid').val() === auth.uid && (!newData.exists() || (newData.child('isNpc').val() === data.child('isNpc').val() && (newData.child('uid').val() !== auth.uid || newData.child('role').val() === data.child('role').val() || newData.child('role').val() === 'spectator'))))`;
 const seatReclaim = `(data.exists() && data.child('isNpc').val() !== true && data.child('uid').val() !== auth.uid && newData.child('uid').val() === auth.uid && newData.child('role').val() === data.child('role').val() && newData.child('isNpc').val() === data.child('isNpc').val() && ${gone("data.child('uid').val()", 10000)})`;
 
+// fx 한 줄이 던지기일 때: 보낸 자리가 내 자리이고, 받는 자리는 있는 남의 자리이며 던지기 금지가 아니다
+const TO = "newData.child('to').val()";
+const throwOk = `(newData.child('to').isString() && ${R}.child('players').child(newData.child('seat').val()).child('uid').val() === auth.uid && ${TO} !== newData.child('seat').val() && ${R}.child('players').child(${TO}).child('uid').exists() && ${R}.child('players').child(${TO}).child('noThrow').val() !== true)`;
+
 const roleTakeover = (ms) =>
   `${AUTH} && data.parent().exists() && newData.child('uid').val() === auth.uid && (data.child('uid').val() === auth.uid || (${M} && ${gone("data.child('uid').val()", ms)}))`;
 
@@ -137,7 +141,8 @@ const rules = {
           '.indexOn': ['at'],
           $id: {
             '.write': `(${REF} && !newData.exists()) || (!data.exists() && ${M} && newData.child('uid').val() === auth.uid)`,
-            '.validate': "!newData.exists() || (newData.child('emoji').isString() && newData.child('emoji').val().length <= 16)",
+            // 던지기(to 가 있음, 설계안 5-4): 내 자리에서, 남의 자리로, 「나한테 던지기 금지」가 아닌 사람에게만
+            '.validate': `!newData.exists() || (newData.child('emoji').isString() && newData.child('emoji').val().length <= 16 && (!newData.child('to').exists() || ${throwOk}))`,
           },
         },
         errors: {
