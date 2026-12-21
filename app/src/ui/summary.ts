@@ -78,6 +78,12 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return null;
     case 'pdie':
       return null;
+    case 'sout':
+      return `🎉 ${who} 다 냈다 (${e.n}등)`;
+    case 'sbust':
+      return `🚧 ${who} 패스를 다 써서 빠짐`;
+    case 'swin':
+      return `🏆 ${who} 세븐 1등 +${e.n} 🪙`;
     case 'pbig':
       return `♠️ ${who} ${['', '', '', '', '', '', '풀하우스', '포카드', '스트레이트 플러시'][e.n ?? 0] ?? ''}!`;
     case 'pwin':

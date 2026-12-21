@@ -9,6 +9,7 @@ import { liar } from './liar';
 import { yacht } from './yacht';
 import { hula } from './hula';
 import { sevenpoker } from './sevenpoker';
+import { sevens } from './sevens';
 import type { BaseState, GameRules } from './types';
 import { withRuleCards } from './ruleCards';
 
@@ -27,6 +28,7 @@ export const GAMES: Record<string, AnyRules> = {
   yacht: withRuleCards(yacht) as unknown as AnyRules,
   hula: withRuleCards(hula) as unknown as AnyRules,
   sevenpoker: withRuleCards(sevenpoker) as unknown as AnyRules,
+  sevens: withRuleCards(sevens) as unknown as AnyRules,
   practice: practice as unknown as AnyRules,
 };
 
@@ -55,6 +57,7 @@ export const GAME_LIST: { id: string; title: string; emoji: string; ready: boole
   { id: 'liar', title: '거짓말 카드', emoji: '🤥', ready: true, cat: 'card', blurb: '엎어 내고 우기기, 거짓말!' },
   { id: 'hula', title: '훌라', emoji: '🀄', ready: true, cat: 'card', blurb: '묶어서 등록하고 먼저 털기, 땡큐!' },
   { id: 'sevenpoker', title: '세븐 포커', emoji: '♠️', ready: true, cat: 'card', blurb: '7장 중 가장 좋은 족보, 삥 · 따당 · 하프' },
+  { id: 'sevens', title: '세븐', emoji: '7️⃣', ready: true, cat: 'card', blurb: '7부터 이어 내기, 패스는 세 번까지' },
   { id: 'minigames', title: '미니게임 마당', emoji: '⚡', ready: true, cat: 'mini', blurb: '반응속도 · 연타 · 눈치 · 폭탄 …' },
 ];
 
