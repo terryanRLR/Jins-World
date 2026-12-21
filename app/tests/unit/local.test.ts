@@ -52,6 +52,11 @@ function humanMove(s: LocalSession, seat: string): Record<string, unknown> {
       const card = hand.find((c) => canPlay(c, st.board as number[]));
       return card === undefined ? { type: 'pass' } : { type: 'play', card };
     }
+    case 'liarfind': {
+      if (st.phase === 'word') return { type: 'seen' };
+      if (st.phase === 'vote') return { type: 'vote', seat: (st.participants as string[]).find((x) => x !== seat) };
+      return { type: 'guess', word: (st.choices as string[])[0] };
+    }
     case 'holdem': {
       const toCall = (st.curBet as number) - ((st.bets as Record<string, number>)[seat] ?? 0);
       return { type: 'bet', kind: toCall > 0 ? 'call' : 'check' };
@@ -89,7 +94,8 @@ function tryMove(s: LocalSession, seat: string): LocalSession {
 
 describe('폰 하나 모드 (설계안 2-6)', () => {
   it('인터넷 없이 모든 게임이 끝까지 된다 (사람 둘 + NPC 하나)', () => {
-    for (const game of LOCAL_GAMES) {
+    // 라이어 찾기는 사람이 셋 있어야 해서 liarfind.test.ts 에서 따로 본다
+    for (const game of LOCAL_GAMES.filter((g) => g !== 'liarfind')) {
       let s = startLocal(game, seats, {}, 11);
       let humanTurns = 0;
       for (let i = 0; i < 20_000 && (s.full as unknown as { phase: string }).phase !== 'final'; i++) {

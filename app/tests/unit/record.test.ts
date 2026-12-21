@@ -43,8 +43,10 @@ describe('오늘의 기록', () => {
 
   it('네 게임을 NPC 끼리 끝까지 하면 판마다 한 줄씩 쌓이고, 배틀칩 합이 맞다', () => {
     const rec = emptyRecord(0);
-    LOCAL_GAMES.forEach((g, i) => playAndRecord(g, 7 + i, rec, `s${i}`));
-    expect(Object.keys(rec.games)).toHaveLength(LOCAL_GAMES.length);
+    // 라이어 찾기는 사람이 셋 있어야 해서 따로 (liarfind.test.ts)
+    const games = LOCAL_GAMES.filter((g) => g !== 'liarfind');
+    games.forEach((g, i) => playAndRecord(g, 7 + i, rec, `s${i}`));
+    expect(Object.keys(rec.games)).toHaveLength(games.length);
     for (const g of Object.values(rec.games)) {
       expect(Object.keys(g.net).sort()).toEqual(['a', 'b', 'c']);
       for (const w of g.win) expect(g.net[w]).toBe(Math.max(...Object.values(g.net)));
@@ -52,7 +54,7 @@ describe('오늘의 기록', () => {
     const table = standings(rec);
     for (const s of table) {
       expect(s.net).toBe(Object.values(rec.games).reduce((sum, g) => sum + (g.net[s.seat] ?? 0), 0));
-      expect(s.games).toBe(LOCAL_GAMES.length);
+      expect(s.games).toBe(games.length);
     }
     const top = mvp(rec);
     if (top) expect(top.seat).toBe(table[0].seat);
