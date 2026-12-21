@@ -60,6 +60,12 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return null; // tthief 와 같이 나온다
     case 'tthief':
       return who ? `🦹 ${who} 도둑!` : null;
+    case 'lcall':
+      return `🤥 ${names[e.seats?.[0] ?? ''] ?? '?'} → ${names[e.seats?.[1] ?? ''] ?? '?'} 거짓말! ${e.n ? '들켰다!' : '…진짜였다'}`;
+    case 'ltake':
+      return `${who} 더미 ${e.n}장 가져감`;
+    case 'lwin':
+      return `🏆 ${who} 다 냈다! +${e.n} 🪙`;
     case 'ostuck':
       return '🂠 카드가 다 떨어져서 손패가 가장 적은 사람이 1등';
     case 'mround':

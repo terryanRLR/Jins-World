@@ -5,6 +5,7 @@ import { blackjack } from './blackjack';
 import { onecard } from './onecard';
 import { minigames } from './minigames';
 import { thief } from './thief';
+import { liar } from './liar';
 import type { BaseState, GameRules } from './types';
 import { withRuleCards } from './ruleCards';
 
@@ -19,6 +20,7 @@ export const GAMES: Record<string, AnyRules> = {
   onecard: withRuleCards(onecard) as unknown as AnyRules,
   minigames: withRuleCards(minigames) as unknown as AnyRules,
   thief: withRuleCards(thief) as unknown as AnyRules,
+  liar: withRuleCards(liar) as unknown as AnyRules,
   practice: practice as unknown as AnyRules,
 };
 
@@ -32,6 +34,7 @@ export const GAME_LIST: { id: string; title: string; emoji: string; ready: boole
   { id: 'blackjack', title: '블랙잭', emoji: '🂡', ready: true },
   { id: 'onecard', title: '원카드', emoji: '🃏', ready: true },
   { id: 'thief', title: '도둑잡기', emoji: '🦹', ready: true },
+  { id: 'liar', title: '거짓말 카드', emoji: '🤥', ready: true },
   { id: 'minigames', title: '미니게임 마당', emoji: '⚡', ready: true },
   { id: 'practice', title: '연습 주사위', emoji: '🎯', ready: true },
 ];
