@@ -7,6 +7,7 @@ import { minigames } from './minigames';
 import { thief } from './thief';
 import { liar } from './liar';
 import { yacht } from './yacht';
+import { hula } from './hula';
 import type { BaseState, GameRules } from './types';
 import { withRuleCards } from './ruleCards';
 
@@ -23,6 +24,7 @@ export const GAMES: Record<string, AnyRules> = {
   thief: withRuleCards(thief) as unknown as AnyRules,
   liar: withRuleCards(liar) as unknown as AnyRules,
   yacht: withRuleCards(yacht) as unknown as AnyRules,
+  hula: withRuleCards(hula) as unknown as AnyRules,
   practice: practice as unknown as AnyRules,
 };
 
@@ -49,6 +51,7 @@ export const GAME_LIST: { id: string; title: string; emoji: string; ready: boole
   { id: 'onecard', title: '원카드', emoji: '🃏', ready: true, cat: 'card', blurb: '같은 모양 · 숫자로 먼저 털기' },
   { id: 'thief', title: '도둑잡기', emoji: '🦹', ready: true, cat: 'card', blurb: '짝 버리고 조커 피하기' },
   { id: 'liar', title: '거짓말 카드', emoji: '🤥', ready: true, cat: 'card', blurb: '엎어 내고 우기기, 거짓말!' },
+  { id: 'hula', title: '훌라', emoji: '🀄', ready: true, cat: 'card', blurb: '묶어서 등록하고 먼저 털기, 땡큐!' },
   { id: 'minigames', title: '미니게임 마당', emoji: '⚡', ready: true, cat: 'mini', blurb: '반응속도 · 연타 · 눈치 · 폭탄 …' },
 ];
 

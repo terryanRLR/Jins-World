@@ -8,7 +8,7 @@ import { SOLO_KINDS, type MiniKind } from '../engine/miniMath';
 import { callersOf, type LiarState } from '../engine/liar';
 
 /** 폰 하나 모드로 할 수 있는 게임. 미니게임 마당은 한 명씩 해도 되는 것(반응속도 · 연타 · 흔들기)만 */
-export const LOCAL_GAMES = ['dice', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'yacht', 'minigames'];
+export const LOCAL_GAMES = ['dice', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'yacht', 'minigames'];
 
 export interface LocalSeat {
   id: string;
@@ -33,11 +33,13 @@ export interface LocalSession {
  * 폰 하나 모드에서 바꾸는 스위치: 원카드 외치기는 폰 하나로는 못 겨뤄서 끈다.
  * 도둑잡기 손가락 올리기도 끈다 (들고 있는 사람이 화면을 못 봐서).
  * 거짓말 카드는 다음 사람만 외친다 (폰을 받은 다음 사람이 외치거나 넘긴다)
+ * 훌라는 땡큐를 끈다 (남 차례에 폰을 돌릴 수 없어서)
  */
 export function localSettings(game: string, settings: Record<string, unknown>): Record<string, unknown> {
   if (game === 'onecard') return { ...settings, call: 'off' };
   if (game === 'thief') return { ...settings, peek: 'off' };
   if (game === 'liar') return { ...settings, callers: 'next' };
+  if (game === 'hula') return { ...settings, thanks: 'off' };
   if (game === 'minigames') {
     const pick = settings.pick as MiniKind | 'series' | undefined;
     return { ...settings, solo: 'on', pick: pick && pick !== 'series' && SOLO_KINDS.includes(pick) ? pick : 'series' };
@@ -98,6 +100,8 @@ export function pendingSeats(full: BaseState): string[] {
     case 'onecard':
     case 'thief':
       return phase === 'play' ? [st.turn as string] : [];
+    case 'hula':
+      return phase === 'draw' || phase === 'meld' ? [st.turn as string] : [];
     case 'liar': {
       if (phase === 'play') return [st.turn as string];
       if (phase !== 'call') return [];

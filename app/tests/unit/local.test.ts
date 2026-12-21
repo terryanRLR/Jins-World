@@ -45,6 +45,12 @@ function humanMove(s: LocalSession, seat: string): Record<string, unknown> {
       const hand = (st.hands as Record<string, number[]>)[seat] ?? [];
       return { type: 'play', cards: hand.slice(0, 1) };
     }
+    case 'hula': {
+      // 덱에서 가져오고 첫 카드를 버린다
+      if (st.phase === 'draw') return { type: 'draw' };
+      const hand = (st.hands as Record<string, number[]>)[seat] ?? [];
+      return { type: 'discard', card: hand[0] };
+    }
     case 'minigames':
       return { type: 'result', v: st.kind === 'reaction' ? 260 : 45 };
     case 'blackjack':
