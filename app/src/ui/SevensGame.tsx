@@ -1,6 +1,6 @@
 // 세븐 (7 늘어놓기) 화면
 // 판(모양마다 A~K 한 줄)은 모두에게 보인다. 내 손패는 privateView 로 받은 것만.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { SevensAction, SevensState } from '../engine/sevens';
 import { active, passLeft } from '../engine/sevens';
 import { canPlay } from '../engine/sevensMath';
@@ -8,6 +8,7 @@ import { type Card, RANK_LABEL, SUIT_LABEL, cardOf, cardLabel } from '../engine/
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
 import { PlayingCard } from './Card';
+import { Fan, oppGrid } from './Table';
 import { buzz, play } from '../sound/sfx';
 
 type View = Omit<SevensState, 'rng' | 'hands'> & {
@@ -48,8 +49,6 @@ export function SevensGame(props: {
   useEffect(() => {
     if (myTurn) { play('ding'); buzz([30, 50, 30]); }
   }, [myTurn, st?.plays, st?.last?.at]);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (myTurn) box.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); }, [myTurn]);
 
   if (!st || st.game !== 'sevens') return <div class="center hint">게임을 준비하고 있어요…</div>;
   const iPlay = st.participants.includes(mySeat);
@@ -123,7 +122,7 @@ export function SevensGame(props: {
   if (myTurn) {
     const passOk = passes > 0 || can.length === 0;
     controls = (
-      <div class="oc-controls" ref={box}>
+      <div class="oc-controls">
         <div class="hint">{can.length > 0 ? '빛나는 카드를 누르면 내요' : '낼 카드가 없어요'}</div>
         <button class={`btn big${can.length === 0 ? ' primary' : ''}`} disabled={!passOk} onClick={() => send({ type: 'pass' })}>
           {passes <= 0 && can.length === 0 ? '🚧 패스 (빠져요)' : `✋ 패스 (${st.s.passes === 0 ? '끝없이' : `${passes}번 남음`})`}
@@ -146,67 +145,68 @@ export function SevensGame(props: {
     resultLine = <div class="result-line">🏆 {names[w] ?? '?'} +{st.payout[w] ?? 0}</div>;
   }
 
+  // ── 자리 하나 (상대 칸 · 내 줄 같이 씀) ──
+  const seatView = (seat: string, p: Player, variant: 'pod' | 'bar') => {
+    const inRound = st.participants.includes(seat);
+    const rank = st.phase === 'result' ? st.ranking.indexOf(seat) + 1 : st.done.indexOf(seat) + 1;
+    return (
+      <Seat key={seat} variant={variant} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
+        away={props.away[seat]} bubble={props.bubbles[seat]} active={live && st.turn === seat}>
+        <div class="dice">
+          {!inRound ? <span class="hint">다음 판</span>
+            : st.out.includes(seat) ? <span class="hint">🚧 빠짐</span>
+              : rank > 0 ? <span class="oc-count one">🎉 {rank}등</span>
+                : <span class={`oc-count${count(seat) <= 2 ? ' one' : ''}`}><i class="mini-backs" aria-hidden="true" />×{count(seat)}</span>}
+          {st.proxy[seat] && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
+        </div>
+        {inRound && live && active(st).includes(seat) && st.s.passes !== 0 && (
+          <div class="said">패스 {'✋'.repeat(st.passes[seat] ?? 0)}{'·'.repeat(Math.max(0, passLeft(st, seat)))}</div>
+        )}
+        <div class="score">
+          🪙 {st.bank[seat] ? st.bank[seat].n : '—'}
+          {st.phase === 'result' && st.payout[seat] !== undefined && (
+            <b class={(st.payout[seat] ?? 0) >= 0 ? 'plus' : 'minus'}> {(st.payout[seat] ?? 0) > 0 ? '+' : ''}{st.payout[seat]}</b>
+          )}
+        </div>
+        {st.phase === 'result' && st.ranking[0] === seat && <div class="crown">🏆</div>}
+      </Seat>
+    );
+  };
+  const opps = seated.filter(([seat]) => seat !== mySeat);
+  const meSeated = seated.find(([seat]) => seat === mySeat);
+
   return (
-    <div class="dice-game sevens">
-      <div class="stage">
-      <div class="round-head">
+    <div class="dice-game sevens fit-game">
+      <div class="round-head g-head">
         <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}7️⃣ 세븐</b>
         <span class="head-right">
           {live && <span class={`timer${left <= 3 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>
         </span>
       </div>
-      {board}
-      {lastLine}
-
-      <div class="table">
-        {seated.map(([seat, p]) => {
-          const inRound = st.participants.includes(seat);
-          const rank = st.phase === 'result' ? st.ranking.indexOf(seat) + 1 : st.done.indexOf(seat) + 1;
-          return (
-            <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
-              away={props.away[seat]} bubble={props.bubbles[seat]} active={live && st.turn === seat}>
-              <div class="dice">
-                {!inRound ? <span class="hint">다음 판</span>
-                  : st.out.includes(seat) ? <span class="hint">🚧 빠짐</span>
-                    : rank > 0 ? <span class="oc-count one">🎉 {rank}등</span>
-                      : <span class={`oc-count${count(seat) <= 2 ? ' one' : ''}`}>🂠 ×{count(seat)}</span>}
-                {st.proxy[seat] && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
-              </div>
-              {inRound && live && active(st).includes(seat) && st.s.passes !== 0 && (
-                <div class="said">패스 {'✋'.repeat(st.passes[seat] ?? 0)}{'·'.repeat(Math.max(0, passLeft(st, seat)))}</div>
-              )}
-              <div class="score">
-                🪙 {st.bank[seat] ? st.bank[seat].n : '—'}
-                {st.phase === 'result' && st.payout[seat] !== undefined && (
-                  <b class={(st.payout[seat] ?? 0) >= 0 ? 'plus' : 'minus'}> {(st.payout[seat] ?? 0) > 0 ? '+' : ''}{st.payout[seat]}</b>
-                )}
-              </div>
-              {st.phase === 'result' && st.ranking[0] === seat && <div class="crown">🏆</div>}
-            </Seat>
-          );
-        })}
+      <div {...oppGrid(opps.length)}>
+        {opps.map(([seat, p]) => seatView(seat, p, 'pod'))}
       </div>
-
-      </div>
-      <div class="side">
-      <div class="actions column">
-        {controls}
+      <div class="g-mid">
+        {board}
+        {lastLine}
         {resultLine}
       </div>
-
-      {iPlay && hand.length > 0 && live && (
-        <div class="my-cup oc-hand">
-          <span class="hint">내 손패 {hand.length}장{myTurn && can.length > 0 ? ' · 빛나는 카드를 내요' : ''}</span>
-          <span class="cards">
-            {hand.map((c) => {
-              const ok = myTurn && can.includes(c);
-              return <PlayingCard key={c} card={c} big can={ok ? true : undefined} onClick={ok ? () => send({ type: 'play', card: c }) : undefined} />;
-            })}
-          </span>
-        </div>
-      )}
-
+      <div class="g-me">
+        {meSeated && seatView(meSeated[0], meSeated[1], 'bar')}
+        {iPlay && hand.length > 0 && live && (
+          <div class="my-cup oc-hand">
+            <Fan>
+              {hand.map((c) => {
+                const ok = myTurn && can.includes(c);
+                return <PlayingCard key={c} card={c} big can={ok ? true : undefined} onClick={ok ? () => send({ type: 'play', card: c }) : undefined} />;
+              })}
+            </Fan>
+          </div>
+        )}
+      </div>
+      <div class="g-ctrl">
+        {controls}
       </div>
       {help && (
         <div class="modal-backdrop" onClick={() => setHelp(false)}>

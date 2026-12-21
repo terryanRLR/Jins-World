@@ -1,6 +1,6 @@
 // 거짓말 카드 화면 (확장안 3-2)
 // 내 손패는 privateView 로 받은 것만 보인다. 남은 장수만 보이고, 더미 카드는 「거짓말!」로 뒤집힐 때만 보인다.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { LiarAction, LiarState } from '../engine/liar';
 import { RANK_NAME, REVEAL_MS, callersOf } from '../engine/liar';
 import { MAX_PLAY, isTrue } from '../engine/liarMath';
@@ -8,6 +8,7 @@ import { type Card } from '../engine/cards';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
 import { PlayingCard } from './Card';
+import { Fan, oppGrid } from './Table';
 import { buzz, play } from '../sound/sfx';
 
 type View = Omit<LiarState, 'rng' | 'hands' | 'pile' | 'pileBy' | 'callNpc'> & {
@@ -60,8 +61,6 @@ export function LiarGame(props: {
     play(st.reveal.taker === mySeat ? 'lose' : st.reveal.caller === mySeat && st.reveal.lie ? 'win' : 'tap');
     buzz(st.reveal.taker === mySeat ? [80, 40, 80] : 30);
   }, [st?.reveal?.at]);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (myTurn) box.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); }, [myTurn]);
 
   if (!st || st.game !== 'liar') return <div class="center hint">게임을 준비하고 있어요…</div>;
   const iPlay = st.participants.includes(mySeat);
@@ -144,8 +143,8 @@ export function LiarGame(props: {
   let controls = null;
   if (myTurn) {
     controls = (
-      <div class="oc-controls" ref={box}>
-        <div class="hint">「{RANK_NAME[st.rank]}」라고 말하며 1~{MAX_PLAY}장을 엎어 내요. 없으면 아무거나 내고 우겨요 🤫</div>
+      <div class="oc-controls">
+        <div class="hint">「{RANK_NAME[st.rank]}」라고 말하며 1~{MAX_PLAY}장을 골라 엎어 내요. 없으면 아무거나 내고 우겨요 🤫</div>
         <button class="btn primary big" disabled={sel.length === 0} onClick={send}>
           🂠 「{RANK_NAME[st.rank]}」 {sel.length > 0 ? `${sel.length}장` : ''} 내기
         </button>
@@ -172,67 +171,67 @@ export function LiarGame(props: {
     resultLine = <div class="result-line">🏆 {names[w] ?? '?'} +{st.payout[w] ?? 0}</div>;
   }
 
+  // ── 자리 하나 (상대 칸 · 내 줄 같이 씀) ──
+  const seatView = (seat: string, p: Player, variant: 'pod' | 'bar') => {
+    const inRound = st.participants.includes(seat);
+    const win = st.phase === 'result' && st.winners.includes(seat);
+    const shown = st.phase === 'result' ? st.hands?.[seat] ?? [] : [];
+    return (
+      <Seat key={seat} variant={variant} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
+        away={props.away[seat]} bubble={props.bubbles[seat]} active={(st.phase === 'play' && st.turn === seat) || (st.phase === 'call' && st.claim?.seat === seat)}>
+        <div class="dice">
+          {!inRound ? <span class="hint">다음 판</span>
+            : st.phase === 'result'
+              ? <span class="cards small-cards">{shown.map((c, i) => <PlayingCard key={i} card={c} />)}{shown.length === 0 && '🎉'}</span>
+              : <span class={`oc-count${count(seat) <= 2 ? ' one' : ''}`}><i class="mini-backs" aria-hidden="true" />×{count(seat)}</span>}
+          {st.proxy[seat] && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
+        </div>
+        {st.phase === 'call' && st.passed.includes(seat) && <div class="said">👍</div>}
+        <div class="score">
+          🪙 {st.bank[seat] ? st.bank[seat].n : '—'}
+          {st.phase === 'result' && st.payout[seat] !== undefined && (
+            <b class={(st.payout[seat] ?? 0) >= 0 ? 'plus' : 'minus'}> {(st.payout[seat] ?? 0) > 0 ? '+' : ''}{st.payout[seat]}</b>
+          )}
+        </div>
+        {win && <div class="crown">🏆</div>}
+      </Seat>
+    );
+  };
+  const opps = seated.filter(([seat]) => seat !== mySeat);
+  const meSeated = seated.find(([seat]) => seat === mySeat);
+
   return (
-    <div class="dice-game liar">
-      <div class="stage">
-      <div class="round-head">
+    <div class="dice-game liar fit-game">
+      <div class="round-head g-head">
         <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}🤥 거짓말 카드</b>
         <span class="head-right">
           {live && <span class={`timer${left <= 3 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>
         </span>
       </div>
-      {center}
-      {claimLine}
-      {revealBox}
-
-      <div class="table">
-        {seated.map(([seat, p]) => {
-          const inRound = st.participants.includes(seat);
-          const win = st.phase === 'result' && st.winners.includes(seat);
-          const shown = st.phase === 'result' ? st.hands?.[seat] ?? [] : [];
-          return (
-            <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
-              away={props.away[seat]} bubble={props.bubbles[seat]} active={(st.phase === 'play' && st.turn === seat) || (st.phase === 'call' && st.claim?.seat === seat)}>
-              <div class="dice">
-                {!inRound ? <span class="hint">다음 판</span>
-                  : st.phase === 'result'
-                    ? <span class="cards small-cards">{shown.map((c, i) => <PlayingCard key={i} card={c} />)}{shown.length === 0 && '🎉'}</span>
-                    : <span class={`oc-count${count(seat) <= 2 ? ' one' : ''}`}>🂠 ×{count(seat)}</span>}
-                {st.proxy[seat] && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
-              </div>
-              {st.phase === 'call' && st.passed.includes(seat) && <div class="said">👍</div>}
-              <div class="score">
-                🪙 {st.bank[seat] ? st.bank[seat].n : '—'}
-                {st.phase === 'result' && st.payout[seat] !== undefined && (
-                  <b class={(st.payout[seat] ?? 0) >= 0 ? 'plus' : 'minus'}> {(st.payout[seat] ?? 0) > 0 ? '+' : ''}{st.payout[seat]}</b>
-                )}
-              </div>
-              {win && <div class="crown">🏆</div>}
-            </Seat>
-          );
-        })}
+      <div {...oppGrid(opps.length)}>
+        {opps.map(([seat, p]) => seatView(seat, p, 'pod'))}
       </div>
-
-      </div>
-      <div class="side">
-      <div class="actions column">
-        {controls}
+      <div class="g-mid">
+        {revealBox ?? center}
+        {claimLine}
         {resultLine}
       </div>
-
-      {iPlay && hand.length > 0 && live && (
-        <div class="my-cup oc-hand">
-          <span class="hint">내 손패 {hand.length}장{myTurn ? ' · 낼 카드를 골라요' : ''}</span>
-          <span class="cards">
-            {hand.map((c) => (
-              <PlayingCard key={c} card={c} big sel={sel.includes(c)} can={myTurn && isTrue(c, st.rank) ? true : undefined}
-                onClick={myTurn ? () => tap(c) : undefined} />
-            ))}
-          </span>
-        </div>
-      )}
-
+      <div class="g-me">
+        {meSeated && seatView(meSeated[0], meSeated[1], 'bar')}
+        {iPlay && hand.length > 0 && live && (
+          <div class="my-cup oc-hand">
+            <Fan>
+              {hand.map((c) => (
+                <PlayingCard key={c} card={c} big sel={sel.includes(c)} can={myTurn && isTrue(c, st.rank) ? true : undefined}
+                  onClick={myTurn ? () => tap(c) : undefined} />
+              ))}
+            </Fan>
+          </div>
+        )}
+      </div>
+      <div class="g-ctrl">
+        {controls}
       </div>
       {help && (
         <div class="modal-backdrop" onClick={() => setHelp(false)}>

@@ -7,7 +7,7 @@ import { MAX_ROLLS, TURNS, totalWith } from '../engine/yacht';
 import { BONUS, BONUS_AT, CATS, CAT_HELP, CAT_LABEL, type Cat, openCats, scoreOf, upperSum } from '../engine/yachtMath';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
-import { PIPS } from './DiceGame';
+import { DieFace, oppGrid } from './Table';
 import { buzz, play } from '../sound/sfx';
 
 type View = Omit<YachtState, 'rng' | 'npcAt'>;
@@ -124,20 +124,23 @@ export function YachtGame(props: {
 
   // ── 내 판 ──
   let mine = null;
+  let myDice = null;
   if (st.phase === 'play' && iPlay && me) {
     const open = openCats(me.sheet);
     const canRoll = !me.done && me.rolls < MAX_ROLLS && !(me.rolls > 0 && keep.every(Boolean));
+    myDice = (
+      <div class="yc-dice">
+        {me.dice.length === 0
+          ? <span class="hint">🎲 굴리기를 눌러요</span>
+          : me.dice.map((d, i) => (
+            <button key={i} class={`die-btn${keep[i] ? ' keep' : ''}`} disabled={me.done || me.rolls >= MAX_ROLLS}
+              aria-label={`주사위 ${d}${keep[i] ? ' 남김' : ''}`}
+              onClick={() => { play('tap'); const n = [...keep]; n[i] = !n[i]; setKeep(n); }}><DieFace n={d} label={false} /></button>
+          ))}
+      </div>
+    );
     mine = (
       <div class="yc-mine">
-        <div class="yc-dice">
-          {me.dice.length === 0
-            ? <span class="hint">🎲 굴리기를 눌러요</span>
-            : me.dice.map((d, i) => (
-              <button key={i} class={`die-btn${keep[i] ? ' keep' : ''}`} disabled={me.done || me.rolls >= MAX_ROLLS}
-                aria-label={`주사위 ${d}${keep[i] ? ' 남김' : ''}`}
-                onClick={() => { play('tap'); const n = [...keep]; n[i] = !n[i]; setKeep(n); }}>{PIPS[d]}</button>
-            ))}
-        </div>
         {!me.done && (
           <button class="btn primary big" disabled={!canRoll} onClick={roll}>
             🎲 {me.rolls === 0 ? '굴리기' : '다시 굴리기'} ({me.rolls}/{MAX_ROLLS})
@@ -167,10 +170,30 @@ export function YachtGame(props: {
     mine = <div class="hint">{st.phase === 'wait' ? '두 명 이상 모이면 시작해요' : '다음 판부터 같이 해요'}</div>;
   }
 
+  // ── 자리 하나 (상대 칸 · 내 줄 같이 씀) ──
+  const seatView = (seat: string, p: Player, variant: 'pod' | 'bar') => {
+    const ps = st.players[seat];
+    const inGame = st.participants.includes(seat);
+    return (
+      <Seat key={seat} variant={variant} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
+        away={props.away[seat]} bubble={props.bubbles[seat]} active={st.phase === 'play' && !!ps && !ps.done}>
+        <div class="dice">
+          {!inGame || !ps ? <span class="hint">다음 판</span>
+            : ps.dice.length === 0 ? <span class="hint">…</span>
+              : <span class="dice-row">{ps.dice.map((d, i) => <span key={i} class={`die-wrap${ps.held[i] ? ' hit' : ''}`}><DieFace n={d} /></span>)}</span>}
+          {st.proxy[seat] && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
+        </div>
+        {ps?.done && ps.last && <div class="said">{CAT_LABEL[ps.last as Cat]} {ps.sheet[ps.last as Cat]}</div>}
+        <div class="score">{ps ? `${totalWith(ps.sheet, st.s)}점` : ''}</div>
+      </Seat>
+    );
+  };
+  const opps = seated.filter(([seat]) => seat !== mySeat);
+  const meSeated = seated.find(([seat]) => seat === mySeat);
+
   return (
-    <div class="dice-game yacht">
-      <div class="stage">
-      <div class="round-head">
+    <div class="dice-game yacht fit-game">
+      <div class="round-head g-head">
         <b>⛵ 요트 주사위 · {st.turn}/{TURNS}</b>
         <span class="head-right">
           {st.phase === 'play' && <span class={`timer${left <= 10 ? ' hurry' : ''}`}>⏱ {left}</span>}
@@ -178,31 +201,18 @@ export function YachtGame(props: {
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>
         </span>
       </div>
-
-      <div class="table">
-        {seated.map(([seat, p]) => {
-          const ps = st.players[seat];
-          const inGame = st.participants.includes(seat);
-          return (
-            <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
-              away={props.away[seat]} bubble={props.bubbles[seat]} active={st.phase === 'play' && !!ps && !ps.done}>
-              <div class="dice">
-                {!inGame || !ps ? <span class="hint">다음 판</span>
-                  : ps.dice.length === 0 ? <span class="hint">…</span>
-                    : ps.dice.map((d, i) => <span key={i} class={`die${ps.held[i] ? ' hit' : ''}`}>{PIPS[d]}</span>)}
-                {st.proxy[seat] && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
-              </div>
-              {ps?.done && ps.last && <div class="said">{CAT_LABEL[ps.last as Cat]} {ps.sheet[ps.last as Cat]}</div>}
-              <div class="score">{ps ? `${totalWith(ps.sheet, st.s)}점` : ''}</div>
-            </Seat>
-          );
-        })}
+      <div {...oppGrid(opps.length)}>
+        {opps.map(([seat, p]) => seatView(seat, p, 'pod'))}
       </div>
-
+      <div class="g-mid">
+        {myDice}
       </div>
-      <div class="side">
-      <div class="actions column">{mine}</div>
-
+      <div class="g-me">
+        {meSeated && seatView(meSeated[0], meSeated[1], 'bar')}
+      </div>
+      <div class="g-ctrl">
+        {mine}
+      </div>
       {table && (
         <div class="modal-backdrop" onClick={() => setTable(false)}>
           <div class="modal" onClick={(e) => e.stopPropagation()}>
@@ -212,7 +222,6 @@ export function YachtGame(props: {
           </div>
         </div>
       )}
-      </div>
       {help && (
         <div class="modal-backdrop" onClick={() => setHelp(false)}>
           <div class="modal">

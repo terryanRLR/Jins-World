@@ -1,12 +1,12 @@
 // 추이니우 화면 (설계안 1-2, 3-3)
 // 내 컵은 privateView 로 받은 것만 보인다. 카이가 나오면 컵을 하나씩 열며 센다.
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { ChuiniuAction, ChuiniuState } from '../engine/chuiniu';
 import { REVEAL_STEP_MS, bidRules, lastBid } from '../engine/chuiniu';
 import { isWild, minCount, type Bid } from '../engine/chuiniuMath';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
-import { PIPS } from './DiceGame';
+import { DieFace, oppGrid } from './Table';
 import { buzz, play } from '../sound/sfx';
 
 type View = Omit<ChuiniuState, 'rng'>;
@@ -45,7 +45,7 @@ function Cup(props: { dice: number[]; face?: number; zhai?: boolean; count?: num
     && (d === props.face || (isWild(props.face, !!props.zhai) && d === 1) || props.count === 6);
   return (
     <span class="dice-row small cup-open">
-      {props.dice.map((d, i) => <span key={i} class={`die${hit(d) ? ' hit' : ''}`}>{PIPS[d]}</span>)}
+      {props.dice.map((d, i) => <span key={i} class={`die-wrap${hit(d) ? ' hit' : ''}`}><DieFace n={d} /></span>)}
     </span>
   );
 }
@@ -81,17 +81,13 @@ function BidPicker(props: { st: View; myDice: number[]; onAction: (a: ChuiniuAct
     if (min !== null && count < min) setCount(min);
   }, [face, zhai]);
 
-  // 내 차례가 오면 고르는 곳이 화면에 보이게
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => { box.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); }, []);
-
   const can = min !== null && count >= min && count <= st.maxCount;
   const bid = { count, face, zhai };
   const zhaiLabel = prev?.zhai ? (zhai ? '🕊 페이 (1 다시 만능)' : '🕊 페이 취소') : zhai ? '🚫 짜이 취소' : '🚫 짜이 (1 만능 아님)';
   const showZhai = r.zhai && (!prev?.zhai || r.fly);
 
   return (
-    <div class="bid-picker" ref={box}>
+    <div class="bid-picker">
       <div class="bid-row">
         <span class="bid-label">개수</span>
         <button class="key" aria-label="개수 줄이기" disabled={min === null || count <= min}
@@ -103,7 +99,7 @@ function BidPicker(props: { st: View; myDice: number[]; onAction: (a: ChuiniuAct
       <div class="bid-faces">
         {[2, 3, 4, 5, 6, 1].map((f) => (
           <button key={f} class={`face-btn${f === face ? ' on' : ''}`} aria-label={`눈 ${f}`} disabled={minFor(f, zhai) === null}
-            onClick={() => { play('tap'); setFace(f); }}>{PIPS[f]}</button>
+            onClick={() => { play('tap'); setFace(f); }}><DieFace n={f} label={false} /></button>
         ))}
       </div>
       {showZhai && (
@@ -203,7 +199,7 @@ export function ChuiniuGame(props: {
     center = (
       <div class="bid-now" key={`${st.round}:${st.bids.length}`}>
         <div class="hint">지금 · {names[prev.seat] ?? '?'}</div>
-        <div class="bid-big">{PIPS[prev.face]} 「{bidLabel(prev)}」</div>
+        <div class="bid-big"><DieFace n={prev.face} /> 「{bidLabel(prev)}」</div>
         {opening && (
           <div class={`bid-count-up${revealDone ? (st.total >= prev.count ? ' yes' : ' no') : ''}`}>
             {revealDone ? `${st.total}개 ${st.total >= prev.count ? '있다! ⭕' : '없다! ❌'}` : `세는 중… ${counted}개`}
@@ -255,72 +251,68 @@ export function ChuiniuGame(props: {
   const chipsOf = (x: string) => (st.bank[x]?.n ?? 0) - (opening && !revealDone ? st.payout[x] ?? 0 : 0);
   const lastOf = (x: string): Bid | undefined => [...st.bids].reverse().find((b) => b.seat === x);
 
+  // ── 자리 하나 (상대 칸 · 내 줄 같이 씀) ──
+  const seatView = (seat: string, p: Player, variant: 'pod' | 'bar') => {
+    const ps = st.players[seat];
+    const inRound = st.participants.includes(seat);
+    const open = opened.has(seat);
+    const mine = lastOf(seat);
+    const win = revealDone && opening && st.winners.includes(seat);
+    const lose = revealDone && opening && st.losers.includes(seat);
+    return (
+      <Seat key={seat} variant={variant} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
+        away={props.away[seat]} bubble={props.bubbles[seat]}
+        active={(st.phase === 'play' && st.turn === seat) || (st.phase === 'pi' && st.bidder === seat)}>
+        <div class="dice">
+          {!inRound
+            ? <span class="hint">{diceMode && st.round > 0 && (st.alive[seat] ?? 0) === 0 ? '탈락' : '다음 판'}</span>
+            : <Cup dice={ps?.dice ?? []} n={ps?.n ?? 0} open={open} face={prev?.face} zhai={prev?.zhai} count={st.counts[seat]} />}
+          {open && <b class="val">{st.counts[seat] ?? 0}</b>}
+          {ps?.proxy && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
+        </div>
+        {inRound && mine && !opening && <div class="said">「{bidLabel(mine)}」</div>}
+        {seat === st.caller && opening && <div class="said">{st.mult > 1 ? '피!' : '카이!'} 🫵</div>}
+        <div class="score">
+          {diceMode ? `🎲 ${st.alive[seat] ?? 0}` : `🪙 ${st.bank[seat] ? chipsOf(seat) : '—'}`}
+          {(win || lose) && !diceMode ? <b class={win ? 'plus' : 'minus'}> {win ? '+' : ''}{st.payout[seat] ?? 0}</b> : ''}
+        </div>
+        {win && <div class="crown">🏆</div>}
+      </Seat>
+    );
+  };
+  const opps = seated.filter(([seat]) => seat !== mySeat);
+  const meSeated = seated.find(([seat]) => seat === mySeat);
+
   return (
-    <div class="dice-game chuiniu">
-      <div class="stage">
-      <div class="round-head">
+    <div class="dice-game chuiniu fit-game">
+      <div class="round-head g-head">
         <b>{diceMode ? `${st.round}판 · 주사위 빼기` : `${st.round}/${st.s.rounds}판`} · 🥤 추이니우</b>
         <span class="head-right">
           {(st.phase === 'play' || st.phase === 'pi') && <span class={`timer${left <= 5 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>
         </span>
       </div>
-      {center}
-
-      <div class="table">
-        {seated.map(([seat, p]) => {
-          const ps = st.players[seat];
-          const inRound = st.participants.includes(seat);
-          const open = opened.has(seat);
-          const mine = lastOf(seat);
-          const win = revealDone && opening && st.winners.includes(seat);
-          const lose = revealDone && opening && st.losers.includes(seat);
-          return (
-            <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
-              away={props.away[seat]} bubble={props.bubbles[seat]}
-              active={(st.phase === 'play' && st.turn === seat) || (st.phase === 'pi' && st.bidder === seat)}>
-              <div class="dice">
-                {!inRound
-                  ? <span class="hint">{diceMode && st.round > 0 && (st.alive[seat] ?? 0) === 0 ? '탈락' : '다음 판'}</span>
-                  : <Cup dice={ps?.dice ?? []} n={ps?.n ?? 0} open={open} face={prev?.face} zhai={prev?.zhai} count={st.counts[seat]} />}
-                {open && <b class="val">{st.counts[seat] ?? 0}</b>}
-                {ps?.proxy && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
-              </div>
-              {inRound && mine && !opening && <div class="said">「{bidLabel(mine)}」</div>}
-              {seat === st.caller && opening && <div class="said">{st.mult > 1 ? '피!' : '카이!'} 🫵</div>}
-              <div class="score">
-                {diceMode ? `🎲 ${st.alive[seat] ?? 0}` : `🪙 ${st.bank[seat] ? chipsOf(seat) : '—'}`}
-                {(win || lose) && !diceMode ? <b class={win ? 'plus' : 'minus'}> {win ? '+' : ''}{st.payout[seat] ?? 0}</b> : ''}
-              </div>
-              {win && <div class="crown">🏆</div>}
-            </Seat>
-          );
-        })}
+      <div {...oppGrid(opps.length)}>
+        {opps.map(([seat, p]) => seatView(seat, p, 'pod'))}
       </div>
-
-      </div>
-      <div class="side">
-      {iPlay && myDice.length > 0 && (st.phase === 'play' || st.phase === 'pi') && (
-        <div class="my-cup">
-          <span class="hint">내 컵</span>
-          <span class="dice-row big">{myDice.map((d, i) => <span key={i} class="die">{PIPS[d]}</span>)}</span>
-          <span class="hint">{prev?.zhai ? '짜이: 1은 1로만' : '1은 만능'}</span>
-        </div>
-      )}
-
-      <div class="actions column">
-        {controls}
+      <div class="g-mid">
+        {center}
         {resultLine}
+        {st.bids.length > 1 && !opening && (
+          <div class="hint bid-trail">{st.bids.slice(-4, -1).map((b) => `${names[b.seat] ?? '?'} 「${bidLabel(b)}」`).join(' → ')}</div>
+        )}
       </div>
-
-      {st.bids.length > 1 && !opening && (
-        <ol class="bid-log">
-          {st.bids.slice(-6, -1).reverse().map((b, i) => (
-            <li key={i}>{names[b.seat] ?? '?'} 「{bidLabel(b)}」</li>
-          ))}
-        </ol>
-      )}
-
+      <div class="g-me">
+        {meSeated && seatView(meSeated[0], meSeated[1], 'bar')}
+        {iPlay && myDice.length > 0 && (st.phase === 'play' || st.phase === 'pi') && (
+          <div class="my-cup">
+            <span class="dice-row big">{myDice.map((d, i) => <DieFace key={i} n={d} />)}</span>
+            <span class="hint">내 컵 · {prev?.zhai ? '짜이: 1은 1로만' : '1은 만능'}</span>
+          </div>
+        )}
+      </div>
+      <div class="g-ctrl">
+        {controls}
       </div>
       {help && (
         <div class="modal-backdrop" onClick={() => setHelp(false)}>

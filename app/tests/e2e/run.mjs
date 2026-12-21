@@ -305,8 +305,8 @@ try {
 
   // 내 컵은 나에게만: 내 주사위 5개는 보이고, 남의 컵은 닫혀 있다
   for (const p of [E, F]) {
-    await p.page.locator('.my-cup .die').first().waitFor({ timeout: 8000 });
-    assert.equal(await p.page.locator('.my-cup .die').count(), 5);
+    await p.page.locator('.my-cup .die-face').first().waitFor({ timeout: 8000 });
+    assert.equal(await p.page.locator('.my-cup .die-face').count(), 5);
     assert.equal(await p.page.locator('.cup-open').count(), 0);
   }
   const eDice = await E.page.locator('.my-cup').textContent();
@@ -472,7 +472,7 @@ try {
       if (await backs.count() === 0) continue;
       if (!sawPick) { sawPick = true; await p.page.screenshot({ path: `${SHOTS}/22b-도둑잡기-뽑기.png` }); }
       // 손가락 올리기가 켜져 있어서 두 번 누르면 뽑는다
-      await backs.first().click();
+      await backs.first().click({ position: CORNER });
       await sleep(300);
       const go = p.page.getByRole('button', { name: /이 카드 뽑기/ });
       if (await go.isVisible()) { await go.click(); thDraws++; }
@@ -516,7 +516,7 @@ try {
       const send = p.page.getByRole('button', { name: /내기$/ });
       if (await send.isVisible() && await cards.count() > 0) {
         const truth = p.page.locator('.oc-hand button.card.can');
-        await (await truth.count() > 0 ? truth.first() : cards.first()).click();
+        await (await truth.count() > 0 ? truth.first() : cards.first()).click({ position: CORNER });
         await send.click();
         lcPlays++;
       }
@@ -554,7 +554,8 @@ try {
         await find.click();
         const meld = pg.getByRole('button', { name: /등록$/ });
         if (await meld.isEnabled()) { await meld.click(); hlMelds++; if (hlMelds === 1) await pg.screenshot({ path: `${SHOTS}/22h2-훌라-등록.png` }); continue; }
-        await pg.locator('.oc-hand button.card').first().click();
+        // 차례 시간이 끝나면 손패가 다시 그려져서 사라질 수 있다 → 짧게만 기다린다
+        await pg.locator('.oc-hand button.card').first().click({ position: CORNER, timeout: 3000 }).catch(() => {});
         const drop = pg.getByRole('button', { name: /버리기/ });
         if (await drop.isEnabled()) await drop.click();
       }
@@ -577,8 +578,8 @@ try {
   // 고르기: 첫 카드 버리고 둘째 카드 보이기
   for (const p of [E, F]) {
     const cards = p.page.locator('.oc-hand button.card');
-    await cards.nth(0).click();
-    await cards.nth(1).click();
+    await cards.nth(0).click({ position: CORNER });
+    await cards.nth(1).click({ position: CORNER });
     await p.page.getByRole('button', { name: /정했어요/ }).click();
   }
   await E.page.screenshot({ path: `${SHOTS}/22h4-세븐포커-고르기.png` });
@@ -674,8 +675,15 @@ try {
       if (await pass.isVisible()) { await pass.click(); dfMoves++; continue; }
       // 판이 비었으면 가장 약한 카드 한 장 내기
       if (await pg.getByRole('button', { name: /카드를 골라요/ }).isVisible()) {
-        await pg.locator('.oc-hand button.card').first().click();
-        await pg.getByRole('button', { name: /1장 내기/ }).click();
+        // 낼 수 있는 한 장을 찾을 때까지 하나씩 골라 본다 (못 내는 카드면 다시 눌러 뺀다)
+        const cards = pg.locator('.oc-hand button.card');
+        const n = await cards.count();
+        for (let k = 0; k < n; k++) {
+          await cards.nth(k).click({ position: CORNER });
+          const go = pg.getByRole('button', { name: /1장 내기/ });
+          if (await go.isEnabled()) { await go.click(); break; }
+          await cards.nth(k).click({ position: CORNER });
+        }
         dfMoves++;
         if (dfMoves === 1) await pg.screenshot({ path: `${SHOTS}/22i0-대부호.png` });
       }
@@ -701,7 +709,7 @@ try {
     for (const p of [E, F]) {
       const pg = p.page;
       const card = pg.locator('.oc-hand button.card.can').first();
-      if (await card.isVisible()) { await card.click(); svPlays++; continue; }
+      if (await card.isVisible()) { await card.click({ position: CORNER }); svPlays++; continue; }
       const passBtn = pg.getByRole('button', { name: /패스/ });
       if (await passBtn.isVisible() && await passBtn.isEnabled()) await passBtn.click();
     }
@@ -815,6 +823,9 @@ try {
   // ── 폰 하나 모드: 인터넷을 끊고 폰 한 대로 원카드 한 판 (설계안 2-6, 11장 6단계 기준) ──
   const L = await newPhone('폰하나');
   await L.page.goto(BASE);
+  // 새 폰은 프로필 만들기가 먼저 나온다
+  await L.page.getByRole('button', { name: '막내', exact: true }).click();
+  await L.page.getByRole('button', { name: '저장' }).click();
   await L.page.getByRole('button', { name: /폰 하나로 하기/ }).waitFor({ timeout: 15000 });
   await L.ctx.setOffline(true);
   await L.page.getByRole('button', { name: /폰 하나로 하기/ }).click();

@@ -938,3 +938,68 @@ button.card { border: none; padding: 0; font: inherit; cursor: pointer; }
 @keyframes glow { 50% { box-shadow: 0 0 0 5px rgba(255,224,102,.55), 0 0 22px rgba(255,224,102,.8); } }
 .fit-game .oc-call { animation: glow .7s ease-in-out infinite; }
 .fit-game .oc-attack, .fit-game .timer.hurry { animation: glow .8s ease-in-out infinite; }
+
+/* ── 꽉 찬 판: 나머지 게임들 (추이니우 · 요트 · 블랙잭 · 도둑잡기 · 거짓말 카드 · 훌라 · 인디언 포커 · 대부호 · 세븐) ── */
+.die-wrap { display: inline-flex; }
+.die-wrap.hit .die-face { box-shadow: 0 0 0 3px var(--gold), 0 0 10px rgba(255,224,102,.7); }
+.bj-buttons.one { grid-template-columns: 1fr; }
+/* 추이니우 */
+.fit-game .my-cup { margin-top: 0; padding: 2px 0 0; background: none; gap: 2px; }
+.fit-game .my-cup .dice-row.big .die-face { --ds: clamp(38px, 6.6vh, 54px); }
+.fit-game .cup-closed { font-size: 22px; }
+.fit-game .bid-big { font-size: clamp(20px, 3.6vh, 28px); display: inline-flex; align-items: center; gap: 6px; }
+.fit-game .bid-big .die-face { --ds: clamp(26px, 4.4vh, 36px); }
+.fit-game .bid-picker { gap: 6px; }
+.fit-game .bid-row { gap: 10px; }
+.fit-game .bid-row .key { min-height: 44px; min-width: 48px; }
+.fit-game .bid-count { font-size: 28px; }
+.fit-game .face-btn { display: flex; align-items: center; justify-content: center; padding: 0; border-width: 2px; }
+.fit-game .face-btn .die-face { --ds: 74%; animation: none; }
+.fit-game .kai-row .btn { min-height: 48px; }
+.bid-trail { font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 요트 */
+.fit-game .yc-dice { min-height: 0; gap: 10px; }
+.fit-game .yc-dice .die-btn { width: clamp(46px, 8vh, 66px); height: clamp(46px, 8vh, 66px); }
+.fit-game .die-btn.keep { transform: translateY(-6px); border: none; background: none; }
+.fit-game .die-btn.keep .die-face { outline: 4px solid var(--gold); outline-offset: 2px; }
+.fit-game .yc-mine { gap: 6px; }
+.fit-game .yc-cats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; max-width: none; }
+.fit-game .yc-cat { min-height: 40px; padding: 4px 6px; font-size: 12px; flex-direction: column; justify-content: center; gap: 0; line-height: 1.15; }
+.fit-game .yc-cat b { font-size: 16px; }
+.wide .fit-game .yc-cats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.wide .fit-game .yc-cat { min-height: 36px; }
+/* 블랙잭 */
+.fit-game .dealer { --cwb: clamp(42px, 8.5vh, 68px); margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; padding: 0; }
+.fit-game .dealer .cards { gap: 4px; }
+.bj-mine-hands { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; --cwb: clamp(46px, 8.5vh, 66px); padding-top: 4px; }
+.bj-mine-hands .bj-hand { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.bj-mine-hands .cards { gap: 3px; }
+.g-opps .bj-seat { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; font-size: 12px; }
+.g-opps .bj-hand { display: flex; align-items: center; gap: 3px; }
+.g-opps .bj-hand .card { --w: 20px; }
+.g-opps .bj-hand .bj-out { font-size: 11px; }
+.fit-game .bj-bet { display: flex; flex-direction: column; gap: 8px; }
+.fit-game .bet-row { gap: 6px; }
+.fit-game .bet-row .bet-chip { min-height: 48px; min-width: 64px; }
+/* 인디언 포커 */
+.g-opps .in-forehead { --cwb: clamp(32px, 6vh, 50px); }
+.seat.bar .in-forehead { --cwb: 22px; display: inline-flex; align-items: center; gap: 4px; }
+/* 대부호 · 세븐 · 훌라 · 도둑잡기 · 거짓말 카드 가운데 */
+.fit-game .df-table { --cwb: clamp(40px, 8vh, 64px); margin: 0; }
+.fit-game .df-table .cards { gap: 3px; }
+.fit-game.sevens .g-mid, .fit-game.hula .g-mid { border-radius: 22px; }
+.fit-game .sv-board { width: min(100%, 84vh); margin: 0; padding: 6px; }
+.fit-game .hl-melds { flex: 0 1 auto; min-height: 0; overflow-y: auto; max-width: 100%; margin: 0; }
+.fit-game .hl-melds .card { --w: 22px; }
+.fit-game .th-center, .fit-game .lc-center { margin: 0; }
+.fit-game .th-pick { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.fit-game .th-row { width: 100%; }
+.fit-game .th-row .fan { --cwb: clamp(40px, 8vh, 60px); }
+.fit-game .lc-reveal { margin: 0; }
+.fit-game .lc-reveal .card { --w: 28px; }
+.fit-game .df-table { min-height: 0; }
+/* 손패가 많으면 두 줄 부채꼴 (ui/Table.tsx FAN_MAX) */
+.fan-rows { display: flex; flex-direction: column; width: 100%; }
+.fan-rows .fan-2 { margin-top: calc(var(--hand-cw) * -0.6); padding-top: 0; }
+/* 이름 칸이 줄어들지 않아서 폰 하나 모드 준비 화면이 폰 폭보다 넓었다 (459) → 칸이 줄어들게 */
+.join input { min-width: 0; width: 100%; }

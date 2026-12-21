@@ -3,7 +3,10 @@
 import type { ComponentChildren } from 'preact';
 
 /** 꽉 찬 판으로 그리는 게임. 여기에 넣으면 방 화면이 화면 높이에 맞춰지고 아래 도구들이 위 줄로 접힌다. */
-export const FIT_GAMES = new Set(['dice', 'onecard', 'holdem', 'sevenpoker']);
+export const FIT_GAMES = new Set([
+  'dice', 'chuiniu', 'yacht',
+  'onecard', 'holdem', 'sevenpoker', 'blackjack', 'thief', 'liar', 'hula', 'indian', 'tycoon', 'sevens',
+]);
 
 /** 상대 n 명을 줄마다 고르게 나눈 칸 수 (한 줄에 많아야 max 칸) */
 export function oppCols(n: number, max = 4): number {
@@ -18,11 +21,24 @@ export function oppGrid(n: number, max = 4): { class: string; style: Record<stri
   return { class: `g-opps${cols >= 4 ? ' narrow' : ''}${n >= 5 ? ' crowd' : ''}`, style: { '--cols': cols } };
 }
 
-/** 손패를 화면 폭에 맞춰 겹쳐 놓는다. 넓으면 조금씩 띄우고, 좁으면 왼쪽 위 모서리 글자만 보이게 겹친다. */
+/** 한 줄 부채꼴에 넣는 카드 수. 넘으면 두 줄로 나눈다 (한 줄에 다 넣으면 카드 하나가 손톱만큼만 보여서) */
+export const FAN_MAX = 14;
+
+/** 손패를 화면 폭에 맞춰 겹쳐 놓는다. 넓으면 조금씩 띄우고, 좁으면 왼쪽 위 모서리 글자만 보이게 겹친다.
+ *  FAN_MAX 장이 넘으면 두 줄: 아래 줄이 위 줄 카드의 아래쪽을 덮고, 위 줄은 모서리 글자가 보인다. */
 export function Fan(props: { children: ComponentChildren[] }) {
+  const all = props.children;
+  const row = (cards: ComponentChildren[], from: number, cls = 'fan') => (
+    <span class={cls}>
+      {cards.map((c, i) => <span key={from + i} class="fan-slot">{c}</span>)}
+    </span>
+  );
+  if (all.length <= FAN_MAX) return row(all, 0);
+  const half = Math.ceil(all.length / 2);
   return (
-    <span class="fan">
-      {props.children.map((c, i) => <span key={i} class="fan-slot">{c}</span>)}
+    <span class="fan-rows">
+      {row(all.slice(0, half), 0)}
+      {row(all.slice(half), half, 'fan fan-2')}
     </span>
   );
 }

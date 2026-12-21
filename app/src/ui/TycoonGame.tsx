@@ -1,6 +1,6 @@
 // 대부호 화면
 // 내 손패는 privateView 로만. 판 위 묶음 · 남은 장수 · 계급은 모두에게 보인다.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { TycoonAction, TycoonState } from '../engine/tycoon';
 import { TITLE_NAME, active, tablePlay } from '../engine/tycoon';
 import { beats, playOf } from '../engine/tycoonMath';
@@ -8,6 +8,7 @@ import { type Card } from '../engine/cards';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
 import { PlayingCard } from './Card';
+import { Fan, oppGrid } from './Table';
 import { buzz, play } from '../sound/sfx';
 
 type View = Omit<TycoonState, 'rng' | 'hands' | 'got'> & { counts?: Record<string, number> };
@@ -50,8 +51,6 @@ export function TycoonGame(props: {
   useEffect(() => { if (myTurn) { play('ding'); buzz([30, 50, 30]); } }, [myTurn, st?.table?.cards.join()]);
   useEffect(() => { setSel([]); }, [st?.round, st?.phase, st?.turn, st?.table?.cards.join()]);
   useEffect(() => { if (st?.phase === 'result') play(st.out[0] === mySeat ? 'win' : 'lose'); }, [st?.phase, st?.round]);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (myTurn) box.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); }, [myTurn]);
 
   if (!st || st.game !== 'tycoon') return <div class="center hint">게임을 준비하고 있어요…</div>;
   const iPlay = st.participants.includes(mySeat);
@@ -110,7 +109,7 @@ export function TycoonGame(props: {
   const owe = st.owe[mySeat] ?? 0;
   if (st.phase === 'trade' && iPlay) {
     controls = owe > 0 ? (
-      <div class="oc-controls" ref={box}>
+      <div class="oc-controls">
         <div class="hint strong">🤝 {names[st.tradeTo[mySeat]] ?? '?'}에게서 {got.length}장을 받았어요. 돌려줄 카드 {owe}장을 골라요 ⏱ {left}</div>
         <button class="btn primary big" disabled={sel.length !== owe} onClick={() => send({ type: 'give', cards: sel })}>🤝 {sel.length}/{owe}장 돌려주기</button>
       </div>
@@ -120,11 +119,11 @@ export function TycoonGame(props: {
     const okCount = !t || (p && p.count === t.count);
     const legal = !!p && okCount && (!t || beats(p, t, st.rev));
     controls = (
-      <div class="oc-controls" ref={box}>
+      <div class="oc-controls">
         <div class="hint strong">{t ? `${t.count}장, ${st.rev ? '더 약한' : '더 센'} 숫자를 내거나 패스 ⏱ ${left}` : `아무 묶음이나 내요 ⏱ ${left}`}</div>
-        <div class="bj-buttons">
-          <button class="btn primary big" disabled={!legal} onClick={() => send({ type: 'play', cards: sel })}>🃏 {sel.length > 0 ? `${sel.length}장 내기` : '카드를 골라요'}</button>
+        <div class={t ? 'bet-main' : 'bj-buttons one'}>
           {t && <button class="btn ghost big" onClick={() => send({ type: 'pass' })}>🙅 패스</button>}
+          <button class="btn primary big" disabled={!legal} onClick={() => send({ type: 'play', cards: sel })}>🃏 {sel.length > 0 ? `${sel.length}장 내기` : '카드를 골라요'}</button>
         </div>
       </div>
     );
@@ -141,64 +140,65 @@ export function TycoonGame(props: {
     resultLine = <div class="result-line">{st.out.map((x, i) => `${i + 1}. ${names[x] ?? '?'} ${TITLE_NAME[st.titles[x]] ?? ''}`).join(' · ')}</div>;
   }
 
+  // ── 자리 하나 (상대 칸 · 내 줄 같이 씀) ──
+  const seatView = (seat: string, p: Player, variant: 'pod' | 'bar') => {
+    const inRound = st.participants.includes(seat);
+    const place = st.out.indexOf(seat);
+    const title = st.titles[seat];
+    return (
+      <Seat key={seat} variant={variant} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
+        away={props.away[seat]} bubble={props.bubbles[seat]} active={st.phase === 'play' && st.turn === seat}>
+        <div class="dice">
+          {!inRound ? <span class="hint">다음 판</span>
+            : place >= 0 && st.phase === 'play' ? <b>🎉 {place + 1}등</b>
+              : <span class={`oc-count${(st.counts?.[seat] ?? 0) <= 2 ? ' one' : ''}`}><i class="mini-backs" aria-hidden="true" />×{st.counts?.[seat] ?? 0}</span>}
+          {st.proxy[seat] && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
+        </div>
+        {inRound && title && <div class="hd-role">{TITLE_NAME[title]}</div>}
+        {inRound && st.phase === 'play' && st.passed.includes(seat) && <div class="said">🙅 패스</div>}
+        <div class="score">
+          🪙 {st.bank[seat] ? st.bank[seat].n : '—'}
+          {st.phase === 'result' && st.payout[seat] !== undefined && (
+            <b class={(st.payout[seat] ?? 0) >= 0 ? 'plus' : 'minus'}> {(st.payout[seat] ?? 0) > 0 ? '+' : ''}{st.payout[seat]}</b>
+          )}
+        </div>
+      </Seat>
+    );
+  };
+  const opps = seated.filter(([seat]) => seat !== mySeat);
+  const meSeated = seated.find(([seat]) => seat === mySeat);
+
   return (
-    <div class="dice-game tycoon">
-      <div class="stage">
-      <div class="round-head">
+    <div class="dice-game tycoon fit-game">
+      <div class="round-head g-head">
         <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}👑 대부호</b>
         <span class="head-right">
           {live && <span class={`timer${left <= 3 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>
         </span>
       </div>
-      {center}
-
-      <div class="table">
-        {seated.map(([seat, p]) => {
-          const inRound = st.participants.includes(seat);
-          const place = st.out.indexOf(seat);
-          const title = st.titles[seat];
-          return (
-            <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
-              away={props.away[seat]} bubble={props.bubbles[seat]} active={st.phase === 'play' && st.turn === seat}>
-              <div class="dice">
-                {!inRound ? <span class="hint">다음 판</span>
-                  : place >= 0 && st.phase === 'play' ? <b>🎉 {place + 1}등</b>
-                    : <span>🂠 {st.counts?.[seat] ?? 0}장</span>}
-                {st.proxy[seat] && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
-              </div>
-              {inRound && title && <div class="hd-role">{TITLE_NAME[title]}</div>}
-              {inRound && st.phase === 'play' && st.passed.includes(seat) && <div class="said">🙅 패스</div>}
-              <div class="score">
-                🪙 {st.bank[seat] ? st.bank[seat].n : '—'}
-                {st.phase === 'result' && st.payout[seat] !== undefined && (
-                  <b class={(st.payout[seat] ?? 0) >= 0 ? 'plus' : 'minus'}> {(st.payout[seat] ?? 0) > 0 ? '+' : ''}{st.payout[seat]}</b>
-                )}
-              </div>
-            </Seat>
-          );
-        })}
+      <div {...oppGrid(opps.length)}>
+        {opps.map(([seat, p]) => seatView(seat, p, 'pod'))}
       </div>
-
-      </div>
-      <div class="side">
-      <div class="actions column">
-        {controls}
+      <div class="g-mid">
+        {center}
         {resultLine}
       </div>
-
-      {iPlay && hand.length > 0 && live && (
-        <div class="my-cup oc-hand">
-          <span class="hint">내 손패 {hand.length}장{active(st).includes(mySeat) ? '' : ' (다 냄)'} · 눌러서 골라요</span>
-          <span class="cards">
-            {hand.map((c) => (
-              <PlayingCard key={c} card={c} big sel={sel.includes(c)} extra={got.includes(c) ? 'fresh' : undefined}
-                onClick={myTurn || owe > 0 ? () => toggle(c) : undefined} />
-            ))}
-          </span>
-        </div>
-      )}
-
+      <div class="g-me">
+        {meSeated && seatView(meSeated[0], meSeated[1], 'bar')}
+        {iPlay && hand.length > 0 && live && (
+          <div class="my-cup oc-hand">
+            <Fan>
+              {hand.map((c) => (
+                <PlayingCard key={c} card={c} big sel={sel.includes(c)} extra={got.includes(c) ? 'fresh' : undefined}
+                  onClick={myTurn || owe > 0 ? () => toggle(c) : undefined} />
+              ))}
+            </Fan>
+          </div>
+        )}
+      </div>
+      <div class="g-ctrl">
+        {controls}
       </div>
       {help && (
         <div class="modal-backdrop" onClick={() => setHelp(false)}>

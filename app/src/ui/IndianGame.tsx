@@ -1,12 +1,13 @@
 // 인디언 포커 화면
 // 남의 카드는 privateView 의 others 로 받는다. 내 카드는 판이 끝날 때까지 안 보인다 (뒷면 + 🙈).
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { IndianAction, IndianBet, IndianState } from '../engine/indian';
 import { PENALTY_X, alive, cardValue, raiseTo } from '../engine/indian';
 import { type Card } from '../engine/cards';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
 import { PlayingCard } from './Card';
+import { oppGrid } from './Table';
 import { buzz, play } from '../sound/sfx';
 
 type View = Omit<IndianState, 'rng' | 'cards'> & { cards?: Record<string, Card> };
@@ -53,8 +54,6 @@ export function IndianGame(props: {
   useEffect(() => {
     if (st?.phase === 'result') play(st.winners.includes(mySeat) ? 'win' : 'lose');
   }, [st?.phase, st?.round]);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (myTurn) box.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); }, [myTurn]);
 
   if (!st || st.game !== 'indian') return <div class="center hint">게임을 준비하고 있어요…</div>;
   const iPlay = st.participants.includes(mySeat);
@@ -119,18 +118,21 @@ export function IndianGame(props: {
     );
     const up = (kind: 'raise' | 'half', label: string) => {
       const to = raiseTo(st, mySeat, kind);
-      return to > st.curBet ? btn(kind, `${label} 🪙 ${to - (st.bets[mySeat] ?? 0)}`) : null;
+      return to > st.curBet
+        ? <button key={kind} class="btn" aria-label={`${label} 🪙 ${to - (st.bets[mySeat] ?? 0)}`} onClick={() => send({ type: 'bet', kind })}>
+          <span>{label}</span><small>🪙 {to - (st.bets[mySeat] ?? 0)}</small>
+        </button>
+        : null;
     };
-    const opts = [
-      toCall === 0 ? btn('check', '✋ 체크', 'btn primary big') : btn('call', `🤝 콜 🪙 ${toCall}`, 'btn primary big'),
-      canRaise ? up('raise', st.curBet === 0 ? '🪙 베팅' : '⏫ 레이즈') : null,
-      canRaise ? up('half', '💥 하프') : null,
-      btn('fold', '🏳️ 폴드', 'btn ghost big'),
-    ].filter(Boolean);
+    const ups = canRaise ? [up('raise', st.curBet === 0 ? '🪙 베팅' : '⏫ 레이즈'), up('half', '💥 하프')].filter(Boolean) : [];
     controls = (
-      <div class="oc-controls" ref={box}>
+      <div class="oc-controls bet-pad">
         <div class="hint">🙈 내 카드는 안 보여요. 남의 카드를 보고 정해요</div>
-        <div class="bj-buttons">{opts}</div>
+        {ups.length > 0 && <div class="bet-ups" style={{ '--n': ups.length }}>{ups}</div>}
+        <div class="bet-main">
+          {btn('fold', '🏳️ 폴드', 'btn ghost big')}
+          {toCall === 0 ? btn('check', '✋ 체크', 'btn primary big') : btn('call', `🤝 콜 🪙 ${toCall}`, 'btn primary big')}
+        </div>
       </div>
     );
   } else if (live && iPlay && st.folded[mySeat]) {
@@ -154,56 +156,60 @@ export function IndianGame(props: {
     );
   }
 
+  // ── 자리 하나 (상대 칸 · 내 줄 같이 씀) ──
+  const seatView = (seat: string, p: Player, variant: 'pod' | 'bar') => {
+    const inRound = st.participants.includes(seat);
+    const win = st.phase === 'result' && st.winners.includes(seat);
+    const card = seen[seat];
+    const hidden = live && seat === mySeat;
+    return (
+      <Seat key={seat} variant={variant} extra={inRound && st.folded[seat] ? 'folded' : undefined} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
+        away={props.away[seat]} bubble={props.bubbles[seat]} active={live && st.turn === seat}>
+        <div class="dice">
+          {!inRound ? <span class="hint">다음 판</span>
+            : hidden || card === undefined
+              ? <span class="in-forehead"><PlayingCard back big label={seat === mySeat ? '내 카드 (안 보여요)' : '카드'} />{seat === mySeat && <b>🙈 ?</b>}</span>
+              : <span class="in-forehead"><PlayingCard card={card} big can={win ? true : undefined} /></span>}
+          {st.proxy[seat] && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
+        </div>
+        {inRound && seat === st.starter && live && <div class="hd-role">먼저</div>}
+        {inRound && st.folded[seat] && <div class="said fold-tag">🏳️ 폴드</div>}
+        {inRound && !st.folded[seat] && live && (st.bets[seat] ?? 0) > 0 && <div class="said bet-tag">🪙 {st.bets[seat]}</div>}
+        <div class="score">
+          🪙 {st.bank[seat] ? st.bank[seat].n : '—'}
+          {st.phase === 'result' && st.payout[seat] !== undefined && (
+            <b class={(st.payout[seat] ?? 0) >= 0 ? 'plus' : 'minus'}> {(st.payout[seat] ?? 0) > 0 ? '+' : ''}{st.payout[seat]}</b>
+          )}
+        </div>
+        {win && <div class="crown">🏆</div>}
+      </Seat>
+    );
+  };
+  const opps = seated.filter(([seat]) => seat !== mySeat);
+  const meSeated = seated.find(([seat]) => seat === mySeat);
+
   return (
-    <div class="dice-game indian">
-      <div class="stage">
-      <div class="round-head">
+    <div class="dice-game indian fit-game">
+      <div class="round-head g-head">
         <b>{st.round}/{st.s.rounds}판 · 🙈 인디언 포커</b>
         <span class="head-right">
           {live && <span class={`timer${left <= 3 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>
         </span>
       </div>
-      {center}
-      {lastLine}
-
-      <div class="table">
-        {seated.map(([seat, p]) => {
-          const inRound = st.participants.includes(seat);
-          const win = st.phase === 'result' && st.winners.includes(seat);
-          const card = seen[seat];
-          const hidden = live && seat === mySeat;
-          return (
-            <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
-              away={props.away[seat]} bubble={props.bubbles[seat]} active={live && st.turn === seat}>
-              <div class={`dice${st.folded[seat] ? ' sp-fold' : ''}`}>
-                {!inRound ? <span class="hint">다음 판</span>
-                  : hidden || card === undefined
-                    ? <span class="in-forehead"><PlayingCard back big label={seat === mySeat ? '내 카드 (안 보여요)' : '카드'} />{seat === mySeat && <b>🙈 ?</b>}</span>
-                    : <span class="in-forehead"><PlayingCard card={card} big can={win ? true : undefined} /></span>}
-                {st.proxy[seat] && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
-              </div>
-              {inRound && seat === st.starter && live && <div class="hd-role">먼저</div>}
-              {inRound && st.folded[seat] && <div class="said">🏳️ 폴드</div>}
-              {inRound && !st.folded[seat] && live && (st.bets[seat] ?? 0) > 0 && <div class="said">🪙 {st.bets[seat]}</div>}
-              <div class="score">
-                🪙 {st.bank[seat] ? st.bank[seat].n : '—'}
-                {st.phase === 'result' && st.payout[seat] !== undefined && (
-                  <b class={(st.payout[seat] ?? 0) >= 0 ? 'plus' : 'minus'}> {(st.payout[seat] ?? 0) > 0 ? '+' : ''}{st.payout[seat]}</b>
-                )}
-              </div>
-              {win && <div class="crown">🏆</div>}
-            </Seat>
-          );
-        })}
+      <div {...oppGrid(opps.length)}>
+        {opps.map(([seat, p]) => seatView(seat, p, 'pod'))}
       </div>
-
-      </div>
-      <div class="side">
-      <div class="actions column">
-        {controls}
+      <div class="g-mid">
+        {center}
+        {lastLine}
         {resultLine}
       </div>
+      <div class="g-me">
+        {meSeated && seatView(meSeated[0], meSeated[1], 'bar')}
+      </div>
+      <div class="g-ctrl">
+        {controls}
       </div>
       {help && (
         <div class="modal-backdrop" onClick={() => setHelp(false)}>
