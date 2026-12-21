@@ -604,6 +604,7 @@ export function MiniGame(props: {
 
   return (
     <div class="dice-game minigames">
+      <div class="stage">
       <div class="round-head">
         <b>{st.round}/{st.s.rounds}판 · {info ? `${info.emoji} ${info.title}` : '⚡ 미니게임 마당'}</b>
         <span class="head-right">
@@ -615,6 +616,8 @@ export function MiniGame(props: {
       </div>
       {body}
 
+      </div>
+      <div class="side">
       <div class="table">
         {seated.map(([seat, p]) => {
           const inRound = st.participants.includes(seat);
@@ -639,6 +642,7 @@ export function MiniGame(props: {
         })}
       </div>
 
+      </div>
       {help && (
         <div class="modal-backdrop" onClick={() => setHelp(false)}>
           <div class="modal">

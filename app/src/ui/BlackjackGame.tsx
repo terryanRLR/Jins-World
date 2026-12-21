@@ -206,6 +206,7 @@ export function BlackjackGame(props: {
 
   return (
     <div class="dice-game bj-game">
+      <div class="stage">
       <div class="round-head">
         <b>{timed ? `${st.round}판 · 15분` : `${st.round}/${st.s.rounds}판`} · 🂡 블랙잭</b>
         <span class="head-right">
@@ -250,11 +251,14 @@ export function BlackjackGame(props: {
         })}
       </div>
 
+      </div>
+      <div class="side">
       <div class="actions column">
         {controls}
         {resultLine}
       </div>
 
+      </div>
       {help && (
         <div class="modal-backdrop" onClick={() => setHelp(false)}>
           <div class="modal">

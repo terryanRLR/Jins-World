@@ -18,7 +18,11 @@ export interface Settings {
   vibrate: boolean;
   /** 나한테 던지기 금지 (설계안 5-4) */
   noThrow?: boolean;
+  /** 화면: 자동(넓고 옆으로 길면 가로) · 세로 · 가로 */
+  layout?: Layout;
 }
+
+export type Layout = 'auto' | 'tall' | 'wide';
 
 export interface LastRoom {
   code: string;
@@ -57,7 +61,7 @@ export function randomProfile(): Profile {
 
 export const loadProfile = () => read<Profile>(K.profile);
 export const saveProfile = (p: Profile) => write(K.profile, p);
-export const loadSettings = (): Settings => ({ sound: true, vibrate: true, ...(read<Settings>(K.settings) ?? {}) });
+export const loadSettings = (): Settings => ({ sound: true, vibrate: true, layout: 'auto', ...(read<Settings>(K.settings) ?? {}) });
 export const saveSettings = (s: Settings) => write(K.settings, s);
 export const loadLast = () => read<LastRoom>(K.last);
 export const saveLast = (l: LastRoom | null) => write(K.last, l);

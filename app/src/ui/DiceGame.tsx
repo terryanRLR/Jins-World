@@ -265,6 +265,7 @@ export function DiceGame(props: {
 
   return (
     <div class="dice-game">
+      <div class="stage">
       <div class="round-head">
         <b>{greed ? `${st.round}라운드` : `${st.round}/${st.s.rounds}라운드`} · {info.emoji} {info.title}</b>
         <span class="head-right">
@@ -312,11 +313,14 @@ export function DiceGame(props: {
         })}
       </div>
 
+      </div>
+      <div class="side">
       <div class="actions column">
         {controls}
         {resultLine}
       </div>
 
+      </div>
       {help && (
         <div class="modal-backdrop" onClick={() => setHelp(false)}>
           <div class="modal">

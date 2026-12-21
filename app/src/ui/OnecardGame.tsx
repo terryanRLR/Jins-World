@@ -211,6 +211,7 @@ export function OnecardGame(props: {
 
   return (
     <div class="dice-game onecard">
+      <div class="stage">
       <div class="round-head">
         <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}🃏 원카드</b>
         <span class="head-right">
@@ -252,6 +253,8 @@ export function OnecardGame(props: {
         })}
       </div>
 
+      </div>
+      <div class="side">
       {callOpen && iPlay && !iOut && (
         <button class={`btn huge oc-call${st.callSeat === mySeat ? ' mine' : ''}`}
           onClick={() => { play('tap'); buzz(40); props.onAction({ type: 'onecard' }); }}>
@@ -278,6 +281,7 @@ export function OnecardGame(props: {
 
       {seven && <SuitPicker onCancel={() => setSeven(null)} onPick={(s) => { const c = seven; setSeven(null); send(c, s); }} />}
 
+      </div>
       {help && (
         <div class="modal-backdrop" onClick={() => setHelp(false)}>
           <div class="modal">

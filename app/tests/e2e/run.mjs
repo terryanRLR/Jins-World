@@ -110,6 +110,13 @@ try {
   await A.page.getByRole('button', { name: /느긋한 거북이 난이도 보통/ }).waitFor();
   await pickGame(A.page, 'practice');
   await A.page.screenshot({ path: `${SHOTS}/1-대기실.png` });
+  // 화면 모드: 자동이면 옆으로 넓은 화면에서 가로(두 칸)
+  const tallSize = A.page.viewportSize();
+  await A.page.setViewportSize({ width: 1280, height: 800 });
+  assert.ok(await A.page.evaluate(() => document.documentElement.classList.contains('wide')), '넓은 화면인데 가로 모드가 아님');
+  await A.page.screenshot({ path: `${SHOTS}/1-대기실-가로.png` });
+  await A.page.setViewportSize(tallSize);
+  assert.ok(!(await A.page.evaluate(() => document.documentElement.classList.contains('wide'))), '폰 화면인데 가로 모드');
   await A.page.getByRole('button', { name: '▶ 시작' }).click();
   for (const p of [A, B, C]) await p.page.getByRole('button', { name: '🎲 굴리기' }).waitFor({ timeout: 8000 });
   log('게임 시작 OK');

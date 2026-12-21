@@ -169,6 +169,7 @@ export function YachtGame(props: {
 
   return (
     <div class="dice-game yacht">
+      <div class="stage">
       <div class="round-head">
         <b>⛵ 요트 주사위 · {st.turn}/{TURNS}</b>
         <span class="head-right">
@@ -198,6 +199,8 @@ export function YachtGame(props: {
         })}
       </div>
 
+      </div>
+      <div class="side">
       <div class="actions column">{mine}</div>
 
       {table && (
@@ -209,6 +212,7 @@ export function YachtGame(props: {
           </div>
         </div>
       )}
+      </div>
       {help && (
         <div class="modal-backdrop" onClick={() => setHelp(false)}>
           <div class="modal">

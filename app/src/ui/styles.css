@@ -584,3 +584,39 @@ button.card { border: none; padding: 0; font: inherit; cursor: pointer; }
 .sv-slot.on { background: #fff; color: #1b1b1b; }
 .sv-slot.next { color: var(--gold); outline: 1px dashed rgba(255, 224, 102, 0.6); }
 .sv-slot.just { box-shadow: 0 0 0 2px var(--accent); }
+
+/* ── 화면 모드 (설정 「화면」, ui/layout.ts) ─────────────────────────
+   세로(기본): .stage · .side 는 없는 것처럼 (display: contents) → 예전과 똑같다.
+   가로(html.wide): 게임 · 대기실이 두 칸. 왼쪽 = 테이블과 가운데 판, 오른쪽 = 내 조작 · 손패 · 설정. */
+.stage, .side { display: contents; }
+.home-layout { margin-top: 18px; }
+
+.wide .screen { padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+.wide .screen.room { max-width: 1240px; }
+.wide .screen.lobby.local { max-width: 1080px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 18px; align-items: start; }
+.wide .screen.lobby.local > .room-head, .wide .screen.lobby.local > .hint, .wide .screen.lobby.local > .actions { grid-column: 1 / -1; }
+.wide .banner { max-width: 1240px; }
+.wide .room-main .dice-game:not(.final),
+.wide .room-main .lobby,
+.wide .screen.room.local .dice-game:not(.final) {
+  display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); column-gap: 22px; align-items: start;
+}
+.wide .stage, .wide .side { display: flex; flex-direction: column; min-width: 0; }
+.wide .stage { grid-column: 1; }
+.wide .side { grid-column: 2; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; padding: 2px 2px 12px; }
+.wide .side > .actions:first-child, .wide .side > .panel:first-child { margin-top: 0; }
+.wide .stage > .table { padding: 26px 14px; gap: 18px 14px; }
+.wide .dice-game.final { max-width: 640px; margin: 0 auto; }
+.wide .reaction-bar { left: 50%; right: auto; transform: translateX(-50%); border-radius: 16px 16px 0 0; padding-left: 16px; padding-right: 16px; }
+.wide .toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
+.wide .sheet { max-width: 640px; }
+
+/* 키가 낮은 가로 (폰을 눕혔을 때): 조금씩 작게 */
+.short .screen { padding-top: 8px; padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
+.short .room-head { margin-bottom: 4px; }
+.short .stage > .table { padding: 12px 10px; gap: 8px 8px; }
+.short .btn.huge { min-height: 56px; font-size: 20px; }
+.short .btn.big { min-height: 48px; font-size: 16px; }
+.short .die-btn { width: 64px; height: 64px; font-size: 48px; }
+.short .reaction-bar { padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+.short .side { max-height: calc(100vh - 16px); top: 8px; }

@@ -48,6 +48,7 @@ export function Lobby(props: {
 
   return (
     <div class="lobby">
+      <div class="stage">
       <div class="table lobby-table">
         {seated.map(([seat, p]) => (
           <div key={seat} class="lobby-seat">
@@ -98,6 +99,8 @@ export function Lobby(props: {
         </div>
       )}
 
+      </div>
+      <div class="side">
       <section class="panel">
         {isHost ? (
           <GamePicker value={meta.game} onPick={props.onPickGame} />
@@ -164,6 +167,7 @@ export function Lobby(props: {
             {me?.ready ? '준비 취소' : '준비 완료'}
           </button>
         )}
+      </div>
       </div>
     </div>
   );

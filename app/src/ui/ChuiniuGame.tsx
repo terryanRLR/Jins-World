@@ -257,6 +257,7 @@ export function ChuiniuGame(props: {
 
   return (
     <div class="dice-game chuiniu">
+      <div class="stage">
       <div class="round-head">
         <b>{diceMode ? `${st.round}판 · 주사위 빼기` : `${st.round}/${st.s.rounds}판`} · 🥤 추이니우</b>
         <span class="head-right">
@@ -297,6 +298,8 @@ export function ChuiniuGame(props: {
         })}
       </div>
 
+      </div>
+      <div class="side">
       {iPlay && myDice.length > 0 && (st.phase === 'play' || st.phase === 'pi') && (
         <div class="my-cup">
           <span class="hint">내 컵</span>
@@ -318,6 +321,7 @@ export function ChuiniuGame(props: {
         </ol>
       )}
 
+      </div>
       {help && (
         <div class="modal-backdrop" onClick={() => setHelp(false)}>
           <div class="modal">

@@ -174,6 +174,7 @@ export function LiarGame(props: {
 
   return (
     <div class="dice-game liar">
+      <div class="stage">
       <div class="round-head">
         <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}🤥 거짓말 카드</b>
         <span class="head-right">
@@ -213,6 +214,8 @@ export function LiarGame(props: {
         })}
       </div>
 
+      </div>
+      <div class="side">
       <div class="actions column">
         {controls}
         {resultLine}
@@ -230,6 +233,7 @@ export function LiarGame(props: {
         </div>
       )}
 
+      </div>
       {help && (
         <div class="modal-backdrop" onClick={() => setHelp(false)}>
           <div class="modal">
