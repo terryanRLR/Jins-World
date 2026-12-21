@@ -43,7 +43,7 @@ async function newPhone(name) {
 }
 
 /** 게임 고르기: 묶음 탭을 누르고 게임 칸을 누른다 (registry 의 GAME_LIST cat 과 같게) */
-const GAME_CAT = { dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', minigames: 'mini' };
+const GAME_CAT = { dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', minigames: 'mini' };
 async function pickGame(page, id) {
   const tab = page.locator(`.game-tab[data-cat="${GAME_CAT[id]}"]`);
   if (await tab.count() > 0) await tab.click();
@@ -501,6 +501,43 @@ try {
   assert.equal(await E.page.locator('.ranking li').count(), 4);
   await E.page.screenshot({ path: `${SHOTS}/22g-거짓말카드-끝.png` });
   log(`거짓말 카드: 내기 · 거짓말! · 넘어가기 · 끝 OK (사람이 낸 것 ${lcPlays}번, 뒤집기 봄: ${sawLcReveal})`);
+
+  // ── 확장안: 훌라 (사람 둘 + NPC 둘, 1판) ──
+  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await pickGame(E.page, 'hula');
+  await F.page.getByText('처음 등록 최소 점수').first().waitFor();
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  for (const p of [E, F]) await p.page.locator('.oc-hand .card').first().waitFor({ timeout: 8000 });
+  await E.page.screenshot({ path: `${SHOTS}/22h1-훌라-시작.png` });
+  let hlTurns = 0;
+  let hlMelds = 0;
+  const hlUntil = Date.now() + 360_000;
+  while (Date.now() < hlUntil) {
+    if (await E.page.locator('.result-line').isVisible()) break;
+    for (const p of [E, F]) {
+      const pg = p.page;
+      const thanks = pg.getByRole('button', { name: /땡큐!/ }).first();
+      if (await thanks.isVisible()) { await thanks.click(); continue; }
+      const draw = pg.getByRole('button', { name: /덱에서 한 장/ });
+      if (await draw.isVisible()) { await draw.click(); hlTurns++; continue; }
+      const find = pg.getByRole('button', { name: /묶음 찾아 주기/ });
+      if (await find.isVisible()) {
+        // 등록할 수 있으면 등록, 아니면 첫 카드를 버린다
+        await find.click();
+        const meld = pg.getByRole('button', { name: /등록$/ });
+        if (await meld.isEnabled()) { await meld.click(); hlMelds++; if (hlMelds === 1) await pg.screenshot({ path: `${SHOTS}/22h2-훌라-등록.png` }); continue; }
+        await pg.locator('.oc-hand button.card').first().click();
+        const drop = pg.getByRole('button', { name: /버리기/ });
+        if (await drop.isEnabled()) await drop.click();
+      }
+    }
+    await sleep(300);
+  }
+  await E.page.locator('.result-line').waitFor({ timeout: 5000 });
+  assert.ok(hlTurns > 0);
+  await E.page.screenshot({ path: `${SHOTS}/22h3-훌라-끝.png` });
+  log(`훌라: 가져오기 · 등록 · 버리기 · 끝 OK (사람 차례 ${hlTurns}번, 등록 ${hlMelds}번)`);
 
   // ── 확장안: 요트 주사위 (사람 둘 + NPC 둘, 12차례) ──
   await E.page.getByRole('button', { name: '대기실로' }).click();

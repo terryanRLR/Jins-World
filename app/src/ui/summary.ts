@@ -66,6 +66,16 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return `${who} 더미 ${e.n}장 가져감`;
     case 'lwin':
       return `🏆 ${who} 다 냈다! +${e.n} 🪙`;
+    case 'hthanks':
+      return `🙏 ${who} 땡큐!`;
+    case 'hhula':
+      return `🀄 ${who} 훌라!`;
+    case 'hstop':
+      return e.n ? `✋ ${who} 스톱! 성공` : `✋ ${who} 스톱! 틀렸다`;
+    case 'hwin':
+      return `🏆 ${who} 다 냈다! +${e.n} 🪙`;
+    case 'hmeld':
+      return null;
     case 'yyacht':
       return `⛵ ${who} 요트! (${e.n}점)`;
     case 'ywin':

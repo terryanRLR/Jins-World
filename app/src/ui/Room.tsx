@@ -27,6 +27,8 @@ import type { ThiefState } from '../engine/thief';
 import { ThiefGame } from './ThiefGame';
 import type { LiarState } from '../engine/liar';
 import { LiarGame } from './LiarGame';
+import type { HulaState } from '../engine/hula';
+import { HulaGame } from './HulaGame';
 import type { YachtState } from '../engine/yacht';
 import { YachtGame } from './YachtGame';
 import type { MiniState } from '../engine/minigames';
@@ -46,11 +48,12 @@ import { RULE_CARDS } from '../engine/ruleCards';
 import { BLOCK_TEXT, THROW_COOLDOWN_MS, npcReaction, throwBlock, type Throwable } from '../engine/throwing';
 
 /** 소리 · 요약에 쓰는 게임 상태의 공통 부분 */
-type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | ThiefView | LiarView | YachtView | MiniView) & { session?: number };
+type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | ThiefView | LiarView | HulaView | YachtView | MiniView) & { session?: number };
 type MiniView = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue'>;
 type OnecardView = Omit<OnecardState, 'rng' | 'deck' | 'hands' | 'callNpc'>;
 type ThiefView = Omit<ThiefState, 'rng' | 'hands' | 'tag'>;
 type LiarView = Omit<LiarState, 'rng' | 'hands' | 'pile' | 'pileBy' | 'callNpc'>;
+type HulaView = Omit<HulaState, 'rng' | 'hands' | 'deck' | 'thanksNpc'>;
 type YachtView = Omit<YachtState, 'rng' | 'npcAt'>;
 import { GAMES, gameTitleOf } from '../engine/registry';
 
@@ -206,7 +209,7 @@ export function Room(props: {
     // 원카드 · 도둑잡기 · 거짓말 카드 · 요트 주사위는 내 차례마다 화면이 스스로 소리를 낸다 (판 시작 소리는 여기서 안 낸다)
     // 미니게임 마당도 화면이 스스로 소리를 낸다 (판 결과가 순위라서)
     const own = st.game === 'blackjack' || st.game === 'minigames';
-    if (!own && st.game !== 'onecard' && st.game !== 'thief' && st.game !== 'liar' && st.game !== 'yacht' && (st.phase === 'roll' || st.phase === 'play') && st.participants?.includes(mySeat)) { play('ding'); buzz([30, 50, 30]); }
+    if (!own && st.game !== 'onecard' && st.game !== 'thief' && st.game !== 'liar' && st.game !== 'hula' && st.game !== 'yacht' && (st.phase === 'roll' || st.phase === 'play') && st.participants?.includes(mySeat)) { play('ding'); buzz([30, 50, 30]); }
     if (!own && st.phase === 'result' && st.participants?.includes(mySeat)) play('winners' in st && st.winners?.includes(mySeat) ? 'win' : 'lose');
     if (st.phase === 'final') play('win');
   }, [st?.session, st?.round, st?.phase]);
@@ -377,6 +380,14 @@ export function Room(props: {
             ) : d.meta.game === 'liar' ? (
               <LiarGame
                 state={st as LiarView | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
+                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
+                onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
+                onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
+                onLobby={() => R.backToLobby(code, d.players)}
+              />
+            ) : d.meta.game === 'hula' ? (
+              <HulaGame
+                state={st as HulaView | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
                 mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
                 onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
                 onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
