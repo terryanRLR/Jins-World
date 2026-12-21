@@ -330,7 +330,8 @@ export function Room(props: {
             meta={d.meta} players={d.players} names={names} away={away} bubbles={bubbles}
             mySeat={mySeat} isHost={isHost} requested={myRequest}
             onReady={(v) => R.updateMyPlayer(code, mySeat, { ready: v })}
-            onAddNpc={() => R.addNpc(code, d.players)}
+            onAddNpc={(level) => R.addNpc(code, d.players, level)}
+            onNpcLevel={(seat, level) => R.setNpcLevel(code, seat, level)}
             onRemoveSeat={(seat) => R.removeSeat(code, seat)}
             onPickGame={(id) => R.setMeta(code, { game: id })}
             onStart={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}

@@ -5,6 +5,7 @@ import { GAMES } from '../engine/registry';
 import { GamePicker } from './GamePicker';
 import type { NpcLevel } from '../engine/types';
 import { shownValue } from '../engine/types';
+import { LEVELS, LEVEL_EMOJI, LEVEL_LABEL, NPCS, nextLevel, pickNpc } from '../data/npcs';
 import { TITLES } from '../data/names';
 import type { Player } from '../net/room';
 import type { Profile } from '../profile/store';
@@ -35,12 +36,6 @@ import { buzz, play, unlockAudio } from '../sound/sfx';
 const STORE = 'jw.local';
 const FACES = ['🐻', '🦊', '🐰', '🐯', '🐼', '🐸', '🐱', '🐶', '🐧', '🦁', '🐨', '🐷'];
 const BGS = ['#ffe8c2', '#d9f5c5', '#e3d7ff', '#ffd6f0', '#cfe8ff', '#fff3bf'];
-const NPC_PICKS: { name: string; face: string; level: NpcLevel }[] = [
-  { name: '느긋한 거북이', face: '🐢', level: 'easy' },
-  { name: '꼼꼼 부엉이', face: '🦉', level: 'normal' },
-  { name: '허풍 여우', face: '🦊', level: 'hard' },
-];
-const LEVEL_LABEL: Record<NpcLevel, string> = { easy: '쉬움', normal: '보통', hard: '어려움' };
 const TICK_MS = 250;
 
 interface Saved { seats: LocalSeat[]; game: string; settings: Record<string, Record<string, unknown>> }
@@ -72,11 +67,16 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
     setSeats([...seats, { id: nextId(), name: n, face: FACES[i % FACES.length], bg: BGS[i % BGS.length], color: '#ffd43b', isNpc: false }]);
     setText('');
   };
-  const addNpc = (k: number) => {
+  const addNpc = (level: NpcLevel) => {
     if (seats.length >= 8) return;
     play('tap');
-    const n = NPC_PICKS[k];
+    const used = seats.filter((x) => x.isNpc).map((x) => NPCS.find((n) => n.face === x.face)?.npc);
+    const n = pickNpc(used, level);
     setSeats([...seats, { id: nextId(), name: n.name, face: n.face, bg: '#e9ecef', color: '#adb5bd', isNpc: true, npcLevel: n.level }]);
+  };
+  const cycleLevel = (id: string) => {
+    play('tap');
+    setSeats(seats.map((x) => (x.id === id ? { ...x, npcLevel: nextLevel(x.npcLevel) } : x)));
   };
   const rules = GAMES[game];
   const cur = { ...(rules.defaultSettings as Record<string, unknown>), ...(settings[game] ?? {}) };
@@ -96,7 +96,11 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
           {seats.map((x) => (
             <div key={x.id} class="lobby-seat">
               <Avatar avatar={{ face: x.face, bg: x.bg, acc: '' }} size={48} ring={x.color} />
-              <small>{x.name}{x.isNpc ? ` (${LEVEL_LABEL[x.npcLevel ?? 'normal']})` : ''}</small>
+              <small>{x.name}</small>
+              {x.isNpc && (
+                <button class={`chip npc-level lv-${x.npcLevel ?? 'normal'}`} aria-label={`${x.name} 난이도 ${LEVEL_LABEL[x.npcLevel ?? 'normal']}, 눌러서 바꾸기`}
+                  onClick={() => cycleLevel(x.id)}>{LEVEL_EMOJI[x.npcLevel ?? 'normal']} {LEVEL_LABEL[x.npcLevel ?? 'normal']} 🔁</button>
+              )}
               {seats.length > 1 && <button class="chip ghost" aria-label={`${x.name} 빼기`} onClick={() => setSeats(seats.filter((y) => y.id !== x.id))}>빼기</button>}
             </div>
           ))}
@@ -110,8 +114,8 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
           <button class="btn" disabled={!text.trim() || seats.length >= 8}>더하기</button>
         </form>
         <div class="chips">
-          {NPC_PICKS.map((n, k) => (
-            <button key={n.name} class="chip" disabled={seats.length >= 8} onClick={() => addNpc(k)}>+ {n.face} NPC {LEVEL_LABEL[n.level]}</button>
+          {LEVELS.map((l) => (
+            <button key={l} class={`chip lv-${l}`} disabled={seats.length >= 8} onClick={() => addNpc(l)}>+ NPC {LEVEL_EMOJI[l]} {LEVEL_LABEL[l]}</button>
           ))}
         </div>
       </section>
