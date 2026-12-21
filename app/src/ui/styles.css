@@ -500,3 +500,17 @@ button.card { border: none; padding: 0; font: inherit; cursor: pointer; }
 .lc-reveal.lie { background: rgba(255,107,107,.2); }
 .lc-reveal.truth { background: rgba(105,219,124,.2); }
 .lc-call { background: #ff6b6b; color: #fff; animation: pulse .7s ease-in-out infinite; }
+
+/* 게임 고르기: 묶음 탭 + 큰 칸 */
+.game-picker { padding: 6px 0 10px; }
+.game-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; }
+.game-tab { flex: 0 0 auto; border: none; border-radius: 999px; padding: 10px 16px; min-height: 44px; font-size: 16px; font-weight: 700; background: rgba(255,255,255,.12); color: inherit; position: relative; }
+.game-tab.on { background: var(--gold); color: #222; }
+.game-tab.has:not(.on)::after { content: ''; position: absolute; top: 6px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
+.game-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.game-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; border: 2px solid transparent; border-radius: 14px; padding: 12px 8px; min-height: 96px; background: rgba(255,255,255,.1); color: inherit; text-align: center; }
+.game-tile .game-emoji { font-size: 30px; line-height: 1.1; }
+.game-tile b { font-size: 17px; }
+.game-tile small { font-size: 12px; color: var(--muted); }
+.game-tile.on { border-color: var(--gold); background: rgba(255,212,59,.16); }
+.game-tile:disabled { opacity: .45; }

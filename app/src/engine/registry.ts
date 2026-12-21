@@ -27,17 +27,35 @@ export const GAMES: Record<string, AnyRules> = {
 /** 룰 카드처럼 모든 게임에 걸친 규칙이 바뀌면 올린다 */
 const SHARED_RULES_VERSION = 1;
 
-/** 대기실 게임 목록. ready 가 false 면 「곧 나와요」로 보인다. */
-export const GAME_LIST: { id: string; title: string; emoji: string; ready: boolean }[] = [
-  { id: 'dice', title: '주사위 마당', emoji: '🎲', ready: true },
-  { id: 'chuiniu', title: '추이니우', emoji: '🥤', ready: true },
-  { id: 'blackjack', title: '블랙잭', emoji: '🂡', ready: true },
-  { id: 'onecard', title: '원카드', emoji: '🃏', ready: true },
-  { id: 'thief', title: '도둑잡기', emoji: '🦹', ready: true },
-  { id: 'liar', title: '거짓말 카드', emoji: '🤥', ready: true },
-  { id: 'minigames', title: '미니게임 마당', emoji: '⚡', ready: true },
-  { id: 'practice', title: '연습 주사위', emoji: '🎯', ready: true },
+/** 대기실 게임 묶음 (확장안 3-1 · 5-1): 게임이 늘어도 어르신이 찾기 쉽게 탭으로 나눈다. 게임이 없는 묶음은 안 보인다 */
+export type GameCat = 'dice' | 'card' | 'mini' | 'party' | 'board';
+export const GAME_CATS: { id: GameCat; title: string; emoji: string }[] = [
+  { id: 'dice', title: '주사위', emoji: '🎲' },
+  { id: 'card', title: '카드', emoji: '🃏' },
+  { id: 'mini', title: '미니게임', emoji: '⚡' },
+  { id: 'party', title: '파티', emoji: '🎉' },
+  { id: 'board', title: '보드', emoji: '🧩' },
 ];
+
+/** 대기실 게임 목록. ready 가 false 면 「곧 나와요」로 보인다. blurb 는 칸 밑 한 줄 */
+export const GAME_LIST: { id: string; title: string; emoji: string; ready: boolean; cat: GameCat; blurb: string }[] = [
+  { id: 'dice', title: '주사위 마당', emoji: '🎲', ready: true, cat: 'dice', blurb: '큰 수 · 맞히기 · 한 방 · 욕심 주사위' },
+  { id: 'chuiniu', title: '추이니우', emoji: '🥤', ready: true, cat: 'dice', blurb: '컵 속 주사위로 허세 대결' },
+  { id: 'practice', title: '연습 주사위', emoji: '🎯', ready: true, cat: 'dice', blurb: '처음이면 여기서 굴려 봐요' },
+  { id: 'blackjack', title: '블랙잭', emoji: '🂡', ready: true, cat: 'card', blurb: '21에 가깝게, 딜러와 대결' },
+  { id: 'onecard', title: '원카드', emoji: '🃏', ready: true, cat: 'card', blurb: '같은 모양 · 숫자로 먼저 털기' },
+  { id: 'thief', title: '도둑잡기', emoji: '🦹', ready: true, cat: 'card', blurb: '짝 버리고 조커 피하기' },
+  { id: 'liar', title: '거짓말 카드', emoji: '🤥', ready: true, cat: 'card', blurb: '엎어 내고 우기기, 거짓말!' },
+  { id: 'minigames', title: '미니게임 마당', emoji: '⚡', ready: true, cat: 'mini', blurb: '반응속도 · 연타 · 눈치 · 폭탄 …' },
+];
+
+/** 게임이 들어 있는 묶음 */
+export const catOf = (id: string): GameCat => GAME_LIST.find((g) => g.id === id)?.cat ?? 'dice';
+
+/** 보일 묶음 (게임이 하나라도 있는 것만). only 를 주면 그 게임들만 센다 */
+export function catsWithGames(only?: string[]): typeof GAME_CATS {
+  return GAME_CATS.filter((c) => GAME_LIST.some((g) => g.cat === c.id && (!only || only.includes(g.id))));
+}
 
 /** 「🎲 주사위 마당」 같은 게임 이름 (모르는 id 면 그대로) */
 export function gameTitleOf(id: string): string {

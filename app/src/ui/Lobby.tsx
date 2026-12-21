@@ -8,6 +8,7 @@ import { GAMES } from '../engine/registry';
 import type { Chips } from '../engine/types';
 import { shownValue } from '../engine/types';
 import { LEVEL_LABEL } from '../net/room';
+import { GamePicker } from './GamePicker';
 
 export function Lobby(props: {
   meta: Meta;
@@ -77,20 +78,14 @@ export function Lobby(props: {
       )}
 
       <section class="panel">
-        <div class="row">
-          <b>게임</b>
-          {isHost ? (
-            <select value={meta.game} onChange={(e) => props.onPickGame((e.target as HTMLSelectElement).value)} aria-label="게임 고르기">
-              {GAME_LIST.map((g) => (
-                <option key={g.id} value={g.id} disabled={!g.ready}>
-                  {g.emoji} {g.title}{g.ready ? '' : ' (곧 나와요)'}
-                </option>
-              ))}
-            </select>
-          ) : (
+        {isHost ? (
+          <GamePicker value={meta.game} onPick={props.onPickGame} />
+        ) : (
+          <div class="row">
+            <b>게임</b>
             <span>{game.emoji} {game.title}</span>
-          )}
-        </div>
+          </div>
+        )}
         {(() => {
           const rules = GAMES[meta.game];
           const schema = rules?.settingsSchema ?? [];
