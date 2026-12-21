@@ -43,7 +43,7 @@ async function newPhone(name) {
 }
 
 /** 게임 고르기: 묶음 탭을 누르고 게임 칸을 누른다 (registry 의 GAME_LIST cat 과 같게) */
-const GAME_CAT = { dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', liarfind: 'party', sevens: 'card', minigames: 'mini' };
+const GAME_CAT = { dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', tycoon: 'card', liarfind: 'party', sevens: 'card', minigames: 'mini' };
 async function pickGame(page, id) {
   const tab = page.locator(`.game-tab[data-cat="${GAME_CAT[id]}"]`);
   if (await tab.count() > 0) await tab.click();
@@ -642,6 +642,36 @@ try {
   await E.page.locator('.ranking').waitFor({ timeout: 10000 });
   assert.ok(inBets > 0);
   log(`인디언 포커: 내 카드만 안 보임 · 체크 · 콜 · 5판 끝 OK (사람이 건 것 ${inBets}번)`);
+
+  // ── 대부호 (사람 둘 + NPC 둘, 1판) ──
+  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await pickGame(E.page, 'tycoon');
+  await E.page.locator('.row', { hasText: '판 수' }).getByRole('button', { name: '1판', exact: true }).click();
+  await F.page.getByText('카드 바치기').first().waitFor();
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  for (const p of [E, F]) await p.page.locator('.oc-hand .card').first().waitFor({ timeout: 8000 });
+  let dfMoves = 0;
+  const dfUntil = Date.now() + 300_000;
+  while (Date.now() < dfUntil) {
+    if (await E.page.locator('.ranking').isVisible()) break;
+    for (const p of [E, F]) {
+      const pg = p.page;
+      const pass = pg.getByRole('button', { name: /패스/ });
+      if (await pass.isVisible()) { await pass.click(); dfMoves++; continue; }
+      // 판이 비었으면 가장 약한 카드 한 장 내기
+      if (await pg.getByRole('button', { name: /카드를 골라요/ }).isVisible()) {
+        await pg.locator('.oc-hand button.card').first().click();
+        await pg.getByRole('button', { name: /1장 내기/ }).click();
+        dfMoves++;
+        if (dfMoves === 1) await pg.screenshot({ path: `${SHOTS}/22i0-대부호.png` });
+      }
+    }
+    await sleep(300);
+  }
+  await E.page.locator('.ranking').waitFor({ timeout: 10000 });
+  assert.ok(dfMoves > 0);
+  log(`대부호: 내기 · 패스 · 계급 · 끝 OK (사람이 둔 것 ${dfMoves}번)`);
 
   // ── 세븐 · 7 늘어놓기 (사람 둘 + NPC 둘, 1판) ──
   await E.page.getByRole('button', { name: '대기실로' }).click();

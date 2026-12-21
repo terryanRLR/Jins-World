@@ -52,6 +52,12 @@ function humanMove(s: LocalSession, seat: string): Record<string, unknown> {
       const card = hand.find((c) => canPlay(c, st.board as number[]));
       return card === undefined ? { type: 'pass' } : { type: 'play', card };
     }
+    case 'tycoon': {
+      const hand = (st.hands as Record<string, number[]>)[seat] ?? [];
+      if (st.phase === 'trade') return { type: 'give', cards: hand.slice(0, (st.owe as Record<string, number>)[seat]) };
+      if (st.table) return { type: 'pass' };
+      return { type: 'play', cards: hand.slice(0, 1) };
+    }
     case 'liarfind': {
       if (st.phase === 'word') return { type: 'seen' };
       if (st.phase === 'vote') return { type: 'vote', seat: (st.participants as string[]).find((x) => x !== seat) };

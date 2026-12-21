@@ -24,6 +24,7 @@ import { HulaGame } from './HulaGame';
 import { SevenPokerGame } from './SevenPokerGame';
 import { HoldemGame } from './HoldemGame';
 import { LiarFindGame } from './LiarFindGame';
+import { TycoonGame } from './TycoonGame';
 import { SevensGame } from './SevensGame';
 import { YachtGame } from './YachtGame';
 import { MiniGame, askSensor } from './MiniGame';
@@ -246,6 +247,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
           : sess.game === 'liar' ? <LiarGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'hula' ? <HulaGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'sevenpoker' ? <SevenPokerGame {...common} state={state as never} priv={priv as never} />
+          : sess.game === 'tycoon' ? <TycoonGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'liarfind' ? <LiarFindGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'holdem' ? <HoldemGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'sevens' ? <SevensGame {...common} state={state as never} priv={priv as never} />
