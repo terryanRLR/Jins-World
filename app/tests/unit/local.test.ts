@@ -32,6 +32,13 @@ function humanMove(s: LocalSession, seat: string): Record<string, unknown> {
     }
     case 'thief':
       return { type: 'draw', i: 0 };
+    case 'yacht': {
+      // 한 번 굴리고 첫 빈칸에 적는다
+      const p = (st.players as Record<string, { rolls: number; sheet: Record<string, number> }>)[seat];
+      if (!p || p.rolls === 0) return { type: 'roll' };
+      const open = ['ones', 'twos', 'threes', 'fours', 'fives', 'sixes', 'choice', 'four', 'full', 'small', 'large', 'yacht'].find((c) => p.sheet[c] === undefined);
+      return { type: 'score', cat: open };
+    }
     case 'liar': {
       // 차례면 첫 카드를 내고, 거짓말! 차례면 가끔 외친다
       if (st.phase === 'call') return { type: (st.plays as number) % 4 === 0 ? 'call' : 'pass' };

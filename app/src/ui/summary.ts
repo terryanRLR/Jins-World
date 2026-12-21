@@ -66,6 +66,10 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return `${who} 더미 ${e.n}장 가져감`;
     case 'lwin':
       return `🏆 ${who} 다 냈다! +${e.n} 🪙`;
+    case 'yyacht':
+      return `⛵ ${who} 요트! (${e.n}점)`;
+    case 'ywin':
+      return `🏆 ${who} 요트 주사위 1등 (${e.n}점)`;
     case 'ostuck':
       return '🂠 카드가 다 떨어져서 손패가 가장 적은 사람이 1등';
     case 'mround':
