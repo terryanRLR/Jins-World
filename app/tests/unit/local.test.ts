@@ -45,6 +45,13 @@ function humanMove(s: LocalSession, seat: string): Record<string, unknown> {
       const hand = (st.hands as Record<string, number[]>)[seat] ?? [];
       return { type: 'play', cards: hand.slice(0, 1) };
     }
+    case 'sevenpoker': {
+      // 첫 카드 버리고 둘째 카드 보이기, 베팅은 체크 아니면 콜
+      const hand = (st.hands as Record<string, number[]>)[seat] ?? [];
+      if (st.phase === 'pick') return { type: 'pick', discard: hand[0], open: hand[1] };
+      const toCall = (st.curBet as number) - ((st.bets as Record<string, number>)[seat] ?? 0);
+      return { type: 'bet', kind: toCall > 0 ? 'call' : 'check' };
+    }
     case 'hula': {
       // 덱에서 가져오고 첫 카드를 버린다
       if (st.phase === 'draw') return { type: 'draw' };

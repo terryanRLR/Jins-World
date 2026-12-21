@@ -22,7 +22,7 @@ export interface Highlight {
   s: number;
 }
 
-export type StatKey = 'loan' | 'bj' | 'kai' | 'obust' | 'eat' | 'catch' | 'boom' | 'false' | 'thrown' | 'hit' | 'tomato' | 'best' | 'putout' | 'thief' | 'lie' | 'yacht' | 'hula';
+export type StatKey = 'loan' | 'bj' | 'kai' | 'obust' | 'eat' | 'catch' | 'boom' | 'false' | 'thrown' | 'hit' | 'tomato' | 'best' | 'putout' | 'thief' | 'lie' | 'yacht' | 'hula' | 'poker';
 
 export interface DayRecord {
   v: number;
@@ -108,6 +108,7 @@ function scoreOf(e: LogEntry, st: { game?: string; caller?: string }): number {
     case 'tthief': return 2;
     case 'yyacht': return 4;
     case 'hhula': return 4;
+    case 'pbig': return (e.n ?? 0) >= 7 ? 5 : 3;
     case 'ltake': return (e.n ?? 0) >= 12 ? 3 : 0;
     case 'dwin': return (e.n ?? 0) >= 200 ? 2 : 0;
     default: return 0;
@@ -135,6 +136,7 @@ export function tally(rec: DayRecord, lines: LogEntry[], st: BaseState & Record<
       case 'lcall': if (e.n) { bump(rec, s[1], 'lie'); changed = true; } break;
       case 'yyacht': bump(rec, s[0], 'yacht'); changed = true; break;
       case 'hhula': bump(rec, s[0], 'hula'); changed = true; break;
+      case 'pbig': bump(rec, s[0], 'poker'); changed = true; break;
       default: break;
     }
     const winners = roundWinners(e);
@@ -244,6 +246,7 @@ const FUN: { key: StatKey; emoji: string; label: string; min?: number }[] = [
   { key: 'lie', emoji: '🤥', label: '거짓말이 가장 많이 들킨 사람' },
   { key: 'yacht', emoji: '⛵', label: '요트를 가장 많이 낸 사람' },
   { key: 'hula', emoji: '🀄', label: '훌라를 가장 많이 한 사람' },
+  { key: 'poker', emoji: '♠️', label: '풀하우스 넘는 족보를 가장 많이 잡은 사람' },
 ];
 
 /** 웃긴 통계: 항목마다 1등 한 명 (0 이면 빼고, 같으면 먼저 적힌 사람) */
