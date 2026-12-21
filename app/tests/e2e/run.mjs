@@ -43,7 +43,7 @@ async function newPhone(name) {
 }
 
 /** 게임 고르기: 묶음 탭을 누르고 게임 칸을 누른다 (registry 의 GAME_LIST cat 과 같게) */
-const GAME_CAT = { dice: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', minigames: 'mini' };
+const GAME_CAT = { dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', minigames: 'mini' };
 async function pickGame(page, id) {
   const tab = page.locator(`.game-tab[data-cat="${GAME_CAT[id]}"]`);
   if (await tab.count() > 0) await tab.click();
@@ -501,6 +501,36 @@ try {
   assert.equal(await E.page.locator('.ranking li').count(), 4);
   await E.page.screenshot({ path: `${SHOTS}/22g-거짓말카드-끝.png` });
   log(`거짓말 카드: 내기 · 거짓말! · 넘어가기 · 끝 OK (사람이 낸 것 ${lcPlays}번, 뒤집기 봄: ${sawLcReveal})`);
+
+  // ── 확장안: 요트 주사위 (사람 둘 + NPC 둘, 12차례) ──
+  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await pickGame(E.page, 'yacht');
+  await F.page.getByText('위쪽 보너스').first().waitFor();
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  await E.page.locator('.yc-mine').waitFor({ timeout: 8000 });
+  let ycTurns = 0;
+  let sawSheet = false;
+  const ycUntil = Date.now() + 300_000;
+  while (Date.now() < ycUntil) {
+    if (await E.page.getByText('요트 주사위 끝').isVisible()) break;
+    for (const p of [E, F]) {
+      const rollBtn = p.page.getByRole('button', { name: /^🎲 굴리기/ });
+      if (await rollBtn.isVisible() && await rollBtn.isEnabled()) { await rollBtn.click(); await sleep(300); continue; }
+      const cat = p.page.locator('.yc-cat:not([disabled])').first();
+      if (await cat.isVisible()) {
+        if (!sawSheet) { sawSheet = true; await p.page.screenshot({ path: `${SHOTS}/22h-요트-칸고르기.png` }); }
+        await cat.click();
+        ycTurns++;
+      }
+    }
+    await sleep(300);
+  }
+  await E.page.getByText('요트 주사위 끝').waitFor({ timeout: 5000 });
+  assert.ok(ycTurns >= 12);
+  assert.equal(await E.page.locator('.ranking li').count(), 4);
+  await E.page.screenshot({ path: `${SHOTS}/22i-요트-끝.png` });
+  log(`요트 주사위: 굴리기 · 칸 고르기 · 12차례 · 끝 OK (사람이 고른 칸 ${ycTurns}번)`);
 
   // ── 5단계: 미니게임 마당 (사람 둘 + NPC 둘, 연속 모드 3판) ──
   await E.page.getByRole('button', { name: '대기실로' }).click();

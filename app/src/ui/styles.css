@@ -514,3 +514,20 @@ button.card { border: none; padding: 0; font: inherit; cursor: pointer; }
 .game-tile small { font-size: 12px; color: var(--muted); }
 .game-tile.on { border-color: var(--gold); background: rgba(255,212,59,.16); }
 .game-tile:disabled { opacity: .45; }
+
+/* 요트 주사위 */
+.yc-mine { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.yc-dice { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; min-height: 84px; align-items: center; }
+.yc-dice .die-btn { width: 62px; height: 62px; font-size: 48px; }
+.die-btn.keep { border-color: var(--gold); background: rgba(255,212,59,.2); transform: translateY(-6px); }
+.yc-cats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; max-width: 420px; }
+.yc-cat { display: flex; justify-content: space-between; align-items: center; gap: 4px; border: none; border-radius: 10px; padding: 10px; min-height: 44px; background: rgba(255,255,255,.12); color: inherit; font-size: 14px; }
+.yc-cat b { font-size: 17px; }
+.yc-cat.good { background: rgba(105,219,124,.22); }
+.yc-cat.used { opacity: .45; }
+.yc-table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 8px 0; }
+.yc-table th, .yc-table td { padding: 4px 6px; text-align: center; border-bottom: 1px solid rgba(255,255,255,.1); }
+.yc-table tbody th { text-align: left; font-weight: 600; }
+.yc-table .mine { color: var(--gold); }
+.yc-table td.last { color: var(--gold); font-weight: 800; }
+.yc-table tr.sum td, .yc-table tr.sum th { font-weight: 800; border-top: 2px solid rgba(255,255,255,.3); }

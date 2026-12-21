@@ -23,7 +23,7 @@ export const RULE_CARDS: RuleCard[] = [
   // ── 공통 ──
   { id: 'emoji', emoji: '😶', title: '이모지로만 말하기', text: '이번 판은 채팅에 이모지만 쓸 수 있어요', games: 'all', apply: (s) => s },
   {
-    id: 'halftime', emoji: '⏩', title: '제한시간 절반', text: '생각할 시간이 반으로 줄어요', games: ['chuiniu', 'onecard', 'thief', 'liar'],
+    id: 'halftime', emoji: '⏩', title: '제한시간 절반', text: '생각할 시간이 반으로 줄어요', games: ['chuiniu', 'onecard', 'thief', 'liar', 'yacht'],
     apply: (s) => (typeof s.time === 'number' ? { ...s, time: Math.max(5, Math.round(s.time / 2)) } : null),
   },
   // ── 블랙잭 ──
@@ -44,6 +44,9 @@ export const RULE_CARDS: RuleCard[] = [
   // ── 거짓말 카드 ──
   { id: 'lc-next', emoji: '👉', title: '거짓말! 은 다음 사람만', text: '카드를 낸 사람 다음 사람만 거짓말! 을 외칠 수 있어요', games: ['liar'], apply: set({ callers: 'next' }) },
   { id: 'lc-joker', emoji: '🃏', title: '만능 조커', text: '조커 두 장을 넣어요. 조커는 어떤 숫자로 내도 진짜예요', games: ['liar'], apply: set({ jokers: 'on' }) },
+  // ── 요트 주사위 ──
+  { id: 'yc-100', emoji: '⛵', title: '요트 100점', text: '다섯 개가 모두 같으면 100점이에요', games: ['yacht'], apply: set({ yachtPts: 100 }) },
+  { id: 'yc-nobonus', emoji: '🚫', title: '위쪽 보너스 없음', text: '1~6 칸 합이 63 넘어도 보너스가 없어요', games: ['yacht'], apply: set({ bonus: 'off' }) },
   // ── 주사위 마당 ──
   { id: 'dc-prod', emoji: '✖️', title: '곱하기만', text: '큰 수 대결 룰렛이 곱하기만 나와요', games: ['dice'], apply: set({ ops: 'prod' }) },
   { id: 'dc-three', emoji: '🎲', title: '주사위 3개 고정', text: '주사위를 3개씩 굴려요', games: ['dice'], apply: set({ dice: 3 }) },

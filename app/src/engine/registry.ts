@@ -6,6 +6,7 @@ import { onecard } from './onecard';
 import { minigames } from './minigames';
 import { thief } from './thief';
 import { liar } from './liar';
+import { yacht } from './yacht';
 import type { BaseState, GameRules } from './types';
 import { withRuleCards } from './ruleCards';
 
@@ -21,6 +22,7 @@ export const GAMES: Record<string, AnyRules> = {
   minigames: withRuleCards(minigames) as unknown as AnyRules,
   thief: withRuleCards(thief) as unknown as AnyRules,
   liar: withRuleCards(liar) as unknown as AnyRules,
+  yacht: withRuleCards(yacht) as unknown as AnyRules,
   practice: practice as unknown as AnyRules,
 };
 
@@ -40,6 +42,7 @@ export const GAME_CATS: { id: GameCat; title: string; emoji: string }[] = [
 /** 대기실 게임 목록. ready 가 false 면 「곧 나와요」로 보인다. blurb 는 칸 밑 한 줄 */
 export const GAME_LIST: { id: string; title: string; emoji: string; ready: boolean; cat: GameCat; blurb: string }[] = [
   { id: 'dice', title: '주사위 마당', emoji: '🎲', ready: true, cat: 'dice', blurb: '큰 수 · 맞히기 · 한 방 · 욕심 주사위' },
+  { id: 'yacht', title: '요트 주사위', emoji: '⛵', ready: true, cat: 'dice', blurb: '세 번 굴려 점수표 12칸 채우기' },
   { id: 'chuiniu', title: '추이니우', emoji: '🥤', ready: true, cat: 'dice', blurb: '컵 속 주사위로 허세 대결' },
   { id: 'practice', title: '연습 주사위', emoji: '🎯', ready: true, cat: 'dice', blurb: '처음이면 여기서 굴려 봐요' },
   { id: 'blackjack', title: '블랙잭', emoji: '🂡', ready: true, cat: 'card', blurb: '21에 가깝게, 딜러와 대결' },
