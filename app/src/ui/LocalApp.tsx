@@ -1,7 +1,8 @@
 // 폰 하나 돌려 쓰기 화면 (설계안 2-6): 인터넷 없이 폰 한 대를 돌려 가며 논다.
 // 차례가 바뀌면 가림 화면 「아빠 차례예요. 폰을 받고 눌러 주세요」 → 남의 손패를 못 보게.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { GAMES, GAME_LIST } from '../engine/registry';
+import { GAMES } from '../engine/registry';
+import { GamePicker } from './GamePicker';
 import type { NpcLevel } from '../engine/types';
 import { shownValue } from '../engine/types';
 import { TITLES } from '../data/names';
@@ -111,12 +112,7 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
       </section>
 
       <section class="panel">
-        <div class="row">
-          <b>게임</b>
-          <select value={game} aria-label="게임 고르기" onChange={(e) => setGame((e.target as HTMLSelectElement).value)}>
-            {GAME_LIST.filter((g) => LOCAL_GAMES.includes(g.id)).map((g) => <option key={g.id} value={g.id}>{g.emoji} {g.title}</option>)}
-          </select>
-        </div>
+        <GamePicker value={game} onPick={setGame} only={LOCAL_GAMES} />
         {(rules.settingsSchema ?? []).filter((d) => !d.showIf || d.showIf(cur)).filter((d) => !(game === 'onecard' && d.key === 'call') && !(game === 'thief' && d.key === 'peek') && !(game === 'liar' && d.key === 'callers')).map((d) => (
           <div key={d.key} class="row">
             {d.help ? <span class="setting-label"><b>{d.label}</b><small>{d.help}</small></span> : <b>{d.label}</b>}

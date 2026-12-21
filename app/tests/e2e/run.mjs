@@ -42,6 +42,14 @@ async function newPhone(name) {
   return { ctx, page, name };
 }
 
+/** 게임 고르기: 묶음 탭을 누르고 게임 칸을 누른다 (registry 의 GAME_LIST cat 과 같게) */
+const GAME_CAT = { dice: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', minigames: 'mini' };
+async function pickGame(page, id) {
+  const tab = page.locator(`.game-tab[data-cat="${GAME_CAT[id]}"]`);
+  if (await tab.count() > 0) await tab.click();
+  await page.locator(`.game-tile[data-game="${id}"]`).click();
+}
+
 async function hideFor(page, ms) {
   const set = (state) => page.evaluate((s) => {
     Object.defineProperty(document, 'visibilityState', { value: s, configurable: true });
@@ -97,7 +105,7 @@ try {
   await C.page.getByRole('button', { name: '준비 완료' }).click();
   await A.page.locator('.add-npc').click();
   await A.page.getByText('느긋한 거북이').waitFor();
-  await A.page.getByLabel('게임 고르기').selectOption('practice');
+  await pickGame(A.page, 'practice');
   await A.page.screenshot({ path: `${SHOTS}/1-대기실.png` });
   await A.page.getByRole('button', { name: '▶ 시작' }).click();
   for (const p of [A, B, C]) await p.page.getByRole('button', { name: '🎲 굴리기' }).waitFor({ timeout: 8000 });
@@ -260,7 +268,7 @@ try {
 
   // ── 2단계: 추이니우 (사람 둘 + NPC 둘) ──
   await E.page.getByRole('button', { name: '대기실로' }).click();
-  await E.page.getByLabel('게임 고르기').selectOption('chuiniu');
+  await pickGame(E.page, 'chuiniu');
   await E.page.locator('.row', { hasText: '판 수' }).getByRole('button', { name: '3', exact: true }).click();
   await F.page.locator('.row', { hasText: '판 수' }).getByText('3', { exact: true }).waitFor();
   await F.page.getByText('짜이').first().waitFor(); // 스위치 설명이 방장 아닌 사람에게도 보인다
@@ -312,7 +320,7 @@ try {
 
   // ── 3단계: 블랙잭 (사람 둘 + NPC 둘, 5판) ──
   await E.page.getByRole('button', { name: '대기실로' }).click();
-  await E.page.getByLabel('게임 고르기').selectOption('blackjack');
+  await pickGame(E.page, 'blackjack');
   await E.page.locator('.row', { hasText: '판 수' }).getByRole('button', { name: '5', exact: true }).click();
   await F.page.locator('.row', { hasText: '판 수' }).getByText('5', { exact: true }).waitFor();
   await F.page.getByText('더블다운').first().waitFor();
@@ -362,7 +370,7 @@ try {
 
   // ── 4단계: 원카드 (사람 둘 + NPC 둘, 1판) ──
   await E.page.getByRole('button', { name: '대기실로' }).click();
-  await E.page.getByLabel('게임 고르기').selectOption('onecard');
+  await pickGame(E.page, 'onecard');
   await E.page.locator('.row', { hasText: '제한시간' }).getByRole('button', { name: '10초', exact: true }).click();
   await F.page.locator('.row', { hasText: '제한시간' }).getByText('10초', { exact: true }).waitFor();
   await F.page.getByText('원카드 외치기').first().waitFor();
@@ -412,7 +420,7 @@ try {
 
   // ── 확장안: 도둑잡기 (사람 둘 + NPC 둘, 1판) ──
   await E.page.getByRole('button', { name: '대기실로' }).click();
-  await E.page.getByLabel('게임 고르기').selectOption('thief');
+  await pickGame(E.page, 'thief');
   await F.page.getByText('손가락 올리기').first().waitFor();
   await F.page.getByRole('button', { name: '준비 완료' }).click();
   await E.page.getByRole('button', { name: '▶ 시작' }).click();
@@ -453,7 +461,7 @@ try {
 
   // ── 확장안: 거짓말 카드 (사람 둘 + NPC 둘, 1판) ──
   await E.page.getByRole('button', { name: '대기실로' }).click();
-  await E.page.getByLabel('게임 고르기').selectOption('liar');
+  await pickGame(E.page, 'liar');
   await F.page.getByText('거짓말! 받는 시간').first().waitFor();
   await F.page.getByRole('button', { name: '준비 완료' }).click();
   await E.page.getByRole('button', { name: '▶ 시작' }).click();
@@ -496,7 +504,7 @@ try {
 
   // ── 5단계: 미니게임 마당 (사람 둘 + NPC 둘, 연속 모드 3판) ──
   await E.page.getByRole('button', { name: '대기실로' }).click();
-  await E.page.getByLabel('게임 고르기').selectOption('minigames');
+  await pickGame(E.page, 'minigames');
   await E.page.locator('.row', { hasText: '판 수' }).getByRole('button', { name: '3판', exact: true }).click();
   await F.page.locator('.row', { hasText: '판 수' }).getByText('3판', { exact: true }).waitFor();
   await F.page.getByRole('button', { name: '준비 완료' }).click();
@@ -560,7 +568,7 @@ try {
   await L.ctx.setOffline(true);
   await L.page.getByRole('button', { name: /폰 하나로 하기/ }).click();
   await L.page.getByRole('button', { name: '+ 엄마' }).click();
-  await L.page.getByLabel('게임 고르기').selectOption('onecard');
+  await pickGame(L.page, 'onecard');
   await L.page.screenshot({ path: `${SHOTS}/28-폰하나-준비.png` });
   await L.page.getByRole('button', { name: /▶ 시작/ }).click();
   let covers = 0;
