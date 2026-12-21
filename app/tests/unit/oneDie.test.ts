@@ -24,8 +24,8 @@ const total = (st: DiceState) => Object.values(st.bank).reduce((x, c) => x + c.n
 const net = (st: DiceState) => total(st) - Object.values(st.bank).reduce((x, c) => x + c.debt, 0);
 
 describe('주사위 1개 · 스위치', () => {
-  it('맞히기만 1개를 고를 수 있다. 큰 수 · 목표 숫자에서 1개면 2개로 고친다', () => {
-    expect(start({ mode: 'big', dice: 1 }).s.dice).toBe(2);
+  it('맞히기 · 큰 수 대결은 1개를 고를 수 있다. 목표 숫자에서 1개면 2개로 고친다', () => {
+    expect(start({ mode: 'big', dice: 1 }).s.dice).toBe(1);
     expect(start({ mode: 'target', dice: 1 }).shared).toHaveLength(2);
     expect(start({ mode: 'guess', dice: 1 }).s.dice).toBe(1);
   });
@@ -42,9 +42,10 @@ describe('주사위 1개 · 스위치', () => {
     const keys = (s: Partial<DiceSettings>) => shown(s).map((d) => d.key);
     expect(keys({ mode: 'duel' })).toEqual(['mode', 'dir', 'tie', 'rounds', 'bet']);
     expect(keys({ mode: 'guess', dice: 1 })).toEqual(['mode', 'dice', 'q', 'rounds', 'bet']);
-    const diceDef = shown({ mode: 'big', dice: 1 }).find((d) => d.key === 'dice')!;
+    expect(shown({ mode: 'big', dice: 1 }).find((d) => d.key === 'dice')!.options.map((o) => o.value)).toEqual([1, 2, 3]);
+    const diceDef = shown({ mode: 'target', dice: 1 }).find((d) => d.key === 'dice')!;
     expect(diceDef.options.map((o) => o.value)).toEqual([2, 3]);
-    expect(shownValue(diceDef, { dice: 1 })).toBe(fixSettings({ ...DICE_DEFAULTS, dice: 1 }).dice);
+    expect(shownValue(diceDef, { dice: 1 })).toBe(fixSettings({ ...DICE_DEFAULTS, mode: 'target', dice: 1 }).dice);
     const qDef = shown({ mode: 'guess', dice: 2, q: 'zone' }).find((d) => d.key === 'q')!;
     expect(shownValue(qDef, { q: 'zone' })).toBe('roulette');
     expect(shown({ mode: 'guess', dice: 1 }).find((d) => d.key === 'q')!.options).toHaveLength(5);

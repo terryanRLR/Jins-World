@@ -1,10 +1,11 @@
 // 주사위 마당 (설계안 1-1): 큰 수 대결 · 한 방 대결 · 목표 숫자 만들기 · 맞히기 · 족보 대결
 // 다 같이 욕심 주사위 (확장안 2-2): 심판이 공용 주사위 하나를 굴리고, 각자 아무 때나 멈춰서 저금한다.
 // 주사위 하나 (확장안 2장): 맞히기는 주사위 1개에서 질문이 늘고(구간 · 눈 하나), 한 방 대결은 늘 1개.
+// 큰 수 대결도 1개를 고를 수 있다: 계산법 룰렛 없이 눈이 큰 사람이 이긴다 (다시 굴리기는 그대로).
 // 배틀칩: 라운드마다 모두 같은 만큼 걸고(바닐라 10), 이긴 사람이 다 가진다 (설계안 7-6).
 import { rngInt, rollDie } from './rng';
 import {
-  type Op, opValue, handOf, compareHands, handScore, evalExpr, validExpr, npcHold, npcExpr, npcGreed, type Tok,
+  type Op, opValue, handOf, compareHands, handScore, evalExpr, validExpr, npcHold, npcHoldToBeat, npcExpr, npcGreed, type Tok,
 } from './diceMath';
 import {
   type BaseState, type Chips, type Ctx, type GameRules, type LogEntry, type NpcLevel, type SettingDef,
@@ -40,7 +41,7 @@ export const DICE_DEFAULTS: DiceSettings = {
 };
 
 export const MODE_INFO: Record<Mode, { title: string; emoji: string; help: string }> = {
-  big: { title: '큰 수 대결', emoji: '🔥', help: '라운드마다 룰렛이 계산법(합 · 곱 …)을 정해요. 굴리고, 마음에 안 들면 골라서 다시 굴려요. 결과가 가장 큰 사람이 걸린 배틀칩을 다 가져가요.' },
+  big: { title: '큰 수 대결', emoji: '🔥', help: '라운드마다 룰렛이 계산법(합 · 곱 …)을 정해요. 굴리고, 마음에 안 들면 골라서 다시 굴려요. 결과가 가장 큰 사람이 걸린 배틀칩을 다 가져가요. 주사위 1개면 룰렛 없이 눈이 큰 사람이 이겨요.' },
   duel: { title: '한 방 대결', emoji: '⚡', help: '주사위 하나씩, 딱 한 번 굴려요. 라운드마다 룰렛이 「큰 수가 이김」 또는 「작은 수가 이김」을 정해요. 이긴 사람이 걸린 배틀칩을 다 가져가요.' },
   greed: { title: '다 같이 욕심 주사위', emoji: '🐷', help: '심판이 주사위 하나를 계속 굴려요. 나온 눈은 아직 안 멈춘 모두의 이번 라운드 점수에 더해져요. 꽝(1)이 나오면 안 멈춘 사람은 이번 라운드 0점! 아무 때나 「✋ 멈춤」을 눌러 저금해요. 먼저 목표 점수에 닿으면 끝나고, 처음에 건 배틀칩을 순위대로 나눠요.' },
   target: { title: '목표 숫자 만들기', emoji: '🎯', help: '목표 숫자와 주사위가 나와요. 주사위를 모두 한 번씩 써서 + − × 로 목표에 가장 가까운 식을 만들어요. 같으면 먼저 낸 사람이 이겨요.' },
@@ -96,7 +97,7 @@ export function guessAnswer(q: GuessQ, d: number[]): string {
 /** 고를 수 없게 된 스위치를 고친다 (대기실은 보이는 첫 칸을 켠 것으로 보인다: 같은 규칙) */
 export function fixSettings(s: DiceSettings): DiceSettings {
   let out = s;
-  if ((out.mode === 'big' || out.mode === 'target') && out.dice === 1) out = { ...out, dice: 2 };
+  if (out.mode === 'target' && out.dice === 1) out = { ...out, dice: 2 };
   if (out.mode === 'guess' && out.dice !== 1 && (out.q === 'zone' || out.q === 'face')) out = { ...out, q: 'roulette' };
   return out;
 }
@@ -243,7 +244,9 @@ function startRound(st0: DiceState, ctx: Ctx): DiceState {
   let question: GuessQ | '' = '';
   let dir: Dir | '' = '';
   let shared: number[] = [];
-  if (st.s.mode === 'big') {
+  if (st.s.mode === 'big' && diceCount(st.s) === 1) {
+    op = 'sum'; // 주사위 하나는 합 · 곱 · 합×곱이 모두 눈 그대로고, 차는 늘 0 → 룰렛 없이 눈
+  } else if (st.s.mode === 'big') {
     const ops = OPS_BY[st.s.ops];
     const r = rngInt(rng, 0, ops.length - 1);
     rng = r.state;
@@ -497,9 +500,19 @@ function npcStep(st: DiceState, seat: string, level: NpcLevel, now: number, prox
   if (rolls(st.s.mode)) {
     if (p.dice.length === 0) next = doRoll(st, seat);
     else if (p.left > 0) {
-      const h = npcHold(p.dice, scoreFn(st), level, st.rng);
+      const score = scoreFn(st);
+      const h = npcHold(p.dice, score, level, st.rng);
+      let keep = h.keep;
+      // 어려움: 벌써 끝낸 사람보다 낮거나 같으면 그 사람을 넘을 확률로 다시 정한다 (보이는 주사위만 쓴다)
+      if (level === 'hard' && st.s.mode !== 'duel') {
+        const done = st.participants.filter((x) => x !== seat && st.players[x]?.done && (st.players[x]?.dice.length ?? 0) > 0);
+        if (done.length > 0) {
+          const need = Math.max(...done.map((x) => score(st.players[x].dice)));
+          if (score(p.dice) <= need) keep = npcHoldToBeat(p.dice, score, need);
+        }
+      }
       next = { ...st, rng: h.rng };
-      next = h.keep ? doReroll(next, seat, h.keep) : setPlayer(next, seat, { done: true });
+      next = keep ? doReroll(next, seat, keep) : setPlayer(next, seat, { done: true });
     } else next = setPlayer(st, seat, { done: true });
   } else if (st.s.mode === 'guess') {
     const q = (st.question || 'oddeven') as GuessQ;
@@ -547,20 +560,20 @@ function greedBank(st: DiceState, seat: string): DiceState {
 export const dice: GameRules<DiceState, DiceAction, Partial<DiceSettings>> = {
   id: 'dice',
   title: '주사위 마당',
-  rulesVersion: 3,
+  rulesVersion: 4,
   defaultSettings: DICE_DEFAULTS,
   settingsSchema: [
     { key: 'mode', label: '모드', options: (Object.keys(MODE_INFO) as Mode[]).map((m) => ({ value: m, label: `${MODE_INFO[m].emoji} ${MODE_INFO[m].title}` })) },
     // 같은 스위치를 모드에 따라 두 가지로 보인다 (주사위 1개는 맞히기에서만)
-    { key: 'dice', label: '주사위 개수', options: [{ value: 2, label: '2개' }, { value: 3, label: '3개' }], showIf: (s) => s.mode === 'big' || s.mode === 'target' },
-    { key: 'dice', label: '주사위 개수', options: [{ value: 1, label: '1개' }, { value: 2, label: '2개' }, { value: 3, label: '3개' }], showIf: (s) => s.mode === 'guess' },
+    { key: 'dice', label: '주사위 개수', options: [{ value: 2, label: '2개' }, { value: 3, label: '3개' }], showIf: (s) => s.mode === 'target' },
+    { key: 'dice', label: '주사위 개수', options: [{ value: 1, label: '1개' }, { value: 2, label: '2개' }, { value: 3, label: '3개' }], showIf: (s) => s.mode === 'guess' || s.mode === 'big' },
     { key: 'q', label: '질문', options: [{ value: 'roulette', label: '🎰 룰렛' }, { value: 'oddeven', label: '홀 · 짝' }, { value: 'highlow', label: '큼 · 작음' }, { value: 'zone', label: '구간' }, { value: 'face', label: '눈 하나' }], showIf: (s) => s.mode === 'guess' && s.dice === 1 },
     { key: 'q', label: '질문', options: [{ value: 'roulette', label: '🎰 룰렛' }, { value: 'oddeven', label: '홀 · 짝' }, { value: 'highlow', label: '큼 · 작음' }], showIf: (s) => s.mode === 'guess' && s.dice !== 1 },
     { key: 'goal', label: '목표 점수', options: [{ value: 30, label: '30' }, { value: 50, label: '50' }, { value: 100, label: '100' }], showIf: (s) => s.mode === 'greed' },
     { key: 'bad', label: '꽝 눈', options: [{ value: 1, label: '⚀ 1' }, { value: 6, label: '⚅ 6' }], showIf: (s) => s.mode === 'greed' },
     { key: 'dir', label: '이기는 쪽', options: [{ value: 'roulette', label: '🎰 룰렛' }, { value: 'high', label: '큰 수' }, { value: 'low', label: '작은 수' }], showIf: (s) => s.mode === 'duel' },
     { key: 'rerolls', label: '다시 굴리기', options: [{ value: 0, label: '없음' }, { value: 1, label: '1번' }, { value: 2, label: '2번' }], showIf: (s) => s.mode === 'big' || s.mode === 'hand' },
-    { key: 'ops', label: '룰렛 계산법', options: [{ value: 'all', label: '합 · 곱 · 합×곱 · 차' }, { value: 'basic', label: '합 · 곱' }, { value: 'sum', label: '합만' }, { value: 'prod', label: '곱만' }], showIf: (s) => s.mode === 'big' },
+    { key: 'ops', label: '룰렛 계산법', options: [{ value: 'all', label: '합 · 곱 · 합×곱 · 차' }, { value: 'basic', label: '합 · 곱' }, { value: 'sum', label: '합만' }, { value: 'prod', label: '곱만' }], showIf: (s) => s.mode === 'big' && s.dice !== 1 },
     { key: 'range', label: '목표 숫자', options: [{ value: 'easy', label: '쉬움 (2~20)' }, { value: 'normal', label: '보통 (10~50)' }, { value: 'hard', label: '어려움 (20~100)' }], showIf: (s) => s.mode === 'target' },
     { key: 'tie', label: '1등 동점', options: [{ value: 'reroll', label: '한 번 더 굴리기' }, { value: 'split', label: '나눠 갖기' }], showIf: (s) => s.mode === 'big' || s.mode === 'hand' || s.mode === 'duel' },
     { key: 'rounds', label: '라운드', options: [{ value: 3, label: '3' }, { value: 5, label: '5' }, { value: 10, label: '10' }], showIf: (s) => s.mode !== 'greed' },

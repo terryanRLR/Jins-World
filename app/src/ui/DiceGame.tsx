@@ -120,7 +120,9 @@ export function DiceGame(props: {
 
   // ── 가운데 안내 ──
   let center = null;
-  if (st.s.mode === 'big' && st.op) {
+  if (st.s.mode === 'big' && nDice === 1) {
+    center = <div class="roulette" key={`op${st.round}`}>🎲 주사위 하나 · <b>눈이 큰 사람</b>이 이겨요</div>;
+  } else if (st.s.mode === 'big' && st.op) {
     center = <div class="roulette" key={`op${st.round}`}>🎰 이번 계산: <b>{OP_LABEL[st.op as Op]}</b></div>;
   } else if (greed) {
     center = (
@@ -175,20 +177,22 @@ export function DiceGame(props: {
       if (me.dice.length === 0) {
         controls = <button class="btn primary huge" onClick={() => { play('dice'); props.onAction({ type: 'roll' }); }}>🎲 굴리기</button>;
       } else {
-        const sel = me.dice.map((_, i) => !!reroll[i]);
+        // 주사위 하나는 고를 것 없이 그 하나를 다시 굴린다
+        const one = me.dice.length === 1;
+        const sel = me.dice.map((_, i) => one || !!reroll[i]);
         controls = (
           <div class="my-dice">
-            <div class="hint">다시 굴릴 주사위를 눌러요 · 지금 <b>{valueLabel(st, me.dice)}</b></div>
+            <div class="hint">{one ? '마음에 안 들면 다시 굴려요' : '다시 굴릴 주사위를 눌러요'} · 지금 <b>{valueLabel(st, me.dice)}</b></div>
             <div class="dice-pick">
               {me.dice.map((d, i) => (
-                <button key={i} class={`die-btn${sel[i] ? ' sel' : ''}`} aria-label={`주사위 ${d}${sel[i] ? ' 다시 굴림' : ''}`}
+                <button key={i} class={`die-btn${sel[i] && !one ? ' sel' : ''}`} aria-label={`주사위 ${d}${sel[i] && !one ? ' 다시 굴림' : ''}`} disabled={one}
                   onClick={() => { play('tap'); const n = [...sel]; n[i] = !n[i]; setReroll(n); }}>{PIPS[d]}</button>
               ))}
             </div>
             <div class="actions">
               <button class="btn" disabled={!sel.some(Boolean)}
                 onClick={() => { play('dice'); props.onAction({ type: 'reroll', keep: sel.map((x) => !x) }); }}>
-                🎲 고른 것 다시 ({me.left}번 남음)
+                🎲 {one ? '다시 굴리기' : '고른 것 다시'} ({me.left}번 남음)
               </button>
               <button class="btn primary" onClick={() => { play('tap'); props.onAction({ type: 'stand' }); }}>✋ 이대로!</button>
             </div>

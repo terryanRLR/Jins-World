@@ -181,6 +181,30 @@ export function npcHold(
   return { keep: bestMask, rng };
 }
 
+/**
+ * 어려움 NPC: 이미 끝낸 사람의 점수(need)를 못 넘고 있으면, 평균 대신 「need 를 넘을 확률」이 가장 높게 남긴다.
+ * 같으면 반만 친다 (동점이면 다시 굴려 겨루니까). 지금 그대로 두는 것보다 나을 때만 다시 굴린다.
+ */
+export function npcHoldToBeat(dice: number[], score: (d: number[]) => number, need: number): boolean[] | null {
+  const n = dice.length;
+  const winP = (d: number[]) => {
+    const v = score(d);
+    return v > need ? 1 : v === need ? 0.5 : 0;
+  };
+  const chance = (keep: boolean[]) => expectedAfterReroll(dice, keep, winP);
+  let best: boolean[] | null = null;
+  let bestP = winP(dice);
+  for (let m = 0; m < (1 << n) - 1; m++) {
+    const keep = dice.map((_, i) => ((m >> i) & 1) === 1);
+    const p = chance(keep);
+    if (p > bestP + 1e-9) {
+      bestP = p;
+      best = keep;
+    }
+  }
+  return best;
+}
+
 /** 목표 숫자 식 고르기 */
 export function npcExpr(dice: number[], target: number, level: NpcLevel, rng: number): { expr: Tok[]; rng: number } {
   const all = allExprs(dice);

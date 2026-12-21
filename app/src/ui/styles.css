@@ -184,6 +184,7 @@ h3 { font-size: 15px; color: var(--muted); margin-top: 18px; }
 .dice-pick { display: flex; gap: 12px; justify-content: center; }
 .die-btn { font-size: 62px; line-height: 1; width: 84px; height: 84px; border-radius: 18px; border: 3px solid transparent; background: rgba(255,255,255,.1); }
 .die-btn.sel { border-color: #ff6b6b; background: rgba(255,107,107,.2); transform: translateY(-6px) rotate(-8deg); }
+.die-btn:disabled { opacity: 1; cursor: default; }
 .choices { display: flex; flex-direction: column; gap: 10px; }
 .choices.grid { display: grid; grid-template-columns: repeat(3, 1fr); }
 .expr { display: flex; flex-direction: column; gap: 10px; }
