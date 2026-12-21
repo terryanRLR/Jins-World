@@ -566,6 +566,17 @@ try {
         continue;
       }
       if (await click(pg.locator('.mini-box .btn.primary.huge').filter({ hasText: /^\d+!$/ }), '눈치')) continue;
+      // 숫자 터치: 다음 숫자부터 차례로 (같은 판을 모두가 같이 본다)
+      const nums = pg.locator('.mini-num:not([disabled])');
+      if (await nums.count() > 0) {
+        if (!seen.has('숫자터치')) { seen.add('숫자터치'); await pg.screenshot({ path: `${SHOTS}/25-미니게임-숫자터치.png` }); }
+        for (let n = 1; n <= 25; n++) {
+          const b = pg.locator('.mini-num:not([disabled])', { hasText: new RegExp(`^${n}$`) });
+          if (await b.count()) await b.dispatchEvent('pointerdown');
+        }
+        continue;
+      }
+      if (await click(pg.locator('.mini-flag').first(), '청기백기')) continue;
       if (await click(pg.locator('.mini-choices .btn').first(), '고르기')) continue;
       if (await click(pg.locator('.mini-balance .btn').first(), '밸런스')) continue;
       await click(pg.getByRole('button', { name: '이 질문으로 ▶' }), '투표');

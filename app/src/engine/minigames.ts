@@ -12,6 +12,10 @@ import {
 } from './miniMath';
 import { BALANCE_QUESTIONS, VOTE_QUESTIONS } from '../data/questions';
 import {
+  type ColorItem, type CourseKind, type FlagCmd, COURSE_KINDS, clampResult, courseMs, courseValue, makeColors, makeFlags,
+  makeLayout, makeTarget, npcCourse, npcCourseAt,
+} from './miniCourse';
+import {
   type BaseState, type Chips, type Ctx, type GameRules, type LogEntry, type NpcLevel, type SeatInfo, type SettingDef,
   START_CHIPS, isSittingOut, needsProxy, pushLog,
 } from './types';
@@ -67,6 +71,11 @@ export interface MiniState extends BaseState {
   /** 연타 · 흔들기: 시작과 끝 (서버 시각) */
   goAt: number;
   endAt: number;
+  /** 같은 시드 코스 (모두 같은 문제): 스톱워치 목표 ms · 숫자 터치 배치 · 청기 백기 명령 · 색깔 함정 문제 */
+  target: number;
+  layout: number[];
+  flags: FlagCmd[];
+  colors: ColorItem[];
   /** 눈치게임: 누른 것 (서버 시각) */
   presses: Press[];
   /** 폭탄 */
@@ -169,7 +178,7 @@ function startRound(st0: MiniState, ctx: Ctx): MiniState {
   const round = st.round + 1;
   return {
     ...st, rng: r.state, round, kind, kinds: [...st.kinds, kind], phase: 'intro', phaseAt: ctx.now, deadline: 0,
-    participants, res: {}, proxy: {}, greenAt: 0, goAt: 0, endAt: 0, presses: [], holder: '', quiz: EMPTY_QUIZ, passes: 0,
+    participants, res: {}, proxy: {}, greenAt: 0, goAt: 0, endAt: 0, target: 0, layout: [], flags: [], colors: [], presses: [], holder: '', quiz: EMPTY_QUIZ, passes: 0,
     explodeAt: 0, loser: '', question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {},
     rank: {}, pts: {}, total,
     log: pushLog(st.log, { at: ctx.now, kind: 'mround', n: round }),
@@ -208,6 +217,27 @@ function startGo(st0: MiniState, ctx: Ctx): MiniState {
         res[`~${x}`] = r.n;
       }
       return { ...st, rng, endAt, deadline: endAt + GRACE_MS, npcDue, res };
+    }
+    case 'stopwatch':
+    case 'touch':
+    case 'flags':
+    case 'colors': {
+      // 같은 시드 코스: 모두 같은 문제를 각자 폰에서 재고 결과 숫자만 낸다
+      let course: Partial<MiniState> = {};
+      if (st.kind === 'stopwatch') { const t = makeTarget(rng); rng = t.rng; course = { target: t.target }; }
+      if (st.kind === 'touch') { const l = makeLayout(rng); rng = l.rng; course = { layout: l.layout }; }
+      if (st.kind === 'flags') { const f = makeFlags(rng); rng = f.rng; course = { flags: f.flags }; }
+      if (st.kind === 'colors') { const c = makeColors(rng); rng = c.rng; course = { colors: c.colors }; }
+      const kind = st.kind as CourseKind;
+      const total = courseMs(kind, course.target ?? 0, course.flags?.length ?? 0);
+      for (const x of autoSeats) {
+        const r = npcCourse(kind, autoOf(ctx, x).level, rng, course.flags?.length);
+        rng = r.rng;
+        npcDue[x] = now + npcCourseAt(kind, r.v, total, course.target ?? 0);
+        res[`~${x}`] = r.v;
+      }
+      const endAt = now + total;
+      return { ...st, ...course, rng, endAt, deadline: endAt + GRACE_MS, npcDue, res };
     }
     case 'nunchi': {
       for (const x of autoSeats) {
@@ -266,6 +296,12 @@ function endRound(st: MiniState, now: number): MiniState {
     case 'mash':
     case 'shake':
       for (const x of P) values[x] = st.res[x] ?? 0;
+      break;
+    case 'stopwatch':
+    case 'touch':
+    case 'flags':
+    case 'colors':
+      for (const x of P) values[x] = courseValue(st.kind, st.res[x]);
       break;
     case 'nunchi': {
       const groups = judgeNunchi(st.presses);
@@ -356,6 +392,8 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
       { value: 'series', label: '연속 모드' }, { value: 'reaction', label: '🚦 반응속도' }, { value: 'nunchi', label: '👀 눈치게임' },
       { value: 'mash', label: '👆 연타왕' }, { value: 'shake', label: '📳 흔들기왕' }, { value: 'bomb', label: '💣 폭탄 돌리기' },
       { value: 'vote', label: '🗳️ 가족 투표' }, { value: 'balance', label: '⚖️ 밸런스' },
+      { value: 'stopwatch', label: '⏱ 스톱워치' }, { value: 'touch', label: '🔢 숫자 터치' }, { value: 'flags', label: '🚩 청기 백기' },
+      { value: 'colors', label: '🎨 색깔 함정' },
     ]) },
     { key: 'rounds', label: '판 수', options: [3, 5, 7].map((v) => ({ value: v, label: `${v}판` })) },
     { key: 'shake', label: '흔들기왕 넣기', help: '연속 모드에서. 흔들기 센서가 없는 폰이 있으면 꺼요', options: [{ value: 'on', label: '켬' }, { value: 'off', label: '끔' }], showIf: (s) => (s.pick ?? 'series') === 'series' },
@@ -374,7 +412,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
     }
     const st: MiniState = {
       game: 'minigames', s, round: 0, kinds: [], kind: '', phase: 'wait', phaseAt: ctx.now, deadline: 0,
-      participants: [], res: {}, proxy: {}, greenAt: 0, goAt: 0, endAt: 0, presses: [], holder: '', quiz: EMPTY_QUIZ, passes: 0,
+      participants: [], res: {}, proxy: {}, greenAt: 0, goAt: 0, endAt: 0, target: 0, layout: [], flags: [], colors: [], presses: [], holder: '', quiz: EMPTY_QUIZ, passes: 0,
       explodeAt: 0, loser: '', question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {},
       rank: {}, pts: {}, total: {}, bonus: {}, bank, startNet, rng: seed >>> 0, log: [],
     };
@@ -389,12 +427,17 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
     const late = () => ({ error: '시간이 지났어요' });
     switch (a?.type) {
       case 'result': {
-        if (st.phase !== 'go' || !['reaction', 'mash', 'shake'].includes(st.kind)) return { error: '지금은 할 수 없어요' };
+        if (st.phase !== 'go' || !['reaction', 'mash', 'shake', ...COURSE_KINDS].includes(st.kind)) return { error: '지금은 할 수 없어요' };
         if (st.res[seat] !== undefined) return { error: '이미 냈어요' };
         if (now > st.deadline) return late();
         let v = Math.round(Number(a.v));
         if (!Number.isFinite(v)) return { error: '모르는 결과예요' };
-        if (st.kind === 'reaction') {
+        if (COURSE_KINDS.includes(st.kind as CourseKind)) {
+          const kind = st.kind as CourseKind;
+          v = clampResult(kind, v, st.flags.length);
+          // 청기 백기 · 색깔 함정은 끝난 뒤에, 스톱워치 · 숫자 터치는 시작한 뒤 언제든
+          if (now < st.goAt || ((kind === 'flags' || kind === 'colors') && now < st.endAt - 500)) return { error: '아직 끝나지 않았어요' };
+        } else if (st.kind === 'reaction') {
           if (v !== REACTION_FALSE && (v < REACTION_MIN_MS || v > REACTION_MAX_MS)) v = REACTION_FALSE;
           // 초록 전에 온 결과는 부정출발만 받는다
           if (v !== REACTION_FALSE && now < st.greenAt) return { error: '아직 초록이 아니에요' };
@@ -466,7 +509,11 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
     switch (st.kind) {
       case 'reaction':
       case 'mash':
-      case 'shake': {
+      case 'shake':
+      case 'stopwatch':
+      case 'touch':
+      case 'flags':
+      case 'colors': {
         // NPC · 대리 결과는 정해 둔 시각에 낸다
         const res = { ...st.res };
         let changed = false;
@@ -566,6 +613,10 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
       greenAt: r.greenAt ?? 0,
       goAt: r.goAt ?? 0,
       endAt: r.endAt ?? 0,
+      target: r.target ?? 0,
+      layout: r.layout ?? [],
+      flags: (r.flags ?? []).map((f) => ({ text: f?.text ?? '', want: [!!f?.want?.[0], !!f?.want?.[1]] as [boolean, boolean] })),
+      colors: (r.colors ?? []).map((c) => ({ word: c?.word ?? 0, ink: c?.ink ?? 0 })),
       presses: (r.presses ?? []).map((p) => ({ seat: p.seat, at: p.at })),
       holder: r.holder ?? '',
       quiz: { a: q.a ?? 0, op: q.op ?? '+', b: q.b ?? 0, choices: q.choices ?? [] },

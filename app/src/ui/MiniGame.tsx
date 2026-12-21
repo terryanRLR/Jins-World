@@ -1,11 +1,15 @@
 // 미니게임 마당 화면 (설계안 1-5)
-// 반응속도 · 연타 · 흔들기는 이 폰에서 재고 결과 숫자만 보낸다. 시각은 모두 서버 시각을 이 폰 시계로 바꿔 쓴다.
+// 반응속도 · 연타 · 흔들기 · 스톱워치 · 숫자 터치 · 청기 백기 · 색깔 함정은 이 폰에서 재고 결과 숫자만 보낸다. 시각은 모두 서버 시각을 이 폰 시계로 바꿔 쓴다.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { MiniAction, MiniState } from '../engine/minigames';
 import { INTRO_MS, QUESTION_MAX } from '../engine/minigames';
 import {
   KIND_INFO, REACTION_FALSE, countShakes, countTaps, judgeNunchi, reactionResult, type MiniKind,
 } from '../engine/miniMath';
+import {
+  COLOR_HEX, COLOR_NAME, FLAG_LEAD_MS, FLAG_MS, STOP_NONE, STOP_SHOW_MS, TOUCH_N, TOUCH_UNFINISHED,
+  colorScore, courseDetail, flagWindow,
+} from '../engine/miniCourse';
 import type { ChatMsg, Player } from '../net/room';
 import { serverNow } from '../net/time';
 import { Seat } from './Seat';
@@ -182,6 +186,201 @@ function Counter(props: { st: View; me: string; onAction: Act; kind: 'mash' | 's
   );
 }
 
+// ── 같은 시드 코스: 모두 같은 문제를 각자 폰에서 하고 결과 숫자만 낸다 ──
+/** goAt 이 된 순간의 performance.now() (이 폰 시계). 늦게 열려도 지난 만큼 뺀다 */
+function useStartMark(goAt: number): { current: number | null } {
+  const t0 = useRef<number | null>(null);
+  useAtServer(goAt, () => {
+    t0.current = performance.now() + Math.min(0, untilServer(goAt));
+    play('beep');
+  }, [goAt]);
+  return t0;
+}
+
+/** 끝 시각이 되면 한 번만 낸다 */
+function useSendOnce(onAction: Act) {
+  const sent = useRef(false);
+  const send = (v: number) => {
+    if (sent.current) return;
+    sent.current = true;
+    onAction({ type: 'result', v });
+  };
+  return { sent, send };
+}
+
+// ── ⏱ 스톱워치 멈추기 ──
+function Stopwatch(props: { st: View; me: string; onAction: Act }) {
+  const { st, me } = props;
+  const t0 = useStartMark(st.goAt);
+  const { sent, send } = useSendOnce(props.onAction);
+  const [stopped, setStopped] = useState<number | null>(null);
+  useTick(50, stopped === null);
+  useAtServer(st.endAt, () => { if (!sent.current) send(STOP_NONE); }, [st.endAt]);
+  const elapsed = t0.current === null ? 0 : performance.now() - t0.current;
+  const stop = (e: Event) => {
+    e.preventDefault();
+    if (t0.current === null || sent.current) return;
+    const at = performance.now() - t0.current;
+    setStopped(at);
+    buzz(30);
+    send(Math.round(Math.abs(at - st.target)));
+  };
+  const shown = stopped ?? elapsed;
+  const hide = stopped === null && shown >= STOP_SHOW_MS;
+  const done = stopped !== null || st.res[me] !== undefined;
+  return (
+    <div class="mini-box">
+      <div class="hint strong">목표 <b class="mini-target">{(st.target / 1000).toFixed(1)}초</b></div>
+      <div class="mini-big">{hide ? '?.??' : (shown / 1000).toFixed(2)}</div>
+      <div class="hint">
+        {stopped !== null ? `${(Math.abs(stopped - st.target) / 1000).toFixed(2)}초 차이!` : done ? '끝! 결과를 기다려요'
+          : t0.current === null ? '곧 시작!' : hide ? '마음속으로 세어요…' : '3초 뒤에 숫자가 가려져요'}
+      </div>
+      <button class="btn primary huge mini-tap" onPointerDown={stop} disabled={done || t0.current === null}>✋ 멈춰!</button>
+    </div>
+  );
+}
+
+// ── 🔢 숫자 터치 ──
+function Touch(props: { st: View; me: string; onAction: Act }) {
+  const { st, me } = props;
+  const t0 = useStartMark(st.goAt);
+  const { sent, send } = useSendOnce(props.onAction);
+  const [next, setNext] = useState(1);
+  const [miss, setMiss] = useState<number | null>(null);
+  const [time, setTime] = useState<number | null>(null);
+  useTick(200, time === null);
+  useAtServer(st.endAt, () => { if (!sent.current) send(TOUCH_UNFINISHED + (TOUCH_N - (next - 1))); }, [st.endAt, next]);
+  const running = t0.current !== null && !sent.current && untilServer(st.endAt) > 0;
+  const tap = (n: number) => (e: Event) => {
+    e.preventDefault();
+    if (!running || t0.current === null) return;
+    if (n !== next) { setMiss(n); play('error'); buzz(20); return; }
+    setMiss(null);
+    play('tap');
+    if (n === TOUCH_N) {
+      const ms = Math.round(performance.now() - t0.current);
+      setTime(ms);
+      send(ms);
+    }
+    setNext(n + 1);
+  };
+  const done = time !== null || st.res[me] !== undefined;
+  const left = Math.max(0, Math.ceil(untilServer(st.endAt) / 1000));
+  return (
+    <div class="mini-box">
+      <div class="hint strong">
+        {time !== null ? `${(time / 1000).toFixed(1)}초 만에 다 눌렀어요!` : done ? '끝! 결과를 기다려요'
+          : running ? `다음: ${next} · ${left}초` : '곧 시작!'}
+      </div>
+      <div class="mini-grid5">
+        {st.layout.map((n) => (
+          <button key={n} class={`mini-num${n < next ? ' done' : ''}${miss === n ? ' miss' : ''}`}
+            onPointerDown={tap(n)} disabled={!running || n < next}>{running || done ? n : ''}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── 🚩 청기 백기 ──
+function Flags(props: { st: View; me: string; onAction: Act }) {
+  const { st, me } = props;
+  const t0 = useStartMark(st.goAt);
+  const { sent, send } = useSendOnce(props.onAction);
+  const [up, setUp] = useState<[boolean, boolean]>([false, false]);
+  const hist = useRef<{ t: number; up: [boolean, boolean] }[]>([{ t: -1, up: [false, false] }]);
+  useTick(100, !sent.current);
+  const elapsed = t0.current === null ? -1 : performance.now() - t0.current;
+  // 명령이 끝나는 순간의 깃발로 채점한다
+  const upAt = (t: number) => {
+    let u = hist.current[0].up;
+    for (const h of hist.current) if (h.t <= t) u = h.up;
+    return u;
+  };
+  const judged = st.flags.map((f, i) => {
+    const end = flagWindow(i).to;
+    if (elapsed < end) return null;
+    const u = upAt(end);
+    return u[0] === f.want[0] && u[1] === f.want[1];
+  });
+  const correct = judged.filter((x) => x === true).length;
+  useAtServer(st.endAt, () => {
+    if (sent.current) return;
+    const n = st.flags.filter((f, i) => { const u = upAt(flagWindow(i).to); return u[0] === f.want[0] && u[1] === f.want[1]; }).length;
+    send(n);
+  }, [st.endAt]);
+  const idx = elapsed < FLAG_LEAD_MS ? -1 : Math.floor((elapsed - FLAG_LEAD_MS) / FLAG_MS);
+  const cmd = idx >= 0 && idx < st.flags.length ? st.flags[idx] : null;
+  const last = idx > 0 ? judged[idx - 1] : null;
+  const running = t0.current !== null && !sent.current && untilServer(st.endAt) > 0;
+  const flip = (k: 0 | 1) => (e: Event) => {
+    e.preventDefault();
+    if (!running || t0.current === null) return;
+    const nu: [boolean, boolean] = [...up];
+    nu[k] = !nu[k];
+    hist.current.push({ t: performance.now() - t0.current, up: nu });
+    setUp(nu);
+    play('tap');
+  };
+  const done = sent.current || st.res[me] !== undefined;
+  return (
+    <div class="mini-box">
+      <div class="mini-question">{done ? `${correct}/${st.flags.length} 맞혔어요` : cmd ? cmd.text : t0.current === null ? '곧 시작!' : '준비…'}</div>
+      <div class="hint">{!done && idx >= 1 && last !== null ? (last ? '⭕ 맞았어요' : '❌ 틀렸어요') : `${Math.min(Math.max(idx + 1, 0), st.flags.length)}/${st.flags.length}`}</div>
+      <div class="mini-flags">
+        <button class={`mini-flag blue${up[0] ? ' up' : ''}`} onPointerDown={flip(0)} disabled={!running}>
+          <span>{up[0] ? '🟦' : '⬇'}</span><b>청기 {up[0] ? '올림' : '내림'}</b>
+        </button>
+        <button class={`mini-flag white${up[1] ? ' up' : ''}`} onPointerDown={flip(1)} disabled={!running}>
+          <span>{up[1] ? '⬜' : '⬇'}</span><b>백기 {up[1] ? '올림' : '내림'}</b>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── 🎨 색깔 함정 ──
+function Colors(props: { st: View; me: string; onAction: Act }) {
+  const { st, me } = props;
+  const t0 = useStartMark(st.goAt);
+  const { sent, send } = useSendOnce(props.onAction);
+  const answers = useRef<boolean[]>([]);
+  const [i, setI] = useState(0);
+  const [flash, setFlash] = useState<'ok' | 'no' | null>(null);
+  useTick(200, !sent.current);
+  useAtServer(st.endAt, () => send(colorScore(answers.current)), [st.endAt]);
+  const running = t0.current !== null && !sent.current && untilServer(st.endAt) > 0 && i < st.colors.length;
+  const pick = (c: number) => (e: Event) => {
+    e.preventDefault();
+    if (!running) return;
+    const ok = c === st.colors[i].ink;
+    answers.current.push(ok);
+    setFlash(ok ? 'ok' : 'no');
+    if (ok) play('tap'); else { play('error'); buzz(20); }
+    setI(i + 1);
+    if (i + 1 >= st.colors.length) send(colorScore(answers.current));
+  };
+  const q = st.colors[i];
+  const score = colorScore(answers.current);
+  const done = sent.current || st.res[me] !== undefined;
+  const left = Math.max(0, Math.ceil(untilServer(st.endAt) / 1000));
+  return (
+    <div class="mini-box">
+      <div class="hint strong">{done ? `끝! ${score}점` : running ? `${score}점 · ${left}초` : '곧 시작!'}</div>
+      <div class={`mini-color-word${flash ? ` ${flash}` : ''}`} key={i} style={running && q ? { color: COLOR_HEX[q.ink] } : undefined}>
+        {running && q ? COLOR_NAME[q.word] : '🎨'}
+      </div>
+      <div class="hint">글자 말고 글자 「색」을 눌러요</div>
+      <div class="mini-choices">
+        {COLOR_NAME.map((name, c) => (
+          <button key={c} class="btn big mini-color-btn" style={{ background: COLOR_HEX[c] }} onPointerDown={pick(c)} disabled={!running}>{name}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // ── 👀 눈치게임 ──
 function Nunchi(props: { st: View; me: string; names: Record<string, string>; onAction: Act }) {
   const { st, me } = props;
@@ -278,6 +477,11 @@ function detail(st: View, x: string): string {
     case 'mash':
     case 'shake':
       return `${v ?? 0}회`;
+    case 'stopwatch':
+    case 'touch':
+    case 'flags':
+    case 'colors':
+      return courseDetail(st.kind, v, st.flags.length);
     case 'nunchi': {
       const g = judgeNunchi(st.presses).find((y) => y.seats.includes(x));
       return !g ? '못 누름' : g.clash ? `${g.n} 💥` : `${g.n}`;
@@ -372,6 +576,10 @@ export function MiniGame(props: {
     const pv = props.priv && props.priv.round === st.round ? props.priv.vote : undefined;
     body = kind === 'reaction' ? <Reaction key={st.round} st={st} me={mySeat} onAction={props.onAction} />
       : kind === 'mash' || kind === 'shake' ? <Counter key={st.round} st={st} me={mySeat} onAction={props.onAction} kind={kind} />
+        : kind === 'stopwatch' ? <Stopwatch key={st.round} st={st} me={mySeat} onAction={props.onAction} />
+        : kind === 'touch' ? <Touch key={st.round} st={st} me={mySeat} onAction={props.onAction} />
+        : kind === 'flags' ? <Flags key={st.round} st={st} me={mySeat} onAction={props.onAction} />
+        : kind === 'colors' ? <Colors key={st.round} st={st} me={mySeat} onAction={props.onAction} />
         : kind === 'nunchi' ? <Nunchi st={st} me={mySeat} names={names} onAction={props.onAction} />
           : kind === 'bomb' ? <Bomb st={st} me={mySeat} names={names} onAction={props.onAction} />
             : <Vote key={st.round} st={st} me={mySeat} names={names} myVote={pv} onAction={props.onAction} />;
