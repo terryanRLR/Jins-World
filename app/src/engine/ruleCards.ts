@@ -23,7 +23,7 @@ export const RULE_CARDS: RuleCard[] = [
   // ── 공통 ──
   { id: 'emoji', emoji: '😶', title: '이모지로만 말하기', text: '이번 판은 채팅에 이모지만 쓸 수 있어요', games: 'all', apply: (s) => s },
   {
-    id: 'halftime', emoji: '⏩', title: '제한시간 절반', text: '생각할 시간이 반으로 줄어요', games: ['chuiniu', 'onecard'],
+    id: 'halftime', emoji: '⏩', title: '제한시간 절반', text: '생각할 시간이 반으로 줄어요', games: ['chuiniu', 'onecard', 'thief'],
     apply: (s) => (typeof s.time === 'number' ? { ...s, time: Math.max(5, Math.round(s.time / 2)) } : null),
   },
   // ── 블랙잭 ──
@@ -38,6 +38,9 @@ export const RULE_CARDS: RuleCard[] = [
   { id: 'oc-no7', emoji: '7️⃣', title: '7 모양 바꾸기 없음', text: '7 은 그냥 카드예요', games: ['onecard'], apply: set({ seven: 'off' }) },
   { id: 'oc-double', emoji: '⚔️', title: '공격 카드 장수 2배', text: 'A 6장 · 2 4장 · 조커 10 · 14장', games: ['onecard'], apply: set({ atk: 'double' }) },
   { id: 'oc-bust15', emoji: '💥', title: '15장 넘으면 파산', text: '파산 기준이 15장으로 내려가요', games: ['onecard'], apply: set({ bust: 15 }) },
+  // ── 도둑잡기 ──
+  { id: 'th-two', emoji: '🦹', title: '도둑 둘', text: '도둑 카드가 두 장이에요. 도둑이 둘일 수도!', games: ['thief'], apply: set({ thieves: 2 }) },
+  { id: 'th-color', emoji: '🎨', title: '같은 색만 짝', text: '같은 숫자라도 색이 같아야 짝이에요', games: ['thief'], apply: set({ pair: 'color' }) },
   // ── 주사위 마당 ──
   { id: 'dc-prod', emoji: '✖️', title: '곱하기만', text: '큰 수 대결 룰렛이 곱하기만 나와요', games: ['dice'], apply: set({ ops: 'prod' }) },
   { id: 'dc-three', emoji: '🎲', title: '주사위 3개 고정', text: '주사위를 3개씩 굴려요', games: ['dice'], apply: set({ dice: 3 }) },

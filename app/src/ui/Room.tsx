@@ -23,6 +23,8 @@ import type { BlackjackState } from '../engine/blackjack';
 import { BlackjackGame } from './BlackjackGame';
 import type { OnecardState } from '../engine/onecard';
 import { OnecardGame } from './OnecardGame';
+import type { ThiefState } from '../engine/thief';
+import { ThiefGame } from './ThiefGame';
 import type { MiniState } from '../engine/minigames';
 import { MiniGame } from './MiniGame';
 import { RuleBadge, RuleCardPick } from './RuleCards';
@@ -40,9 +42,10 @@ import { RULE_CARDS } from '../engine/ruleCards';
 import { BLOCK_TEXT, THROW_COOLDOWN_MS, npcReaction, throwBlock, type Throwable } from '../engine/throwing';
 
 /** 소리 · 요약에 쓰는 게임 상태의 공통 부분 */
-type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | MiniView) & { session?: number };
+type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | ThiefView | MiniView) & { session?: number };
 type MiniView = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue'>;
 type OnecardView = Omit<OnecardState, 'rng' | 'deck' | 'hands' | 'callNpc'>;
+type ThiefView = Omit<ThiefState, 'rng' | 'hands' | 'tag'>;
 import { GAMES, gameTitleOf } from '../engine/registry';
 
 function useNow(ms = 500) {
@@ -179,12 +182,13 @@ export function Room(props: {
   }, [d.state, now]);
 
   // ── 소리: 내 차례 · 결과 · 남의 채팅/리액션 ──
-  // Firebase 는 빈 목록을 지워서 보내므로, 규칙 코드의 normalize 로 빈칸을 채운 뒤 화면에 넘긴다
+  // Firebase 는 빈 목록을 지워서 보내므로, 규칙 코드의 normalize 로 빈칸을 채운 뒤 화면에 넘긴다.
+  // 공개 화면에만 있는 값(원카드 손패 장수 · 블랙잭 남은 카드 같은 것)은 normalize 가 모르니 그대로 둔다
   const st = useMemo(() => {
     if (!d.state || !d.meta) return null;
     const rules = GAMES[d.meta.game];
     if (!rules || (d.state as { game?: string }).game !== d.meta.game) return null;
-    return { ...(rules.normalize(d.state) as GameView), session: (d.state as { session?: number }).session };
+    return { ...(d.state as object), ...(rules.normalize(d.state) as GameView), session: (d.state as { session?: number }).session };
   }, [d.state, d.meta?.game]);
   const lastRound = useRef<string>('');
   useEffect(() => {
@@ -193,10 +197,10 @@ export function Room(props: {
     if (key === lastRound.current) return;
     lastRound.current = key;
     // 블랙잭은 걸기 · 보험 · 고르기마다 화면이 스스로 소리를 낸다 (이긴 사람이 여럿이고 비김도 있어서)
-    // 원카드는 내 차례마다 화면이 스스로 소리를 낸다 (판 시작 소리는 여기서 안 낸다)
+    // 원카드 · 도둑잡기는 내 차례마다 화면이 스스로 소리를 낸다 (판 시작 소리는 여기서 안 낸다)
     // 미니게임 마당도 화면이 스스로 소리를 낸다 (판 결과가 순위라서)
     const own = st.game === 'blackjack' || st.game === 'minigames';
-    if (!own && st.game !== 'onecard' && (st.phase === 'roll' || st.phase === 'play') && st.participants?.includes(mySeat)) { play('ding'); buzz([30, 50, 30]); }
+    if (!own && st.game !== 'onecard' && st.game !== 'thief' && (st.phase === 'roll' || st.phase === 'play') && st.participants?.includes(mySeat)) { play('ding'); buzz([30, 50, 30]); }
     if (!own && st.phase === 'result' && st.participants?.includes(mySeat)) play('winners' in st && st.winners?.includes(mySeat) ? 'win' : 'lose');
     if (st.phase === 'final') play('win');
   }, [st?.session, st?.round, st?.phase]);
@@ -351,6 +355,14 @@ export function Room(props: {
             ) : d.meta.game === 'onecard' ? (
               <OnecardGame
                 state={st as OnecardView | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
+                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
+                onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
+                onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
+                onLobby={() => R.backToLobby(code, d.players)}
+              />
+            ) : d.meta.game === 'thief' ? (
+              <ThiefGame
+                state={st as ThiefView | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
                 mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
                 onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
                 onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}

@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { OnecardAction, OnecardState } from '../engine/onecard';
 import { ATK, CALL_MS, playableCards } from '../engine/onecard';
 import {
-  BW_JOKER, COLOR_JOKER, RANK_LABEL, SUIT_LABEL, SUIT_NAME, SEVEN, isJoker, isRed, rankOf, suitOf, type Card,
+  RANK_LABEL, SUIT_LABEL, SUIT_NAME, SEVEN, isJoker, rankOf, suitOf, type Card,
 } from '../engine/onecardMath';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
 import { buzz, play } from '../sound/sfx';
+import { PlayingCard } from './Card';
 
 type View = Omit<OnecardState, 'rng' | 'deck' | 'hands' | 'callNpc'> & {
   counts?: Record<string, number>;
@@ -43,18 +44,8 @@ export function rulesText(st: Pick<View, 's'>): string[] {
   return lines;
 }
 
-export function OcCard(props: { card?: Card; back?: boolean; big?: boolean; can?: boolean; sel?: boolean; onClick?: () => void; label?: string }) {
-  const size = props.big ? ' big' : '';
-  if (props.back || props.card === undefined) return <span class={`card back${size}`} aria-label="엎은 카드">🂠</span>;
-  const c = props.card;
-  const cls = `card oc${size}${isRed(c) ? ' red' : ''}${c === COLOR_JOKER ? ' joker color' : c === BW_JOKER ? ' joker' : ''}${props.can === false ? ' dim' : ''}${props.can ? ' can' : ''}${props.sel ? ' sel' : ''}`;
-  const name = isJoker(c) ? (c === BW_JOKER ? '흑백 조커' : '컬러 조커') : `${SUIT_LABEL[suitOf(c)]}${RANK_LABEL[rankOf(c)]}`;
-  const body = isJoker(c)
-    ? <><b>🃏</b><small>{c === BW_JOKER ? '흑백' : '컬러'}</small></>
-    : <><b>{RANK_LABEL[rankOf(c)]}</b><small>{SUIT_LABEL[suitOf(c)]}</small></>;
-  if (!props.onClick) return <span class={cls} aria-label={props.label ?? name}>{body}</span>;
-  return <button class={cls} aria-label={props.label ?? name} onClick={props.onClick}>{body}</button>;
-}
+/** 원카드 카드 그림 = 공통 카드 그림 (예전 이름) */
+export const OcCard = PlayingCard;
 
 function SuitPicker(props: { onPick: (s: number) => void; onCancel: () => void }) {
   return (

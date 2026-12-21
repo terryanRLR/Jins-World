@@ -410,6 +410,47 @@ try {
   await E.page.screenshot({ path: `${SHOTS}/22-원카드-끝.png` });
   log(`원카드: 내기 · 먹기 · 원카드 · 결과 · 끝 OK (사람이 낸 것 ${ocPlays}번, 먹은 것 ${ocDraws}번)`);
 
+  // ── 확장안: 도둑잡기 (사람 둘 + NPC 둘, 1판) ──
+  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await E.page.getByLabel('게임 고르기').selectOption('thief');
+  await F.page.getByText('손가락 올리기').first().waitFor();
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  for (const p of [E, F]) {
+    await p.page.locator('.th-hand .card').first().waitFor({ timeout: 8000 });
+    // 남의 손패는 장수만 (0장이 아니게: 공개 화면의 장수가 화면까지 온다)
+    assert.ok(await p.page.locator('.oc-count', { hasText: /×[1-9]/ }).count() >= 2);
+  }
+  await E.page.screenshot({ path: `${SHOTS}/22a-도둑잡기-시작.png` });
+  let thDraws = 0;
+  let sawPick = false;
+  let sawThief = false;
+  const thUntil = Date.now() + 300_000;
+  while (Date.now() < thUntil) {
+    if (await E.page.locator('.ranking').isVisible()) break;
+    if (!sawThief && await E.page.locator('.result-line').isVisible()) {
+      sawThief = true;
+      await E.page.screenshot({ path: `${SHOTS}/22c-도둑잡기-도둑.png` });
+    }
+    for (const p of [E, F]) {
+      const backs = p.page.locator('.th-row button.card');
+      if (await backs.count() === 0) continue;
+      if (!sawPick) { sawPick = true; await p.page.screenshot({ path: `${SHOTS}/22b-도둑잡기-뽑기.png` }); }
+      // 손가락 올리기가 켜져 있어서 두 번 누르면 뽑는다
+      await backs.first().click();
+      await sleep(300);
+      const go = p.page.getByRole('button', { name: /이 카드 뽑기/ });
+      if (await go.isVisible()) { await go.click(); thDraws++; }
+      await sleep(300);
+    }
+    await sleep(300);
+  }
+  await E.page.locator('.ranking').waitFor({ timeout: 5000 });
+  assert.ok(sawPick && sawThief);
+  assert.equal(await E.page.locator('.ranking li').count(), 4);
+  await E.page.screenshot({ path: `${SHOTS}/22d-도둑잡기-끝.png` });
+  log(`도둑잡기: 내 손패만 보임 · 손가락 올리고 뽑기 · 도둑 공개 · 끝 OK (사람이 뽑은 것 ${thDraws}번)`);
+
   // ── 5단계: 미니게임 마당 (사람 둘 + NPC 둘, 연속 모드 3판) ──
   await E.page.getByRole('button', { name: '대기실로' }).click();
   await E.page.getByLabel('게임 고르기').selectOption('minigames');
