@@ -13,6 +13,7 @@ import { APP_VERSION } from '../version';
 import { RULES_VERSION } from '../engine/registry';
 import type { Presence, Role } from './takeover';
 import type { NpcLevel } from '../engine/types';
+import { pickNpc } from '../data/npcs';
 
 export const MAX_PLAYERS = 8;
 const DAY = 86_400_000;
@@ -251,20 +252,12 @@ export function backToLobby(code: string, players: Record<string, Player>) {
   return update(r(room(code)), flat);
 }
 
-/** NPC 성격과 난이도 (설계안 6-1) */
-export const NPCS: { npc: string; name: string; face: string; bg: string; level: NpcLevel }[] = [
-  { npc: 'turtle', name: '느긋한 거북이', face: '🐢', bg: '#d9f5c5', level: 'easy' },
-  { npc: 'owl', name: '꼼꼼 부엉이', face: '🦉', bg: '#e3d7ff', level: 'normal' },
-  { npc: 'fox', name: '허풍 여우', face: '🦊', bg: '#ffe8c2', level: 'hard' },
-  { npc: 'rabbit', name: '겁쟁이 토끼', face: '🐰', bg: '#ffd6f0', level: 'easy' },
-  { npc: 'tiger', name: '승부사 호랑이', face: '🐯', bg: '#fff6b3', level: 'normal' },
-];
+// NPC 성격과 난이도는 data/npcs.ts (폰 하나 모드와 함께 쓴다)
+export { NPCS, LEVEL_LABEL } from '../data/npcs';
 
-export const LEVEL_LABEL: Record<NpcLevel, string> = { easy: '쉬움', normal: '보통', hard: '어려움' };
-
-export function addNpc(code: string, players: Record<string, Player>) {
-  const used = new Set(Object.values(players).map((p) => p.npc));
-  const pick = NPCS.find((n) => !used.has(n.npc)) ?? NPCS[0];
+/** NPC 넣기. level 을 주면 그 난이도로 (안 주면 성격의 난이도) */
+export function addNpc(code: string, players: Record<string, Player>, level?: NpcLevel) {
+  const pick = pickNpc(Object.values(players).map((p) => p.npc), level);
   const seat = newSeatId(code);
   return update(r(room(code)), {
     [`players/${seat}`]: {
@@ -273,6 +266,11 @@ export function addNpc(code: string, players: Record<string, Player>) {
       joinedAt: serverTimestamp(), ready: true, brb: false,
     },
   });
+}
+
+/** 대기실에서 NPC 난이도 바꾸기 (방장) */
+export function setNpcLevel(code: string, seat: string, level: NpcLevel) {
+  return update(r(`${room(code)}/players/${seat}`), { npcLevel: level });
 }
 
 export function removeSeat(code: string, seat: string) {

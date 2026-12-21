@@ -7,8 +7,10 @@ import { play } from '../sound/sfx';
 import { GAMES } from '../engine/registry';
 import type { Chips } from '../engine/types';
 import { shownValue } from '../engine/types';
-import { LEVEL_LABEL } from '../net/room';
+import { LEVELS, LEVEL_EMOJI, LEVEL_LABEL, nextLevel } from '../data/npcs';
+import type { NpcLevel } from '../engine/types';
 import { GamePicker } from './GamePicker';
+import { useState } from 'preact/hooks';
 
 export function Lobby(props: {
   meta: Meta;
@@ -20,7 +22,8 @@ export function Lobby(props: {
   isHost: boolean;
   requested: boolean;
   onReady: (v: boolean) => void;
-  onAddNpc: () => void;
+  onAddNpc: (level: NpcLevel) => void;
+  onNpcLevel: (seat: string, level: NpcLevel) => void;
   onRemoveSeat: (seat: string) => void;
   onPickGame: (id: string) => void;
   onStart: () => void;
@@ -40,6 +43,8 @@ export function Lobby(props: {
   const rulesMismatch = humans.some(([, p]) => p.rulesVersion !== undefined && p.rulesVersion !== RULES_VERSION);
   const game = GAME_LIST.find((g) => g.id === meta.game) ?? GAME_LIST[0];
   const canStart = isHost && seated.length >= 1 && notReady.length === 0 && !rulesMismatch && game.ready;
+  // 「＋ NPC」를 누르면 난이도 고르기가 나온다
+  const [picking, setPicking] = useState(false);
 
   return (
     <div class="lobby">
@@ -48,9 +53,16 @@ export function Lobby(props: {
           <div key={seat} class="lobby-seat">
             <Seat id={seat} player={p} name={names[seat]} me={seat === mySeat} host={meta.host?.seat === seat}
               away={props.away[seat]} bubble={props.bubbles[seat]} />
-            <div class={`ready ${p.ready || p.isNpc || meta.host?.seat === seat ? 'yes' : ''}`}>
-              {p.isNpc ? `NPC · ${LEVEL_LABEL[p.npcLevel ?? 'normal']}` : meta.host?.seat === seat ? '방장' : p.ready ? '준비 ✔' : '기다리는 중'}
-            </div>
+            {isHost && p.isNpc ? (
+              <button class={`chip npc-level lv-${p.npcLevel ?? 'normal'}`} aria-label={`${names[seat]} 난이도 ${LEVEL_LABEL[p.npcLevel ?? 'normal']}, 눌러서 바꾸기`}
+                onClick={() => { play('tap'); props.onNpcLevel(seat, nextLevel(p.npcLevel)); }}>
+                {LEVEL_EMOJI[p.npcLevel ?? 'normal']} {LEVEL_LABEL[p.npcLevel ?? 'normal']} 🔁
+              </button>
+            ) : (
+              <div class={`ready ${p.ready || p.isNpc || meta.host?.seat === seat ? 'yes' : ''}`}>
+                {p.isNpc ? `NPC · ${LEVEL_LABEL[p.npcLevel ?? 'normal']}` : meta.host?.seat === seat ? '방장' : p.ready ? '준비 ✔' : '기다리는 중'}
+              </div>
+            )}
             {props.chips[seat] && <div class="score">🪙 {props.chips[seat].n}{props.chips[seat].debt > 0 ? ` (빚 ${props.chips[seat].debt})` : ''}</div>}
             {isHost && p.isNpc && (
               <button class="chip ghost" onClick={() => props.onRemoveSeat(seat)}>빼기</button>
@@ -59,8 +71,17 @@ export function Lobby(props: {
         ))}
         {Array.from({ length: Math.max(0, Math.min(2, MAX_PLAYERS - seated.length)) }).map((_, i) => (
           <div key={`empty${i}`} class="lobby-seat empty">
-            {isHost && i === 0 ? (
-              <button class="add-npc" onClick={() => { play('tap'); props.onAddNpc(); }}>＋<br />NPC</button>
+            {isHost && i === 0 && picking ? (
+              <div class="npc-level-pick" role="group" aria-label="NPC 난이도 고르기">
+                {LEVELS.map((l) => (
+                  <button key={l} class={`chip lv-${l}`} onClick={() => { play('tap'); setPicking(false); props.onAddNpc(l); }}>
+                    {LEVEL_EMOJI[l]} {LEVEL_LABEL[l]}
+                  </button>
+                ))}
+                <button class="chip ghost" aria-label="NPC 넣기 그만" onClick={() => setPicking(false)}>✕</button>
+              </div>
+            ) : isHost && i === 0 ? (
+              <button class="add-npc" onClick={() => { play('tap'); setPicking(true); }}>＋<br />NPC</button>
             ) : (
               <span class="empty-seat">빈자리</span>
             )}
