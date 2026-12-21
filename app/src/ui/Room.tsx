@@ -34,10 +34,12 @@ import type { SevenState } from '../engine/sevenpoker';
 import type { HoldemState } from '../engine/holdem';
 import type { IndianState } from '../engine/indian';
 import type { LiarFindState } from '../engine/liarfind';
+import type { TycoonState } from '../engine/tycoon';
 import { SevenPokerGame } from './SevenPokerGame';
 import { HoldemGame } from './HoldemGame';
 import { IndianGame } from './IndianGame';
 import { LiarFindGame } from './LiarFindGame';
+import { TycoonGame } from './TycoonGame';
 import type { SevensState } from '../engine/sevens';
 import { SevensGame } from './SevensGame';
 import type { YachtState } from '../engine/yacht';
@@ -59,7 +61,7 @@ import { RULE_CARDS } from '../engine/ruleCards';
 import { BLOCK_TEXT, THROW_COOLDOWN_MS, npcReaction, throwBlock, type Throwable } from '../engine/throwing';
 
 /** 소리 · 요약에 쓰는 게임 상태의 공통 부분 */
-type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | ThiefView | LiarView | HulaView | SevenView | HoldemView | IndianView | LiarFindView | SevensView | YachtView | MiniView) & { session?: number };
+type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | ThiefView | LiarView | HulaView | SevenView | HoldemView | IndianView | LiarFindView | TycoonView | SevensView | YachtView | MiniView) & { session?: number };
 type MiniView = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue'>;
 type OnecardView = Omit<OnecardState, 'rng' | 'deck' | 'hands' | 'callNpc'>;
 type ThiefView = Omit<ThiefState, 'rng' | 'hands' | 'tag'>;
@@ -69,6 +71,7 @@ type SevenView = Omit<SevenState, 'rng' | 'hands' | 'deck' | 'dropped'>;
 type HoldemView = Omit<HoldemState, 'rng' | 'hands' | 'deck'>;
 type IndianView = Omit<IndianState, 'rng' | 'cards'>;
 type LiarFindView = Omit<LiarFindState, 'rng' | 'word' | 'liarWord'>;
+type TycoonView = Omit<TycoonState, 'rng' | 'hands' | 'got'>;
 type SevensView = Omit<SevensState, 'rng' | 'hands'>;
 type YachtView = Omit<YachtState, 'rng' | 'npcAt'>;
 import { GAMES, gameTitleOf } from '../engine/registry';
@@ -225,7 +228,7 @@ export function Room(props: {
     // 원카드 · 도둑잡기 · 거짓말 카드 · 요트 주사위는 내 차례마다 화면이 스스로 소리를 낸다 (판 시작 소리는 여기서 안 낸다)
     // 미니게임 마당도 화면이 스스로 소리를 낸다 (판 결과가 순위라서)
     const own = st.game === 'blackjack' || st.game === 'minigames';
-    if (!own && st.game !== 'onecard' && st.game !== 'thief' && st.game !== 'liar' && st.game !== 'hula' && st.game !== 'sevenpoker' && st.game !== 'holdem' && st.game !== 'indian' && st.game !== 'liarfind' && st.game !== 'sevens' && st.game !== 'yacht' && (st.phase === 'roll' || st.phase === 'play') && st.participants?.includes(mySeat)) { play('ding'); buzz([30, 50, 30]); }
+    if (!own && st.game !== 'onecard' && st.game !== 'thief' && st.game !== 'liar' && st.game !== 'hula' && st.game !== 'sevenpoker' && st.game !== 'holdem' && st.game !== 'indian' && st.game !== 'liarfind' && st.game !== 'tycoon' && st.game !== 'sevens' && st.game !== 'yacht' && (st.phase === 'roll' || st.phase === 'play') && st.participants?.includes(mySeat)) { play('ding'); buzz([30, 50, 30]); }
     if (!own && st.phase === 'result' && st.participants?.includes(mySeat)) play('winners' in st && st.winners?.includes(mySeat) ? 'win' : 'lose');
     if (st.phase === 'final') play('win');
   }, [st?.session, st?.round, st?.phase]);
@@ -437,6 +440,14 @@ export function Room(props: {
             ) : d.meta.game === 'liarfind' ? (
               <LiarFindGame
                 state={st as LiarFindView | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
+                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
+                onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
+                onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
+                onLobby={() => R.backToLobby(code, d.players)}
+              />
+            ) : d.meta.game === 'tycoon' ? (
+              <TycoonGame
+                state={st as TycoonView | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
                 mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
                 onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
                 onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
