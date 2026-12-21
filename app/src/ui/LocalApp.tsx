@@ -22,6 +22,7 @@ import { LiarGame } from './LiarGame';
 import { YachtGame } from './YachtGame';
 import { MiniGame, askSensor } from './MiniGame';
 import { GO_MS } from '../engine/minigames';
+import { COURSE_KINDS, courseMs, type CourseKind } from '../engine/miniCourse';
 import { KIND_INFO, REACTION_MAX_MS, SOLO_KINDS, type MiniKind } from '../engine/miniMath';
 import { RuleBadge, RuleCardPick } from './RuleCards';
 import type { CardFields } from '../engine/ruleCards';
@@ -193,7 +194,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
   const again = () => { setViewer(''); setSess((s) => startLocal(s.game, s.seats, props.saved.settings[s.game] ?? {}, newSeed(), s)); };
 
   // ── 미니게임 한 명씩: 그 사람이 「시작」을 누르면 폰 안 시계로 하고 결과만 낸다 ──
-  const full = sess.full as unknown as { phase?: string; kind?: string; round?: number };
+  const full = sess.full as unknown as { phase?: string; kind?: string; round?: number; target?: number; flags?: unknown[] };
   const soloTurn = sess.game === 'minigames' && full.phase === 'go' && !!me && pending.includes(me);
   const turnKey = `${full.round}:${me}`;
   const [turn, setTurn] = useState<{ key: string; greenAt: number; goAt: number; endAt: number } | null>(null);
@@ -204,7 +205,9 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
     if (full.kind === 'shake') await askSensor();
     const t = Date.now();
     // 반응속도: 1.5~4초 뒤 초록 (화면에서만 쓰는 무작위라 규칙 코드의 공정성과 상관없다)
-    setTurn({ key: turnKey, greenAt: t + 1500 + Math.random() * 2500, goAt: t + 3000, endAt: t + 3000 + GO_MS });
+    const kind = full.kind as CourseKind;
+    const ms = COURSE_KINDS.includes(kind) ? courseMs(kind, full.target ?? 0, full.flags?.length ?? 0) : GO_MS;
+    setTurn({ key: turnKey, greenAt: t + 1500 + Math.random() * 2500, goAt: t + 3000, endAt: t + 3000 + ms });
   };
   // 반응속도에서 끝까지 안 누르면 가장 느린 값으로 낸다 (폰 하나 모드는 시계가 멈춰 있어서)
   useEffect(() => {

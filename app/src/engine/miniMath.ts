@@ -3,13 +3,13 @@
 import { rngInt, rngNext } from './rng';
 import type { NpcLevel } from './types';
 
-export type MiniKind = 'reaction' | 'nunchi' | 'mash' | 'shake' | 'bomb' | 'vote' | 'balance';
+export type MiniKind = 'reaction' | 'nunchi' | 'mash' | 'shake' | 'bomb' | 'vote' | 'balance' | 'stopwatch' | 'touch' | 'flags' | 'colors';
 
-export const KINDS: MiniKind[] = ['reaction', 'nunchi', 'mash', 'shake', 'bomb', 'vote', 'balance'];
+export const KINDS: MiniKind[] = ['reaction', 'nunchi', 'mash', 'shake', 'bomb', 'vote', 'balance', 'stopwatch', 'touch', 'flags', 'colors'];
 /** NPC 가 끼지 않는 게임 (가족 이야기라서, 설계안 1-5) */
 export const HUMAN_ONLY: MiniKind[] = ['vote', 'balance'];
-/** 한 명씩 해도 되는 게임 (폰 하나 모드, 설계안 2-6: 반응속도 · 연타 · 흔들기) */
-export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake'];
+/** 한 명씩 해도 되는 게임 (폰 하나 모드, 설계안 2-6: 반응속도 · 연타 · 흔들기 + 같은 시드 코스 넷) */
+export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch', 'touch', 'flags', 'colors'];
 
 export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: string }> = {
   reaction: { title: '신호등 반응속도', emoji: '🚦', how: '빨강이 초록으로 바뀌는 순간 누르세요! 초록 전에 누르면 부정출발.' },
@@ -19,6 +19,10 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: st
   bomb: { title: '폭탄 돌리기', emoji: '💣', how: '폭탄을 받으면 셈 문제를 맞혀서 다음 사람에게 넘겨요. 언제 터질지 몰라요!' },
   vote: { title: '우리 가족 투표', emoji: '🗳️', how: '질문에 맞는 사람을 몰래 골라요. 가장 많이 뽑힌 사람을 고른 사람이 이겨요.' },
   balance: { title: '밸런스 게임', emoji: '⚖️', how: '둘 중 하나를 골라요. 적게 고른 쪽이 져요!' },
+  stopwatch: { title: '스톱워치 멈추기', emoji: '⏱', how: '목표 시간에 딱 맞춰 멈춰요! 3초 뒤에는 숫자가 가려져요. 마음속으로 세어요.' },
+  touch: { title: '숫자 터치', emoji: '🔢', how: '1부터 25까지 차례로 빨리 눌러요. 30초 안에!' },
+  flags: { title: '청기 백기', emoji: '🚩', how: '말하는 대로 깃발을 올리고 내려요. 「~하지 마!」는 그대로 둬요.' },
+  colors: { title: '색깔 함정', emoji: '🎨', how: '글자가 아니라 글자 「색」을 눌러요! 20초 동안 맞히면 +1, 틀리면 −1.' },
 };
 
 // ── 순위와 점수 ──
