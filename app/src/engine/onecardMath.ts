@@ -3,28 +3,11 @@
 import { rngInt, shuffle } from './rng';
 import type { NpcLevel } from './types';
 
-/** 카드 한 장. 0~51 은 보통 카드 (13으로 나눈 몫이 모양, 나머지가 숫자), 52 = 흑백 조커, 53 = 컬러 조커 */
-export type Card = number;
+// 카드 번호 · 글자는 공통 카드(cards.ts)에서 온다. 예전 이름 그대로 쓸 수 있게 다시 내보낸다
+import { type Card, BW_JOKER, COLOR_JOKER, RANK_LABEL, SUIT_LABEL, SUIT_NAME, cardLabel, isJoker, isRed, rankOf, suitOf } from './cards';
+export { type Card, BW_JOKER, COLOR_JOKER, RANK_LABEL, SUIT_LABEL, SUIT_NAME, cardLabel, isJoker, isRed, rankOf, suitOf };
 
-export const BW_JOKER = 52;
-export const COLOR_JOKER = 53;
 export const DECK_SIZE = 54;
-
-export const RANK_LABEL = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
-export const SUIT_LABEL = ['♠', '♥', '♦', '♣'];
-export const SUIT_NAME = ['스페이드', '하트', '다이아', '클로버'];
-
-export const isJoker = (c: Card) => c >= 52;
-/** 0 = A, 1 = 2 … 9 = 10, 10 = J, 11 = Q, 12 = K. 조커는 −1 */
-export const rankOf = (c: Card) => (isJoker(c) ? -1 : c % 13);
-/** 0 ♠ · 1 ♥ · 2 ♦ · 3 ♣. 조커는 −1 */
-export const suitOf = (c: Card) => (isJoker(c) ? -1 : Math.floor(c / 13));
-export const isRed = (c: Card) => c === COLOR_JOKER || suitOf(c) === 1 || suitOf(c) === 2;
-export function cardLabel(c: Card): string {
-  if (c === BW_JOKER) return '흑백 조커';
-  if (c === COLOR_JOKER) return '컬러 조커';
-  return `${SUIT_LABEL[suitOf(c)]}${RANK_LABEL[rankOf(c)]}`;
-}
 
 export const A = 0;
 export const TWO = 1;

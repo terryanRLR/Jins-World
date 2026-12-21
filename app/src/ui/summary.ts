@@ -54,6 +54,12 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return `🏆 ${who} 다 냈다! +${e.n} 🪙`;
     case 'oshuffle':
       return null;
+    case 'tout':
+      return `🎉 ${who} 손패를 다 털었다 (${e.n}등)`;
+    case 'twin':
+      return null; // tthief 와 같이 나온다
+    case 'tthief':
+      return who ? `🦹 ${who} 도둑!` : null;
     case 'ostuck':
       return '🂠 카드가 다 떨어져서 손패가 가장 적은 사람이 1등';
     case 'mround':

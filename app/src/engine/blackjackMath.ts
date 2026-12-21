@@ -6,8 +6,9 @@ import type { NpcLevel } from './types';
 /** 카드 한 장 = 0 이상 숫자. 벌이 여러 개라 52로 나눈 나머지가 카드 모양이다 */
 export type Card = number;
 
-export const RANK_LABEL = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
-export const SUIT_LABEL = ['♠', '♥', '♦', '♣'];
+// 글자는 공통 카드(cards.ts)와 같다. 블랙잭은 벌이 여러 개라 번호를 52로 나눈 나머지로 본다
+import { RANK_LABEL, SUIT_LABEL } from './cards';
+export { RANK_LABEL, SUIT_LABEL };
 
 /** 0 = A, 1 = 2 … 9 = 10, 10 = J, 11 = Q, 12 = K */
 export const rankOf = (c: Card) => (c % 52) % 13;

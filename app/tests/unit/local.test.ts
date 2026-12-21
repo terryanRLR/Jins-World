@@ -30,6 +30,8 @@ function humanMove(s: LocalSession, seat: string): Record<string, unknown> {
       const c = cnDecide(npcInput(s.full as unknown as ChuiniuState, seat), 'normal', 1).choice;
       return c.type === 'bid' ? { type: 'bid', count: c.count, face: c.face, zhai: c.zhai } : { type: 'kai' };
     }
+    case 'thief':
+      return { type: 'draw', i: 0 };
     case 'minigames':
       return { type: 'result', v: st.kind === 'reaction' ? 260 : 45 };
     case 'blackjack':
@@ -49,7 +51,7 @@ function tryMove(s: LocalSession, seat: string): LocalSession {
 }
 
 describe('폰 하나 모드 (설계안 2-6)', () => {
-  it('인터넷 없이 다섯 게임 모두 끝까지 된다 (사람 둘 + NPC 하나)', () => {
+  it('인터넷 없이 모든 게임이 끝까지 된다 (사람 둘 + NPC 하나)', () => {
     for (const game of LOCAL_GAMES) {
       let s = startLocal(game, seats, {}, 11);
       let humanTurns = 0;
@@ -76,6 +78,10 @@ describe('폰 하나 모드 (설계안 2-6)', () => {
     expect(viewOf(s, who).priv).toEqual({ round: 1, hand: (s.full as unknown as OnecardState).hands[who] });
     expect(viewOf(s, '').priv).toBeNull();
     expect(JSON.stringify(viewOf(s, '').state)).not.toContain('"deck":[1');
+    // 공개 화면에만 있는 손패 장수 · 덱 장수는 normalize 뒤에도 남는다 (예전엔 0장으로 보였다)
+    const pub = viewOf(s, '').state as { counts?: Record<string, number>; deckLeft?: number };
+    expect(Object.values(pub.counts ?? {}).every((n) => n > 0)).toBe(true);
+    expect(pub.deckLeft).toBeGreaterThan(0);
   });
   it('동시에 하는 게임은 아직 안 한 사람이 차례로 기다린다 (블랙잭 걸기)', () => {
     const s = startLocal('blackjack', [human('A', '가'), human('B', '나')], {}, 5);

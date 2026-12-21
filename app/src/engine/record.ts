@@ -22,7 +22,7 @@ export interface Highlight {
   s: number;
 }
 
-export type StatKey = 'loan' | 'bj' | 'kai' | 'obust' | 'eat' | 'catch' | 'boom' | 'false' | 'thrown' | 'hit' | 'tomato' | 'best' | 'putout';
+export type StatKey = 'loan' | 'bj' | 'kai' | 'obust' | 'eat' | 'catch' | 'boom' | 'false' | 'thrown' | 'hit' | 'tomato' | 'best' | 'putout' | 'thief';
 
 export interface DayRecord {
   v: number;
@@ -105,6 +105,7 @@ function scoreOf(e: LogEntry, st: { game?: string; caller?: string }): number {
     case 'owin': return 1;
     case 'mboom': return 3;
     case 'mfalse': return 2;
+    case 'tthief': return 2;
     case 'dwin': return (e.n ?? 0) >= 200 ? 2 : 0;
     default: return 0;
   }
@@ -127,6 +128,7 @@ export function tally(rec: DayRecord, lines: LogEntry[], st: BaseState & Record<
       case 'ocatch': bump(rec, s[0], 'catch'); changed = true; break;
       case 'mboom': bump(rec, s[0], 'boom'); changed = true; break;
       case 'mfalse': bump(rec, s[0], 'false'); changed = true; break;
+      case 'tthief': for (const x of s) bump(rec, x, 'thief'); changed = true; break;
       default: break;
     }
     const winners = roundWinners(e);
@@ -232,6 +234,7 @@ const FUN: { key: StatKey; emoji: string; label: string; min?: number }[] = [
   { key: 'bj', emoji: '🂡', label: '블랙잭 최다' },
   { key: 'boom', emoji: '💣', label: '폭탄이 가장 많이 터진 사람' },
   { key: 'false', emoji: '🚦', label: '부정출발 단골' },
+  { key: 'thief', emoji: '🦹', label: '도둑 단골' },
 ];
 
 /** 웃긴 통계: 항목마다 1등 한 명 (0 이면 빼고, 같으면 먼저 적힌 사람) */
