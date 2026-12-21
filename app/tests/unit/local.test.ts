@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { canPlay } from '../../src/engine/sevensMath';
 import {
   LOCAL_GAMES, act, advance, pendingHumans, pendingSeats, soloClock, startLocal, viewOf, type LocalSeat, type LocalSession,
 } from '../../src/local/session';
@@ -44,6 +45,12 @@ function humanMove(s: LocalSession, seat: string): Record<string, unknown> {
       if (st.phase === 'call') return { type: (st.plays as number) % 4 === 0 ? 'call' : 'pass' };
       const hand = (st.hands as Record<string, number[]>)[seat] ?? [];
       return { type: 'play', cards: hand.slice(0, 1) };
+    }
+    case 'sevens': {
+      // 낼 수 있는 카드가 있으면 첫 카드, 없으면 패스
+      const hand = (st.hands as Record<string, number[]>)[seat] ?? [];
+      const card = hand.find((c) => canPlay(c, st.board as number[]));
+      return card === undefined ? { type: 'pass' } : { type: 'play', card };
     }
     case 'sevenpoker': {
       // 첫 카드 버리고 둘째 카드 보이기, 베팅은 체크 아니면 콜

@@ -568,3 +568,13 @@ button.card { border: none; padding: 0; font: inherit; cursor: pointer; }
 .sp-card small { color: var(--muted); font-size: 11px; }
 .sp-card.open small { color: var(--gold); font-weight: 700; }
 .sp-card.drop { opacity: 0.45; }
+
+/* 세븐 (7 늘어놓기) 판 */
+.sv-board { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; padding: 8px; border-radius: 16px; background: var(--panel); }
+.sv-row { display: grid; grid-template-columns: 22px repeat(13, 1fr); gap: 2px; align-items: center; }
+.sv-suit { text-align: center; font-size: 16px; }
+.sv-row.red .sv-suit, .sv-row.red .sv-slot.on { color: #d6336c; }
+.sv-slot { aspect-ratio: 3 / 4; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: rgba(255, 255, 255, 0.06); font-size: 12px; font-weight: 800; color: transparent; }
+.sv-slot.on { background: #fff; color: #1b1b1b; }
+.sv-slot.next { color: var(--gold); outline: 1px dashed rgba(255, 224, 102, 0.6); }
+.sv-slot.just { box-shadow: 0 0 0 2px var(--accent); }

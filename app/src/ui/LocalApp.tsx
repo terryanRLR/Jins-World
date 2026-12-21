@@ -21,6 +21,7 @@ import { ThiefGame } from './ThiefGame';
 import { LiarGame } from './LiarGame';
 import { HulaGame } from './HulaGame';
 import { SevenPokerGame } from './SevenPokerGame';
+import { SevensGame } from './SevensGame';
 import { YachtGame } from './YachtGame';
 import { MiniGame, askSensor } from './MiniGame';
 import { GO_MS } from '../engine/minigames';
@@ -235,6 +236,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
           : sess.game === 'liar' ? <LiarGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'hula' ? <HulaGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'sevenpoker' ? <SevenPokerGame {...common} state={state as never} priv={priv as never} />
+          : sess.game === 'sevens' ? <SevensGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'yacht' ? <YachtGame {...common} state={state as never} />
             : soloTurn && !turnOn && kindInfo ? (
               <div class="mini-intro">
