@@ -487,3 +487,16 @@ button.card { border: none; padding: 0; font: inherit; cursor: pointer; }
 .th-drawn { color: var(--gold); font-weight: 700; }
 .shuffling .card { animation: th-shuffle .35s ease-in-out 2; }
 @keyframes th-shuffle { 0%, 100% { transform: translateX(0) rotate(0); } 25% { transform: translateX(-6px) rotate(-6deg); } 75% { transform: translateX(6px) rotate(6deg); } }
+
+/* 거짓말 카드 */
+.lc-center { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 6px 0 10px; }
+.lc-rank { display: flex; flex-direction: column; align-items: center; background: rgba(255,255,255,.92); color: #1b1b1b; border-radius: 14px; padding: 6px 18px; }
+.lc-rank small { font-size: 12px; color: #555; }
+.lc-rank b { font-size: 40px; line-height: 1.1; }
+.lc-next { display: flex; flex-direction: column; align-items: center; color: var(--muted); justify-self: start; }
+.lc-next b { font-size: 20px; }
+.lc-claim { text-align: center; font-size: 18px; font-weight: 800; margin: -2px 0 8px; animation: pulse .8s ease-in-out 2; }
+.lc-reveal { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0 auto 10px; padding: 8px 14px; border-radius: 12px; max-width: 360px; }
+.lc-reveal.lie { background: rgba(255,107,107,.2); }
+.lc-reveal.truth { background: rgba(105,219,124,.2); }
+.lc-call { background: #ff6b6b; color: #fff; animation: pulse .7s ease-in-out infinite; }

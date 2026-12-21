@@ -32,6 +32,12 @@ function humanMove(s: LocalSession, seat: string): Record<string, unknown> {
     }
     case 'thief':
       return { type: 'draw', i: 0 };
+    case 'liar': {
+      // 차례면 첫 카드를 내고, 거짓말! 차례면 가끔 외친다
+      if (st.phase === 'call') return { type: (st.plays as number) % 4 === 0 ? 'call' : 'pass' };
+      const hand = (st.hands as Record<string, number[]>)[seat] ?? [];
+      return { type: 'play', cards: hand.slice(0, 1) };
+    }
     case 'minigames':
       return { type: 'result', v: st.kind === 'reaction' ? 260 : 45 };
     case 'blackjack':

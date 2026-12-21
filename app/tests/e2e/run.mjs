@@ -451,6 +451,49 @@ try {
   await E.page.screenshot({ path: `${SHOTS}/22d-도둑잡기-끝.png` });
   log(`도둑잡기: 내 손패만 보임 · 손가락 올리고 뽑기 · 도둑 공개 · 끝 OK (사람이 뽑은 것 ${thDraws}번)`);
 
+  // ── 확장안: 거짓말 카드 (사람 둘 + NPC 둘, 1판) ──
+  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await E.page.getByLabel('게임 고르기').selectOption('liar');
+  await F.page.getByText('거짓말! 받는 시간').first().waitFor();
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  for (const p of [E, F]) await p.page.locator('.oc-hand .card').first().waitFor({ timeout: 8000 });
+  await E.page.screenshot({ path: `${SHOTS}/22e-거짓말카드-시작.png` });
+  let lcPlays = 0;
+  let lcCalls = 0;
+  let sawLcReveal = false;
+  const lcUntil = Date.now() + 360_000;
+  while (Date.now() < lcUntil) {
+    if (await E.page.locator('.ranking').isVisible()) break;
+    if (!sawLcReveal && await E.page.locator('.lc-reveal').isVisible()) {
+      sawLcReveal = true;
+      await E.page.screenshot({ path: `${SHOTS}/22f-거짓말카드-뒤집기.png` });
+    }
+    for (const p of [E, F]) {
+      const callBtn = p.page.locator('.lc-call');
+      if (await callBtn.isVisible()) {
+        // 세 번에 한 번 외치고 나머지는 넘어간다
+        if (lcCalls++ % 3 === 0) await callBtn.click();
+        else await p.page.getByRole('button', { name: /넘어가기/ }).click();
+        continue;
+      }
+      const cards = p.page.locator('.oc-hand button.card');
+      const send = p.page.getByRole('button', { name: /내기$/ });
+      if (await send.isVisible() && await cards.count() > 0) {
+        const truth = p.page.locator('.oc-hand button.card.can');
+        await (await truth.count() > 0 ? truth.first() : cards.first()).click();
+        await send.click();
+        lcPlays++;
+      }
+    }
+    await sleep(300);
+  }
+  await E.page.locator('.ranking').waitFor({ timeout: 5000 });
+  assert.ok(lcPlays > 0);
+  assert.equal(await E.page.locator('.ranking li').count(), 4);
+  await E.page.screenshot({ path: `${SHOTS}/22g-거짓말카드-끝.png` });
+  log(`거짓말 카드: 내기 · 거짓말! · 넘어가기 · 끝 OK (사람이 낸 것 ${lcPlays}번, 뒤집기 봄: ${sawLcReveal})`);
+
   // ── 5단계: 미니게임 마당 (사람 둘 + NPC 둘, 연속 모드 3판) ──
   await E.page.getByRole('button', { name: '대기실로' }).click();
   await E.page.getByLabel('게임 고르기').selectOption('minigames');

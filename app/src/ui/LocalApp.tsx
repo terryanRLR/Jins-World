@@ -17,6 +17,7 @@ import { ChuiniuGame } from './ChuiniuGame';
 import { BlackjackGame } from './BlackjackGame';
 import { OnecardGame } from './OnecardGame';
 import { ThiefGame } from './ThiefGame';
+import { LiarGame } from './LiarGame';
 import { MiniGame, askSensor } from './MiniGame';
 import { GO_MS } from '../engine/minigames';
 import { KIND_INFO, REACTION_MAX_MS, SOLO_KINDS, type MiniKind } from '../engine/miniMath';
@@ -116,7 +117,7 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
             {GAME_LIST.filter((g) => LOCAL_GAMES.includes(g.id)).map((g) => <option key={g.id} value={g.id}>{g.emoji} {g.title}</option>)}
           </select>
         </div>
-        {(rules.settingsSchema ?? []).filter((d) => !d.showIf || d.showIf(cur)).filter((d) => !(game === 'onecard' && d.key === 'call') && !(game === 'thief' && d.key === 'peek')).map((d) => (
+        {(rules.settingsSchema ?? []).filter((d) => !d.showIf || d.showIf(cur)).filter((d) => !(game === 'onecard' && d.key === 'call') && !(game === 'thief' && d.key === 'peek') && !(game === 'liar' && d.key === 'callers')).map((d) => (
           <div key={d.key} class="row">
             {d.help ? <span class="setting-label"><b>{d.label}</b><small>{d.help}</small></span> : <b>{d.label}</b>}
             <div class="chips seg">
@@ -229,6 +230,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
         : sess.game === 'blackjack' ? <BlackjackGame {...common} state={state as never} />
           : sess.game === 'onecard' ? <OnecardGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'thief' ? <ThiefGame {...common} state={state as never} priv={priv as never} />
+          : sess.game === 'liar' ? <LiarGame {...common} state={state as never} priv={priv as never} />
             : soloTurn && !turnOn && kindInfo ? (
               <div class="mini-intro">
                 <div class="mini-emoji">{kindInfo.emoji}</div>
