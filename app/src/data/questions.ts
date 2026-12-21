@@ -68,3 +68,9 @@ export const BALANCE_QUESTIONS: [string, string][] = [
   ['노래 잘하기', '춤 잘 추기'],
   ['보물찾기', '숨바꼭질'],
 ];
+
+/** 폭탄 낱말 돌리기 주제. 「끝말잇기」는 앞 낱말의 끝 글자로 시작한다 (심사는 가족이 한다) */
+export const WORD_TOPICS: string[] = [
+  '과일', '동물', '나라', '음식', '탈것', '직업', '운동', '학용품', '채소', '바다에 사는 것', '부엌에 있는 것', '끝말잇기',
+];
+export const WORD_CHAIN = '끝말잇기';

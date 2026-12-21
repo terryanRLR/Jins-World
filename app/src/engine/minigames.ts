@@ -10,10 +10,10 @@ import {
   NUNCHI_SAME_MS,
   SOLO_KINDS,
 } from './miniMath';
-import { BALANCE_QUESTIONS, VOTE_QUESTIONS } from '../data/questions';
+import { BALANCE_QUESTIONS, VOTE_QUESTIONS, WORD_TOPICS } from '../data/questions';
 import {
-  type ColorItem, type CourseKind, type FlagCmd, COURSE_KINDS, clampResult, courseMs, courseValue, makeColors, makeFlags,
-  makeLayout, makeTarget, npcCourse, npcCourseAt,
+  type ColorItem, type CourseKind, type FlagCmd, type Meteor, type OddItem, COURSE_KINDS, END_KINDS, clampResult, courseMs,
+  courseValue, makeCakes, makeColors, makeFlags, makeLayout, makeMath, makeMeteors, makeOdd, makeTarget, npcCourse, npcCourseAt,
 } from './miniCourse';
 import {
   type BaseState, type Chips, type Ctx, type GameRules, type LogEntry, type NpcLevel, type SeatInfo, type SettingDef,
@@ -49,6 +49,11 @@ export const RESULT_MS = 6_000;
 export const BOMB_MIN_MS = 20_000;
 export const BOMB_MAX_MS = 40_000;
 export const QUESTION_MAX = 40;
+/** 폭탄 낱말 돌리기: 터지는 때 (판마다 무작위), 심사 시간, 낱말 길이 */
+export const WORD_MIN_MS = 30_000;
+export const WORD_MAX_MS = 50_000;
+export const JUDGE_MS = 3_000;
+export const WORD_MAX = 12;
 
 export interface MiniState extends BaseState {
   game: 'minigames';
@@ -76,6 +81,11 @@ export interface MiniState extends BaseState {
   layout: number[];
   flags: FlagCmd[];
   colors: ColorItem[];
+  /** 다른 색깔 찾기 · 암산 레이스 · 운석 피하기 · 시루떡 쌓기 코스 */
+  odd: OddItem[];
+  quizzes: Quiz[];
+  meteors: Meteor[];
+  cakes: number[];
   /** 눈치게임: 누른 것 (서버 시각) */
   presses: Press[];
   /** 폭탄 */
@@ -85,6 +95,12 @@ export interface MiniState extends BaseState {
   /** 폭탄이 터지는 시각 (숨은 정보) */
   explodeAt: number;
   loser: string;
+  /** 폭탄 낱말 돌리기: 주제, 심사 중인 낱말, 넘어간 낱말, 가족 심사 (true 👍 · false 👎), 심사 마감 */
+  topic: string;
+  word: string;
+  words: string[];
+  judge: Record<string, boolean>;
+  judgeEnd: number;
   /** 투표 · 밸런스 */
   question: string;
   optA: string;
@@ -117,7 +133,9 @@ export type MiniAction =
   | { type: 'ask'; text: string }
   | { type: 'ready' }
   | { type: 'vote'; to: string }
-  | { type: 'pick'; v: 'a' | 'b' };
+  | { type: 'pick'; v: 'a' | 'b' }
+  | { type: 'word'; text: string }
+  | { type: 'judge'; ok: boolean };
 
 const EMPTY_QUIZ: Quiz = { a: 0, op: '+', b: 0, choices: [] };
 
@@ -178,8 +196,8 @@ function startRound(st0: MiniState, ctx: Ctx): MiniState {
   const round = st.round + 1;
   return {
     ...st, rng: r.state, round, kind, kinds: [...st.kinds, kind], phase: 'intro', phaseAt: ctx.now, deadline: 0,
-    participants, res: {}, proxy: {}, greenAt: 0, goAt: 0, endAt: 0, target: 0, layout: [], flags: [], colors: [], presses: [], holder: '', quiz: EMPTY_QUIZ, passes: 0,
-    explodeAt: 0, loser: '', question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {},
+    participants, res: {}, proxy: {}, greenAt: 0, goAt: 0, endAt: 0, target: 0, layout: [], flags: [], colors: [], odd: [], quizzes: [], meteors: [], cakes: [], presses: [], holder: '', quiz: EMPTY_QUIZ, passes: 0,
+    explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {},
     rank: {}, pts: {}, total,
     log: pushLog(st.log, { at: ctx.now, kind: 'mround', n: round }),
   };
@@ -221,9 +239,17 @@ function startGo(st0: MiniState, ctx: Ctx): MiniState {
     case 'stopwatch':
     case 'touch':
     case 'flags':
-    case 'colors': {
+    case 'colors':
+    case 'oddcolor':
+    case 'mathrace':
+    case 'meteor':
+    case 'stack': {
       // 같은 시드 코스: 모두 같은 문제를 각자 폰에서 재고 결과 숫자만 낸다
       let course: Partial<MiniState> = {};
+      if (st.kind === 'oddcolor') { const o = makeOdd(rng); rng = o.rng; course = { odd: o.odd }; }
+      if (st.kind === 'mathrace') { const m = makeMath(rng); rng = m.rng; course = { quizzes: m.quizzes }; }
+      if (st.kind === 'meteor') { const m = makeMeteors(rng); rng = m.rng; course = { meteors: m.meteors }; }
+      if (st.kind === 'stack') { const c = makeCakes(rng); rng = c.rng; course = { cakes: c.cakes }; }
       if (st.kind === 'stopwatch') { const t = makeTarget(rng); rng = t.rng; course = { target: t.target }; }
       if (st.kind === 'touch') { const l = makeLayout(rng); rng = l.rng; course = { layout: l.layout }; }
       if (st.kind === 'flags') { const f = makeFlags(rng); rng = f.rng; course = { flags: f.flags }; }
@@ -252,6 +278,13 @@ function startGo(st0: MiniState, ctx: Ctx): MiniState {
       const t = rngInt(h.state, BOMB_MIN_MS, BOMB_MAX_MS);
       const q = makeQuiz(t.state);
       return scheduleBomb({ ...st, rng: q.rng, holder: st.participants[h.value], quiz: q.quiz, explodeAt: now + t.value, deadline: 0 }, ctx);
+    }
+    case 'wordbomb': {
+      // 사람만: 주제에 맞는 낱말을 쓰면 나머지 가족이 3초 안에 👍 👎 로 심사한다
+      const h = rngInt(rng, 0, st.participants.length - 1);
+      const t = rngInt(h.state, WORD_MIN_MS, WORD_MAX_MS);
+      const k = rngInt(t.state, 0, WORD_TOPICS.length - 1);
+      return { ...st, rng: k.state, holder: st.participants[h.value], topic: WORD_TOPICS[k.value], explodeAt: now + t.value, deadline: 0, npcDue: {} };
     }
     case 'vote': {
       const q = rngInt(rng, 0, VOTE_QUESTIONS.length - 1);
@@ -301,6 +334,10 @@ function endRound(st: MiniState, now: number): MiniState {
     case 'touch':
     case 'flags':
     case 'colors':
+    case 'oddcolor':
+    case 'mathrace':
+    case 'meteor':
+    case 'stack':
       for (const x of P) values[x] = courseValue(st.kind, st.res[x]);
       break;
     case 'nunchi': {
@@ -310,6 +347,7 @@ function endRound(st: MiniState, now: number): MiniState {
       break;
     }
     case 'bomb':
+    case 'wordbomb':
       loser = st.holder;
       for (const x of P) values[x] = x === loser ? 0 : 1;
       break;
@@ -380,12 +418,25 @@ function doAnswer(st: MiniState, v: number, ctx: Ctx): MiniState {
   return scheduleBomb({ ...st, rng: q.rng, quiz: q.quiz, holder, passes: st.passes + (right ? 1 : 0), log }, ctx);
 }
 
+/** 낱말 심사: 👎 가 👍 보다 많으면 다시 써야 한다. 아무도 안 누르거나 같으면 통과 */
+export function judgeWord(st: MiniState, now: number): MiniState {
+  const votes = Object.values(st.judge);
+  const ups = votes.filter((v) => v).length;
+  const downs = votes.length - ups;
+  if (downs > ups) {
+    return { ...st, word: '', judge: {}, judgeEnd: 0, log: pushLog(st.log, { at: now, kind: 'mnope', seats: [st.holder] }) };
+  }
+  return {
+    ...st, words: [...st.words, st.word], word: '', judge: {}, judgeEnd: 0, holder: nextSeat(st, st.holder), passes: st.passes + 1,
+  };
+}
+
 const setOpts = (opts: { value: string | number; label: string }[]) => opts;
 
 export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> = {
   id: 'minigames',
   title: '미니게임 마당',
-  rulesVersion: 1,
+  rulesVersion: 2,
   defaultSettings: MINI_DEFAULTS,
   settingsSchema: [
     { key: 'pick', label: '게임', help: '연속 모드는 무작위로 이어 해요', options: setOpts([
@@ -393,7 +444,8 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
       { value: 'mash', label: '👆 연타왕' }, { value: 'shake', label: '📳 흔들기왕' }, { value: 'bomb', label: '💣 폭탄 돌리기' },
       { value: 'vote', label: '🗳️ 가족 투표' }, { value: 'balance', label: '⚖️ 밸런스' },
       { value: 'stopwatch', label: '⏱ 스톱워치' }, { value: 'touch', label: '🔢 숫자 터치' }, { value: 'flags', label: '🚩 청기 백기' },
-      { value: 'colors', label: '🎨 색깔 함정' },
+      { value: 'colors', label: '🎨 색깔 함정' }, { value: 'oddcolor', label: '🔍 다른 색깔 찾기' }, { value: 'mathrace', label: '🧮 암산 레이스' },
+      { value: 'meteor', label: '☄️ 운석 피하기' }, { value: 'stack', label: '🍰 시루떡 쌓기' }, { value: 'wordbomb', label: '🧨 폭탄 낱말 돌리기' },
     ]) },
     { key: 'rounds', label: '판 수', options: [3, 5, 7].map((v) => ({ value: v, label: `${v}판` })) },
     { key: 'shake', label: '흔들기왕 넣기', help: '연속 모드에서. 흔들기 센서가 없는 폰이 있으면 꺼요', options: [{ value: 'on', label: '켬' }, { value: 'off', label: '끔' }], showIf: (s) => (s.pick ?? 'series') === 'series' },
@@ -412,8 +464,8 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
     }
     const st: MiniState = {
       game: 'minigames', s, round: 0, kinds: [], kind: '', phase: 'wait', phaseAt: ctx.now, deadline: 0,
-      participants: [], res: {}, proxy: {}, greenAt: 0, goAt: 0, endAt: 0, target: 0, layout: [], flags: [], colors: [], presses: [], holder: '', quiz: EMPTY_QUIZ, passes: 0,
-      explodeAt: 0, loser: '', question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {},
+      participants: [], res: {}, proxy: {}, greenAt: 0, goAt: 0, endAt: 0, target: 0, layout: [], flags: [], colors: [], odd: [], quizzes: [], meteors: [], cakes: [], presses: [], holder: '', quiz: EMPTY_QUIZ, passes: 0,
+      explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {},
       rank: {}, pts: {}, total: {}, bonus: {}, bank, startNet, rng: seed >>> 0, log: [],
     };
     return startRound(st, ctx);
@@ -435,8 +487,10 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
         if (COURSE_KINDS.includes(st.kind as CourseKind)) {
           const kind = st.kind as CourseKind;
           v = clampResult(kind, v, st.flags.length);
-          // 청기 백기 · 색깔 함정은 끝난 뒤에, 스톱워치 · 숫자 터치는 시작한 뒤 언제든
-          if (now < st.goAt || ((kind === 'flags' || kind === 'colors') && now < st.endAt - 500)) return { error: '아직 끝나지 않았어요' };
+          // 청기 백기 · 색깔 함정 · 다른 색깔 · 암산은 끝난 뒤에, 나머지는 시작한 뒤 언제든
+          if (now < st.goAt || (END_KINDS.includes(kind) && now < st.endAt - 500)) return { error: '아직 끝나지 않았어요' };
+          // 운석 피하기: 지난 시간보다 오래 버텼다고 할 수는 없다
+          if (kind === 'meteor' && v > now - st.goAt + 1_500) return { error: '아직 끝나지 않았어요' };
         } else if (st.kind === 'reaction') {
           if (v !== REACTION_FALSE && (v < REACTION_MIN_MS || v > REACTION_MAX_MS)) v = REACTION_FALSE;
           // 초록 전에 온 결과는 부정출발만 받는다
@@ -459,6 +513,24 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
         if (st.phase !== 'go' || st.kind !== 'bomb') return { error: '지금은 할 수 없어요' };
         if (seat !== st.holder) return { error: '폭탄을 든 사람만 답해요' };
         return doAnswer(st, Number(a.v), ctx);
+      }
+      case 'word': {
+        if (st.phase !== 'go' || st.kind !== 'wordbomb') return { error: '지금은 할 수 없어요' };
+        if (seat !== st.holder) return { error: '폭탄을 든 사람만 써요' };
+        if (st.word) return { error: '심사하고 있어요' };
+        if (now >= st.explodeAt) return late();
+        const text = String(a.text ?? '').replace(/\s+/g, ' ').trim().slice(0, WORD_MAX);
+        if (text.length < 1) return { error: '낱말을 써 주세요' };
+        const key = (w: string) => w.replace(/\s/g, '');
+        if (st.words.some((w) => key(w) === key(text))) return { error: '벌써 나온 낱말이에요' };
+        // 심사하는 동안은 폭탄 시계가 멈춘다
+        return { ...st, word: text, judge: {}, judgeEnd: now + JUDGE_MS, explodeAt: st.explodeAt + JUDGE_MS };
+      }
+      case 'judge': {
+        if (st.phase !== 'go' || st.kind !== 'wordbomb' || !st.word) return { error: '지금은 심사할 게 없어요' };
+        if (seat === st.holder) return { error: '자기 낱말은 심사하지 않아요' };
+        if (now > st.judgeEnd) return late();
+        return { ...st, judge: { ...st.judge, [seat]: !!a.ok } };
       }
       case 'ask': {
         if (st.phase !== 'ask') return { error: '지금은 질문을 바꿀 수 없어요' };
@@ -513,7 +585,11 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
       case 'stopwatch':
       case 'touch':
       case 'flags':
-      case 'colors': {
+      case 'colors':
+      case 'oddcolor':
+      case 'mathrace':
+      case 'meteor':
+      case 'stack': {
         // NPC · 대리 결과는 정해 둔 시각에 낸다
         const res = { ...st.res };
         let changed = false;
@@ -559,6 +635,15 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
         if (t !== undefined && t <= now) return doAnswer(st, st.res[`~${st.holder}`] ?? -1, ctx);
         // 폭탄을 든 사람이 막 자리를 비웠으면 대신 답할 시각을 정한다
         if (t === undefined && autoOf(ctx, st.holder).auto) return scheduleBomb(st, ctx);
+        return null;
+      }
+      case 'wordbomb': {
+        if (st.word) {
+          const judges = P.filter((x) => x !== st.holder);
+          if (!judges.every((x) => st.judge[x] !== undefined) && now < st.judgeEnd) return null;
+          return judgeWord(st, now);
+        }
+        if (now >= st.explodeAt) return endRound({ ...st, log: pushLog(st.log, { at: now, kind: 'mboom', seats: [st.holder] }) }, now);
         return null;
       }
       case 'vote':
@@ -617,12 +702,21 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
       layout: r.layout ?? [],
       flags: (r.flags ?? []).map((f) => ({ text: f?.text ?? '', want: [!!f?.want?.[0], !!f?.want?.[1]] as [boolean, boolean] })),
       colors: (r.colors ?? []).map((c) => ({ word: c?.word ?? 0, ink: c?.ink ?? 0 })),
+      odd: (r.odd ?? []).map((o) => ({ n: o?.n ?? 2, at: o?.at ?? 0, h: o?.h ?? 0, s: o?.s ?? 60, l: o?.l ?? 50, d: o?.d ?? 10 })),
+      quizzes: (r.quizzes ?? []).map((x) => ({ a: x?.a ?? 0, op: x?.op ?? '+', b: x?.b ?? 0, choices: x?.choices ?? [] })),
+      meteors: (r.meteors ?? []).map((m) => ({ t: m?.t ?? 0, x: m?.x ?? 50, v: m?.v ?? 2000, r: m?.r ?? 6 })),
+      cakes: r.cakes ?? [],
       presses: (r.presses ?? []).map((p) => ({ seat: p.seat, at: p.at })),
       holder: r.holder ?? '',
       quiz: { a: q.a ?? 0, op: q.op ?? '+', b: q.b ?? 0, choices: q.choices ?? [] },
       passes: r.passes ?? 0,
       explodeAt: r.explodeAt ?? 0,
       loser: r.loser ?? '',
+      topic: r.topic ?? '',
+      word: r.word ?? '',
+      words: r.words ?? [],
+      judge: r.judge ?? {},
+      judgeEnd: r.judgeEnd ?? 0,
       question: r.question ?? '',
       optA: r.optA ?? '',
       optB: r.optB ?? '',
