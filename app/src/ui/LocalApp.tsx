@@ -140,7 +140,7 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
           </div>
         ))}
         <LayoutPicker />
-        <p class="hint">{game === 'minigames' ? '미니게임 마당은 한 명씩 하는 🚦 반응속도 · 👆 연타왕 · 📳 흔들기왕만 해요. 차례가 오면 「시작」을 눌러요.' : '폰 하나로는 사람 차례에 시간이 멈춰요.'}</p>
+        <p class="hint">{game === 'minigames' ? '미니게임 마당은 한 명씩 할 수 있는 게임만 해요 (눈치게임 · 폭탄 · 투표처럼 같이 하는 건 빠져요). 차례가 오면 「시작」을 눌러요.' : '폰 하나로는 사람 차례에 시간이 멈춰요.'}</p>
       </section>
 
       <div class="actions sticky">

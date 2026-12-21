@@ -3,13 +3,17 @@
 import { rngInt, rngNext } from './rng';
 import type { NpcLevel } from './types';
 
-export type MiniKind = 'reaction' | 'nunchi' | 'mash' | 'shake' | 'bomb' | 'vote' | 'balance' | 'stopwatch' | 'touch' | 'flags' | 'colors';
+export type MiniKind = 'reaction' | 'nunchi' | 'mash' | 'shake' | 'bomb' | 'vote' | 'balance' | 'stopwatch' | 'touch' | 'flags' | 'colors'
+  | 'oddcolor' | 'mathrace' | 'meteor' | 'stack' | 'wordbomb';
 
-export const KINDS: MiniKind[] = ['reaction', 'nunchi', 'mash', 'shake', 'bomb', 'vote', 'balance', 'stopwatch', 'touch', 'flags', 'colors'];
-/** NPC 가 끼지 않는 게임 (가족 이야기라서, 설계안 1-5) */
-export const HUMAN_ONLY: MiniKind[] = ['vote', 'balance'];
-/** 한 명씩 해도 되는 게임 (폰 하나 모드, 설계안 2-6: 반응속도 · 연타 · 흔들기 + 같은 시드 코스 넷) */
-export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch', 'touch', 'flags', 'colors'];
+export const KINDS: MiniKind[] = [
+  'reaction', 'nunchi', 'mash', 'shake', 'bomb', 'vote', 'balance', 'stopwatch', 'touch', 'flags', 'colors',
+  'oddcolor', 'mathrace', 'meteor', 'stack', 'wordbomb',
+];
+/** NPC 가 끼지 않는 게임 (가족 이야기 · 낱말을 가족이 심사해서, 설계안 1-5) */
+export const HUMAN_ONLY: MiniKind[] = ['vote', 'balance', 'wordbomb'];
+/** 한 명씩 해도 되는 게임 (폰 하나 모드, 설계안 2-6: 반응속도 · 연타 · 흔들기 + 같은 시드 코스) */
+export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch', 'touch', 'flags', 'colors', 'oddcolor', 'mathrace', 'meteor', 'stack'];
 
 export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: string }> = {
   reaction: { title: '신호등 반응속도', emoji: '🚦', how: '빨강이 초록으로 바뀌는 순간 누르세요! 초록 전에 누르면 부정출발.' },
@@ -23,6 +27,11 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: st
   touch: { title: '숫자 터치', emoji: '🔢', how: '1부터 25까지 차례로 빨리 눌러요. 30초 안에!' },
   flags: { title: '청기 백기', emoji: '🚩', how: '말하는 대로 깃발을 올리고 내려요. 「~하지 마!」는 그대로 둬요.' },
   colors: { title: '색깔 함정', emoji: '🎨', how: '글자가 아니라 글자 「색」을 눌러요! 20초 동안 맞히면 +1, 틀리면 −1.' },
+  oddcolor: { title: '다른 색깔 찾기', emoji: '🔍', how: '한 칸만 색이 살짝 달라요. 찾아서 눌러요! 갈수록 칸이 많아지고 색이 비슷해져요. 20초 동안 몇 개?' },
+  mathrace: { title: '암산 레이스', emoji: '🧮', how: '셈 문제를 20초 동안 최대한 많이! 맞히면 +1, 틀리면 −1.' },
+  meteor: { title: '운석 피하기', emoji: '☄️', how: '가고 싶은 곳을 누르고 있으면 우주선이 따라가요. 떨어지는 운석을 피해 오래 버텨요!' },
+  stack: { title: '시루떡 쌓기', emoji: '🍰', how: '왔다 갔다 하는 떡을 눌러서 떨어뜨려요. 삐져나온 만큼 잘려요. 높이 쌓아요!' },
+  wordbomb: { title: '폭탄 낱말 돌리기', emoji: '🧨', how: '폭탄을 받으면 주제에 맞는 낱말을 써서 넘겨요. 가족이 👍 👎 로 심사해요. 언제 터질지 몰라요!' },
 };
 
 // ── 순위와 점수 ──
