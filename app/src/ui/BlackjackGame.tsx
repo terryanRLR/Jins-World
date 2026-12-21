@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { BjHand, BjPlayer, BlackjackAction, BlackjackState, Outcome } from '../engine/blackjack';
 import { isNatural, moveOptions } from '../engine/blackjack';
-import { BETS, MIN_BET, RANK_LABEL, SUIT_LABEL, handValue, isRed, rankOf, suitOf, type Card } from '../engine/blackjackMath';
+import { BETS, MIN_BET, handValue, type Card } from '../engine/blackjackMath';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
+import { PlayingCard } from './Card';
 import { buzz, play } from '../sound/sfx';
 
 type View = Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> & { cardsLeft?: number };
@@ -31,14 +32,9 @@ function rulesText(st: View): string[] {
   return lines;
 }
 
+/** 블랙잭도 다른 카드게임과 같은 카드 그림을 쓴다. 신발(여러 벌)이라 번호는 52로 나눈 나머지 */
 export function CardView(props: { card?: Card; back?: boolean; big?: boolean }) {
-  if (props.back || props.card === undefined) return <span class={`card back${props.big ? ' big' : ''}`} aria-label="엎은 카드">🂠</span>;
-  const c = props.card;
-  return (
-    <span class={`card${isRed(c) ? ' red' : ''}${props.big ? ' big' : ''}`} aria-label={`${RANK_LABEL[rankOf(c)]}${SUIT_LABEL[suitOf(c)]}`}>
-      <b>{RANK_LABEL[rankOf(c)]}</b><small>{SUIT_LABEL[suitOf(c)]}</small>
-    </span>
-  );
+  return <PlayingCard card={props.card === undefined ? undefined : props.card % 52} back={props.back} big={props.big} />;
 }
 
 function totalLabel(cards: Card[], natural: boolean): string {
