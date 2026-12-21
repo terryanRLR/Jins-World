@@ -86,6 +86,10 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return `🏆 ${who} 세븐 1등 +${e.n} 🪙`;
     case 'pbig':
       return `♠️ ${who} ${['', '', '', '', '', '', '풀하우스', '포카드', '스트레이트 플러시'][e.n ?? 0] ?? ''}!`;
+    case 'iwin':
+      return `🙈 ${(e.seats ?? []).map((x) => names[x] ?? '?').join(' · ')} 인디언 포커 판돈 ${e.n} 🪙`;
+    case 'ifine':
+      return `💸 ${who} 가장 높은 카드를 들고 폴드! 벌금 ${e.n} 🪙`;
     case 'pwin':
       return `🏆 ${(e.seats ?? []).map((x) => names[x] ?? '?').join(' · ')} 판돈 ${e.n} 🪙`;
     case 'yyacht':
