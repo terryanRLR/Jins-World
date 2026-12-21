@@ -6,6 +6,7 @@ import { MAX_PLAYERS } from '../net/room';
 import { play } from '../sound/sfx';
 import { GAMES } from '../engine/registry';
 import type { Chips } from '../engine/types';
+import { shownValue } from '../engine/types';
 import { LEVEL_LABEL } from '../net/room';
 
 export function Lobby(props: {
@@ -100,12 +101,12 @@ export function Lobby(props: {
               {isHost ? (
                 <div class="chips seg">
                   {d.options.map((o) => (
-                    <button key={String(o.value)} class={`chip${cur[d.key] === o.value ? ' on' : ''}`}
+                    <button key={String(o.value)} class={`chip${shownValue(d, cur) === o.value ? ' on' : ''}`}
                       onClick={() => { play('tap'); props.onGameSetting(d.key, o.value); }}>{o.label}</button>
                   ))}
                 </div>
               ) : (
-                <span>{d.options.find((o) => o.value === cur[d.key])?.label ?? String(cur[d.key])}</span>
+                <span>{d.options.find((o) => o.value === shownValue(d, cur))?.label ?? String(cur[d.key])}</span>
               )}
             </div>
           ));

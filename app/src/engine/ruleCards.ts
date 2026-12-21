@@ -41,6 +41,7 @@ export const RULE_CARDS: RuleCard[] = [
   // ── 주사위 마당 ──
   { id: 'dc-prod', emoji: '✖️', title: '곱하기만', text: '큰 수 대결 룰렛이 곱하기만 나와요', games: ['dice'], apply: set({ ops: 'prod' }) },
   { id: 'dc-three', emoji: '🎲', title: '주사위 3개 고정', text: '주사위를 3개씩 굴려요', games: ['dice'], apply: set({ dice: 3 }) },
+  { id: 'dc-low', emoji: '⬇️', title: '작은 수가 이김', text: '한 방 대결에서 이번 판 내내 작은 수가 이겨요', games: ['dice'], apply: set({ dir: 'low' }) },
   { id: 'dc-noreroll', emoji: '🙅', title: '다시 굴리기 금지', text: '한 번 굴리면 끝이에요', games: ['dice'], apply: set({ rerolls: 0 }) },
   // ── 미니게임 마당 ──
   { id: 'mg-bonus', emoji: '💰', title: '은행 보너스 2배', text: '1 · 2 · 3등이 100 · 60 · 20 을 받아요', games: ['minigames'], apply: set({ bonus: 'double' }) },

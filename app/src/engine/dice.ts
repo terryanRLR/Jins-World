@@ -1,4 +1,5 @@
-// 주사위 마당 (설계안 1-1): 큰 수 대결 · 목표 숫자 만들기 · 홀짝/높낮이 맞히기 · 족보 대결
+// 주사위 마당 (설계안 1-1): 큰 수 대결 · 한 방 대결 · 목표 숫자 만들기 · 맞히기 · 족보 대결
+// 주사위 하나 (확장안 2장): 맞히기는 주사위 1개에서 질문이 늘고(구간 · 눈 하나), 한 방 대결은 늘 1개.
 // 배틀칩: 라운드마다 모두 같은 만큼 걸고(바닐라 10), 이긴 사람이 다 가진다 (설계안 7-6).
 import { rngInt, rollDie } from './rng';
 import {
@@ -9,11 +10,18 @@ import {
   START_CHIPS, LOAN, isSittingOut, needsProxy, pushLog,
 } from './types';
 
-export type Mode = 'big' | 'target' | 'guess' | 'hand';
+export type Mode = 'big' | 'duel' | 'target' | 'guess' | 'hand';
+/** 맞히기 질문. roulette = 라운드마다 룰렛 */
+export type GuessQ = 'oddeven' | 'highlow' | 'zone' | 'face';
+export type Dir = 'high' | 'low';
 
 export interface DiceSettings {
   mode: Mode;
-  dice: 2 | 3;
+  dice: 1 | 2 | 3;
+  /** 맞히기 질문 (주사위 1개에서만 구간 · 눈 하나) */
+  q: 'roulette' | GuessQ;
+  /** 한 방 대결에서 이기는 쪽 */
+  dir: 'roulette' | Dir;
   rerolls: 0 | 1 | 2;
   ops: 'all' | 'basic' | 'sum' | 'prod';
   rounds: 3 | 5 | 10;
@@ -23,13 +31,14 @@ export interface DiceSettings {
 }
 
 export const DICE_DEFAULTS: DiceSettings = {
-  mode: 'big', dice: 2, rerolls: 1, ops: 'all', rounds: 5, range: 'normal', bet: 10, tie: 'reroll',
+  mode: 'big', dice: 2, q: 'roulette', dir: 'roulette', rerolls: 1, ops: 'all', rounds: 5, range: 'normal', bet: 10, tie: 'reroll',
 };
 
 export const MODE_INFO: Record<Mode, { title: string; emoji: string; help: string }> = {
   big: { title: '큰 수 대결', emoji: '🔥', help: '라운드마다 룰렛이 계산법(합 · 곱 …)을 정해요. 굴리고, 마음에 안 들면 골라서 다시 굴려요. 결과가 가장 큰 사람이 걸린 배틀칩을 다 가져가요.' },
+  duel: { title: '한 방 대결', emoji: '⚡', help: '주사위 하나씩, 딱 한 번 굴려요. 라운드마다 룰렛이 「큰 수가 이김」 또는 「작은 수가 이김」을 정해요. 이긴 사람이 걸린 배틀칩을 다 가져가요.' },
   target: { title: '목표 숫자 만들기', emoji: '🎯', help: '목표 숫자와 주사위가 나와요. 주사위를 모두 한 번씩 써서 + − × 로 목표에 가장 가까운 식을 만들어요. 같으면 먼저 낸 사람이 이겨요.' },
-  guess: { title: '홀짝 · 높낮이', emoji: '🔮', help: '굴리기 전에 홀/짝 또는 큼/작음/딱을 골라요. 맞힌 사람끼리 배틀칩을 나눠요. 아무도 못 맞히면 다음 라운드로 넘어가요(이월).' },
+  guess: { title: '맞히기', emoji: '🔮', help: '굴리기 전에 답을 골라요: 홀/짝, 큼/작음. 주사위 1개면 구간(1·2 / 3·4 / 5·6)과 눈 하나(1~6)도 나와요. 맞힌 사람끼리 배틀칩을 나눠요. 어려운 질문일수록 맞힌 사람이 적어서 많이 가져가요. 아무도 못 맞히면 다음 라운드로 넘어가요(이월).' },
   hand: { title: '족보 대결', emoji: '👑', help: '주사위 3개. 세 개가 같음 > 연속(4-5-6이 최고) > 한 쌍 > 나머지 합. 골라서 다시 굴릴 수 있어요.' },
 };
 
@@ -44,14 +53,43 @@ const RANGE: Record<DiceSettings['range'], [number, number]> = {
   easy: [2, 20], normal: [10, 50], hard: [20, 100],
 };
 
-export const PLAY_MS: Record<Mode, number> = { big: 25_000, hand: 25_000, guess: 15_000, target: 40_000 };
+export const PLAY_MS: Record<Mode, number> = { big: 25_000, duel: 15_000, hand: 25_000, guess: 15_000, target: 40_000 };
 export const RESULT_MS = 5_000;
 export const TIE_MS = 1_800;
 const MAX_TIE = 3;
 
-export type GuessQ = 'oddeven' | 'highlow';
-export const GUESS_CHOICES: Record<GuessQ, string[]> = { oddeven: ['odd', 'even'], highlow: ['high', 'low', 'exact'] };
-export const guessLine = (dice: number) => (dice === 2 ? 7 : 10);
+/** 주사위 n개일 때 나오는 질문 */
+export const questionsFor = (n: number): GuessQ[] => (n === 1 ? ['oddeven', 'highlow', 'zone', 'face'] : ['oddeven', 'highlow']);
+/** 질문의 답 고르기. 주사위 1개의 큼/작음은 4~6 / 1~3 이라 「딱」이 없다 */
+export function guessChoices(q: GuessQ, n: number): string[] {
+  switch (q) {
+    case 'oddeven': return ['odd', 'even'];
+    case 'highlow': return n === 1 ? ['high', 'low'] : ['high', 'low', 'exact'];
+    case 'zone': return ['z12', 'z34', 'z56'];
+    case 'face': return ['1', '2', '3', '4', '5', '6'];
+  }
+}
+/** 높낮이 기준 (합). 주사위 1개는 3.5 */
+export const guessLine = (dice: number) => (dice === 1 ? 3.5 : dice === 2 ? 7 : 10);
+/** 굴린 주사위의 정답 */
+export function guessAnswer(q: GuessQ, d: number[]): string {
+  const sum = d.reduce((a, b) => a + b, 0);
+  const line = guessLine(d.length);
+  switch (q) {
+    case 'oddeven': return sum % 2 === 1 ? 'odd' : 'even';
+    case 'highlow': return sum > line ? 'high' : sum < line ? 'low' : 'exact';
+    case 'zone': return sum <= 2 ? 'z12' : sum <= 4 ? 'z34' : 'z56';
+    case 'face': return String(sum);
+  }
+}
+
+/** 고를 수 없게 된 스위치를 고친다 (대기실은 보이는 첫 칸을 켠 것으로 보인다: 같은 규칙) */
+export function fixSettings(s: DiceSettings): DiceSettings {
+  let out = s;
+  if ((out.mode === 'big' || out.mode === 'target') && out.dice === 1) out = { ...out, dice: 2 };
+  if (out.mode === 'guess' && out.dice !== 1 && (out.q === 'zone' || out.q === 'face')) out = { ...out, q: 'roulette' };
+  return out;
+}
 
 export interface DicePlayer {
   dice: number[];
@@ -77,6 +115,8 @@ export interface DiceState extends BaseState {
   op: Op | '';
   target: number;
   question: GuessQ | '';
+  /** 한 방 대결: 이번 라운드에 이기는 쪽 */
+  dir: Dir | '';
   shared: number[];
   tie: string[];
   tieTries: number;
@@ -99,7 +139,8 @@ export type DiceAction =
   | { type: 'submit'; expr: Tok[] };
 
 // ── 작은 도우미 ──
-const diceCount = (s: DiceSettings) => (s.mode === 'hand' ? 3 : s.dice);
+export const diceCount = (s: DiceSettings) => (s.mode === 'hand' ? 3 : s.mode === 'duel' ? 1 : s.dice);
+const rolls = (m: Mode) => m === 'big' || m === 'hand' || m === 'duel';
 
 function rollN(rng: number, n: number): { dice: number[]; rng: number } {
   const dice: number[] = [];
@@ -124,6 +165,11 @@ function bestOf(st: DiceState, rolls: Record<string, number[]>, seats: string[])
     let best = have[0];
     for (const x of have) if (compareHands(handOf(rolls[x]), handOf(rolls[best])) > 0) best = x;
     return have.filter((x) => compareHands(handOf(rolls[x]), handOf(rolls[best])) === 0);
+  }
+  if (st.s.mode === 'duel') {
+    const v = (x: string) => rolls[x][0];
+    const best = st.dir === 'low' ? Math.min(...have.map(v)) : Math.max(...have.map(v));
+    return have.filter((x) => v(x) === best);
   }
   const v = (x: string) => opValue((st.op || 'sum') as Op, rolls[x]);
   const max = Math.max(...have.map(v));
@@ -174,6 +220,7 @@ function startRound(st0: DiceState, ctx: Ctx): DiceState {
   let op: Op | '' = '';
   let target = 0;
   let question: GuessQ | '' = '';
+  let dir: Dir | '' = '';
   let shared: number[] = [];
   if (st.s.mode === 'big') {
     const ops = OPS_BY[st.s.ops];
@@ -189,22 +236,31 @@ function startRound(st0: DiceState, ctx: Ctx): DiceState {
     rng = d.rng;
     shared = d.dice;
   } else if (st.s.mode === 'guess') {
-    const r = rngInt(rng, 0, 1);
-    rng = r.state;
-    question = r.value === 0 ? 'oddeven' : 'highlow';
+    if (st.s.q === 'roulette') {
+      const qs = questionsFor(diceCount(st.s));
+      const r = rngInt(rng, 0, qs.length - 1);
+      rng = r.state;
+      question = qs[r.value];
+    } else question = st.s.q;
+  } else if (st.s.mode === 'duel') {
+    if (st.s.dir === 'roulette') {
+      const r = rngInt(rng, 0, 1);
+      rng = r.state;
+      dir = r.value === 0 ? 'high' : 'low';
+    } else dir = st.s.dir;
   }
 
   const players: Record<string, DicePlayer> = {};
   for (const seat of participants) {
     const d = rngInt(rng, 900, 2200);
     rng = d.state;
-    players[seat] = { dice: [], left: st.s.rerolls, done: false, npcAt: ctx.now + d.value };
+    players[seat] = { dice: [], left: st.s.mode === 'duel' ? 0 : st.s.rerolls, done: false, npcAt: ctx.now + d.value };
   }
   const round = st.round + 1;
   return {
     ...st,
     round, phase: 'play', phaseAt: ctx.now, deadline: ctx.now + PLAY_MS[st.s.mode],
-    participants, players, op, target, question, shared,
+    participants, players, op, target, question, dir, shared,
     tie: [], tieTries: 0, tieRolls: {},
     pot: st.s.bet * participants.length,
     bank, winners: [], payout: {}, rng,
@@ -239,6 +295,7 @@ function resolve(st0: DiceState, now: number): DiceState {
   const ps = st.participants;
   switch (st.s.mode) {
     case 'big':
+    case 'duel':
     case 'hand': {
       const rolls = Object.fromEntries(ps.map((x) => [x, st.players[x]?.dice ?? []]));
       const best = bestOf(st, rolls, ps);
@@ -258,13 +315,9 @@ function resolve(st0: DiceState, now: number): DiceState {
       return payout(st, close.filter((x) => (st.players[x].at ?? 0) === first), now);
     }
     case 'guess': {
-      const d = rollN(st.rng, st.s.dice);
+      const d = rollN(st.rng, diceCount(st.s));
       st = { ...st, rng: d.rng, shared: d.dice };
-      const sum = d.dice.reduce((a, b) => a + b, 0);
-      const line = guessLine(st.s.dice);
-      const answer = st.question === 'oddeven'
-        ? (sum % 2 === 1 ? 'odd' : 'even')
-        : sum > line ? 'high' : sum < line ? 'low' : 'exact';
+      const answer = guessAnswer((st.question || 'oddeven') as GuessQ, d.dice);
       return payout(st, ps.filter((x) => st.players[x]?.pick === answer), now);
     }
   }
@@ -299,7 +352,7 @@ function doReroll(st: DiceState, seat: string, keep: boolean[]): DiceState {
 function npcStep(st: DiceState, seat: string, level: NpcLevel, now: number, proxy: boolean): DiceState {
   const p = st.players[seat];
   let next = st;
-  if (st.s.mode === 'big' || st.s.mode === 'hand') {
+  if (rolls(st.s.mode)) {
     if (p.dice.length === 0) next = doRoll(st, seat);
     else if (p.left > 0) {
       const h = npcHold(p.dice, scoreFn(st), level, st.rng);
@@ -308,17 +361,13 @@ function npcStep(st: DiceState, seat: string, level: NpcLevel, now: number, prox
     } else next = setPlayer(st, seat, { done: true });
   } else if (st.s.mode === 'guess') {
     const q = (st.question || 'oddeven') as GuessQ;
-    let choice: string;
-    let rng = st.rng;
-    if (level === 'easy') {
-      const r = rngInt(rng, 0, GUESS_CHOICES[q].length - 1);
-      rng = r.state;
-      choice = GUESS_CHOICES[q][r.value];
-    } else {
-      const r = rngInt(rng, 0, 1); // 둘은 확률이 같다 (높낮이의 「딱」은 확률이 낮아서 안 고른다)
-      rng = r.state;
-      choice = GUESS_CHOICES[q][r.value];
-    }
+    const all = guessChoices(q, diceCount(st.s));
+    // 쉬움은 아무거나. 보통 · 어려움은 확률 높은 답만 (높낮이의 「딱」은 확률이 낮아서 안 고른다).
+    // 주사위 1개는 답마다 확률이 같아서 모두 같다.
+    const good = level === 'easy' ? all : all.filter((c) => c !== 'exact');
+    const r = rngInt(st.rng, 0, good.length - 1);
+    const rng = r.state;
+    const choice = good[r.value];
     next = setPlayer({ ...st, rng }, seat, { pick: choice, done: true });
   } else {
     const e = npcExpr(st.shared, st.target, level, st.rng);
@@ -338,21 +387,26 @@ function finishIfDone(st: DiceState, now: number): DiceState {
 export const dice: GameRules<DiceState, DiceAction, Partial<DiceSettings>> = {
   id: 'dice',
   title: '주사위 마당',
-  rulesVersion: 1,
+  rulesVersion: 2,
   defaultSettings: DICE_DEFAULTS,
   settingsSchema: [
     { key: 'mode', label: '모드', options: (Object.keys(MODE_INFO) as Mode[]).map((m) => ({ value: m, label: `${MODE_INFO[m].emoji} ${MODE_INFO[m].title}` })) },
-    { key: 'dice', label: '주사위 개수', options: [{ value: 2, label: '2개' }, { value: 3, label: '3개' }], showIf: (s) => s.mode !== 'hand' },
+    // 같은 스위치를 모드에 따라 두 가지로 보인다 (주사위 1개는 맞히기에서만)
+    { key: 'dice', label: '주사위 개수', options: [{ value: 2, label: '2개' }, { value: 3, label: '3개' }], showIf: (s) => s.mode === 'big' || s.mode === 'target' },
+    { key: 'dice', label: '주사위 개수', options: [{ value: 1, label: '1개' }, { value: 2, label: '2개' }, { value: 3, label: '3개' }], showIf: (s) => s.mode === 'guess' },
+    { key: 'q', label: '질문', options: [{ value: 'roulette', label: '🎰 룰렛' }, { value: 'oddeven', label: '홀 · 짝' }, { value: 'highlow', label: '큼 · 작음' }, { value: 'zone', label: '구간' }, { value: 'face', label: '눈 하나' }], showIf: (s) => s.mode === 'guess' && s.dice === 1 },
+    { key: 'q', label: '질문', options: [{ value: 'roulette', label: '🎰 룰렛' }, { value: 'oddeven', label: '홀 · 짝' }, { value: 'highlow', label: '큼 · 작음' }], showIf: (s) => s.mode === 'guess' && s.dice !== 1 },
+    { key: 'dir', label: '이기는 쪽', options: [{ value: 'roulette', label: '🎰 룰렛' }, { value: 'high', label: '큰 수' }, { value: 'low', label: '작은 수' }], showIf: (s) => s.mode === 'duel' },
     { key: 'rerolls', label: '다시 굴리기', options: [{ value: 0, label: '없음' }, { value: 1, label: '1번' }, { value: 2, label: '2번' }], showIf: (s) => s.mode === 'big' || s.mode === 'hand' },
     { key: 'ops', label: '룰렛 계산법', options: [{ value: 'all', label: '합 · 곱 · 합×곱 · 차' }, { value: 'basic', label: '합 · 곱' }, { value: 'sum', label: '합만' }, { value: 'prod', label: '곱만' }], showIf: (s) => s.mode === 'big' },
     { key: 'range', label: '목표 숫자', options: [{ value: 'easy', label: '쉬움 (2~20)' }, { value: 'normal', label: '보통 (10~50)' }, { value: 'hard', label: '어려움 (20~100)' }], showIf: (s) => s.mode === 'target' },
-    { key: 'tie', label: '1등 동점', options: [{ value: 'reroll', label: '한 번 더 굴리기' }, { value: 'split', label: '나눠 갖기' }], showIf: (s) => s.mode === 'big' || s.mode === 'hand' },
+    { key: 'tie', label: '1등 동점', options: [{ value: 'reroll', label: '한 번 더 굴리기' }, { value: 'split', label: '나눠 갖기' }], showIf: (s) => s.mode === 'big' || s.mode === 'hand' || s.mode === 'duel' },
     { key: 'rounds', label: '라운드', options: [{ value: 3, label: '3' }, { value: 5, label: '5' }, { value: 10, label: '10' }] },
     { key: 'bet', label: '거는 배틀칩', options: [{ value: 10, label: '10' }, { value: 50, label: '50' }, { value: 100, label: '100' }] },
   ] as SettingDef[],
 
   init(settings, ctx, seed) {
-    const s: DiceSettings = { ...DICE_DEFAULTS, ...(settings ?? {}) };
+    const s: DiceSettings = fixSettings({ ...DICE_DEFAULTS, ...(settings ?? {}) });
     const bank: Record<string, Chips> = {};
     const startNet: Record<string, number> = {};
     for (const [seat, c] of Object.entries(ctx.chips ?? {})) {
@@ -361,7 +415,7 @@ export const dice: GameRules<DiceState, DiceAction, Partial<DiceSettings>> = {
     }
     const st: DiceState = {
       game: 'dice', s, round: 0, phase: 'wait', phaseAt: ctx.now, deadline: 0, participants: [], players: {},
-      op: '', target: 0, question: '', shared: [], tie: [], tieTries: 0, tieRolls: {},
+      op: '', target: 0, question: '', dir: '', shared: [], tie: [], tieTries: 0, tieRolls: {},
       pot: 0, carry: 0, bank, startNet, winners: [], payout: {}, rng: seed >>> 0, log: [],
     };
     return startRound(st, ctx);
@@ -376,7 +430,7 @@ export const dice: GameRules<DiceState, DiceAction, Partial<DiceSettings>> = {
     let next: DiceState;
     switch (a?.type) {
       case 'roll':
-        if (mode !== 'big' && mode !== 'hand') return { error: '이 모드에서는 굴리지 않아요' };
+        if (!rolls(mode)) return { error: '이 모드에서는 굴리지 않아요' };
         if (p.dice.length > 0) return { error: '벌써 굴렸어요' };
         next = doRoll(st, seat);
         break;
@@ -397,7 +451,7 @@ export const dice: GameRules<DiceState, DiceAction, Partial<DiceSettings>> = {
       case 'pick': {
         if (mode !== 'guess') return { error: '이 모드에서는 고르지 않아요' };
         const q = (st.question || 'oddeven') as GuessQ;
-        if (!GUESS_CHOICES[q].includes(a.choice)) return { error: '고를 수 없는 답이에요' };
+        if (!guessChoices(q, diceCount(st.s)).includes(a.choice)) return { error: '고를 수 없는 답이에요' };
         next = setPlayer(st, seat, { pick: a.choice, done: true });
         break;
       }
@@ -452,7 +506,7 @@ export const dice: GameRules<DiceState, DiceAction, Partial<DiceSettings>> = {
       } else if (timeUp) {
         // 시간이 다 됐다: 못 한 것은 대신 마무리
         const mode = next.s.mode;
-        if (mode === 'big' || mode === 'hand') {
+        if (rolls(mode)) {
           next = p.dice.length === 0 ? setPlayer(doRoll(next, seat), seat, { proxy: true }) : next;
           next = setPlayer(next, seat, { done: true });
         } else if (mode === 'guess') {
@@ -508,6 +562,7 @@ export const dice: GameRules<DiceState, DiceAction, Partial<DiceSettings>> = {
       op: r.op ?? '',
       target: r.target ?? 0,
       question: r.question ?? '',
+      dir: r.dir ?? '',
       shared: r.shared ?? [],
       tie: r.tie ?? [],
       tieTries: r.tieTries ?? 0,

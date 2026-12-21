@@ -56,6 +56,11 @@ export interface SettingDef {
   showIf?: (s: Record<string, unknown>) => boolean;
 }
 
+/** 대기실에 켜진 것으로 보일 값. 지금 값이 보이는 칸에 없으면 첫 칸 (규칙 코드도 그렇게 고친다: 주사위 마당 fixSettings) */
+export function shownValue(d: SettingDef, cur: Record<string, unknown>): unknown {
+  return d.options.some((o) => o.value === cur[d.key]) ? cur[d.key] : d.options[0]?.value;
+}
+
 export type ApplyResult<S> = S | { error: string };
 
 export interface GameRules<S extends BaseState, A, Settings> {

@@ -228,14 +228,25 @@ try {
   await E.page.screenshot({ path: `${SHOTS}/9-목표숫자.png` });
   log('목표 숫자 만들기: 식 내기 · 결과 OK');
 
-  // 홀짝 · 높낮이
+  // 맞히기 (주사위 1개 · 눈 하나)
   await E.page.getByRole('button', { name: '대기실로' }).click();
-  await E.page.getByRole('button', { name: /홀짝/ }).click();
+  await E.page.getByRole('button', { name: /맞히기/ }).click();
+  await E.page.getByRole('button', { name: '1개', exact: true }).click();
+  await E.page.getByRole('button', { name: '눈 하나', exact: true }).click();
   await F.page.getByRole('button', { name: '준비 완료' }).click();
   await E.page.getByRole('button', { name: '▶ 시작' }).click();
   for (const p of [E, F]) await p.page.locator('.choices button').first().click({ timeout: 8000 });
   await E.page.locator('.result-line').filter({ hasText: /🏆|이월/ }).waitFor({ timeout: 20000 });
-  log('홀짝 · 높낮이: 고르기 · 결과 OK');
+  log('맞히기 (주사위 1개): 고르기 · 결과 OK');
+
+  // 한 방 대결
+  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await E.page.getByRole('button', { name: /한 방 대결/ }).click();
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  for (const p of [E, F]) await p.page.getByRole('button', { name: '🎲 굴리기' }).click({ timeout: 15000 });
+  await E.page.locator('.result-line').filter({ hasText: /🏆|동점/ }).waitFor({ timeout: 20000 });
+  log('한 방 대결: 굴리기 · 결과 OK');
 
   // ── 2단계: 추이니우 (사람 둘 + NPC 둘) ──
   await E.page.getByRole('button', { name: '대기실로' }).click();
