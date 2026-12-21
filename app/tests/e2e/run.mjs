@@ -36,6 +36,13 @@ const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, has
 
 async function newPhone(name) {
   const ctx = await browser.newContext(phone);
+  // 깜빡이는 버튼(pulse)은 Playwright 가 「멈추지 않는 요소」로 보고 못 누른다 (다시 그려질 때마다 처음부터 또 움직임)
+  // → 시험에서는 움직이는 효과를 끈다. 시험하는 것은 동작이지 효과가 아니다.
+  await ctx.addInitScript(() => addEventListener('DOMContentLoaded', () => {
+    const st = document.createElement('style');
+    st.textContent = '*,*::before,*::after{animation:none!important}';
+    document.head.appendChild(st);
+  }));
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.error(`[${name}] 페이지 오류:`, e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('permission_denied')) console.error(`[${name}]`, m.text()); });
@@ -60,6 +67,9 @@ async function hideFor(page, ms) {
   await sleep(ms);
   await set('visible');
 }
+
+// 부채꼴로 겹친 손패는 카드 왼쪽 위 모서리만 보인다 → 사람처럼 모서리를 누른다
+const CORNER = { x: 10, y: 16 };
 
 let failed = false;
 try {
@@ -113,9 +123,12 @@ try {
   // 화면 모드: 자동이면 옆으로 넓은 화면에서 가로(두 칸)
   const tallSize = A.page.viewportSize();
   await A.page.setViewportSize({ width: 1280, height: 800 });
+  // 크기를 바꾼 뒤 resize 이벤트가 와야 바뀐다 → 잠깐 기다린다
+  await A.page.waitForFunction(() => document.documentElement.classList.contains('wide'), null, { timeout: 3000 }).catch(() => {});
   assert.ok(await A.page.evaluate(() => document.documentElement.classList.contains('wide')), '넓은 화면인데 가로 모드가 아님');
   await A.page.screenshot({ path: `${SHOTS}/1-대기실-가로.png` });
   await A.page.setViewportSize(tallSize);
+  await A.page.waitForFunction(() => !document.documentElement.classList.contains('wide'), null, { timeout: 3000 }).catch(() => {});
   assert.ok(!(await A.page.evaluate(() => document.documentElement.classList.contains('wide'))), '폰 화면인데 가로 모드');
   await A.page.getByRole('button', { name: '▶ 시작' }).click();
   for (const p of [A, B, C]) await p.page.getByRole('button', { name: '🎲 굴리기' }).waitFor({ timeout: 8000 });
@@ -252,7 +265,7 @@ try {
 
   // 맞히기 (주사위 1개 · 눈 하나)
   await E.page.getByRole('button', { name: '대기실로' }).click();
-  await E.page.getByRole('button', { name: /맞히기/ }).click();
+  await E.page.getByRole('button', { name: '🔮 맞히기' }).click();
   await E.page.getByRole('button', { name: '1개', exact: true }).click();
   await E.page.getByRole('button', { name: '눈 하나', exact: true }).click();
   await F.page.getByRole('button', { name: '준비 완료' }).click();
@@ -272,7 +285,7 @@ try {
 
   // 다 같이 욕심 주사위: 한 사람은 멈추고, 한 사람은 계속 (라운드 결과까지)
   await E.page.getByRole('button', { name: '대기실로' }).click();
-  await E.page.getByRole('button', { name: /욕심 주사위/ }).click();
+  await E.page.getByRole('button', { name: '🐷 다 같이 욕심 주사위' }).click();
   await F.page.getByRole('button', { name: '준비 완료' }).click();
   await E.page.getByRole('button', { name: '▶ 시작' }).click();
   await E.page.locator('.result-line').or(E.page.getByRole('button', { name: '✋ 멈춤' })).first().waitFor({ timeout: 15000 });
@@ -420,7 +433,7 @@ try {
       if (!(await drawBtn.isVisible())) continue;
       if (!sawTurn) { sawTurn = true; await p.page.screenshot({ path: `${SHOTS}/20-원카드-차례.png` }); }
       const can = p.page.locator('.oc-hand button.card.can');
-      if (await can.count() > 0) { ocPlays++; await can.first().click(); }
+      if (await can.count() > 0) { ocPlays++; await can.first().click({ position: CORNER }); }
       else { ocDraws++; await drawBtn.click(); }
       await sleep(300);
     }
@@ -823,7 +836,7 @@ try {
     }
     const can = L.page.locator('.oc-hand button.card.can');
     const draw = L.page.getByRole('button', { name: /먹/ });
-    if (await can.count() > 0) { localPlays++; await can.first().click(); }
+    if (await can.count() > 0) { localPlays++; await can.first().click({ position: CORNER }); }
     else if (await draw.isVisible()) await draw.click();
     const pick = L.page.locator('.suit-key').first();
     if (await pick.isVisible()) await pick.click();

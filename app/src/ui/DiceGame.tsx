@@ -5,6 +5,7 @@ import { MODE_INFO, diceCount, guessChoices, guessLine } from '../engine/dice';
 import { OP_LABEL, OPS, evalExpr, handOf, opValue, type Op, type Tok } from '../engine/diceMath';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
+import { DieFace, oppGrid } from './Table';
 import { play } from '../sound/sfx';
 
 export const PIPS = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
@@ -43,7 +44,7 @@ function valueLabel(st: View, d: number[]): string {
 function Dice(props: { dice: number[]; size?: 'small' | 'big'; win?: boolean }) {
   return (
     <span class={`dice-row ${props.size ?? 'small'}${props.win ? ' win' : ''}`}>
-      {props.dice.map((d, i) => <span key={i} class="die">{PIPS[d]}</span>)}
+      {props.dice.map((d, i) => <DieFace key={i} n={d} />)}
     </span>
   );
 }
@@ -65,7 +66,7 @@ function ExprBuilder(props: { dice: number[]; target: number; onSubmit: (e: Tok[
       <div class="expr-keys">
         {props.dice.map((d, i) => (
           <button key={i} class="key die-key" disabled={!expectNum || used.has(i)}
-            onClick={() => { play('tap'); setToks([...toks, { t: d, die: i }]); }}>{PIPS[d]}</button>
+            onClick={() => { play('tap'); setToks([...toks, { t: d, die: i }]); }}><DieFace n={d} /></button>
         ))}
       </div>
       <div class="expr-keys">
@@ -186,13 +187,13 @@ export function DiceGame(props: {
             <div class="dice-pick">
               {me.dice.map((d, i) => (
                 <button key={i} class={`die-btn${sel[i] && !one ? ' sel' : ''}`} aria-label={`주사위 ${d}${sel[i] && !one ? ' 다시 굴림' : ''}`} disabled={one}
-                  onClick={() => { play('tap'); const n = [...sel]; n[i] = !n[i]; setReroll(n); }}>{PIPS[d]}</button>
+                  onClick={() => { play('tap'); const n = [...sel]; n[i] = !n[i]; setReroll(n); }}><DieFace n={d} label={false} /></button>
               ))}
             </div>
             <div class="actions">
               <button class="btn" disabled={!sel.some(Boolean)}
                 onClick={() => { play('dice'); props.onAction({ type: 'reroll', keep: sel.map((x) => !x) }); }}>
-                🎲 {one ? '다시 굴리기' : '고른 것 다시'} ({me.left}번 남음)
+                🎲 {one ? '다시 굴리기' : '고른 것 다시'} · {me.left}번
               </button>
               <button class="btn primary" onClick={() => { play('tap'); props.onAction({ type: 'stand' }); }}>✋ 이대로!</button>
             </div>
@@ -263,63 +264,67 @@ export function DiceGame(props: {
     );
   }
 
+  // ── 자리 하나 (상대 칸 · 내 줄 같이 씀) ──
+  const seatView = (seat: string, p: Player, variant: 'pod' | 'bar') => {
+    const ps = st.players[seat];
+    const inRound = st.participants.includes(seat);
+    const win = st.phase === 'result' && st.winners.includes(seat);
+    const tie = st.phase === 'tiebreak' && st.tie.includes(seat);
+    let body = null;
+    if (!inRound) body = <span class="hint">다음 판</span>;
+    else if (greed) {
+      const icon = ps?.out === 'stop' ? '✋' : ps?.out === 'bust' ? '💥' : '🐷';
+      body = <><b class="val">{st.gTotal[seat] ?? 0}점</b> <span class={ps?.out === 'bust' ? 'minus' : ''}>{icon} {ps?.out === 'bust' ? 0 : `+${ps?.run ?? 0}`}</span></>;
+    }
+    else if (tie && st.tieRolls[seat]) body = <><Dice dice={st.tieRolls[seat]} /> <b class="val">{valueLabel(st, st.tieRolls[seat])}</b></>;
+    else if (st.s.mode === 'big' || st.s.mode === 'hand' || st.s.mode === 'duel') {
+      body = ps?.dice.length
+        ? <><Dice dice={ps.dice} win={win} /> <b class="val">{valueLabel(st, ps.dice)}</b>{ps.done && st.phase === 'play' ? <span title="다 했어요">✋</span> : null}</>
+        : <span class="hint rolling">{st.phase === 'play' ? '🎲 굴리는 중' : '…'}</span>;
+    } else if (st.s.mode === 'guess') {
+      body = ps?.pick && ps.pick !== 'hidden' ? <b class="val">{guessLabel(ps.pick, nDice)}</b> : ps?.done ? <span>✔ 골랐음</span> : <span class="hint">…</span>;
+    } else {
+      body = showAll && ps?.expr?.length ? <span class="val small">{ps.expr.join('')}={ps.value}</span> : ps?.done ? <span>✔ 냈음</span> : <span class="hint">…</span>;
+    }
+    return (
+      <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
+        away={props.away[seat]} bubble={props.bubbles[seat]} variant={variant}
+        active={st.phase === 'play' && inRound && !ps?.done}>
+        <div class={`dice${win ? ' win' : ''}`}>
+          {body}
+          {ps?.proxy && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
+        </div>
+        <div class="score">🪙 {st.bank[seat]?.n ?? '—'}{st.phase === 'result' && st.payout[seat] ? <b class="plus"> +{st.payout[seat]}</b> : ''}</div>
+        {win && <div class="crown">🏆</div>}
+      </Seat>
+    );
+  };
+  const opps = seated.filter(([seat]) => seat !== mySeat);
+  const meSeated = seated.find(([seat]) => seat === mySeat);
+
   return (
-    <div class="dice-game">
-      <div class="stage">
-      <div class="round-head">
+    <div class="dice-game fit-game">
+      <div class="round-head g-head">
         <b>{greed ? `${st.round}라운드` : `${st.round}/${st.s.rounds}라운드`} · {info.emoji} {info.title}</b>
         <span class="head-right">
+          {(st.phase === 'play' || st.phase === 'tiebreak') && <span class="pill-pot">🪙 {pot}</span>}
           {st.phase === 'play' && <span class={`timer${left <= 5 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>
         </span>
       </div>
-      {center}
-      {(st.phase === 'play' || st.phase === 'tiebreak') && (
-        <div class="pot">판돈 🪙 {pot}{st.carry > 0 ? ` (이월 ${st.carry} 포함)` : ''}</div>
-      )}
-
-      <div class="table">
-        {seated.map(([seat, p]) => {
-          const ps = st.players[seat];
-          const inRound = st.participants.includes(seat);
-          const win = st.phase === 'result' && st.winners.includes(seat);
-          const tie = st.phase === 'tiebreak' && st.tie.includes(seat);
-          let body = null;
-          if (!inRound) body = <span class="hint">다음 판</span>;
-          else if (greed) {
-            const icon = ps?.out === 'stop' ? '✋' : ps?.out === 'bust' ? '💥' : '🐷';
-            body = <><b class="val">{st.gTotal[seat] ?? 0}점</b> <span class={ps?.out === 'bust' ? 'minus' : ''}>{icon} {ps?.out === 'bust' ? 0 : `+${ps?.run ?? 0}`}</span></>;
-          }
-          else if (tie && st.tieRolls[seat]) body = <><Dice dice={st.tieRolls[seat]} /> <b class="val">{valueLabel(st, st.tieRolls[seat])}</b></>;
-          else if (st.s.mode === 'big' || st.s.mode === 'hand' || st.s.mode === 'duel') {
-            body = ps?.dice.length ? <><Dice dice={ps.dice} win={win} /> <b class="val">{valueLabel(st, ps.dice)}</b></> : <span class="hint">…</span>;
-          } else if (st.s.mode === 'guess') {
-            body = ps?.pick && ps.pick !== 'hidden' ? <b class="val">{guessLabel(ps.pick, nDice)}</b> : ps?.done ? <span>✔ 골랐음</span> : <span class="hint">…</span>;
-          } else {
-            body = showAll && ps?.expr?.length ? <span class="val small">{ps.expr.join('')}={ps.value}</span> : ps?.done ? <span>✔ 냈음</span> : <span class="hint">…</span>;
-          }
-          return (
-            <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
-              away={props.away[seat]} bubble={props.bubbles[seat]}
-              active={st.phase === 'play' && inRound && !ps?.done}>
-              <div class={`dice${win ? ' win' : ''}`}>
-                {body}
-                {ps?.proxy && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
-              </div>
-              <div class="score">🪙 {st.bank[seat]?.n ?? '—'}{st.phase === 'result' && st.payout[seat] ? <b class="plus"> +{st.payout[seat]}</b> : ''}</div>
-              {win && <div class="crown">🏆</div>}
-            </Seat>
-          );
-        })}
+      <div {...oppGrid(opps.length, opps.length > 4 ? 3 : 2)}>
+        {opps.map(([seat, p]) => seatView(seat, p, 'pod'))}
       </div>
-
-      </div>
-      <div class="side">
-      <div class="actions column">
-        {controls}
+      <div class="g-mid">
+        {center}
+        {st.carry > 0 && (st.phase === 'play' || st.phase === 'tiebreak') && <div class="hint">🪙 {st.carry} 이월 포함</div>}
         {resultLine}
       </div>
-
+      <div class="g-me">
+        {meSeated && seatView(meSeated[0], meSeated[1], 'bar')}
+      </div>
+      <div class="g-ctrl">
+        {controls}
       </div>
       {help && (
         <div class="modal-backdrop" onClick={() => setHelp(false)}>

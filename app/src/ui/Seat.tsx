@@ -18,13 +18,18 @@ export function Seat(props: {
   active?: boolean;
   bubble?: ChatMsg;
   size?: number;
+  /** 꽉 찬 판: pod = 상대 칸 (작게), bar = 내 줄 (가로로 한 줄) */
+  variant?: 'pod' | 'bar';
+  /** 덧붙일 class (폴드 같은 표시) */
+  extra?: string;
   children?: ComponentChildren;
 }) {
-  const { id, player, name, me, host, away, active, bubble, size = 56 } = props;
+  const { id, player, name, me, host, away, active, bubble, variant } = props;
+  const size = props.size ?? (variant === 'bar' ? 30 : variant === 'pod' ? 36 : 56);
   const press = useLongPress(id);
   const badge = player.brb ? '🚽' : away ? '💤' : player.isNpc ? '🤖' : undefined;
   return (
-    <div class={`seat${me ? ' me' : ''}${active ? ' active' : ''}`} id={`seat-${id}`}>
+    <div class={`seat${me ? ' me' : ''}${active ? ' active' : ''}${variant ? ` ${variant}` : ''}${props.extra ? ` ${props.extra}` : ''}`} id={`seat-${id}`}>
       <Bubble msg={bubble} deco={player.deco} color={player.color} />
       <div class="seat-avatar" {...press}>
         <SeatFire seat={id} />

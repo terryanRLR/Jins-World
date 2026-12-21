@@ -34,6 +34,7 @@ import { KIND_INFO, REACTION_MAX_MS, SOLO_KINDS, type MiniKind } from '../engine
 import { RuleBadge, RuleCardPick } from './RuleCards';
 import type { CardFields } from '../engine/ruleCards';
 import { Avatar } from './Avatar';
+import { FIT_GAMES } from './Table';
 import { LayoutPicker } from './LayoutPicker';
 import { buzz, play, unlockAudio } from '../sound/sfx';
 
@@ -262,8 +263,9 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
             )
               : <MiniGame {...common} state={miniState as never} priv={priv as never} clock={turnOn ? () => Date.now() : () => ref.current.clock} />;
   const seatOf = (id: string) => props.saved.seats.find((x) => x.id === id)!;
+  const fit = !cover && FIT_GAMES.has(sess.game) && st.phase !== 'final';
   return (
-    <div class="screen room local">
+    <div class={`screen room local${fit ? ' fit' : ''}`}>
       <div class="room-head">
         <b>📱 폰 하나 모드</b>
         <button class="chip ghost" onClick={props.onSetup}>그만하기</button>

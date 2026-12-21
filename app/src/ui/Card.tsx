@@ -21,7 +21,7 @@ export function PlayingCard(props: {
   const name = cardLabel(c);
   const body = isJoker(c)
     ? <><b>🃏</b><small>{c === BW_JOKER ? '흑백' : '컬러'}</small></>
-    : <><b>{RANK_LABEL[rankOf(c)]}</b><small>{SUIT_LABEL[suitOf(c)]}</small></>;
+    : <><b>{RANK_LABEL[rankOf(c)]}</b><small>{SUIT_LABEL[suitOf(c)]}</small><i class="pip" aria-hidden="true">{SUIT_LABEL[suitOf(c)]}</i></>;
   if (!props.onClick) return <span class={cls} aria-label={props.label ?? name}>{body}</span>;
   return <button class={cls} aria-label={props.label ?? name} onClick={props.onClick}>{body}</button>;
 }
