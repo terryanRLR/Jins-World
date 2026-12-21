@@ -78,3 +78,17 @@ describe('NPC 는 어려울수록 잘한다', () => {
     expect(evalExpr(expr)).toBe(23); // 3+4×5
   });
 });
+
+describe('어려움 NPC: 끝낸 사람 넘기', async () => {
+  const { npcHoldToBeat, opValue } = await import('../../src/engine/diceMath');
+  const sum = (d: number[]) => opValue('sum', d);
+  it('주사위 하나: 이미 넘었으면 그대로, 못 넘으면 다시, 4 동점이면 그대로 · 3 동점이면 다시', () => {
+    expect(npcHoldToBeat([4], sum, 5)).toEqual([false]);
+    expect(npcHoldToBeat([4], sum, 4)).toBeNull();
+    expect(npcHoldToBeat([3], sum, 3)).toEqual([false]);
+    expect(npcHoldToBeat([6], sum, 6)).toBeNull();
+  });
+  it('주사위 둘: 넘을 확률이 가장 높게 남긴다 (6 을 남기고 다른 하나만)', () => {
+    expect(npcHoldToBeat([6, 1], sum, 10)).toEqual([true, false]);
+  });
+});
