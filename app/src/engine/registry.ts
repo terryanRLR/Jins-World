@@ -12,6 +12,7 @@ import { sevenpoker } from './sevenpoker';
 import { sevens } from './sevens';
 import { holdem } from './holdem';
 import { indian } from './indian';
+import { liarfind } from './liarfind';
 import type { BaseState, GameRules } from './types';
 import { withRuleCards } from './ruleCards';
 
@@ -33,6 +34,7 @@ export const GAMES: Record<string, AnyRules> = {
   sevens: withRuleCards(sevens) as unknown as AnyRules,
   holdem: withRuleCards(holdem) as unknown as AnyRules,
   indian: withRuleCards(indian) as unknown as AnyRules,
+  liarfind: withRuleCards(liarfind) as unknown as AnyRules,
   practice: practice as unknown as AnyRules,
 };
 
@@ -63,6 +65,7 @@ export const GAME_LIST: { id: string; title: string; emoji: string; ready: boole
   { id: 'sevenpoker', title: '세븐 포커', emoji: '♠️', ready: true, cat: 'card', blurb: '7장 중 가장 좋은 족보, 삥 · 따당 · 하프' },
   { id: 'holdem', title: '텍사스 홀덤', emoji: '♦️', ready: true, cat: 'card', blurb: '내 카드 2장 + 가운데 5장, 블라인드 · 레이즈' },
   { id: 'indian', title: '인디언 포커', emoji: '🙈', ready: true, cat: 'card', blurb: '내 카드만 안 보여요! 남의 카드 보고 걸기 (온라인만)' },
+  { id: 'liarfind', title: '라이어 찾기', emoji: '🕵️', ready: true, cat: 'party', blurb: '한 명만 낱말을 몰라요. 설명 듣고 투표로 찾기 (3명부터)' },
   { id: 'sevens', title: '세븐', emoji: '7️⃣', ready: true, cat: 'card', blurb: '7부터 이어 내기, 패스는 세 번까지' },
   { id: 'minigames', title: '미니게임 마당', emoji: '⚡', ready: true, cat: 'mini', blurb: '반응속도 · 연타 · 눈치 · 폭탄 …' },
 ];

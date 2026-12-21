@@ -43,7 +43,7 @@ async function newPhone(name) {
 }
 
 /** 게임 고르기: 묶음 탭을 누르고 게임 칸을 누른다 (registry 의 GAME_LIST cat 과 같게) */
-const GAME_CAT = { dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', sevens: 'card', minigames: 'mini' };
+const GAME_CAT = { dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', liarfind: 'party', sevens: 'card', minigames: 'mini' };
 async function pickGame(page, id) {
   const tab = page.locator(`.game-tab[data-cat="${GAME_CAT[id]}"]`);
   if (await tab.count() > 0) await tab.click();

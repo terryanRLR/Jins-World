@@ -54,6 +54,8 @@ export const RULE_CARDS: RuleCard[] = [
   { id: 'hd-onepot', emoji: '🐢', title: '레이즈 한 번', text: '이번 판은 한 바퀴에 한 사람이 한 번만 올려요', games: ['holdem'], apply: set({ raises: 1 }) },
   { id: 'in-fine', emoji: '💸', title: '가장 높은 카드 폴드 벌금', text: '가장 높은 카드를 들고 폴드하면 벌금을 내요', games: ['indian'], apply: set({ penalty: 'on' }) },
   { id: 'in-ten', emoji: '🔟', title: 'A~10 카드만', text: '이번 판은 A(1)부터 10까지만 써요', games: ['indian'], apply: set({ deck: 'ten' }) },
+  { id: 'lf-fool', emoji: '🤪', title: '바보 라이어', text: '라이어도 다른 낱말을 받아서 자기가 라이어인 줄 몰라요', games: ['liarfind'], apply: set({ mode: 'fool' }) },
+  { id: 'lf-twice', emoji: '🔁', title: '두 바퀴 설명', text: '모두 두 번씩 설명해요', games: ['liarfind'], apply: set({ laps: 2 }) },
   { id: 'sv-pass1', emoji: '🚧', title: '패스 한 번', text: '이번 판은 패스를 한 번만 할 수 있어요', games: ['sevens'], apply: set({ passes: 1 }) },
   { id: 'yc-nobonus', emoji: '🚫', title: '위쪽 보너스 없음', text: '1~6 칸 합이 63 넘어도 보너스가 없어요', games: ['yacht'], apply: set({ bonus: 'off' }) },
   // ── 주사위 마당 ──
@@ -112,6 +114,10 @@ export function standings(st: Any): Record<string, number> {
   const out: Record<string, number> = {};
   if (st.game === 'minigames') {
     for (const [x, v] of Object.entries((st.total ?? {}) as Record<string, number>)) out[x] = v;
+    return out;
+  }
+  if (st.game === 'liarfind') {
+    for (const [x, v] of Object.entries((st.points ?? {}) as Record<string, number>)) out[x] = v;
     return out;
   }
   const s = (st.s ?? {}) as S;

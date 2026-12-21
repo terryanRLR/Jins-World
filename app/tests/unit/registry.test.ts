@@ -11,8 +11,8 @@ describe('대기실 게임 묶음 (확장안 3-1 · 5-1)', () => {
       expect(g.blurb.length, g.id).toBeGreaterThan(0);
     }
   });
-  it('게임이 없는 묶음(파티 · 보드)은 탭이 안 보인다', () => {
-    expect(catsWithGames().map((c) => c.id)).toEqual(['dice', 'card', 'mini']);
+  it('게임이 없는 묶음(보드)은 탭이 안 보인다', () => {
+    expect(catsWithGames().map((c) => c.id)).toEqual(['dice', 'card', 'mini', 'party']);
   });
   it('카드게임은 카드 탭, 주사위는 주사위 탭', () => {
     expect(['blackjack', 'onecard', 'thief', 'liar'].map(catOf)).toEqual(['card', 'card', 'card', 'card']);
@@ -22,7 +22,7 @@ describe('대기실 게임 묶음 (확장안 3-1 · 5-1)', () => {
   });
   it('폰 하나 모드는 할 수 있는 게임이 든 탭만', () => {
     const cats = catsWithGames(LOCAL_GAMES).map((c) => c.id);
-    expect(cats).toEqual(['dice', 'card', 'mini']);
+    expect(cats).toEqual(['dice', 'card', 'mini', 'party']);
     expect(catsWithGames(['minigames']).map((c) => c.id)).toEqual(['mini']);
   });
 });
