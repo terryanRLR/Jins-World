@@ -135,7 +135,7 @@ export function SevenPokerGame(props: {
       <div class="oc-controls" ref={box}>
         <div class="hint strong">{step === 'drop' ? '1) 버릴 카드를 골라요' : `${four ? '2) ' : ''}모두에게 보일 카드를 골라요`}</div>
         <button class="btn primary big" disabled={show === null || (four && drop === null)}
-          onClick={() => show !== null && send({ type: 'pick', discard: drop ?? undefined, open: show })}>
+          onClick={() => show !== null && send(drop === null ? { type: 'pick', open: show } : { type: 'pick', discard: drop, open: show })}>
           ✅ 정했어요
         </button>
         {four && drop !== null && <button class="btn ghost" onClick={() => { setDrop(null); setShow(null); }}>다시 고르기</button>}
