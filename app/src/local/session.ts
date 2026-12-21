@@ -8,7 +8,7 @@ import { SOLO_KINDS, type MiniKind } from '../engine/miniMath';
 import { callersOf, type LiarState } from '../engine/liar';
 
 /** 폰 하나 모드로 할 수 있는 게임. 미니게임 마당은 한 명씩 해도 되는 것(반응속도 · 연타 · 흔들기)만 */
-export const LOCAL_GAMES = ['dice', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'yacht', 'minigames'];
+export const LOCAL_GAMES = ['dice', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'yacht', 'minigames'];
 
 export interface LocalSeat {
   id: string;
@@ -102,6 +102,11 @@ export function pendingSeats(full: BaseState): string[] {
       return phase === 'play' ? [st.turn as string] : [];
     case 'hula':
       return phase === 'draw' || phase === 'meld' ? [st.turn as string] : [];
+    case 'sevenpoker': {
+      if (phase === 'bet') return [st.turn as string];
+      const picked = (st.picked ?? {}) as Record<string, boolean>;
+      return phase === 'pick' ? P.filter((x) => !picked[x]) : [];
+    }
     case 'liar': {
       if (phase === 'play') return [st.turn as string];
       if (phase !== 'call') return [];

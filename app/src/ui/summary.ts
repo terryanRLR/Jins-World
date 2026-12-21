@@ -76,6 +76,12 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return `🏆 ${who} 다 냈다! +${e.n} 🪙`;
     case 'hmeld':
       return null;
+    case 'pdie':
+      return null;
+    case 'pbig':
+      return `♠️ ${who} ${['', '', '', '', '', '', '풀하우스', '포카드', '스트레이트 플러시'][e.n ?? 0] ?? ''}!`;
+    case 'pwin':
+      return `🏆 ${(e.seats ?? []).map((x) => names[x] ?? '?').join(' · ')} 판돈 ${e.n} 🪙`;
     case 'yyacht':
       return `⛵ ${who} 요트! (${e.n}점)`;
     case 'ywin':

@@ -43,7 +43,7 @@ async function newPhone(name) {
 }
 
 /** 게임 고르기: 묶음 탭을 누르고 게임 칸을 누른다 (registry 의 GAME_LIST cat 과 같게) */
-const GAME_CAT = { dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', minigames: 'mini' };
+const GAME_CAT = { dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', minigames: 'mini' };
 async function pickGame(page, id) {
   const tab = page.locator(`.game-tab[data-cat="${GAME_CAT[id]}"]`);
   if (await tab.count() > 0) await tab.click();
@@ -538,6 +538,40 @@ try {
   assert.ok(hlTurns > 0);
   await E.page.screenshot({ path: `${SHOTS}/22h3-훌라-끝.png` });
   log(`훌라: 가져오기 · 등록 · 버리기 · 끝 OK (사람 차례 ${hlTurns}번, 등록 ${hlMelds}번)`);
+
+  // ── 세븐 포커 (사람 둘 + NPC 둘, 1판) ──
+  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await pickGame(E.page, 'sevenpoker');
+  await E.page.locator('.row', { hasText: '판 수' }).getByRole('button', { name: '1판', exact: true }).click();
+  await F.page.getByText('기본 판돈').first().waitFor();
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  for (const p of [E, F]) await p.page.locator('.oc-hand .card').first().waitFor({ timeout: 8000 });
+  // 고르기: 첫 카드 버리고 둘째 카드 보이기
+  for (const p of [E, F]) {
+    const cards = p.page.locator('.oc-hand button.card');
+    await cards.nth(0).click();
+    await cards.nth(1).click();
+    await p.page.getByRole('button', { name: /정했어요/ }).click();
+  }
+  await E.page.screenshot({ path: `${SHOTS}/22h4-세븐포커-고르기.png` });
+  let spBets = 0;
+  const spUntil = Date.now() + 300_000;
+  while (Date.now() < spUntil) {
+    if (await E.page.locator('.result-line').isVisible() || await E.page.locator('.ranking').isVisible()) break;
+    for (const p of [E, F]) {
+      const pg = p.page;
+      for (const name of [/체크/, /콜 🪙/]) {
+        const b = pg.getByRole('button', { name }).first();
+        if (await b.isVisible()) { await b.click(); spBets++; if (spBets === 1) await pg.screenshot({ path: `${SHOTS}/22h5-세븐포커-베팅.png` }); break; }
+      }
+    }
+    await sleep(300);
+  }
+  await E.page.locator('.result-line, .ranking').first().waitFor({ timeout: 10000 });
+  assert.ok(spBets > 0);
+  await E.page.screenshot({ path: `${SHOTS}/22h6-세븐포커-끝.png` });
+  log(`세븐 포커: 고르기 · 체크 · 콜 · 족보 비교 · 끝 OK (사람이 건 것 ${spBets}번)`);
 
   // ── 확장안: 요트 주사위 (사람 둘 + NPC 둘, 12차례) ──
   await E.page.getByRole('button', { name: '대기실로' }).click();
