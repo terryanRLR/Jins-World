@@ -25,6 +25,8 @@ export function Lobby(props: {
   onAddNpc: (level: NpcLevel) => void;
   onNpcLevel: (seat: string, level: NpcLevel) => void;
   onRemoveSeat: (seat: string) => void;
+  /** 방장 넘겨주기 (방장만) */
+  onGiveHost: (seat: string) => void;
   onPickGame: (id: string) => void;
   onStart: () => void;
   onSetting: (patch: Partial<Meta>) => void;
@@ -45,6 +47,8 @@ export function Lobby(props: {
   const canStart = isHost && seated.length >= 1 && notReady.length === 0 && !rulesMismatch && game.ready;
   // 「＋ NPC」를 누르면 난이도 고르기가 나온다
   const [picking, setPicking] = useState(false);
+  // 「👑 방장 주기」는 두 번 눌러야 넘어간다 (잘못 누름 막기)
+  const [giving, setGiving] = useState<string | null>(null);
 
   return (
     <div class="lobby">
@@ -67,6 +71,16 @@ export function Lobby(props: {
             {props.chips[seat] && <div class="score">🪙 {props.chips[seat].n}{props.chips[seat].debt > 0 ? ` (빚 ${props.chips[seat].debt})` : ''}</div>}
             {isHost && p.isNpc && (
               <button class="chip ghost" onClick={() => props.onRemoveSeat(seat)}>빼기</button>
+            )}
+            {isHost && !p.isNpc && seat !== mySeat && (
+              giving === seat ? (
+                <span class="give-host">
+                  <button class="chip on" onClick={() => { play('ding'); setGiving(null); props.onGiveHost(seat); }}>👑 정말 줄게요</button>
+                  <button class="chip ghost" aria-label="방장 넘기기 그만" onClick={() => setGiving(null)}>✕</button>
+                </span>
+              ) : (
+                <button class="chip ghost" aria-label={`${names[seat]} 에게 방장 넘겨주기`} onClick={() => { play('tap'); setGiving(seat); }}>👑 방장 주기</button>
+              )
             )}
           </div>
         ))}

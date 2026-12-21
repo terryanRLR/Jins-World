@@ -278,6 +278,12 @@ export function removeSeat(code: string, seat: string) {
   return remove(r(`${room(code)}/players/${seat}`));
 }
 
+/** 방장 넘겨주기 (지금 방장만): 그 자리에 앉은 사람에게. 넘긴 사람은 바로 「준비」로 둔다 */
+export async function giveHost(code: string, mySeat: string, toSeat: string, toUid: string) {
+  await update(r(`${room(code)}/meta/host`), { seat: toSeat, uid: toUid });
+  await update(r(`${room(code)}/players/${mySeat}`), { ready: true }).catch(() => null);
+}
+
 /** 심판 · 방장 자리 가져오기. 기대한 사람이 아직 그 자리에 있을 때만 바꾼다 (동시에 둘이 가져가지 않게). */
 export async function takeRole(code: string, which: 'ref' | 'host', seat: string, uid: string, expectedUid: string) {
   return runTransaction(r(`${room(code)}/meta/${which}`), (cur: Role | null) => {
