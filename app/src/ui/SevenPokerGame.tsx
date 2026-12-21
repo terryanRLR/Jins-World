@@ -1,13 +1,14 @@
 // 세븐 포커 화면
 // 내 카드는 privateView 로 받은 것만 보인다. 남은 보인 카드와 뒷면 장수만 보인다.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { SevenAction, SevenState } from '../engine/sevenpoker';
 import { TOTAL, alive, optsOf } from '../engine/sevenpoker';
-import { CAT_NAME, evalHand, type BetKind } from '../engine/pokerMath';
-import { type Card } from '../engine/cards';
+import { CAT_NAME, evalHand, valueOf, type BetKind, type HandOpts } from '../engine/pokerMath';
+import { SUIT_LABEL, suitOf, type Card } from '../engine/cards';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
 import { PlayingCard } from './Card';
+import { oppGrid } from './Table';
 import { buzz, play } from '../sound/sfx';
 
 type View = Omit<SevenState, 'rng' | 'hands' | 'deck' | 'dropped'> & {
@@ -16,6 +17,25 @@ type View = Omit<SevenState, 'rng' | 'hands' | 'deck' | 'dropped'> & {
   /** 판이 끝나면 끝까지 남은 사람 카드 공개 */
   hands?: Record<string, Card[]>;
 };
+
+/** 보이는 카드만으로 본 힌트 (「K 원 페어」 「♥ 플러시 냄새…」). 모두에게 보이는 카드라 숨은 정보가 아니다. */
+export function openHint(open: Card[], o: HandOpts): string {
+  if (open.length === 0) return '';
+  const v = evalHand(open, o);
+  if (v.cat > 0) return v.name;
+  const bySuit = [0, 0, 0, 0];
+  for (const c of open) bySuit[suitOf(c)]++;
+  const most = Math.max(...bySuit);
+  if (most >= 3) return `${SUIT_LABEL[bySuit.indexOf(most)]} 플러시 냄새…`;
+  const vals = new Set(open.map(valueOf));
+  if (vals.has(14)) vals.add(1);
+  for (let lo = 1; lo <= 10; lo++) {
+    let k = 0;
+    for (let x = lo; x < lo + 5; x++) if (vals.has(x)) k++;
+    if (k >= 3) return '스트레이트 냄새…';
+  }
+  return v.name;
+}
 
 export const BET_NAME: Record<BetKind, string> = { check: '체크', bbing: '삥', call: '콜', ddadang: '따당', half: '하프', die: '다이' };
 
@@ -64,8 +84,6 @@ export function SevenPokerGame(props: {
   useEffect(() => {
     if (st?.phase === 'result') play(st.winners.includes(mySeat) ? 'win' : 'lose');
   }, [st?.phase, st?.round]);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (myTurn) box.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); }, [myTurn]);
 
   if (!st || st.game !== 'sevenpoker') return <div class="center hint">게임을 준비하고 있어요…</div>;
   const iPlay = st.participants.includes(mySeat);
@@ -119,6 +137,7 @@ export function SevenPokerGame(props: {
         <small>판돈</small>
         <b>🪙 {st.pot}</b>
         {st.phase === 'bet' && <small>{st.street === TOTAL ? '마지막 바퀴 (7번째는 숨긴 카드)' : `${st.street}번째 카드`}{st.curBet > 0 ? ` · 이번 바퀴 ${st.curBet}` : ''}</small>}
+        {st.phase === 'pick' && <small>모두 버릴 카드 · 보일 카드를 고르는 중</small>}
       </div>
     );
   const lastLine = st.last && st.phase === 'bet'
@@ -132,7 +151,7 @@ export function SevenPokerGame(props: {
     const four = st.s.four === 'on';
     const step = four && drop === null ? 'drop' : 'show';
     controls = (
-      <div class="oc-controls" ref={box}>
+      <div class="oc-controls">
         <div class="hint strong">{step === 'drop' ? '1) 버릴 카드를 골라요' : `${four ? '2) ' : ''}모두에게 보일 카드를 골라요`}</div>
         <button class="btn primary big" disabled={show === null || (four && drop === null)}
           onClick={() => show !== null && send(drop === null ? { type: 'pick', open: show } : { type: 'pick', discard: drop, open: show })}>
@@ -149,17 +168,17 @@ export function SevenPokerGame(props: {
     const btn = (kind: BetKind, label: string, cls = 'btn big') => (
       <button key={kind} class={cls} onClick={() => send({ type: 'bet', kind })}>{label}</button>
     );
-    const opts: ReturnType<typeof btn>[] = [];
-    if (toCall === 0) opts.push(btn('check', '✋ 체크'));
-    else opts.push(btn('call', `🤝 콜 🪙 ${toCall}`, 'btn primary big'));
-    if (st.curBet === 0) opts.push(btn('bbing', `🪙 삥 ${st.s.ante}`, 'btn primary big'));
-    if (canRaise && st.curBet > 0) opts.push(btn('ddadang', '⏫ 따당 (두 배)'));
-    if (canRaise && st.s.half === 'on') opts.push(btn('half', '💥 하프'));
-    opts.push(btn('die', '🏳️ 다이', 'btn ghost big'));
+    const ups: ReturnType<typeof btn>[] = [];
+    if (st.curBet === 0) ups.push(btn('bbing', `🪙 삥 ${st.s.ante}`, 'btn'));
+    if (canRaise && st.curBet > 0) ups.push(btn('ddadang', '⏫ 따당 (두 배)', 'btn'));
+    if (canRaise && st.s.half === 'on') ups.push(btn('half', '💥 하프', 'btn'));
     controls = (
-      <div class="oc-controls" ref={box}>
-        <div class="hint">{mine ? `지금 내 패: ${mine.name}` : ''}</div>
-        <div class="bj-buttons">{opts}</div>
+      <div class="oc-controls bet-pad">
+        {ups.length > 0 && <div class="bet-ups" style={{ '--n': ups.length }}>{ups}</div>}
+        <div class="bet-main">
+          {btn('die', '🏳️ 다이', 'btn ghost big')}
+          {toCall === 0 ? btn('check', '✋ 체크', 'btn primary big') : btn('call', `🤝 콜 🪙 ${toCall}`, 'btn primary big')}
+        </div>
       </div>
     );
   } else if (live && iPlay && st.folded[mySeat]) {
@@ -186,85 +205,107 @@ export function SevenPokerGame(props: {
     setShow(show === c ? null : c);
   };
 
+  const opts = optsOf(st.s);
+  // ── 자리 하나 (상대 칸 · 내 줄 같이 씀) ──
+  const seatView = (seat: string, p: Player, variant: 'pod' | 'bar') => {
+    const inRound = st.participants.includes(seat);
+    const win = st.phase === 'result' && st.winners.includes(seat);
+    const shownAll = st.phase === 'result' && seat !== mySeat ? st.hands?.[seat] : undefined;
+    const open = st.open[seat] ?? [];
+    const backs = Math.max(0, count(seat) - open.length);
+    const folded = inRound && st.folded[seat];
+    const pod = seat !== mySeat;
+    const hint = pod && inRound && !shownAll ? openHint(open, opts) : '';
+    return (
+      <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
+        away={props.away[seat]} bubble={props.bubbles[seat]} active={st.phase === 'bet' && st.turn === seat} variant={variant} extra={folded ? 'folded' : undefined}>
+        {pod && (
+          <div class="dice sp-open">
+            {!inRound ? <span class="hint">다음 판</span>
+              : shownAll
+                ? <span class="cards small-cards">{shownAll.map((c) => <PlayingCard key={c} card={c} can={st.shown[seat]?.best.includes(c) ? true : undefined} />)}</span>
+                : (
+                  <span class="cards small-cards">
+                    {open.map((c) => <PlayingCard key={c} card={c} />)}
+                    {backs > 0 && <span class="backn" aria-label={`엎은 카드 ${backs}장`}><i class="mini-backs" aria-hidden="true" />{backs}</span>}
+                  </span>
+                )}
+          </div>
+        )}
+        {st.proxy[seat] && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
+        {hint && <div class="seen">👀 {hint}</div>}
+        {folded && <div class="said fold-tag">🏳️ 다이</div>}
+        {inRound && !folded && st.phase === 'bet' && (st.bets[seat] ?? 0) > 0 && <div class="said bet-tag">🪙 {st.bets[seat]}</div>}
+        {inRound && st.phase === 'pick' && st.picked[seat] && <div class="said">✔ 골랐음</div>}
+        {st.phase === 'result' && st.shown[seat] && <div class="said">{st.shown[seat].name}</div>}
+        <div class="score">
+          🪙 {st.bank[seat] ? st.bank[seat].n : '—'}
+          {st.phase === 'result' && st.payout[seat] !== undefined && (
+            <b class={(st.payout[seat] ?? 0) >= 0 ? 'plus' : 'minus'}> {(st.payout[seat] ?? 0) > 0 ? '+' : ''}{st.payout[seat]}</b>
+          )}
+        </div>
+        {win && <div class="crown">🏆</div>}
+      </Seat>
+    );
+  };
+  const opps = seated.filter(([seat]) => seat !== mySeat);
+  const meSeated = seated.find(([seat]) => seat === mySeat);
+  const myCardsOn = iPlay && hand.length > 0 && (live || st.phase === 'result');
+  const picking = st.phase === 'pick' && !pickedMe;
+  const myCard = (c: Card) => {
+    const opened = myOpen.includes(c) || (st.phase === 'pick' && c === show);
+    return (
+      <span key={c} class={`sp-card${opened ? ' open' : ''}${c === drop ? ' drop' : ''}`}>
+        <PlayingCard card={c} big sel={c === show || c === drop}
+          can={!picking && mine && mine.cat > 0 && mine.best.includes(c) ? true : undefined}
+          extra={!opened && !picking ? 'hid' : undefined}
+          onClick={picking ? () => tapPick(c) : undefined} />
+        {picking && <small>{c === drop ? '버림' : opened ? '보임' : '숨김'}</small>}
+      </span>
+    );
+  };
+  const hidden = hand.filter((c) => !myOpen.includes(c));
+  const shownMine = hand.filter((c) => myOpen.includes(c));
+
   return (
-    <div class="dice-game sevenpoker">
-      <div class="stage">
-      <div class="round-head">
+    <div class="dice-game sevenpoker fit-game">
+      <div class="round-head g-head">
         <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}♠️ 세븐 포커</b>
         <span class="head-right">
           {live && <span class={`timer${left <= 3 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>
         </span>
       </div>
-      {center}
-      {lastLine}
-
-      <div class="table">
-        {seated.map(([seat, p]) => {
-          const inRound = st.participants.includes(seat);
-          const win = st.phase === 'result' && st.winners.includes(seat);
-          const shownAll = st.phase === 'result' ? st.hands?.[seat] : undefined;
-          const open = st.open[seat] ?? [];
-          const backs = Math.max(0, count(seat) - open.length);
-          return (
-            <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
-              away={props.away[seat]} bubble={props.bubbles[seat]} active={st.phase === 'bet' && st.turn === seat}>
-              <div class={`dice${st.folded[seat] ? ' sp-fold' : ''}`}>
-                {!inRound ? <span class="hint">다음 판</span>
-                  : shownAll
-                    ? <span class="cards small-cards">{shownAll.map((c) => <PlayingCard key={c} card={c} can={st.shown[seat]?.best.includes(c) ? true : undefined} />)}</span>
-                    : (
-                      <span class="cards small-cards">
-                        {Array.from({ length: backs }, (_, i) => <PlayingCard key={`b${i}`} back />)}
-                        {open.map((c) => <PlayingCard key={c} card={c} />)}
-                      </span>
-                    )}
-                {st.proxy[seat] && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
-              </div>
-              {inRound && st.folded[seat] && <div class="said">🏳️ 다이</div>}
-              {inRound && !st.folded[seat] && st.phase === 'bet' && (st.bets[seat] ?? 0) > 0 && <div class="said">🪙 {st.bets[seat]}</div>}
-              {inRound && st.phase === 'pick' && st.picked[seat] && <div class="said">✔ 골랐음</div>}
-              {st.phase === 'result' && st.shown[seat] && <div class="said">{st.shown[seat].name}</div>}
-              <div class="score">
-                🪙 {st.bank[seat] ? st.bank[seat].n : '—'}
-                {st.phase === 'result' && st.payout[seat] !== undefined && (
-                  <b class={(st.payout[seat] ?? 0) >= 0 ? 'plus' : 'minus'}> {(st.payout[seat] ?? 0) > 0 ? '+' : ''}{st.payout[seat]}</b>
-                )}
-              </div>
-              {win && <div class="crown">🏆</div>}
-            </Seat>
-          );
-        })}
+      <div {...oppGrid(opps.length, 3)}>
+        {opps.map(([seat, p]) => seatView(seat, p, 'pod'))}
       </div>
-
-      </div>
-      <div class="side">
-      <div class="actions column">
-        {controls}
+      <div class="g-mid">
+        {center}
+        {lastLine}
         {resultLine}
       </div>
-
-      {iPlay && hand.length > 0 && live && (
-        <div class="my-cup oc-hand">
-          <span class="hint">
-            {st.phase === 'pick' && !pickedMe ? '내 카드 · 눌러서 골라요' : `내 카드 · ${mine ? mine.name : CAT_NAME[0]}`}
-            {alive(st).includes(mySeat) ? '' : ' (다이)'}
-          </span>
-          <span class="cards">
-            {hand.map((c) => {
-              const opened = myOpen.includes(c) || (st.phase === 'pick' && c === show);
-              return (
-                <span key={c} class={`sp-card${opened ? ' open' : ''}${c === drop ? ' drop' : ''}`}>
-                  <PlayingCard card={c} big sel={c === show || c === drop}
-                    onClick={st.phase === 'pick' && !pickedMe ? () => tapPick(c) : undefined} />
-                  <small>{c === drop ? '버림' : opened ? '보임' : '숨김'}</small>
-                </span>
-              );
-            })}
-          </span>
-        </div>
-      )}
-
+      <div class="g-me">
+        {meSeated && seatView(meSeated[0], meSeated[1], 'bar')}
+        {myCardsOn && (
+          <div class="g-hand">
+            <div class="my-cup oc-hand sp-hand">
+            {picking || myOpen.length === 0
+              ? <span class="cards sp-row">{hand.map(myCard)}</span>
+              : (
+                <>
+                  <span class="sp-group"><span class="cards">{hidden.map(myCard)}</span><small>🙈 나만 봐요</small></span>
+                  <span class="sp-group"><span class="cards">{shownMine.map(myCard)}</span><small>👀 모두에게 보여요</small></span>
+                </>
+              )}
+            </div>
+            {!picking && mine && (
+              <div class="pk-line">{alive(st).includes(mySeat) ? '지금 내 패' : '다이했어요'} <b class="hand-name">{mine.name}</b></div>
+            )}
+          </div>
+        )}
+      </div>
+      <div class="g-ctrl">
+        {controls}
       </div>
       {help && (
         <div class="modal-backdrop" onClick={() => setHelp(false)}>

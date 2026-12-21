@@ -1,11 +1,12 @@
 // 블랙잭 화면 (설계안 1-3, 3-2)
 // 모두 같은 딜러와 동시에 한다. 딜러 두 번째 카드는 딜러 차례까지 엎어 둔 채로 받는다 (publicView 가 가린다).
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { BjHand, BjPlayer, BlackjackAction, BlackjackState, Outcome } from '../engine/blackjack';
 import { isNatural, moveOptions } from '../engine/blackjack';
 import { BETS, MIN_BET, handValue, type Card } from '../engine/blackjackMath';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
+import { oppGrid } from './Table';
 import { PlayingCard } from './Card';
 import { buzz, play } from '../sound/sfx';
 
@@ -72,7 +73,6 @@ export function BlackjackGame(props: {
 }) {
   const { state: st, players, names, mySeat, now } = props;
   const [help, setHelp] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
   const me: BjPlayer | undefined = st?.players[mySeat];
   const iPlay = !!st && st.participants.includes(mySeat);
   const myHand = me?.hands[me.active];
@@ -81,12 +81,11 @@ export function BlackjackGame(props: {
   const needPlay = st?.phase === 'play' && iPlay && !!myHand && !myHand.done;
   const myTurn = needBet || needIns || needPlay;
 
-  // 내가 고를 때가 오면 소리 · 진동, 고르는 곳으로 내려간다
+  // 내가 고를 때가 오면 소리 · 진동
   useEffect(() => {
     if (!myTurn) return;
     play('ding');
     buzz([30, 50, 30]);
-    box.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
   }, [myTurn, st?.phase, st?.round]);
   // 결과 소리
   useEffect(() => {
@@ -141,7 +140,7 @@ export function BlackjackGame(props: {
   if (needBet) {
     const broke = have < MIN_BET;
     controls = (
-      <div class="bj-bet" ref={box}>
+      <div class="bj-bet">
         <div class="hint">얼마 걸까요? 지금 🪙 <b>{have}</b>{broke ? ' · 모자라서 가족 대출 500을 받아요' : ''}</div>
         <div class="bet-row">
           {BETS.map((b) => (
@@ -154,7 +153,7 @@ export function BlackjackGame(props: {
   } else if (needIns && me) {
     const half = Math.floor(me.bet / 2);
     controls = (
-      <div class="bj-bet" ref={box}>
+      <div class="bj-bet">
         <div>딜러가 <b>A</b>를 보여요! 보험 들까요? (🪙 {half})</div>
         <div class="actions">
           <button class="btn big" onClick={() => { play('tap'); props.onAction({ type: 'insure', yes: false }); }}>아니요</button>
@@ -165,9 +164,8 @@ export function BlackjackGame(props: {
   } else if (needPlay && me && myHand) {
     const o = moveOptions(st, mySeat, me, myHand);
     controls = (
-      <div class="bj-mine" ref={box}>
+      <div class="bj-mine">
         {me.hands.length > 1 && <div class="hint">손 {me.active + 1}/{me.hands.length}</div>}
-        <HandView hand={myHand} big showOutcome={false} />
         <div class="bj-buttons">
           <button class="btn big primary" onClick={() => { play('tap'); props.onAction({ type: 'hit' }); }}>👆 히트</button>
           <button class="btn big" onClick={() => { play('tap'); props.onAction({ type: 'stand' }); }}>✋ 스탠드</button>
@@ -200,60 +198,69 @@ export function BlackjackGame(props: {
     );
   }
 
+  // ── 자리 하나 (상대 칸 · 내 줄 같이 씀) ──
+  const seatView = (seat: string, p: Player, variant: 'pod' | 'bar') => {
+    const ps = st.players[seat];
+    const inRound = st.participants.includes(seat);
+    const waiting = !!ps && ((st.phase === 'bet' && ps.bet === 0) || (st.phase === 'insurance' && ps.insured === 0)
+      || (st.phase === 'play' && ps.hands.some((h) => !h.done)));
+    return (
+      <Seat key={seat} variant={variant} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
+        away={props.away[seat]} bubble={props.bubbles[seat]} active={waiting}>
+        <div class="bj-seat">
+          {!inRound ? <span class="hint">다음 판</span>
+            : ps?.hands.length && variant === 'pod' ? ps.hands.map((h, i) => (
+              <HandView key={i} hand={h} active={st.phase === 'play' && ps.hands.length > 1 && i === ps.active && !h.done} showOutcome={showResult} />
+            ))
+              : ps?.hands.length ? null : ps?.bet ? <span>🪙 {ps.bet} 걸었음</span> : <span class="hint">거는 중…</span>}
+          {ps?.proxy && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
+        </div>
+        <div class="score">
+          🪙 {st.bank[seat]?.n ?? '—'}{ps?.bet ? ` · 걸음 ${ps.hands.reduce((a, h) => a + h.bet, 0) || ps.bet}` : ''}
+          {showResult && ps && ps.net !== 0 && <b class={ps.net > 0 ? 'plus' : 'minus'}> {ps.net > 0 ? '+' : ''}{ps.net}</b>}
+        </div>
+        {showResult && ps && ps.net > 0 && <div class="crown">🏆</div>}
+      </Seat>
+    );
+  };
+  const opps = seated.filter(([seat]) => seat !== mySeat);
+  const meSeated = seated.find(([seat]) => seat === mySeat);
+
   return (
-    <div class="dice-game bj-game">
-      <div class="stage">
-      <div class="round-head">
+    <div class="dice-game bj-game fit-game">
+      <div class="round-head g-head">
         <b>{timed ? `${st.round}판 · 15분` : `${st.round}/${st.s.rounds}판`} · 🂡 블랙잭</b>
         <span class="head-right">
           {(st.phase === 'bet' || st.phase === 'insurance' || st.phase === 'play') && <span class={`timer${left <= 5 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>
         </span>
       </div>
-
-      <div class={`dealer${hidden ? '' : ' open'}`}>
-        <div class="dealer-name">🤵 딜러 {dealerTotal && <b class="bj-total">{dealerTotal}</b>}</div>
-        <span class="cards">
-          {dealerCards.length === 0 ? <span class="hint">{st.phase === 'bet' ? '배틀칩을 걸면 카드를 나눠요' : ''}</span>
-            : <>{dealerCards.map((c, i) => <CardView key={i} card={c} />)}{hidden && <CardView back />}</>}
-        </span>
-        {typeof st.cardsLeft === 'number' && <small class="hint">남은 카드 {st.cardsLeft}장</small>}
+      <div {...oppGrid(opps.length)}>
+        {opps.map(([seat, p]) => seatView(seat, p, 'pod'))}
       </div>
-
-      <div class="table">
-        {seated.map(([seat, p]) => {
-          const ps = st.players[seat];
-          const inRound = st.participants.includes(seat);
-          const waiting = !!ps && ((st.phase === 'bet' && ps.bet === 0) || (st.phase === 'insurance' && ps.insured === 0)
-            || (st.phase === 'play' && ps.hands.some((h) => !h.done)));
-          return (
-            <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
-              away={props.away[seat]} bubble={props.bubbles[seat]} active={waiting}>
-              <div class="bj-seat">
-                {!inRound ? <span class="hint">다음 판</span>
-                  : ps?.hands.length ? ps.hands.map((h, i) => (
-                    <HandView key={i} hand={h} active={st.phase === 'play' && ps.hands.length > 1 && i === ps.active && !h.done} showOutcome={showResult} />
-                  ))
-                    : ps?.bet ? <span>🪙 {ps.bet} 걸었음</span> : <span class="hint">거는 중…</span>}
-                {ps?.proxy && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
-              </div>
-              <div class="score">
-                🪙 {st.bank[seat]?.n ?? '—'}{ps?.bet ? ` · 걸음 ${ps.hands.reduce((a, h) => a + h.bet, 0) || ps.bet}` : ''}
-                {showResult && ps && ps.net !== 0 && <b class={ps.net > 0 ? 'plus' : 'minus'}> {ps.net > 0 ? '+' : ''}{ps.net}</b>}
-              </div>
-              {showResult && ps && ps.net > 0 && <div class="crown">🏆</div>}
-            </Seat>
-          );
-        })}
-      </div>
-
-      </div>
-      <div class="side">
-      <div class="actions column">
-        {controls}
+      <div class="g-mid">
+        <div class={`dealer${hidden ? '' : ' open'}`}>
+          <div class="dealer-name">🤵 딜러 {dealerTotal && <b class="bj-total">{dealerTotal}</b>}</div>
+          <span class="cards">
+            {dealerCards.length === 0 ? <span class="hint">{st.phase === 'bet' ? '배틀칩을 걸면 카드를 나눠요' : ''}</span>
+              : <>{dealerCards.map((c, i) => <CardView key={i} card={c} big />)}{hidden && <CardView back big />}</>}
+          </span>
+          {typeof st.cardsLeft === 'number' && <small class="hint">남은 카드 {st.cardsLeft}장</small>}
+        </div>
         {resultLine}
       </div>
-
+      <div class="g-me">
+        {meSeated && seatView(meSeated[0], meSeated[1], 'bar')}
+        {me && me.hands.length > 0 && (
+          <div class="bj-mine-hands">
+            {me.hands.map((h, i) => (
+              <HandView key={i} hand={h} big active={st.phase === 'play' && me.hands.length > 1 && i === me.active && !h.done} showOutcome={showResult} />
+            ))}
+          </div>
+        )}
+      </div>
+      <div class="g-ctrl">
+        {controls}
       </div>
       {help && (
         <div class="modal-backdrop" onClick={() => setHelp(false)}>

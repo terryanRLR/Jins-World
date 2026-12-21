@@ -1,6 +1,6 @@
 // 원카드 화면 (설계안 1-4, 3-2)
 // 내 손패는 privateView 로 받은 것만 보인다. 남의 것은 장수만. 판이 끝나면 모두 공개된다.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { OnecardAction, OnecardState } from '../engine/onecard';
 import { ATK, CALL_MS, playableCards } from '../engine/onecard';
 import {
@@ -10,6 +10,7 @@ import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
 import { buzz, play } from '../sound/sfx';
 import { PlayingCard } from './Card';
+import { Fan, oppGrid } from './Table';
 
 type View = Omit<OnecardState, 'rng' | 'deck' | 'hands' | 'callNpc'> & {
   counts?: Record<string, number>;
@@ -89,8 +90,6 @@ export function OnecardGame(props: {
     if (myTurn) { play('ding'); buzz(attackOnMe ? [60, 40, 60] : [30, 50, 30]); }
     setSel([]);
   }, [myTurn, st?.pile.length, st?.round]);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (myTurn) box.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); }, [myTurn]);
 
   if (!st || st.game !== 'onecard') return <div class="center hint">게임을 준비하고 있어요…</div>;
   const iPlay = st.participants.includes(mySeat);
@@ -171,10 +170,9 @@ export function OnecardGame(props: {
     ? <div class="target-box"><div class="cup">🃏</div><div>두 명 이상 모이면 시작해요</div></div>
     : (
       <div class="oc-center">
-        <div class="oc-deck"><OcCard back /><small>{st.deckLeft ?? 0}장</small></div>
-        <div class="oc-pile">
+        <div class="oc-deck"><OcCard back big /><small>덱 {st.deckLeft ?? 0}장</small></div>
+        <div class="oc-pile g-pile">
           {top !== undefined && <OcCard card={top} big key={st.pile.length} />}
-          {suitNote && <div class={`oc-suit${st.suit === 1 || st.suit === 2 ? ' red' : ''}`}>{suitNote}</div>}
         </div>
         <div class="oc-dir" title={st.dir === 1 ? '시계 방향' : '거꾸로'}>{st.dir === 1 ? '↻' : '↺'}</div>
       </div>
@@ -184,8 +182,7 @@ export function OnecardGame(props: {
   let controls = null;
   if (st.phase === 'play' && myTurn) {
     controls = (
-      <div class="oc-controls" ref={box}>
-        {st.attack > 0 && <div class="oc-attack">⚔️ 공격 {st.attack}장! 막거나 먹어요</div>}
+      <div class="oc-controls">
         {multi && sel.length > 0 && (
           <button class="btn primary big" onClick={() => tryPlay(sel)}>내기 ({sel.length}장)</button>
         )}
@@ -209,79 +206,84 @@ export function OnecardGame(props: {
     resultLine = <div class="result-line">🏆 {names[w] ?? '?'} +{st.payout[w] ?? 0}</div>;
   }
 
+  // ── 자리 하나 (상대 칸 · 내 줄 같이 씀) ──
+  const seatView = (seat: string, p: Player, variant: 'pod' | 'bar') => {
+    const inRound = st.participants.includes(seat);
+    const out = st.out.includes(seat);
+    const n = count(seat);
+    const win = st.phase === 'result' && st.winners.includes(seat);
+    const shown = st.phase === 'result' && seat !== mySeat ? st.hands?.[seat] ?? [] : [];
+    return (
+      <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
+        away={props.away[seat]} bubble={props.bubbles[seat]} active={st.phase === 'play' && st.turn === seat} variant={variant}>
+        <div class="dice">
+          {!inRound ? <span class="hint">다음 판</span>
+            : out ? <span class="hint">💥 파산</span>
+              : st.phase === 'result' && seat !== mySeat
+                ? <span class="cards small-cards">{shown.map((c, i) => <OcCard key={i} card={c} />)}{shown.length === 0 && '🎉'}</span>
+                : <span class={`oc-count${n === 1 ? ' one' : ''}`}><i class="mini-backs" aria-hidden="true" />×{n}</span>}
+          {st.proxy[seat] && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
+        </div>
+        {callOpen && st.callSeat === seat && <div class="said">☝️ 1장!</div>}
+        <div class="score">
+          🪙 {st.bank[seat] ? st.bank[seat].n : '—'}
+          {st.phase === 'result' && st.payout[seat] !== undefined && (
+            <b class={(st.payout[seat] ?? 0) >= 0 ? 'plus' : 'minus'}> {(st.payout[seat] ?? 0) > 0 ? '+' : ''}{st.payout[seat]}</b>
+          )}
+        </div>
+        {win && <div class="crown">🏆</div>}
+      </Seat>
+    );
+  };
+  const opps = seated.filter(([seat]) => seat !== mySeat);
+  const meSeated = seated.find(([seat]) => seat === mySeat);
+  const showHand = iPlay && !iOut && hand.length > 0 && (st.phase === 'play' || st.phase === 'result');
+
   return (
-    <div class="dice-game onecard">
-      <div class="stage">
-      <div class="round-head">
+    <div class="dice-game onecard fit-game">
+      <div class="round-head g-head">
         <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}🃏 원카드</b>
         <span class="head-right">
           {st.phase === 'play' && <span class={`timer${left <= 5 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>
         </span>
       </div>
-      {center}
-      {lastLine && <div class="hint oc-last">{lastLine}</div>}
-
-      <div class="table">
-        {seated.map(([seat, p]) => {
-          const inRound = st.participants.includes(seat);
-          const out = st.out.includes(seat);
-          const n = count(seat);
-          const win = st.phase === 'result' && st.winners.includes(seat);
-          const shown = st.phase === 'result' ? st.hands?.[seat] ?? [] : [];
-          return (
-            <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
-              away={props.away[seat]} bubble={props.bubbles[seat]} active={st.phase === 'play' && st.turn === seat}>
-              <div class="dice">
-                {!inRound ? <span class="hint">다음 판</span>
-                  : out ? <span class="hint">💥 파산</span>
-                    : st.phase === 'result'
-                      ? <span class="cards small-cards">{shown.map((c, i) => <OcCard key={i} card={c} />)}{shown.length === 0 && '🎉'}</span>
-                      : <span class={`oc-count${n === 1 ? ' one' : ''}`}>🂠 ×{n}</span>}
-                {st.proxy[seat] && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
-              </div>
-              {callOpen && st.callSeat === seat && <div class="said">☝️ 1장!</div>}
-              <div class="score">
-                🪙 {st.bank[seat] ? st.bank[seat].n : '—'}
-                {st.phase === 'result' && st.payout[seat] !== undefined && (
-                  <b class={(st.payout[seat] ?? 0) >= 0 ? 'plus' : 'minus'}> {(st.payout[seat] ?? 0) > 0 ? '+' : ''}{st.payout[seat]}</b>
-                )}
-              </div>
-              {win && <div class="crown">🏆</div>}
-            </Seat>
-          );
-        })}
+      <div {...oppGrid(opps.length)}>
+        {opps.map(([seat, p]) => seatView(seat, p, 'pod'))}
       </div>
-
-      </div>
-      <div class="side">
-      {callOpen && iPlay && !iOut && (
-        <button class={`btn huge oc-call${st.callSeat === mySeat ? ' mine' : ''}`}
-          onClick={() => { play('tap'); buzz(40); props.onAction({ type: 'onecard' }); }}>
-          {st.callSeat === mySeat ? '☝️ 원카드!' : `🫵 원카드! (${names[st.callSeat] ?? '?'} 잡기)`}
-        </button>
-      )}
-
-      {iPlay && !iOut && hand.length > 0 && st.phase === 'play' && (
-        <div class="my-cup oc-hand">
-          <span class="hint">내 손패 {hand.length}장{myTurn ? (multi ? ' · 고른 뒤 「내기」' : ' · 누르면 바로 내요') : ''}</span>
-          <span class="cards">
-            {hand.map((c) => (
-              <OcCard key={c} card={c} big can={myTurn ? can.has(c) || (sel.length > 0 && !isJoker(c) && !isJoker(sel[0]) && rankOf(c) === rankOf(sel[0])) : undefined}
-                sel={sel.includes(c)} onClick={myTurn ? () => tapCard(c) : undefined} />
-            ))}
-          </span>
-        </div>
-      )}
-
-      <div class="actions column">
-        {controls}
+      <div class="g-mid">
+        {st.phase === 'play' && st.attack > 0 && <div class="oc-attack">⚔️ 공격 {st.attack}장!{myTurn ? ' 막거나 먹어요' : ''}</div>}
+        {center}
+        {suitNote && <div class={`oc-suit${st.suit === 1 || st.suit === 2 ? ' red' : ''}`}>{suitNote}</div>}
+        {lastLine && <div class="hint oc-last">{lastLine}</div>}
         {resultLine}
+      </div>
+      <div class="g-me">
+        {meSeated && seatView(meSeated[0], meSeated[1], 'bar')}
+        {showHand && (
+          <div class="my-cup oc-hand">
+            <Fan>
+              {hand.map((c) => (
+                <OcCard key={c} card={c} big can={myTurn ? can.has(c) || (sel.length > 0 && !isJoker(c) && !isJoker(sel[0]) && rankOf(c) === rankOf(sel[0])) : undefined}
+                  sel={sel.includes(c)} onClick={myTurn ? () => tapCard(c) : undefined} />
+              ))}
+            </Fan>
+          </div>
+        )}
+      </div>
+      <div class="g-ctrl">
+        {callOpen && iPlay && !iOut && (
+          <button class={`btn huge oc-call${st.callSeat === mySeat ? ' mine' : ''}`}
+            onClick={() => { play('tap'); buzz(40); props.onAction({ type: 'onecard' }); }}>
+            {st.callSeat === mySeat ? '☝️ 원카드!' : `🫵 원카드! (${names[st.callSeat] ?? '?'} 잡기)`}
+          </button>
+        )}
+        {myTurn && <div class="hint">{multi ? '같은 숫자를 골라 담고 「내기」' : '낼 카드를 누르면 바로 내요'}</div>}
+        {controls}
       </div>
 
       {seven && <SuitPicker onCancel={() => setSeven(null)} onPick={(s) => { const c = seven; setSeven(null); send(c, s); }} />}
 
-      </div>
       {help && (
         <div class="modal-backdrop" onClick={() => setHelp(false)}>
           <div class="modal">

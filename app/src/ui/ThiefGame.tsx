@@ -1,12 +1,13 @@
 // 도둑잡기 화면 (확장안 3-3)
 // 내 손패는 privateView 로 받은 것만 보인다. 뽑을 때는 앞사람 카드가 뒷면으로 보이고,
 // 짝 없이 방금 들어온 카드에는 작은 표시가 붙는다 (앉아서 하면 누구나 보는 것). 판이 끝나면 도둑 손이 공개된다.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { ThiefAction, ThiefState } from '../engine/thief';
 import { type Card } from '../engine/cards';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
 import { PlayingCard } from './Card';
+import { Fan, oppGrid } from './Table';
 import { buzz, play } from '../sound/sfx';
 
 type View = Omit<ThiefState, 'rng' | 'hands' | 'tag'> & {
@@ -74,8 +75,6 @@ export function ThiefGame(props: {
   useEffect(() => {
     if (st?.lastFrom === mySeat && st.lastAt) buzz(20);
   }, [st?.lastAt]);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (myTurn) box.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); }, [myTurn]);
   const myShuffle = useRecent(st?.shuffledAt?.[mySeat], SHUFFLE_FX_MS);
   const fromShuffle = useRecent(st?.from ? st.shuffledAt?.[st.from] : 0, SHUFFLE_FX_MS);
 
@@ -148,23 +147,27 @@ export function ThiefGame(props: {
       </div>
     );
 
-  // ── 내 조작 ──
-  let controls = null;
-  if (st.phase === 'play' && myTurn) {
-    controls = (
-      <div class="th-pick" ref={box}>
-        <div class="hint">{names[st.from] ?? '?'}의 카드 {targetN}장 중 하나를 {peek ? '골라요 (한 번 더 누르면 뽑기)' : '눌러서 뽑아요'}</div>
-        <div class={`cards th-row${fromShuffle ? ' shuffling' : ''}`}>
+  // ── 내 차례: 가운데에 뽑을 카드 줄 ──
+  const pickRow = (
+    <div class="th-pick">
+      <div class="hint"><b>{names[st.from] ?? '?'}</b>의 카드 {targetN}장 중 하나를 {peek ? '골라요 (한 번 더 누르면 뽑기)' : '눌러서 뽑아요'}</div>
+      <div class={`th-row${fromShuffle ? ' shuffling' : ''}`}>
+        <Fan>
           {Array.from({ length: targetN }, (_, i) => (
             <PlayingCard key={i} back big can sel={st.aim === i} extra={i === targetTag ? 'fresh' : undefined}
               label={`${i + 1}번째 카드${i === targetTag ? ' (방금 짝 없이 들어온 카드)' : ''}`} onClick={() => pick(i)} />
           ))}
-        </div>
-        {peek && st.aim >= 0 && st.aim < targetN && (
-          <button class="btn primary big" onClick={() => pick(st.aim)}>이 카드 뽑기 ✋</button>
-        )}
+        </Fan>
       </div>
-    );
+    </div>
+  );
+
+  // ── 내 조작 ──
+  let controls = null;
+  if (st.phase === 'play' && myTurn) {
+    controls = peek && st.aim >= 0 && st.aim < targetN
+      ? <button class="btn primary big" onClick={() => pick(st.aim)}>이 카드 뽑기 ✋</button>
+      : <div class="hint">👆 가운데 카드를 눌러요</div>;
   } else if (st.phase === 'play' && iPlay && hand.length === 0) {
     controls = <div class="hint">다 털었어요! 🎉 구경하며 응원해요</div>;
   } else if (st.phase === 'play' && beingDrawn) {
@@ -186,72 +189,74 @@ export function ThiefGame(props: {
     );
   }
 
+  // ── 자리 하나 (상대 칸 · 내 줄 같이 씀) ──
+  const seatView = (seat: string, p: Player, variant: 'pod' | 'bar') => {
+    const inRound = st.participants.includes(seat);
+    const place = st.out.indexOf(seat);
+    const isThief = st.phase === 'result' && st.thieves.includes(seat);
+    const n = count(seat);
+    const shown = isThief ? st.hands?.[seat] ?? [] : [];
+    return (
+      <Seat key={seat} variant={variant} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
+        away={props.away[seat]} bubble={props.bubbles[seat]} active={st.phase === 'play' && st.turn === seat}>
+        <div class="dice">
+          {!inRound ? <span class="hint">다음 판</span>
+            : place >= 0 ? <span class="hint">🎉 {place + 1}등</span>
+              : isThief ? <span class="cards small-cards">🦹 {shown.map((c, i) => <PlayingCard key={i} card={c} />)}</span>
+                : <span class={`oc-count${st.phase === 'play' && st.from === seat ? ' one' : ''}`}><i class="mini-backs" aria-hidden="true" />×{n}</span>}
+          {st.proxy[seat] && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
+        </div>
+        <div class="score">
+          🪙 {st.bank[seat] ? st.bank[seat].n : '—'}
+          {st.phase === 'result' && st.payout[seat] !== undefined && st.payout[seat] !== 0 && (
+            <b class={(st.payout[seat] ?? 0) >= 0 ? 'plus' : 'minus'}> {(st.payout[seat] ?? 0) > 0 ? '+' : ''}{st.payout[seat]}</b>
+          )}
+        </div>
+        {isThief && <div class="crown">🦹</div>}
+      </Seat>
+    );
+  };
+  const opps = seated.filter(([seat]) => seat !== mySeat);
+  const meSeated = seated.find(([seat]) => seat === mySeat);
+
   return (
-    <div class="dice-game thief">
-      <div class="stage">
-      <div class="round-head">
+    <div class="dice-game thief fit-game">
+      <div class="round-head g-head">
         <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}🦹 도둑잡기</b>
         <span class="head-right">
           {st.phase === 'play' && <span class={`timer${left <= 5 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>
         </span>
       </div>
-      {center}
-      {lastLine && <div class="hint oc-last">{lastLine}</div>}
-
-      <div class="table">
-        {seated.map(([seat, p]) => {
-          const inRound = st.participants.includes(seat);
-          const place = st.out.indexOf(seat);
-          const isThief = st.phase === 'result' && st.thieves.includes(seat);
-          const n = count(seat);
-          const shown = isThief ? st.hands?.[seat] ?? [] : [];
-          return (
-            <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
-              away={props.away[seat]} bubble={props.bubbles[seat]} active={st.phase === 'play' && st.turn === seat}>
-              <div class="dice">
-                {!inRound ? <span class="hint">다음 판</span>
-                  : place >= 0 ? <span class="hint">🎉 {place + 1}등</span>
-                    : isThief ? <span class="cards small-cards">🦹 {shown.map((c, i) => <PlayingCard key={i} card={c} />)}</span>
-                      : <span class={`oc-count${st.phase === 'play' && st.from === seat ? ' one' : ''}`}>🂠 ×{n}</span>}
-                {st.proxy[seat] && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
-              </div>
-              <div class="score">
-                🪙 {st.bank[seat] ? st.bank[seat].n : '—'}
-                {st.phase === 'result' && st.payout[seat] !== undefined && st.payout[seat] !== 0 && (
-                  <b class={(st.payout[seat] ?? 0) >= 0 ? 'plus' : 'minus'}> {(st.payout[seat] ?? 0) > 0 ? '+' : ''}{st.payout[seat]}</b>
-                )}
-              </div>
-              {isThief && <div class="crown">🦹</div>}
-            </Seat>
-          );
-        })}
+      <div {...oppGrid(opps.length)}>
+        {opps.map(([seat, p]) => seatView(seat, p, 'pod'))}
       </div>
-
-      </div>
-      <div class="side">
-      <div class="actions column">
-        {controls}
+      <div class="g-mid">
+        {myTurn ? pickRow : center}
+        {!myTurn && lastLine && <div class="hint oc-last">{lastLine}</div>}
         {resultLine}
       </div>
-
-      {iPlay && hand.length > 0 && st.phase === 'play' && (
-        <div class="my-cup oc-hand th-hand">
-          <span class="hint">
-            내 손패 {hand.length}장{beingDrawn && peek && st.aim >= 0 ? ` · 👆 ${names[st.turn] ?? '?'}이(가) 손가락을 올린 카드` : ''}
-          </span>
-          <span class={`cards${myShuffle ? ' shuffling' : ''}`}>
-            {hand.map((c, i) => (
-              <PlayingCard key={c} card={c} big sel={beingDrawn && peek && st.aim === i}
-                extra={i === tagOf(mySeat) ? 'fresh' : undefined} />
-            ))}
-          </span>
-          {hand.length > 1 && (
-            <button class="btn ghost" onClick={() => { play('tap'); props.onAction({ type: 'shuffle' }); }}>🔀 내 손패 섞기</button>
-          )}
-        </div>
-      )}
-
+      <div class="g-me">
+        {meSeated && seatView(meSeated[0], meSeated[1], 'bar')}
+        {iPlay && hand.length > 0 && st.phase === 'play' && (
+          <div class="my-cup oc-hand th-hand">
+            <span class={myShuffle ? 'shuffling' : undefined}>
+              <Fan>
+                {hand.map((c, i) => (
+                  <PlayingCard key={c} card={c} big sel={beingDrawn && peek && st.aim === i}
+                    extra={i === tagOf(mySeat) ? 'fresh' : undefined} />
+                ))}
+              </Fan>
+            </span>
+          </div>
+        )}
+      </div>
+      <div class="g-ctrl">
+        {beingDrawn && peek && st.aim >= 0 && <div class="hint">👆 {names[st.turn] ?? '?'}이(가) 내 카드에 손가락을 올렸어요</div>}
+        {controls}
+        {iPlay && hand.length > 1 && st.phase === 'play' && (
+          <button class="btn ghost" onClick={() => { play('tap'); props.onAction({ type: 'shuffle' }); }}>🔀 내 손패 섞기</button>
+        )}
       </div>
       {help && (
         <div class="modal-backdrop" onClick={() => setHelp(false)}>

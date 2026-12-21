@@ -1,6 +1,6 @@
 // 훌라 화면 (확장안 3-4)
 // 내 손패는 privateView 로 받은 것만 보인다. 버린 더미 · 등록 묶음 · 남의 손패 장수는 공개.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { HulaAction, HulaState } from '../engine/hula';
 import { THANKS_MS, rulesOf } from '../engine/hula';
 import { bestMelds, canAttach, handPoints, isMeld, usesOf, type UseCard } from '../engine/hulaMath';
@@ -8,6 +8,7 @@ import { type Card, cardLabel, isJoker } from '../engine/cards';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
 import { PlayingCard } from './Card';
+import { Fan, oppGrid } from './Table';
 import { buzz, play } from '../sound/sfx';
 
 type View = Omit<HulaState, 'rng' | 'hands' | 'deck' | 'thanksNpc'> & {
@@ -64,8 +65,6 @@ export function HulaGame(props: {
   useEffect(() => {
     if (st?.phase === 'result' && st.how === 'hula') play('win');
   }, [st?.phase, st?.round]);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (myTurn) box.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); }, [myTurn]);
 
   if (!st || st.game !== 'hula') return <div class="center hint">게임을 준비하고 있어요…</div>;
   const R = rulesOf(st.s);
@@ -146,8 +145,8 @@ export function HulaGame(props: {
     ? <div class="target-box"><div class="cup">🀄</div><div>두 명 이상 모이면 시작해요 (다섯 명까지)</div></div>
     : (
       <div class="oc-center">
-        <div class="oc-deck"><PlayingCard back /><small>덱 {st.deckCount ?? 0}장</small></div>
-        <div class="oc-pile">
+        <div class="oc-deck"><PlayingCard back big /><small>덱 {st.deckCount ?? 0}장</small></div>
+        <div class="oc-pile g-pile">
           {top !== undefined ? <PlayingCard card={top} big /> : <span class="hint">버린 카드 없음</span>}
           <small class="hint">{st.lastDiscard ? `${names[st.lastDiscard.seat] ?? '?'} 버림` : '버린 더미'}</small>
         </div>
@@ -175,7 +174,7 @@ export function HulaGame(props: {
   let controls = null;
   if (myTurn && st.phase === 'draw') {
     controls = (
-      <div class="oc-controls" ref={box}>
+      <div class="oc-controls">
         <div class="hint">한 장 가져와요{st.s.takeMeld === 'on' ? ' (버린 카드는 바로 등록할 때만)' : ''}</div>
         <button class="btn primary big" onClick={() => send({ type: 'draw' })}>🂠 덱에서 한 장</button>
         {st.s.takeMeld === 'on'
@@ -190,7 +189,7 @@ export function HulaGame(props: {
     );
   } else if (myTurn && st.phase === 'meld') {
     controls = (
-      <div class="oc-controls" ref={box}>
+      <div class="oc-controls">
         <div class="hint">
           {sel.length === 0 ? '카드를 골라 등록하거나 묶음에 붙이고, 마지막에 한 장 버려요'
             : canMeld ? '등록할 수 있어요' : attachOk && st.melds.some((m) => canAttach(m, sel, R)) ? '노랗게 빛나는 묶음을 누르면 붙여요'
@@ -226,66 +225,68 @@ export function HulaGame(props: {
     resultLine = <div class="result-line">🏆 {names[w] ?? '?'} {how} +{st.payout[w] ?? 0}</div>;
   }
 
+  // ── 자리 하나 (상대 칸 · 내 줄 같이 씀) ──
+  const seatView = (seat: string, p: Player, variant: 'pod' | 'bar') => {
+    const inRound = st.participants.includes(seat);
+    const win = st.phase === 'result' && st.winners.includes(seat);
+    const shown = st.phase === 'result' ? sortHand(st.hands?.[seat] ?? []) : [];
+    return (
+      <Seat key={seat} variant={variant} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
+        away={props.away[seat]} bubble={props.bubbles[seat]} active={(st.phase === 'draw' || st.phase === 'meld') && st.turn === seat}>
+        <div class="dice">
+          {!inRound ? <span class="hint">다음 판</span>
+            : st.phase === 'result'
+              ? <span class="cards small-cards">{shown.map((c) => <PlayingCard key={c} card={c} />)}{shown.length === 0 && '🎉'}</span>
+              : <span class={`oc-count${count(seat) <= 2 ? ' one' : ''}`}><i class="mini-backs" aria-hidden="true" />×{count(seat)}</span>}
+          {st.proxy[seat] && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
+        </div>
+        {inRound && st.registered[seat] && st.phase !== 'result' && <div class="said">📥 등록함</div>}
+        {st.phase === 'result' && inRound && <div class="said">{st.pts[seat] ?? 0}점</div>}
+        <div class="score">
+          🪙 {st.bank[seat] ? st.bank[seat].n : '—'}
+          {st.phase === 'result' && st.payout[seat] !== undefined && (
+            <b class={(st.payout[seat] ?? 0) >= 0 ? 'plus' : 'minus'}> {(st.payout[seat] ?? 0) > 0 ? '+' : ''}{st.payout[seat]}</b>
+          )}
+        </div>
+        {win && <div class="crown">🏆</div>}
+      </Seat>
+    );
+  };
+  const opps = seated.filter(([seat]) => seat !== mySeat);
+  const meSeated = seated.find(([seat]) => seat === mySeat);
+
   return (
-    <div class="dice-game hula">
-      <div class="stage">
-      <div class="round-head">
+    <div class="dice-game hula fit-game">
+      <div class="round-head g-head">
         <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}🀄 훌라</b>
         <span class="head-right">
           {live && <span class={`timer${left <= 3 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>
         </span>
       </div>
-      {center}
-      {meldBox}
-
-      <div class="table">
-        {seated.map(([seat, p]) => {
-          const inRound = st.participants.includes(seat);
-          const win = st.phase === 'result' && st.winners.includes(seat);
-          const shown = st.phase === 'result' ? sortHand(st.hands?.[seat] ?? []) : [];
-          return (
-            <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
-              away={props.away[seat]} bubble={props.bubbles[seat]} active={(st.phase === 'draw' || st.phase === 'meld') && st.turn === seat}>
-              <div class="dice">
-                {!inRound ? <span class="hint">다음 판</span>
-                  : st.phase === 'result'
-                    ? <span class="cards small-cards">{shown.map((c) => <PlayingCard key={c} card={c} />)}{shown.length === 0 && '🎉'}</span>
-                    : <span class={`oc-count${count(seat) <= 2 ? ' one' : ''}`}>🂠 ×{count(seat)}</span>}
-                {st.proxy[seat] && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
-              </div>
-              {inRound && st.registered[seat] && st.phase !== 'result' && <div class="said">📥 등록함</div>}
-              {st.phase === 'result' && inRound && <div class="said">{st.pts[seat] ?? 0}점</div>}
-              <div class="score">
-                🪙 {st.bank[seat] ? st.bank[seat].n : '—'}
-                {st.phase === 'result' && st.payout[seat] !== undefined && (
-                  <b class={(st.payout[seat] ?? 0) >= 0 ? 'plus' : 'minus'}> {(st.payout[seat] ?? 0) > 0 ? '+' : ''}{st.payout[seat]}</b>
-                )}
-              </div>
-              {win && <div class="crown">🏆</div>}
-            </Seat>
-          );
-        })}
+      <div {...oppGrid(opps.length)}>
+        {opps.map(([seat, p]) => seatView(seat, p, 'pod'))}
       </div>
-
-      </div>
-      <div class="side">
-      <div class="actions column">
-        {controls}
+      <div class="g-mid">
+        {center}
+        {meldBox}
         {resultLine}
       </div>
-
-      {iPlay && hand.length > 0 && live && (
-        <div class="my-cup oc-hand">
-          <span class="hint">내 손패 {hand.length}장 · {handPoints(hand)}점{myTurn && st.phase === 'meld' ? ' · 카드를 골라요' : ''}</span>
-          <span class="cards">
-            {hand.map((c) => (
-              <PlayingCard key={c} card={c} big sel={sel.includes(c)} onClick={myTurn && st.phase === 'meld' ? () => tap(c) : undefined} />
-            ))}
-          </span>
-        </div>
-      )}
-
+      <div class="g-me">
+        {meSeated && seatView(meSeated[0], meSeated[1], 'bar')}
+        {iPlay && hand.length > 0 && live && (
+          <div class="my-cup oc-hand">
+            <Fan>
+              {hand.map((c) => (
+                <PlayingCard key={c} card={c} big sel={sel.includes(c)} onClick={myTurn && st.phase === 'meld' ? () => tap(c) : undefined} />
+              ))}
+            </Fan>
+          </div>
+        )}
+      </div>
+      <div class="g-ctrl">
+        {iPlay && hand.length > 0 && live && <div class="hint">내 손패 {hand.length}장 · {handPoints(hand)}점</div>}
+        {controls}
       </div>
       {help && (
         <div class="modal-backdrop" onClick={() => setHelp(false)}>

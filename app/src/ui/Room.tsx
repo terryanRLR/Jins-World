@@ -46,6 +46,7 @@ import type { YachtState } from '../engine/yacht';
 import { YachtGame } from './YachtGame';
 import type { MiniState } from '../engine/minigames';
 import { MiniGame } from './MiniGame';
+import { FIT_GAMES } from './Table';
 import { RuleBadge, RuleCardPick } from './RuleCards';
 import type { CardOffer } from '../engine/ruleCards';
 import { freshText, useAchievementTracker } from './Achievements';
@@ -289,6 +290,7 @@ export function Room(props: {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [recordOpen, setRecordOpen] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
+  const [reactOpen, setReactOpen] = useState(false);
   // 연승 불꽃 (설계안 7-5)
   const fireState = useStreak(code, !!mySeat);
   // 끝난 게임의 결과 (사진으로 저장용, 설계안 7-3)
@@ -315,16 +317,33 @@ export function Room(props: {
   };
 
   const status = d.meta.status;
+  // 꽉 찬 판: 게임 중(끝 화면 말고)에는 스크롤 없이 화면 높이에 맞춘다. 아래 도구들은 위 줄로 접는다.
+  const fit = status === 'playing' && FIT_GAMES.has(d.meta.game) && !!st && st.phase !== 'final';
+  const brb = () => {
+    const v = !me.brb;
+    void R.updateMyPlayer(code, mySeat, { brb: v });
+    if (v) void R.sendChat(code, mySeat, uid, '잠깐 다녀올게 🚽');
+  };
 
   return (
     <StreakCtx.Provider value={fireState.streak}>
     <ThrowProvider canTarget={(s) => s !== mySeat && !!d.players[s] && !d.players[s].noThrow} open={(s) => setThrowAt(s)}>
-    <div class="screen room">
+    <div class={`screen room${fit ? ' fit' : ''}`}>
       <header class="room-head">
-        <button class="chip ghost" onClick={() => { if (confirm('방에서 나갈까요?')) { void R.leaveRoom(code, mySeat, uid); saveLast(null); props.onLeave(); } }}>← 나가기</button>
+        <button class="chip ghost" aria-label="나가기" onClick={() => { if (confirm('방에서 나갈까요?')) { void R.leaveRoom(code, mySeat, uid); saveLast(null); props.onLeave(); } }}>{fit ? '←' : '← 나가기'}</button>
         <div class="room-code">방 <b>{code}</b></div>
-        <button class="chip" onClick={share}>📣 카톡 부르기</button>
-        <button class="chip ghost" onClick={() => { play('tap'); setRecordOpen(true); }} aria-label="오늘의 기록">📊</button>
+        {!fit && <button class="chip" onClick={share}>📣 카톡 부르기</button>}
+        {fit && me.role === 'player' && <button class={`chip${me.brb ? ' on' : ' ghost'}`} onClick={brb} aria-label={me.brb ? '다시 참가' : '잠깐 다녀올게'}>🚽</button>}
+        {fit && me.role === 'spectator' && (
+          <button class="chip" disabled={myRequest} aria-label="자리에 앉기 요청"
+            onClick={() => { void R.requestSit(code, uid, mySeat, names[mySeat]); flash('방장에게 요청했어요'); }}>{myRequest ? '⏳' : '🙋 앉기'}</button>
+        )}
+        {fit && (
+          <button class={`chip${reactOpen ? ' on' : ' ghost'} react-toggle${unread ? ' unread' : ''}`} aria-label="리액션 · 채팅"
+            onClick={() => { play('tap'); setReactOpen(!reactOpen); }}>😀</button>
+        )}
+        {fit && isHost && <button class="chip ghost" aria-label="대기실로" onClick={() => R.backToLobby(code, d.players)}>🏠</button>}
+        {!fit && <button class="chip ghost" onClick={() => { play('tap'); setRecordOpen(true); }} aria-label="오늘의 기록">📊</button>}
         <button class="chip ghost" onClick={() => setSettingsOpen(true)} aria-label="설정">⚙</button>
       </header>
 
@@ -492,13 +511,9 @@ export function Room(props: {
               <RuleCardPick offer={(st as { cardOffer?: CardOffer | null }).cardOffer} names={names} mySeat={mySeat}
                 onPick={(id) => { void R.sendAction(code, mySeat, uid, { type: 'card', id }); }} />
             )}
-            {st?.phase !== 'final' && <div class="game-tools">
+            {st?.phase !== 'final' && !fit && <div class="game-tools">
               {me.role === 'player' && (
-                <button class="chip" onClick={() => {
-                  const v = !me.brb;
-                  void R.updateMyPlayer(code, mySeat, { brb: v });
-                  if (v) void R.sendChat(code, mySeat, uid, '잠깐 다녀올게 🚽');
-                }}>
+                <button class="chip" onClick={brb}>
                   {me.brb ? '다시 참가' : '🚽 잠깐 다녀올게'}
                 </button>
               )}
@@ -513,11 +528,13 @@ export function Room(props: {
         )}
       </main>
 
-      <ReactionBar
-        unread={unread}
-        onReact={(e) => R.sendFx(code, mySeat, uid, e)}
-        onChat={() => { setChatOpen(true); setUnread(false); }}
-      />
+      {(!fit || reactOpen) && (
+        <ReactionBar
+          unread={unread}
+          onReact={(e) => R.sendFx(code, mySeat, uid, e)}
+          onChat={() => { setChatOpen(true); setUnread(false); setReactOpen(false); }}
+        />
+      )}
       <ChatSheet open={chatOpen} chat={d.chat} names={names} colors={colors}
         emojiOnly={status === 'playing' && st?.phase !== 'final' && (st as { ruleCard?: string } | null)?.ruleCard === 'emoji'}
         onSend={(t) => { play('tap'); void R.sendChat(code, mySeat, uid, t); }}
@@ -603,6 +620,8 @@ export function Room(props: {
               }} />
             </label>
             <LayoutPicker onChange={(l) => setSettings({ ...settings, layout: l })} />
+            {fit && <button class="btn" onClick={() => { setSettingsOpen(false); void share(); }}>📣 카톡으로 부르기</button>}
+            {fit && <button class="btn" onClick={() => { setSettingsOpen(false); setRecordOpen(true); }}>📊 오늘의 기록</button>}
             <button class="btn" onClick={() => { setSettingsOpen(false); props.onEditProfile(); }}>✏️ 내 프로필 바꾸기</button>
             <p class="hint">버전 {APP_VERSION} · {isRef ? '이 폰이 지금 심판을 보고 있어요' : '심판은 다른 폰이 보고 있어요'}</p>
           </div>
