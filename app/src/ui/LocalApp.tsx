@@ -166,13 +166,15 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
   const pending = pendingHumans(sess);
   // 기다리는 사람이 없으면 테이블만. 사람이 하나뿐이면 가림 화면 없이 바로
   const want = pending[0] ?? '';
-  const cover = want !== '' && want !== viewer && humans.length > 1;
+  // 욕심 주사위는 숨길 것이 없다: 가림 화면 없이 차례인 사람 버튼만 바로 (확장안 2-2 폰 하나 모드)
+  const open = sess.game === 'dice' && (sess.full as unknown as { s?: { mode?: string } }).s?.mode === 'greed';
+  const cover = !open && want !== '' && want !== viewer && humans.length > 1;
   useEffect(() => {
     if (want === '' && viewer !== '' && humans.length > 1) setViewer('');
     if (want !== '' && humans.length === 1 && viewer !== want) setViewer(want);
   }, [want]);
 
-  const me = cover ? '' : viewer || (humans.length === 1 ? humans[0].id : '');
+  const me = cover ? '' : open && want ? want : viewer || (humans.length === 1 ? humans[0].id : '');
   const { state, priv } = viewOf(sess, me);
   const players: Record<string, Player> = {};
   const names: Record<string, string> = {};
@@ -221,7 +223,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
   };
   const st = state as { phase?: string; ruleCard?: string } & Partial<CardFields>;
   const view = cover ? null
-    : sess.game === 'dice' ? <DiceGame {...common} state={state as never} priv={priv as never} />
+    : sess.game === 'dice' ? <DiceGame {...common} local state={state as never} priv={priv as never} />
       : sess.game === 'chuiniu' ? <ChuiniuGame {...common} state={state as never} priv={priv as never} />
         : sess.game === 'blackjack' ? <BlackjackGame {...common} state={state as never} />
           : sess.game === 'onecard' ? <OnecardGame {...common} state={state as never} priv={priv as never} />

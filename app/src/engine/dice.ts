@@ -1,16 +1,17 @@
 // 주사위 마당 (설계안 1-1): 큰 수 대결 · 한 방 대결 · 목표 숫자 만들기 · 맞히기 · 족보 대결
+// 다 같이 욕심 주사위 (확장안 2-2): 심판이 공용 주사위 하나를 굴리고, 각자 아무 때나 멈춰서 저금한다.
 // 주사위 하나 (확장안 2장): 맞히기는 주사위 1개에서 질문이 늘고(구간 · 눈 하나), 한 방 대결은 늘 1개.
 // 배틀칩: 라운드마다 모두 같은 만큼 걸고(바닐라 10), 이긴 사람이 다 가진다 (설계안 7-6).
 import { rngInt, rollDie } from './rng';
 import {
-  type Op, opValue, handOf, compareHands, handScore, evalExpr, validExpr, npcHold, npcExpr, type Tok,
+  type Op, opValue, handOf, compareHands, handScore, evalExpr, validExpr, npcHold, npcExpr, npcGreed, type Tok,
 } from './diceMath';
 import {
   type BaseState, type Chips, type Ctx, type GameRules, type LogEntry, type NpcLevel, type SettingDef,
   START_CHIPS, LOAN, isSittingOut, needsProxy, pushLog,
 } from './types';
 
-export type Mode = 'big' | 'duel' | 'target' | 'guess' | 'hand';
+export type Mode = 'big' | 'duel' | 'greed' | 'target' | 'guess' | 'hand';
 /** 맞히기 질문. roulette = 라운드마다 룰렛 */
 export type GuessQ = 'oddeven' | 'highlow' | 'zone' | 'face';
 export type Dir = 'high' | 'low';
@@ -22,6 +23,10 @@ export interface DiceSettings {
   q: 'roulette' | GuessQ;
   /** 한 방 대결에서 이기는 쪽 */
   dir: 'roulette' | Dir;
+  /** 욕심 주사위: 먼저 닿으면 끝나는 점수 */
+  goal: 30 | 50 | 100;
+  /** 욕심 주사위: 꽝 눈 */
+  bad: 1 | 6;
   rerolls: 0 | 1 | 2;
   ops: 'all' | 'basic' | 'sum' | 'prod';
   rounds: 3 | 5 | 10;
@@ -31,12 +36,13 @@ export interface DiceSettings {
 }
 
 export const DICE_DEFAULTS: DiceSettings = {
-  mode: 'big', dice: 2, q: 'roulette', dir: 'roulette', rerolls: 1, ops: 'all', rounds: 5, range: 'normal', bet: 10, tie: 'reroll',
+  mode: 'big', dice: 2, q: 'roulette', dir: 'roulette', goal: 50, bad: 1, rerolls: 1, ops: 'all', rounds: 5, range: 'normal', bet: 10, tie: 'reroll',
 };
 
 export const MODE_INFO: Record<Mode, { title: string; emoji: string; help: string }> = {
   big: { title: '큰 수 대결', emoji: '🔥', help: '라운드마다 룰렛이 계산법(합 · 곱 …)을 정해요. 굴리고, 마음에 안 들면 골라서 다시 굴려요. 결과가 가장 큰 사람이 걸린 배틀칩을 다 가져가요.' },
   duel: { title: '한 방 대결', emoji: '⚡', help: '주사위 하나씩, 딱 한 번 굴려요. 라운드마다 룰렛이 「큰 수가 이김」 또는 「작은 수가 이김」을 정해요. 이긴 사람이 걸린 배틀칩을 다 가져가요.' },
+  greed: { title: '다 같이 욕심 주사위', emoji: '🐷', help: '심판이 주사위 하나를 계속 굴려요. 나온 눈은 아직 안 멈춘 모두의 이번 라운드 점수에 더해져요. 꽝(1)이 나오면 안 멈춘 사람은 이번 라운드 0점! 아무 때나 「✋ 멈춤」을 눌러 저금해요. 먼저 목표 점수에 닿으면 끝나고, 처음에 건 배틀칩을 순위대로 나눠요.' },
   target: { title: '목표 숫자 만들기', emoji: '🎯', help: '목표 숫자와 주사위가 나와요. 주사위를 모두 한 번씩 써서 + − × 로 목표에 가장 가까운 식을 만들어요. 같으면 먼저 낸 사람이 이겨요.' },
   guess: { title: '맞히기', emoji: '🔮', help: '굴리기 전에 답을 골라요: 홀/짝, 큼/작음. 주사위 1개면 구간(1·2 / 3·4 / 5·6)과 눈 하나(1~6)도 나와요. 맞힌 사람끼리 배틀칩을 나눠요. 어려운 질문일수록 맞힌 사람이 적어서 많이 가져가요. 아무도 못 맞히면 다음 라운드로 넘어가요(이월).' },
   hand: { title: '족보 대결', emoji: '👑', help: '주사위 3개. 세 개가 같음 > 연속(4-5-6이 최고) > 한 쌍 > 나머지 합. 골라서 다시 굴릴 수 있어요.' },
@@ -53,10 +59,14 @@ const RANGE: Record<DiceSettings['range'], [number, number]> = {
   easy: [2, 20], normal: [10, 50], hard: [20, 100],
 };
 
-export const PLAY_MS: Record<Mode, number> = { big: 25_000, duel: 15_000, hand: 25_000, guess: 15_000, target: 40_000 };
+export const PLAY_MS: Record<Mode, number> = { big: 25_000, duel: 15_000, greed: 5_000, hand: 25_000, guess: 15_000, target: 40_000 };
 export const RESULT_MS = 5_000;
 export const TIE_MS = 1_800;
 const MAX_TIE = 3;
+/** 욕심 주사위: 처음 들어올 때 거는 배틀칩 = 거는 배틀칩 × 5 */
+export const GREED_STAKE_X = 5;
+/** 욕심 주사위: 아무도 목표에 안 닿아도 이 라운드가 지나면 끝 */
+export const GREED_MAX_ROUNDS = 30;
 
 /** 주사위 n개일 때 나오는 질문 */
 export const questionsFor = (n: number): GuessQ[] => (n === 1 ? ['oddeven', 'highlow', 'zone', 'face'] : ['oddeven', 'highlow']);
@@ -101,6 +111,10 @@ export interface DicePlayer {
   at?: number;
   proxy?: boolean;
   npcAt?: number;
+  /** 욕심 주사위: 이번 라운드 점수 */
+  run?: number;
+  /** 욕심 주사위: 멈춤(저금) · 꽝 */
+  out?: 'stop' | 'bust';
 }
 
 export interface DiceState extends BaseState {
@@ -118,6 +132,10 @@ export interface DiceState extends BaseState {
   /** 한 방 대결: 이번 라운드에 이기는 쪽 */
   dir: Dir | '';
   shared: number[];
+  /** 욕심 주사위: 저금한 점수 */
+  gTotal: Record<string, number>;
+  /** 욕심 주사위: 이번 라운드에 굴린 눈 */
+  gRolls: number[];
   tie: string[];
   tieTries: number;
   tieRolls: Record<string, number[]>;
@@ -136,10 +154,12 @@ export type DiceAction =
   | { type: 'reroll'; keep: boolean[] }
   | { type: 'stand' }
   | { type: 'pick'; choice: string }
-  | { type: 'submit'; expr: Tok[] };
+  | { type: 'submit'; expr: Tok[] }
+  | { type: 'bank' }
+  | { type: 'go' };
 
 // ── 작은 도우미 ──
-export const diceCount = (s: DiceSettings) => (s.mode === 'hand' ? 3 : s.mode === 'duel' ? 1 : s.dice);
+export const diceCount = (s: DiceSettings) => (s.mode === 'hand' ? 3 : s.mode === 'duel' || s.mode === 'greed' ? 1 : s.dice);
 const rolls = (m: Mode) => m === 'big' || m === 'hand' || m === 'duel';
 
 function rollN(rng: number, n: number): { dice: number[]; rng: number } {
@@ -196,6 +216,7 @@ function allDone(st: DiceState): boolean {
 
 // ── 라운드 ──
 function startRound(st0: DiceState, ctx: Ctx): DiceState {
+  if (st0.s.mode === 'greed') return startGreedRound(st0, ctx);
   let st = st0;
   if (st.round >= st.s.rounds) {
     return { ...st, phase: 'final', phaseAt: ctx.now, log: pushLog(st.log, { at: ctx.now, kind: 'final' }) };
@@ -268,6 +289,125 @@ function startRound(st0: DiceState, ctx: Ctx): DiceState {
   };
 }
 
+// ── 다 같이 욕심 주사위 ──
+function startGreedRound(st0: DiceState, ctx: Ctx): DiceState {
+  let st = st0;
+  const reached = Object.values(st.gTotal).some((v) => v >= st.s.goal);
+  if (reached || st.round >= GREED_MAX_ROUNDS) return greedFinal(st, ctx.now);
+  const participants = ctx.seats.filter((x) => x.role === 'player' && !isSittingOut(x)).map((x) => x.id);
+  if (participants.length === 0) return { ...st, phase: 'wait', phaseAt: ctx.now, participants: [] };
+
+  // 처음 들어오는 사람만 건다 (판 전체에 한 번)
+  let log = st.log;
+  let pot = st.pot;
+  const gTotal = { ...st.gTotal };
+  for (const seat of participants) st = ensureBank(st, ctx, seat);
+  const bank = { ...st.bank };
+  const stake = st.s.bet * GREED_STAKE_X;
+  for (const seat of participants) {
+    if (gTotal[seat] !== undefined) continue;
+    let b = bank[seat];
+    if (b.n < stake) {
+      b = { n: b.n + LOAN, debt: b.debt + LOAN };
+      log = pushLog(log, { at: ctx.now, kind: 'loan', seats: [seat], n: LOAN });
+    }
+    bank[seat] = { ...b, n: b.n - stake };
+    pot += stake;
+    gTotal[seat] = 0;
+  }
+  const players: Record<string, DicePlayer> = {};
+  for (const seat of participants) players[seat] = { dice: [], left: 0, done: false, run: 0 };
+  const round = st.round + 1;
+  const next: DiceState = {
+    ...st, round, phase: 'play', phaseAt: ctx.now, participants, players, op: '', target: 0, question: '', dir: '',
+    shared: [], gRolls: [], gTotal, tie: [], tieTries: 0, tieRolls: {}, pot, bank, winners: [], payout: {},
+    log: pushLog(log, { at: ctx.now, kind: 'round', n: round }),
+  };
+  return greedRoll(next, ctx.now);
+}
+
+/** 공용 주사위를 굴린다. 꽝이면 안 멈춘 사람은 이번 라운드 0점 */
+function greedRoll(st: DiceState, now: number): DiceState {
+  const d = rollDie(st.rng);
+  let rng = d.state;
+  const v = d.value;
+  const bust = v === st.s.bad;
+  const players = { ...st.players };
+  for (const seat of st.participants) {
+    const p = players[seat];
+    if (!p || p.out) continue;
+    if (bust) players[seat] = { ...p, run: 0, out: 'bust', done: true };
+    else {
+      const w = rngInt(rng, 900, 2200);
+      rng = w.state;
+      players[seat] = { ...p, run: (p.run ?? 0) + v, done: false, npcAt: now + w.value };
+    }
+  }
+  const next: DiceState = { ...st, rng, players, shared: [v], gRolls: [...st.gRolls, v], deadline: now + PLAY_MS.greed };
+  return greedActive(next).length === 0 ? greedRoundEnd(next, now) : next;
+}
+
+const greedActive = (st: DiceState) => st.participants.filter((x) => st.players[x] && !st.players[x].out);
+
+function greedRoundEnd(st: DiceState, now: number): DiceState {
+  // 이번 라운드에 가장 많이 저금한 사람 (왕관만, 배틀칩은 끝에)
+  const banked = st.participants.filter((x) => st.players[x]?.out === 'stop' && (st.players[x].run ?? 0) > 0);
+  const max = Math.max(0, ...banked.map((x) => st.players[x].run ?? 0));
+  return { ...st, phase: 'result', phaseAt: now, winners: banked.filter((x) => (st.players[x].run ?? 0) === max), payout: {} };
+}
+
+/** 다 같이 결정했으면 다음 굴림 (남은 사람이 없으면 라운드 끝) */
+function greedNext(st: DiceState, now: number): DiceState {
+  if (!allDone(st)) return st;
+  return greedActive(st).length === 0 ? greedRoundEnd(st, now) : greedRoll(st, now);
+}
+
+/** 순위대로 나누기: n명이면 1등부터 n−1 : n−2 : … : 0 몫. 같은 점수는 몫을 합쳐 똑같이 */
+export function greedShares(totals: Record<string, number>, pot: number): { pay: Record<string, number>; first: string[] } {
+  const seats = Object.keys(totals).sort((a, b) => totals[b] - totals[a] || (a < b ? -1 : 1));
+  const n = seats.length;
+  const pay: Record<string, number> = {};
+  if (n === 0) return { pay, first: [] };
+  const groups: string[][] = [];
+  for (const x of seats) {
+    const g = groups[groups.length - 1];
+    if (g && totals[g[0]] === totals[x]) g.push(x);
+    else groups.push([x]);
+  }
+  let pos = 0;
+  const weight: Record<string, number> = {};
+  for (const g of groups) {
+    let w = 0;
+    for (let i = 0; i < g.length; i++) w += n - 1 - (pos + i);
+    for (const x of g) weight[x] = w / g.length;
+    pos += g.length;
+  }
+  const W = Object.values(weight).reduce((a, b) => a + b, 0);
+  let given = 0;
+  for (const x of seats) {
+    pay[x] = W === 0 ? Math.floor(pot / n) : Math.floor((pot * weight[x]) / W);
+    given += pay[x];
+  }
+  // 나누고 남은 부스러기는 1등 쪽부터 1씩
+  for (let i = 0; given < pot; i = (i + 1) % groups[0].length) {
+    pay[groups[0][i]] += 1;
+    given += 1;
+  }
+  return { pay, first: groups[0] };
+}
+
+function greedFinal(st: DiceState, now: number): DiceState {
+  const { pay, first } = greedShares(st.gTotal, st.pot);
+  const bank = { ...st.bank };
+  for (const [x, n] of Object.entries(pay)) bank[x] = { ...(bank[x] ?? { n: 0, debt: 0 }), n: (bank[x]?.n ?? 0) + n };
+  let log = st.log;
+  if (first.length > 0) log = pushLog(log, { at: now, kind: 'dwin', seats: first, n: pay[first[0]] });
+  return {
+    ...st, phase: 'final', phaseAt: now, bank, pot: 0, winners: first, payout: pay,
+    log: pushLog(log, { at: now, kind: 'final' }),
+  };
+}
+
 function payout(st: DiceState, winners: string[], now: number): DiceState {
   const total = st.pot + st.carry;
   if (winners.length === 0) {
@@ -320,6 +460,8 @@ function resolve(st0: DiceState, now: number): DiceState {
       const answer = guessAnswer((st.question || 'oddeven') as GuessQ, d.dice);
       return payout(st, ps.filter((x) => st.players[x]?.pick === answer), now);
     }
+    case 'greed':
+      return greedNext(st, now); // 욕심 주사위는 판 끝에 한 번에 나눈다 (여기 안 옴)
   }
 }
 
@@ -380,14 +522,32 @@ function npcStep(st: DiceState, seat: string, level: NpcLevel, now: number, prox
 }
 
 function finishIfDone(st: DiceState, now: number): DiceState {
+  if (st.s.mode === 'greed') return greedNext(st, now);
   return allDone(st) ? resolve(st, now) : st;
+}
+
+/** 욕심 주사위 NPC · 대리 한 걸음: 멈출지 계속할지 */
+function npcGreedStep(st: DiceState, seat: string, level: NpcLevel, now: number, proxy: boolean): DiceState {
+  const p = st.players[seat];
+  const others = Object.entries(st.gTotal).filter(([x]) => x !== seat).map(([, v]) => v);
+  const total = st.gTotal[seat] ?? 0;
+  const g = npcGreed(level, p.run ?? 0, total, st.s.goal, Math.max(0, ...others), st.s.bad, st.rng);
+  let next = { ...st, rng: g.rng };
+  next = g.stop ? greedBank(next, seat) : setPlayer(next, seat, { done: true });
+  if (proxy && !p.proxy) next = { ...next, log: pushLog(next.log, { at: now, kind: 'proxy', seats: [seat] }) };
+  return proxy ? setPlayer(next, seat, { proxy: true }) : next;
+}
+
+function greedBank(st: DiceState, seat: string): DiceState {
+  const run = st.players[seat].run ?? 0;
+  return setPlayer({ ...st, gTotal: { ...st.gTotal, [seat]: (st.gTotal[seat] ?? 0) + run } }, seat, { out: 'stop', done: true });
 }
 
 // ── 규칙 ──
 export const dice: GameRules<DiceState, DiceAction, Partial<DiceSettings>> = {
   id: 'dice',
   title: '주사위 마당',
-  rulesVersion: 2,
+  rulesVersion: 3,
   defaultSettings: DICE_DEFAULTS,
   settingsSchema: [
     { key: 'mode', label: '모드', options: (Object.keys(MODE_INFO) as Mode[]).map((m) => ({ value: m, label: `${MODE_INFO[m].emoji} ${MODE_INFO[m].title}` })) },
@@ -396,13 +556,16 @@ export const dice: GameRules<DiceState, DiceAction, Partial<DiceSettings>> = {
     { key: 'dice', label: '주사위 개수', options: [{ value: 1, label: '1개' }, { value: 2, label: '2개' }, { value: 3, label: '3개' }], showIf: (s) => s.mode === 'guess' },
     { key: 'q', label: '질문', options: [{ value: 'roulette', label: '🎰 룰렛' }, { value: 'oddeven', label: '홀 · 짝' }, { value: 'highlow', label: '큼 · 작음' }, { value: 'zone', label: '구간' }, { value: 'face', label: '눈 하나' }], showIf: (s) => s.mode === 'guess' && s.dice === 1 },
     { key: 'q', label: '질문', options: [{ value: 'roulette', label: '🎰 룰렛' }, { value: 'oddeven', label: '홀 · 짝' }, { value: 'highlow', label: '큼 · 작음' }], showIf: (s) => s.mode === 'guess' && s.dice !== 1 },
+    { key: 'goal', label: '목표 점수', options: [{ value: 30, label: '30' }, { value: 50, label: '50' }, { value: 100, label: '100' }], showIf: (s) => s.mode === 'greed' },
+    { key: 'bad', label: '꽝 눈', options: [{ value: 1, label: '⚀ 1' }, { value: 6, label: '⚅ 6' }], showIf: (s) => s.mode === 'greed' },
     { key: 'dir', label: '이기는 쪽', options: [{ value: 'roulette', label: '🎰 룰렛' }, { value: 'high', label: '큰 수' }, { value: 'low', label: '작은 수' }], showIf: (s) => s.mode === 'duel' },
     { key: 'rerolls', label: '다시 굴리기', options: [{ value: 0, label: '없음' }, { value: 1, label: '1번' }, { value: 2, label: '2번' }], showIf: (s) => s.mode === 'big' || s.mode === 'hand' },
     { key: 'ops', label: '룰렛 계산법', options: [{ value: 'all', label: '합 · 곱 · 합×곱 · 차' }, { value: 'basic', label: '합 · 곱' }, { value: 'sum', label: '합만' }, { value: 'prod', label: '곱만' }], showIf: (s) => s.mode === 'big' },
     { key: 'range', label: '목표 숫자', options: [{ value: 'easy', label: '쉬움 (2~20)' }, { value: 'normal', label: '보통 (10~50)' }, { value: 'hard', label: '어려움 (20~100)' }], showIf: (s) => s.mode === 'target' },
     { key: 'tie', label: '1등 동점', options: [{ value: 'reroll', label: '한 번 더 굴리기' }, { value: 'split', label: '나눠 갖기' }], showIf: (s) => s.mode === 'big' || s.mode === 'hand' || s.mode === 'duel' },
-    { key: 'rounds', label: '라운드', options: [{ value: 3, label: '3' }, { value: 5, label: '5' }, { value: 10, label: '10' }] },
-    { key: 'bet', label: '거는 배틀칩', options: [{ value: 10, label: '10' }, { value: 50, label: '50' }, { value: 100, label: '100' }] },
+    { key: 'rounds', label: '라운드', options: [{ value: 3, label: '3' }, { value: 5, label: '5' }, { value: 10, label: '10' }], showIf: (s) => s.mode !== 'greed' },
+    { key: 'bet', label: '거는 배틀칩', options: [{ value: 10, label: '10' }, { value: 50, label: '50' }, { value: 100, label: '100' }], showIf: (s) => s.mode !== 'greed' },
+    { key: 'bet', label: '거는 배틀칩', help: '처음에 한 번, 이만큼 걸고 끝에 순위대로 나눠요', options: [{ value: 10, label: '50' }, { value: 50, label: '250' }, { value: 100, label: '500' }], showIf: (s) => s.mode === 'greed' },
   ] as SettingDef[],
 
   init(settings, ctx, seed) {
@@ -415,7 +578,7 @@ export const dice: GameRules<DiceState, DiceAction, Partial<DiceSettings>> = {
     }
     const st: DiceState = {
       game: 'dice', s, round: 0, phase: 'wait', phaseAt: ctx.now, deadline: 0, participants: [], players: {},
-      op: '', target: 0, question: '', dir: '', shared: [], tie: [], tieTries: 0, tieRolls: {},
+      op: '', target: 0, question: '', dir: '', shared: [], gTotal: {}, gRolls: [], tie: [], tieTries: 0, tieRolls: {},
       pot: 0, carry: 0, bank, startNet, winners: [], payout: {}, rng: seed >>> 0, log: [],
     };
     return startRound(st, ctx);
@@ -425,6 +588,19 @@ export const dice: GameRules<DiceState, DiceAction, Partial<DiceSettings>> = {
     if (st.phase !== 'play') return { error: '지금은 할 수 없어요' };
     const p = st.players[seat];
     if (!st.participants.includes(seat) || !p) return { error: '이번 라운드는 다음부터 참가해요' };
+    if (st.s.mode === 'greed') {
+      if (p.out === 'stop') return { error: '벌써 저금했어요' };
+      if (p.out === 'bust') return { error: '꽝! 다음 라운드를 기다려요' };
+      if (a?.type === 'bank') {
+        if ((p.run ?? 0) <= 0) return { error: '아직 저금할 점수가 없어요' };
+        return greedNext(greedBank(st, seat), ctx.now);
+      }
+      if (a?.type === 'go') {
+        if (p.done) return { error: '다음 굴림을 기다려요' };
+        return greedNext(setPlayer(st, seat, { done: true }), ctx.now);
+      }
+      return { error: '이 모드에서는 「멈춤」이나 「계속」만 해요' };
+    }
     if (p.done) return { error: '이번 라운드는 벌써 끝냈어요' };
     const mode = st.s.mode;
     let next: DiceState;
@@ -495,6 +671,19 @@ export const dice: GameRules<DiceState, DiceAction, Partial<DiceSettings>> = {
     // play: NPC 차례 · 자리 비운 사람 대리 · 제한시간
     let next = st;
     const timeUp = now >= st.deadline;
+    if (st.s.mode === 'greed') {
+      for (const seat of st.participants) {
+        const p = next.players[seat];
+        if (!p || p.done || p.out) continue;
+        const info = ctx.seats.find((x) => x.id === seat);
+        const isNpc = !!info?.isNpc;
+        const proxy = !isNpc && (!info || needsProxy(info));
+        if ((isNpc || proxy) && now >= (p.npcAt ?? 0)) next = npcGreedStep(next, seat, isNpc ? levelOf(ctx, seat) : 'normal', now, proxy);
+        else if (timeUp) next = setPlayer(next, seat, { done: true }); // 안 고르면 계속
+      }
+      next = greedNext(next, now);
+      return next === st ? null : next;
+    }
     for (const seat of st.participants) {
       const p = next.players[seat];
       if (!p || p.done) continue;
@@ -563,6 +752,8 @@ export const dice: GameRules<DiceState, DiceAction, Partial<DiceSettings>> = {
       target: r.target ?? 0,
       question: r.question ?? '',
       dir: r.dir ?? '',
+      gTotal: r.gTotal ?? {},
+      gRolls: r.gRolls ?? [],
       shared: r.shared ?? [],
       tie: r.tie ?? [],
       tieTries: r.tieTries ?? 0,

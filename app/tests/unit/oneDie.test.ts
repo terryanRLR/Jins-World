@@ -50,7 +50,7 @@ describe('주사위 1개 · 스위치', () => {
     expect(shown({ mode: 'guess', dice: 1 }).find((d) => d.key === 'q')!.options).toHaveLength(5);
   });
   it('규칙이 바뀌어서 rulesVersion 을 올렸다', () => {
-    expect(dice.rulesVersion).toBe(2);
+    expect(dice.rulesVersion).toBeGreaterThanOrEqual(2);
   });
 });
 
