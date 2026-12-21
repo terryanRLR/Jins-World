@@ -148,6 +148,7 @@ export function SevensGame(props: {
 
   return (
     <div class="dice-game sevens">
+      <div class="stage">
       <div class="round-head">
         <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}7️⃣ 세븐</b>
         <span class="head-right">
@@ -187,6 +188,8 @@ export function SevensGame(props: {
         })}
       </div>
 
+      </div>
+      <div class="side">
       <div class="actions column">
         {controls}
         {resultLine}
@@ -204,6 +207,7 @@ export function SevensGame(props: {
         </div>
       )}
 
+      </div>
       {help && (
         <div class="modal-backdrop" onClick={() => setHelp(false)}>
           <div class="modal">

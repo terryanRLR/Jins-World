@@ -31,6 +31,7 @@ import { KIND_INFO, REACTION_MAX_MS, SOLO_KINDS, type MiniKind } from '../engine
 import { RuleBadge, RuleCardPick } from './RuleCards';
 import type { CardFields } from '../engine/ruleCards';
 import { Avatar } from './Avatar';
+import { LayoutPicker } from './LayoutPicker';
 import { buzz, play, unlockAudio } from '../sound/sfx';
 
 const STORE = 'jw.local';
@@ -133,6 +134,7 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
             </div>
           </div>
         ))}
+        <LayoutPicker />
         <p class="hint">{game === 'minigames' ? '미니게임 마당은 한 명씩 하는 🚦 반응속도 · 👆 연타왕 · 📳 흔들기왕만 해요. 차례가 오면 「시작」을 눌러요.' : '폰 하나로는 사람 차례에 시간이 멈춰요.'}</p>
       </section>
 

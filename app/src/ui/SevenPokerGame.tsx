@@ -188,6 +188,7 @@ export function SevenPokerGame(props: {
 
   return (
     <div class="dice-game sevenpoker">
+      <div class="stage">
       <div class="round-head">
         <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}♠️ 세븐 포커</b>
         <span class="head-right">
@@ -236,6 +237,8 @@ export function SevenPokerGame(props: {
         })}
       </div>
 
+      </div>
+      <div class="side">
       <div class="actions column">
         {controls}
         {resultLine}
@@ -262,6 +265,7 @@ export function SevenPokerGame(props: {
         </div>
       )}
 
+      </div>
       {help && (
         <div class="modal-backdrop" onClick={() => setHelp(false)}>
           <div class="modal">

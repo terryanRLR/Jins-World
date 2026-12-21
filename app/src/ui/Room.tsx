@@ -8,6 +8,7 @@ import { serverNow } from '../net/time';
 import * as R from '../net/room';
 import { displayNames } from '../profile/name';
 import { loadLast, loadSettings, saveLast, saveSettings, type Profile } from '../profile/store';
+import { LayoutPicker } from './LayoutPicker';
 import { APP_VERSION, compareVersion } from '../version';
 import { buzz, play } from '../sound/sfx';
 import { Lobby } from './Lobby';
@@ -556,6 +557,7 @@ export function Room(props: {
                 void R.updateMyPlayer(code, mySeat, { noThrow: v });
               }} />
             </label>
+            <LayoutPicker onChange={(l) => setSettings({ ...settings, layout: l })} />
             <button class="btn" onClick={() => { setSettingsOpen(false); props.onEditProfile(); }}>✏️ 내 프로필 바꾸기</button>
             <p class="hint">버전 {APP_VERSION} · {isRef ? '이 폰이 지금 심판을 보고 있어요' : '심판은 다른 폰이 보고 있어요'}</p>
           </div>

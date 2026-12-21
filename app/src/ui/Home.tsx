@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import type { LastRoom, Profile } from '../profile/store';
 import { composeName } from '../profile/name';
 import { Avatar } from './Avatar';
+import { LayoutPicker } from './LayoutPicker';
 import { play, unlockAudio } from '../sound/sfx';
 import { titleText } from '../engine/achievements';
 import { useProgress } from '../profile/myProgress';
@@ -77,6 +78,7 @@ export function Home(props: {
           🏅 내 칭호{title ? ` · ${title}` : ''}
         </button>
       </div>
+      <section class="panel home-layout"><LayoutPicker /></section>
     </div>
   );
 }
