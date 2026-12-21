@@ -34,6 +34,10 @@ const throwOk = `(newData.child('to').isString() && ${R}.child('players').child(
 const roleTakeover = (ms) =>
   `${AUTH} && data.parent().exists() && newData.child('uid').val() === auth.uid && (data.child('uid').val() === auth.uid || (${M} && ${gone("data.child('uid').val()", ms)}))`;
 
+// 방장 넘겨주기: 지금 방장이 이 방에 앉은 사람(NPC · 관전 아님)에게만. 자리와 주인이 맞아야 한다
+const NEW_SEAT = `${R}.child('players').child(newData.child('seat').val())`;
+const hostHandoff = `${AUTH} && data.child('uid').val() === auth.uid && newData.child('seat').isString() && newData.child('uid').isString() && ${NEW_SEAT}.child('uid').val() === newData.child('uid').val() && ${NEW_SEAT}.child('isNpc').val() !== true && ${NEW_SEAT}.child('role').val() === 'player'`;
+
 const rules = {
   rules: {
     // 업적 · 칭호 (설계안 7-1): 「내 코드」 하나에 한 사람 기록. 코드를 아는 사람만 읽고 쓴다.
@@ -71,7 +75,7 @@ const rules = {
           '.read': AUTH,
           '.write': `${AUTH} && !data.exists() && newData.child('host/uid').val() === auth.uid && newData.child('ref/uid').val() === auth.uid`,
           ref: { '.write': roleTakeover(5000) },
-          host: { '.write': roleTakeover(30000) },
+          host: { '.write': `(${roleTakeover(30000)}) || (${hostHandoff})` },
           $other: { '.write': `data.parent().exists() && (${HOST} || ${REF})` },
         },
         presence: {

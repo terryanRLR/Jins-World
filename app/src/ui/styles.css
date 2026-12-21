@@ -654,3 +654,4 @@ button.card { border: none; padding: 0; font: inherit; cursor: pointer; }
 .mini-cake.moving { opacity: 0.92; }
 .mini-word { font-size: 32px; font-weight: 900; }
 .mini-words { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.give-host { display: inline-flex; gap: 4px; }

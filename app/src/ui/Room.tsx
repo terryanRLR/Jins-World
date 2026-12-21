@@ -346,6 +346,7 @@ export function Room(props: {
             onAddNpc={(level) => R.addNpc(code, d.players, level)}
             onNpcLevel={(seat, level) => R.setNpcLevel(code, seat, level)}
             onRemoveSeat={(seat) => R.removeSeat(code, seat)}
+            onGiveHost={(seat) => { const to = d.players[seat]; if (to?.uid) void R.giveHost(code, mySeat, seat, to.uid); }}
             onPickGame={(id) => R.setMeta(code, { game: id })}
             onStart={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
             onSetting={(patch) => R.setMeta(code, patch)}

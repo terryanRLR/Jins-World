@@ -121,6 +121,27 @@ describe('자리 되찾기', () => {
   });
 });
 
+describe('방장 넘겨주기', () => {
+  it('방장은 앉아 있는 다른 사람에게 방장을 넘겨준다', async () => {
+    await seed();
+    await assertSucceeds(db('u1').ref(`${room}/meta/host`).set({ seat: 's2', uid: 'u2' }));
+  });
+  it('방장이 아니면 남에게 넘겨주지 못한다', async () => {
+    await seed((d) => { (d.players as Record<string, unknown>).s3 = player('u3', { joinedAt: 3 }); (d.members as Record<string, unknown>).u3 = 's3'; });
+    await assertFails(db('u2').ref(`${room}/meta/host`).set({ seat: 's3', uid: 'u3' }));
+  });
+  it('자리와 주인이 안 맞거나 NPC · 관전 자리에는 못 넘긴다', async () => {
+    await seed((d) => {
+      const p = d.players as Record<string, unknown>;
+      p.n1 = { uid: 'npc-1', name: 'NPC', role: 'player', isNpc: true, joinedAt: 3 };
+      p.w1 = player('u4', { role: 'spectator', joinedAt: 4 });
+    });
+    await assertFails(db('u1').ref(`${room}/meta/host`).set({ seat: 's2', uid: 'u9' }));
+    await assertFails(db('u1').ref(`${room}/meta/host`).set({ seat: 'n1', uid: 'npc-1' }));
+    await assertFails(db('u1').ref(`${room}/meta/host`).set({ seat: 'w1', uid: 'u4' }));
+  });
+});
+
 describe('심판 넘겨받기', () => {
   it('심판이 접속해 있으면 못 가져간다', async () => {
     await seed();
