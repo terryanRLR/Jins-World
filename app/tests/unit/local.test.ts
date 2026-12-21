@@ -52,6 +52,10 @@ function humanMove(s: LocalSession, seat: string): Record<string, unknown> {
       const card = hand.find((c) => canPlay(c, st.board as number[]));
       return card === undefined ? { type: 'pass' } : { type: 'play', card };
     }
+    case 'holdem': {
+      const toCall = (st.curBet as number) - ((st.bets as Record<string, number>)[seat] ?? 0);
+      return { type: 'bet', kind: toCall > 0 ? 'call' : 'check' };
+    }
     case 'sevenpoker': {
       // 첫 카드 버리고 둘째 카드 보이기, 베팅은 체크 아니면 콜
       const hand = (st.hands as Record<string, number[]>)[seat] ?? [];

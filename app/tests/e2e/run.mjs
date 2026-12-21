@@ -43,7 +43,7 @@ async function newPhone(name) {
 }
 
 /** 게임 고르기: 묶음 탭을 누르고 게임 칸을 누른다 (registry 의 GAME_LIST cat 과 같게) */
-const GAME_CAT = { dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', sevens: 'card', minigames: 'mini' };
+const GAME_CAT = { dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', sevens: 'card', minigames: 'mini' };
 async function pickGame(page, id) {
   const tab = page.locator(`.game-tab[data-cat="${GAME_CAT[id]}"]`);
   if (await tab.count() > 0) await tab.click();
@@ -586,6 +586,33 @@ try {
   assert.ok(spBets > 0);
   await E.page.screenshot({ path: `${SHOTS}/22h6-세븐포커-끝.png` });
   log(`세븐 포커: 고르기 · 체크 · 콜 · 족보 비교 · 끝 OK (사람이 건 것 ${spBets}번)`);
+
+  // ── 텍사스 홀덤 (사람 둘 + NPC 둘, 한 판 결과까지) ──
+  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await pickGame(E.page, 'holdem');
+  await E.page.locator('.row', { hasText: '판 수' }).getByRole('button', { name: '3판', exact: true }).click();
+  await F.page.getByText('빅 블라인드').first().waitFor();
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  for (const p of [E, F]) await p.page.locator('.oc-hand .card').first().waitFor({ timeout: 8000 });
+  let hdBets = 0;
+  let hdResult = false;
+  const hdUntil = Date.now() + 400_000;
+  while (Date.now() < hdUntil) {
+    if (await E.page.locator('.ranking').isVisible()) break; // 3판 끝
+    if (!hdResult && await E.page.locator('.result-line').isVisible()) { hdResult = true; await E.page.screenshot({ path: `${SHOTS}/22h8-홀덤-결과.png` }); }
+    for (const p of [E, F]) {
+      const pg = p.page;
+      for (const name of [/체크/, /콜 🪙/]) {
+        const b = pg.getByRole('button', { name }).first();
+        if (await b.isVisible()) { await b.click(); hdBets++; if (hdBets === 1) await pg.screenshot({ path: `${SHOTS}/22h7-홀덤-베팅.png` }); break; }
+      }
+    }
+    await sleep(300);
+  }
+  await E.page.locator('.ranking').waitFor({ timeout: 10000 });
+  assert.ok(hdBets > 0 && hdResult);
+  log(`텍사스 홀덤: 블라인드 · 체크 · 콜 · 가운데 카드 · 족보 비교 · 3판 끝 OK (사람이 건 것 ${hdBets}번)`);
 
   // ── 세븐 · 7 늘어놓기 (사람 둘 + NPC 둘, 1판) ──
   await E.page.getByRole('button', { name: '대기실로' }).click();

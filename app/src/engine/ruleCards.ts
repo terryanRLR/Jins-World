@@ -23,7 +23,7 @@ export const RULE_CARDS: RuleCard[] = [
   // ── 공통 ──
   { id: 'emoji', emoji: '😶', title: '이모지로만 말하기', text: '이번 판은 채팅에 이모지만 쓸 수 있어요', games: 'all', apply: (s) => s },
   {
-    id: 'halftime', emoji: '⏩', title: '제한시간 절반', text: '생각할 시간이 반으로 줄어요', games: ['chuiniu', 'onecard', 'thief', 'liar', 'yacht', 'hula', 'sevenpoker', 'sevens'],
+    id: 'halftime', emoji: '⏩', title: '제한시간 절반', text: '생각할 시간이 반으로 줄어요', games: ['chuiniu', 'onecard', 'thief', 'liar', 'yacht', 'hula', 'sevenpoker', 'sevens', 'holdem'],
     apply: (s) => (typeof s.time === 'number' ? { ...s, time: Math.max(5, Math.round(s.time / 2)) } : null),
   },
   // ── 블랙잭 ──
@@ -50,6 +50,8 @@ export const RULE_CARDS: RuleCard[] = [
   { id: 'hl-joker', emoji: '🃏', title: '조커 훌라', text: '조커 두 장을 넣어요. 아무 카드 대신 쓸 수 있어요', games: ['hula'], apply: set({ jokers: 'on' }) },
   { id: 'sp-nohalf', emoji: '🐢', title: '하프 금지', text: '이번 판은 따당까지만 올릴 수 있어요', games: ['sevenpoker'], apply: set({ half: 'off' }) },
   { id: 'sp-double', emoji: '💰', title: '판돈 두 배', text: '기본 판돈이 두 배예요', games: ['sevenpoker'], apply: (s) => (typeof s.ante === 'number' ? { ...s, ante: s.ante * 2 } : null) },
+  { id: 'hd-double', emoji: '💰', title: '블라인드 두 배', text: '스몰 · 빅 블라인드가 두 배예요', games: ['holdem'], apply: (s) => (typeof s.blind === 'number' ? { ...s, blind: s.blind * 2 } : null) },
+  { id: 'hd-onepot', emoji: '🐢', title: '레이즈 한 번', text: '이번 판은 한 바퀴에 한 사람이 한 번만 올려요', games: ['holdem'], apply: set({ raises: 1 }) },
   { id: 'sv-pass1', emoji: '🚧', title: '패스 한 번', text: '이번 판은 패스를 한 번만 할 수 있어요', games: ['sevens'], apply: set({ passes: 1 }) },
   { id: 'yc-nobonus', emoji: '🚫', title: '위쪽 보너스 없음', text: '1~6 칸 합이 63 넘어도 보너스가 없어요', games: ['yacht'], apply: set({ bonus: 'off' }) },
   // ── 주사위 마당 ──

@@ -185,6 +185,45 @@ export function equity(inp: EquityInput, sims: number, seed: number, o: HandOpts
   return win / sims;
 }
 
+export interface BoardEquityInput {
+  /** 내 카드 2장 */
+  hole: Card[];
+  /** 가운데 카드 (0 · 3 · 4 · 5장, 모두 같이 쓴다) */
+  board: Card[];
+  /** 아직 판에 남은 상대 수 */
+  opps: number;
+}
+
+/** 텍사스 홀덤: 가운데를 5장까지 한 번 채우고, 상대마다 2장씩 뽑아 보며 내가 이기는 비율 (비기면 나눠서) */
+export function boardEquity(inp: BoardEquityInput, sims: number, seed: number, o: HandOpts = POKER_OPTS): number {
+  if (inp.opps <= 0) return 1;
+  const known = new Set<Card>([...inp.hole, ...inp.board]);
+  const pool = FULL_52.filter((c) => !known.has(c));
+  const rand = fastRand(seed);
+  let win = 0;
+  for (let t = 0; t < sims; t++) {
+    const p = [...pool];
+    let i = 0;
+    const draw = () => {
+      const j = i + Math.floor(rand() * (p.length - i));
+      const tmp = p[i]; p[i] = p[j]; p[j] = tmp;
+      return p[i++];
+    };
+    const board = [...inp.board];
+    while (board.length < 5) board.push(draw());
+    const mv = evalHand([...inp.hole, ...board], o);
+    let best = 1;
+    let ties = 1;
+    for (let k = 0; k < inp.opps; k++) {
+      const d = compareHands(mv, evalHand([draw(), draw(), ...board], o));
+      if (d < 0) { best = 0; break; }
+      if (d === 0) ties++;
+    }
+    if (best) win += 1 / ties;
+  }
+  return win / sims;
+}
+
 // ── NPC ──
 export type BetKind = 'check' | 'bbing' | 'call' | 'ddadang' | 'half' | 'die';
 
