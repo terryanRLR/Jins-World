@@ -3,6 +3,7 @@ import {
   child, endAt, get, limitToFirst, orderByValue, push, query, ref, remove,
   runTransaction, serverTimestamp, update,
 } from 'firebase/database';
+import { cleanForDb } from './clean';
 import { getDb } from './firebase';
 import { serverNow } from './time';
 import { composeName } from '../profile/name';
@@ -298,7 +299,7 @@ export function sendThrow(code: string, seat: string, uid: string, emoji: string
   return push(r(`${room(code)}/fx`), { seat, uid, emoji, to, at: serverTimestamp() });
 }
 export function sendAction(code: string, seat: string, uid: string, action: Record<string, unknown>) {
-  return push(r(`${room(code)}/actions`), { ...action, seat, uid, at: serverTimestamp() });
+  return push(r(`${room(code)}/actions`), { ...cleanForDb(action), seat, uid, at: serverTimestamp() });
 }
 export function clearError(code: string, seat: string) {
   return remove(child(r(room(code)), `errors/${seat}`));
