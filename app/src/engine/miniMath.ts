@@ -5,7 +5,7 @@ import type { NpcLevel } from './types';
 
 export type MiniKind = 'reaction' | 'nunchi' | 'mash' | 'shake' | 'bomb' | 'vote' | 'balance' | 'stopwatch' | 'touch' | 'flags' | 'colors'
   | 'oddcolor' | 'mathrace' | 'meteor' | 'stack' | 'wordbomb' | 'bricks' | 'dishes' | 'sudoku'
-  | 'ice' | 'snow' | 'war' | 'duel';
+  | 'ice' | 'snow' | 'siege' | 'war' | 'duel';
 
 /** 난이도 스위치: 코스를 만드는 모든 게임이 따른다. 쉬움은 아이 · 어르신도 편하게 */
 export type MiniLevel = 'easy' | 'normal' | 'hard';
@@ -14,7 +14,7 @@ export const MINI_LEVELS: MiniLevel[] = ['easy', 'normal', 'hard'];
 export const KINDS: MiniKind[] = [
   'reaction', 'nunchi', 'mash', 'shake', 'bomb', 'vote', 'balance', 'stopwatch', 'touch', 'flags', 'colors',
   'oddcolor', 'mathrace', 'meteor', 'stack', 'wordbomb', 'bricks', 'dishes', 'sudoku',
-  'ice', 'snow', 'war', 'duel',
+  'ice', 'snow', 'siege', 'war', 'duel',
 ];
 /** NPC 가 끼지 않는 게임 (가족 이야기 · 낱말을 가족이 심사해서, 설계안 1-5) */
 export const HUMAN_ONLY: MiniKind[] = ['vote', 'balance', 'wordbomb'];
@@ -30,7 +30,7 @@ export const KIND_SHELVES: { group: MiniGroup; title: string; list: MiniKind[] }
   { group: 'race', title: '🏁 경쟁: 오락실', list: ['meteor', 'bricks', 'stack'] },
   { group: 'race', title: '🏁 경쟁: 머리 쓰기', list: ['dishes', 'sudoku', 'mathrace', 'touch', 'oddcolor', 'colors'] },
   { group: 'race', title: '🏁 경쟁: 순발력', list: ['reaction', 'flags', 'stopwatch', 'mash', 'shake'] },
-  { group: 'battle', title: '⚔️ 배틀: 끝까지 살아남기', list: ['duel', 'ice', 'snow', 'war', 'nunchi', 'bomb', 'wordbomb'] },
+  { group: 'battle', title: '⚔️ 배틀: 끝까지 살아남기', list: ['siege', 'duel', 'ice', 'snow', 'war', 'nunchi', 'bomb', 'wordbomb'] },
   { group: 'talk', title: '💬 가족 이야기', list: ['vote', 'balance'] },
 ];
 export const groupOf = (k: MiniKind): MiniGroup => KIND_SHELVES.find((s) => s.list.includes(k))!.group;
@@ -93,6 +93,10 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: Ho
     easy: '뭉치기, 막기, 던지기 중 하나를 몰래 골라요! 한꺼번에 펼쳐요. 이어서 두 번은 못 막아요. 하트를 지켜요.',
     normal: '뭉치기, 막기, 던지기 중 하나를 몰래 골라요! 한꺼번에 펼쳐요. 막으면 눈뭉치가 하나 생기지만, 이어서 두 번은 못 막아요.',
     hard: '하트는 둘뿐! 뭉치기, 막기, 던지기 중 하나를 몰래 골라요. 이어서 두 번은 못 막으니 방금 막은 사람을 노려요.' } },
+  siege: { title: '물풍선 포격 대결', emoji: '🎈', how: {
+    easy: '언덕 위에서 몰래 조준해요! 당겼다 놓고 「준비 완료」를 누르면, 모두의 물풍선이 한꺼번에 날아가요. 하트 다섯. 연못이 차오르면 높은 곳으로!',
+    normal: '몰래 조준하고 한꺼번에 쏴요! 한 걸음 옮겨서 피할 수도 있어요. 땅은 파이고, 5번째부터 연못이 차올라요. 바람을 꼭 봐요.',
+    hard: '하트는 셋, 바람은 세고 미리 보이는 길은 짧아요! 몰래 조준하고 한꺼번에 쏴요. 4번째부터 연못이 차올라요. 높은 곳을 지켜요.' } },
   war: { title: '운석 전쟁', emoji: '🌠', how: '운석을 피해 끝까지 살아남아요! 별 셋을 먹으면 다른 사람에게 거대 운석이 날아가요. 떨어져도 끝이 아니에요. 유령이 되어 혜성을 던져요!' },
   duel: { title: '택배 블록 대결', emoji: '📦', how: {
     easy: '내려오는 상자를 돌리고 옮겨서 가로 한 줄을 꽉 채워요! 채운 줄은 발송되고, 상대 창고에 「반품」 줄이 올라가요. 하트는 둘, 창고가 넘치지 않게 버텨요.',

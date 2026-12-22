@@ -1,5 +1,5 @@
-// ⚔️ 배틀 게임 넷의 규칙: 🧊 살얼음판 · ⛄ 눈싸움 · 🌠 운석 전쟁 · 📦 택배 블록 대결. 마지막까지 살아남으면 이긴다.
-// 앞의 둘은 「모두 몰래 고르고 → 한꺼번에 펼친다」라서 인터넷이 느려도 공정하다. 고른 것은 펼칠 때까지 심판만 안다 (MiniState.votes).
+// ⚔️ 배틀 게임 다섯의 규칙: 🧊 살얼음판 · ⛄ 눈싸움 · 🎈 물풍선 포격 대결 · 🌠 운석 전쟁 · 📦 택배 블록 대결. 마지막까지 살아남으면 이긴다.
+// 앞의 셋은 「모두 몰래 고르고 → 한꺼번에 펼친다」라서 인터넷이 느려도 공정하다. 고른 것은 펼칠 때까지 심판만 안다 (MiniState.votes). 물풍선 포격의 셈은 siege.ts.
 // 운석 전쟁은 각자 폰에서 피하고, 「던졌다 · 다쳤다 · 떨어졌다」만 보낸다 (자리는 안 맞춘다).
 // 택배 블록 대결도 각자 폰에서 쌓고(판의 셈은 parcel.ts), 「보냈다 · 창고 높이 · 하트를 잃었다 · 문을 닫았다」만 보낸다.
 // 탈락해도 구경만 하지 않는다: 얼음에 금 내기 · 눈뭉치 녹이기 · 운석 던지기로 끼어든다.
@@ -7,12 +7,13 @@ import type { MiniKind, MiniLevel } from '../miniMath';
 import type { NpcLevel } from '../types';
 import { DUEL_MS, PH, duelHearts, skyTop } from './parcel';
 import { type Pick } from './pick';
+import { AIM_GRACE_MS, EMPTY_SIEGE, SIEGE_TURNS, aimMs, fixSiege, siegeHearts, siegeShow as shootAll, siegeStart as newSiege, siegeTurn as nextSiege, type SiegeState } from './siege';
 
-export type TurnKind = 'ice' | 'snow';
+export type TurnKind = 'ice' | 'snow' | 'siege';
 export type BattleKind = TurnKind | 'war' | 'duel';
-export const BATTLE_KINDS: BattleKind[] = ['ice', 'snow', 'war', 'duel'];
+export const BATTLE_KINDS: BattleKind[] = ['ice', 'snow', 'siege', 'war', 'duel'];
 export const isBattle = (k: MiniKind | ''): k is BattleKind => (BATTLE_KINDS as string[]).includes(k);
-export const isTurn = (k: MiniKind | ''): k is TurnKind => k === 'ice' || k === 'snow';
+export const isTurn = (k: MiniKind | ''): k is TurnKind => k === 'ice' || k === 'snow' || k === 'siege';
 
 export interface Shot {
   by: string;
@@ -22,7 +23,7 @@ export interface Shot {
   /** 1 유령의 혜성 · 2 별 셋으로 보낸 거대 운석 */
   p: 1 | 2;
 }
-export interface Battle {
+export interface Battle extends SiegeState {
   turn: number;
   /** pick 몰래 고르는 중 · show 한꺼번에 펼친 뒤 */
   step: 'pick' | 'show';
@@ -31,7 +32,7 @@ export interface Battle {
   out: Record<string, number>;
   /** show 때만: 모두가 고른 것 */
   moves: Record<string, string>;
-  /** show 때만: −1 다침 · 1 좋은 일 */
+  /** show 때만: −1 다침 · 1 좋은 일 (물풍선 포격은 하트가 바뀐 만큼) */
   fx: Record<string, number>;
   // ── 살얼음판 ──
   /** 한 줄에 몇 칸 */
@@ -46,7 +47,7 @@ export interface Battle {
   fell: string;
   // ── 눈싸움 ──
   ammo: Record<string, number>;
-  /** 바로 앞 턴에 막았나 */
+  /** 바로 앞 턴에 막았나 (물풍선 포격은 비를 뿌렸나) */
   tired: Record<string, boolean>;
   // ── 운석 전쟁 ──
   shots: Shot[];
@@ -57,23 +58,23 @@ export interface Battle {
   box: string[];
   nbox: number;
 }
-export const EMPTY_BATTLE: Battle = { turn: 0, step: 'pick', hp: {}, out: {}, moves: {}, fx: {}, w: 0, tiles: '', fish: -1, on: {}, fell: '', ammo: {}, tired: {}, shots: [], sky: {}, box: [], nbox: 0 };
+export const EMPTY_BATTLE: Battle = { ...EMPTY_SIEGE, turn: 0, step: 'pick', hp: {}, out: {}, moves: {}, fx: {}, w: 0, tiles: '', fish: -1, on: {}, fell: '', ammo: {}, tired: {}, shots: [], sky: {}, box: [], nbox: 0 };
 export const fixBattle = (b: Partial<Battle> | undefined): Battle => ({
-  ...EMPTY_BATTLE, ...(b ?? {}), hp: b?.hp ?? {}, out: b?.out ?? {}, moves: b?.moves ?? {}, fx: b?.fx ?? {}, on: b?.on ?? {}, ammo: b?.ammo ?? {}, tired: b?.tired ?? {}, shots: Object.values(b?.shots ?? []), sky: b?.sky ?? {}, box: Object.values(b?.box ?? []),
+  ...EMPTY_BATTLE, ...(b ?? {}), hp: b?.hp ?? {}, out: b?.out ?? {}, moves: b?.moves ?? {}, fx: b?.fx ?? {}, on: b?.on ?? {}, ammo: b?.ammo ?? {}, tired: b?.tired ?? {}, shots: Object.values(b?.shots ?? []), sky: b?.sky ?? {}, box: Object.values(b?.box ?? []), ...fixSiege(b),
 });
 
 const by = <T>(lv: MiniLevel, a: T, b: T, c: T) => (lv === 'easy' ? a : lv === 'hard' ? c : b);
-export const pickMs = (lv: MiniLevel) => by(lv, 10_000, 8_000, 6_000);
-export const showMs = (k: TurnKind) => (k === 'ice' ? 2_800 : 2_700);
-export const maxHp = (k: BattleKind, lv: MiniLevel) => (k === 'ice' ? by(lv, 3, 2, 2) : k === 'snow' ? by(lv, 3, 3, 2) : k === 'duel' ? duelHearts(lv) : by(lv, 4, 3, 2));
-export const maxTurn = (k: TurnKind) => (k === 'ice' ? 12 : 13);
+export const pickMs = (lv: MiniLevel, k: TurnKind = 'ice') => (k === 'siege' ? aimMs(lv) + AIM_GRACE_MS : by(lv, 10_000, 8_000, 6_000));
+export const showMs = (k: TurnKind, b?: Battle) => (k === 'siege' ? b?.len ?? 0 : k === 'ice' ? 2_800 : 2_700);
+export const maxHp = (k: BattleKind, lv: MiniLevel) => (k === 'ice' ? by(lv, 3, 2, 2) : k === 'snow' ? by(lv, 3, 3, 2) : k === 'duel' ? duelHearts(lv) : k === 'siege' ? siegeHearts(lv) : by(lv, 4, 3, 2));
+export const maxTurn = (k: TurnKind) => (k === 'ice' ? 12 : k === 'siege' ? SIEGE_TURNS : 13);
 export const isOut = (b: Battle, seat: string) => b.out[seat] !== undefined;
 export const alive = (b: Battle, P: string[]) => P.filter((x) => !isOut(b, x));
 
 /** 끝났나: 하나 이하로 남았거나, 턴이 다 됐거나, 얼음이 하나 이하 */
 export const battleOver = (k: BattleKind, b: Battle, P: string[]) => alive(b, P).length <= 1 || (isTurn(k) && b.turn >= maxTurn(k)) || (k === 'ice' && left(b).length <= 1);
-/** 순위 값: 살아남은 사람(하트 많은 순) > 늦게 탈락한 사람 */
-export const battleValue = (b: Battle, seat: string) => (isOut(b, seat) ? b.out[seat] : 1e7 + (b.hp[seat] ?? 0) * 100 + (b.sky[seat] ? Math.max(0, PH - skyTop(b.sky[seat])) : 0));
+/** 순위 값: 살아남은 사람(하트 많은 순) > 늦게 탈락한 사람. 물풍선 포격은 같으면 남을 많이 적신 사람 */
+export const battleValue = (b: Battle, seat: string) => Math.min(99, b.soak[seat] ?? 0) / 100 + (isOut(b, seat) ? b.out[seat] : 1e7 + (b.hp[seat] ?? 0) * 100 + (b.sky[seat] ? Math.max(0, PH - skyTop(b.sky[seat])) : 0));
 
 /** 남은 사람이 다 같이 떨어지면 승부가 안 난다: 하트 하나로 살려서 이어 한다 */
 function together(b: Battle, P: string[], hp: Record<string, number>, out: Record<string, number>) {
@@ -189,6 +190,12 @@ export function snowNpc(b: Battle, P: string[], seat: string, n: NpcLevel, p: Pi
   const low = Math.min(...foes.map((x) => b.hp[x])); const weak = foes.filter((x) => b.hp[x] === low);
   return `hit:${p.of(p.chance(n === 'hard' ? 0.5 : 0.25) ? weak : foes)}`;
 }
+
+// ═══ 🎈 물풍선 포격 대결 ═══ 셈은 siege.ts
+export { siegeNpc, siegeOk } from './siege';
+export const siegeStart = (P: string[], lv: MiniLevel, p: Pick): Battle => nextSiege({ ...EMPTY_BATTLE, ...newSiege(P, lv, p) }, P, lv, p);
+export const siegeTurn = (b: Battle, P: string[], lv: MiniLevel, p: Pick): Battle => ({ ...nextSiege(b, P, lv, p), step: 'pick' });
+export const siegeShow = (b: Battle, P: string[], votes: Record<string, string>, lv: MiniLevel, p: Pick): Battle => shootAll(b, P, votes, lv, p, (hp, out) => together(b, P, hp, out));
 
 // ═══ 🌠 운석 전쟁 ═══
 export const WAR_MS = 75_000;
