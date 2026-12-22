@@ -35,6 +35,7 @@ export function roundWinners(e: LogEntry): string[] | null {
     case 'fwin':
     case 'dfwin':
     case 'swin':
+    case 'uwin':
       return e.seats ?? [];
     case 'carry':
       return [];

@@ -92,6 +92,18 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return e.n ? `✊ ${who} 혁명! 세기가 뒤집혔다` : `✊ ${who} 혁명 되돌리기!`;
     case 'dfout':
       return `🎉 ${who} 다 냈다 (${e.n}등)`;
+    case 'uwin':
+      return `🏆 ${who} 윷놀이 승리${e.n ? ` +${e.n} 🪙` : ''}`;
+    case 'ubig':
+      return `🐴 ${who} ${e.n === 5 ? '모' : '윷'}!`;
+    case 'ucatch':
+      return `⚔️ ${names[e.seats?.[0] ?? ''] ?? '?'}이(가) ${(e.seats ?? []).slice(1).map((x) => names[x] ?? '?').join(' · ')} 말 ${e.n}개를 잡음`;
+    case 'uout':
+      return `🏁 ${who} 말 ${e.n}개 났다`;
+    case 'unak':
+      return `🌀 ${who} 낙!`;
+    case 'ulost':
+      return null;
     case 'fwin':
       return e.n ? `🕵️ 라이어 ${who} 승리!` : `🕵️ 라이어를 찾았다! ${who} +1`;
     case 'iwin':

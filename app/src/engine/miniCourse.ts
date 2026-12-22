@@ -6,6 +6,8 @@ import { type FlagCmd, flagsMs, makeFlags } from './mini/flags';
 import { BR_MS, bricksMax } from './mini/bricks';
 import { SD_MS, sideMax } from './mini/sidedish';
 import { type Sudoku, SK_MS, sudokuMax, sudokuSet } from './mini/sudoku';
+import { PT_MS, PT_POINT, type Puzzle, patchMax, patchPack, patchSet } from './mini/patch';
+import { SKY_MS, skyCourse, skyMax } from './mini/sky';
 import { meteorCourse, meteorMax, meteorPlan } from './mini/meteor';
 import {
   type MiniKind, type MiniLevel, type Quiz, MASH_MAX, REACTION_MISS_MS, REACTION_MIN_MS, REACTION_TRIES, SHAKE_MAX, hasFever, makeQuiz, normal,
@@ -197,6 +199,8 @@ export const meteorPack = (score: number, ms: number) => score * 100 + Math.min(
 
 // ── 🔲 꼬마 스도쿠 ──
 export const sudokuOf: (seed: number, lv: MiniLevel) => Sudoku[] = memo(sudokuSet);
+// ── 🧵 조각보 맞추기 ──
+export const patchOf: (seed: number, lv: MiniLevel) => Puzzle[] = memo(patchSet);
 
 // ═══ 게임마다: 길이 · 받는 범위 · 순위 · NPC · 결과 한 줄 ═══
 interface Def {
@@ -300,6 +304,27 @@ export const COURSE: Record<CourseKind, Def> = {
   sudoku: {
     ms: (_s, lv) => SK_MS[lv], end: true, clamp: (v, s, lv) => clamp(v, 0, sudokuMax(sudokuOf(s, lv))),
     npc: (n, lv, p) => Math.round(table({ easy: [170, 290, 430], normal: [150, 270, 410], hard: [120, 220, 350] }, 40, 20, 900)(n, lv, p) / 5) * 5, detail: (v) => `${v}점`,
+  },
+  patch: {
+    // 결과 숫자 = 점수 × 1000 + 마지막 장을 끝내고 남은 시간 (patchPack)
+    ms: () => PT_MS, end: false, clamp: (v, s, lv) => clamp(v, 0, patchMax(patchOf(s, lv))),
+    npc: (n, lv, p, s) => {
+      // 조각 하나에 걸리는 시간으로 앞에서부터 몇 장을 덮나. 덜 덮은 장은 놓은 조각만큼
+      const per = by(lv, [4_300, 3_000, 2_100], [5_600, 3_900, 2_700], [7_600, 5_400, 3_700])[nth(n)]; let t = 0; let last = 0; let score = 0;
+      for (const q of patchOf(s, lv)) { const k = q.cuts.length; const use = k * per * p.num(0.7, 1.35) * (1 + (k - 4) * 0.07) + 1_200; if (t + use > PT_MS) { score += Math.floor(((PT_MS - t) / use) * (k - 1)) * 5; break; } t += use; last = t; score += k * PT_POINT; }
+      return patchPack(score, last);
+    },
+    npcAt: () => PT_MS + 300,
+    detail: (v) => (v < 1000 ? '0점' : `${Math.floor(v / 1000)}점`),
+  },
+  sky: {
+    // 결과 숫자 = 점수 × 2 + 대장을 이겼나 (skyPack)
+    ms: () => SKY_MS, end: true, clamp: (v, s, lv, passed) => clamp(v, 0, skyMax(skyCourse(s, lv), lv, Math.min(SKY_MS, passed + 1_500))),
+    npc: (n, lv, p) => {
+      const boss = p.chance([[0.85, 0.97, 1], [0.45, 0.8, 0.97], [0.15, 0.5, 0.88]][by(lv, 0, 1, 2)][nth(n)]);
+      return table({ easy: [1_900, 2_500, 3_100], normal: [1_600, 2_500, 3_400], hard: [1_300, 2_100, 3_200] }, 300, 300, 5_500)(n, lv, p) * 2 + (boss ? 1 : 0);
+    },
+    detail: (v) => `${Math.floor(v / 2)}점${v % 2 ? ' · 👑 대장 물리침' : ''}`,
   },
 };
 

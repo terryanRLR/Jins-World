@@ -14,7 +14,7 @@ const slow = () => (navigator.hardwareConcurrency ?? 8) <= 4;
 const dpr = () => Math.min(window.devicePixelRatio || 1, slow() ? 1.5 : 2);
 
 /** 캔버스를 보이는 크기에 맞춘다. 바뀌었으면 true */
-function fit(c: HTMLCanvasElement): { w: number; h: number; k: number } {
+export function fit(c: HTMLCanvasElement): { w: number; h: number; k: number } {
   const b = c.getBoundingClientRect(); const k = dpr(); const W = Math.round(b.width * k); const H = Math.round(b.height * k);
   if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
   return { w: b.width, h: b.height, k };

@@ -23,7 +23,7 @@ export const RULE_CARDS: RuleCard[] = [
   // ── 공통 ──
   { id: 'emoji', emoji: '😶', title: '이모지로만 말하기', text: '이번 판은 채팅에 이모지만 쓸 수 있어요', games: 'all', apply: (s) => s },
   {
-    id: 'halftime', emoji: '⏩', title: '제한시간 절반', text: '생각할 시간이 반으로 줄어요', games: ['chuiniu', 'onecard', 'thief', 'liar', 'yacht', 'hula', 'sevenpoker', 'sevens', 'holdem', 'indian', 'tycoon'],
+    id: 'halftime', emoji: '⏩', title: '제한시간 절반', text: '생각할 시간이 반으로 줄어요', games: ['chuiniu', 'onecard', 'thief', 'liar', 'yacht', 'hula', 'sevenpoker', 'sevens', 'holdem', 'indian', 'tycoon', 'yut'],
     apply: (s) => (typeof s.time === 'number' ? { ...s, time: Math.max(5, Math.round(s.time / 2)) } : null),
   },
   // ── 블랙잭 ──
@@ -59,6 +59,8 @@ export const RULE_CARDS: RuleCard[] = [
   { id: 'df-eight', emoji: '✂️', title: '8 자르기', text: '8 을 내면 판이 끊기고 낸 사람이 새로 내요', games: ['tycoon'], apply: set({ eight: 'on' }) },
   { id: 'df-norev', emoji: '🚫', title: '혁명 금지', text: '이번 판은 4장을 내도 혁명이 안 돼요', games: ['tycoon'], apply: set({ revolution: 'off' }) },
   { id: 'sv-pass1', emoji: '🚧', title: '패스 한 번', text: '이번 판은 패스를 한 번만 할 수 있어요', games: ['sevens'], apply: set({ passes: 1 }) },
+  { id: 'yu-two', emoji: '🐴', title: '말 두 개', text: '이번 판은 말을 두 개만 내보내면 이겨요', games: ['yut'], apply: set({ pieces: 2 }) },
+  { id: 'yu-nak', emoji: '🌀', title: '낙 켜기', text: '가끔 윷가락이 멍석 밖으로 나가서 꽝이 돼요', games: ['yut'], apply: set({ nak: 'on' }) },
   { id: 'yc-nobonus', emoji: '🚫', title: '위쪽 보너스 없음', text: '1~6 칸 합이 63 넘어도 보너스가 없어요', games: ['yacht'], apply: set({ bonus: 'off' }) },
   // ── 주사위 마당 ──
   { id: 'dc-prod', emoji: '✖️', title: '곱하기만', text: '큰 수 대결 룰렛이 곱하기만 나와요', games: ['dice'], apply: set({ ops: 'prod' }) },

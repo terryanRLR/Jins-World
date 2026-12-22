@@ -27,6 +27,7 @@ import { HoldemGame } from './HoldemGame';
 import { LiarFindGame } from './LiarFindGame';
 import { TycoonGame } from './TycoonGame';
 import { SevensGame } from './SevensGame';
+import { YutGame } from './YutGame';
 import { YachtGame } from './YachtGame';
 import { MiniGame, askSensor } from './MiniGame';
 import { courseMs, type CourseKind } from '../engine/miniCourse';
@@ -264,14 +265,17 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
   // 기다리는 사람이 없으면 테이블만. 사람이 하나뿐이면 가림 화면 없이 바로
   const want = pending[0] ?? '';
   // 욕심 주사위는 숨길 것이 없다: 가림 화면 없이 차례인 사람 버튼만 바로 (확장안 2-2 폰 하나 모드)
-  const open = sess.game === 'dice' && (sess.full as unknown as { s?: { mode?: string } }).s?.mode === 'greed';
+  // 윷놀이도 모두 보이는 판이라 폰을 가운데 놓고 한다. 사람 차례가 아닐 때도 마지막 사람 자리를 그대로 둬서 판이 안 흔들리게
+  const board = sess.game === 'yut'; const held = useRef('');
+  if (want) held.current = want;
+  const open = board || sess.game === 'dice' && (sess.full as unknown as { s?: { mode?: string } }).s?.mode === 'greed';
   const cover = !open && want !== '' && want !== viewer && humans.length > 1;
   useEffect(() => {
     if (want === '' && viewer !== '' && humans.length > 1) setViewer('');
     if (want !== '' && humans.length === 1 && viewer !== want) setViewer(want);
   }, [want]);
 
-  const me = cover ? '' : open && want ? want : viewer || (humans.length === 1 ? humans[0].id : '');
+  const me = cover ? '' : board && !viewer ? want || held.current || (humans[0]?.id ?? '') : open && want ? want : viewer || (humans.length === 1 ? humans[0].id : '');
   const { state, priv } = viewOf(sess, me);
   const players: Record<string, Player> = {};
   const names: Record<string, string> = {};
@@ -328,6 +332,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
           : sess.game === 'liarfind' ? <LiarFindGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'holdem' ? <HoldemGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'sevens' ? <SevensGame {...common} state={state as never} priv={priv as never} />
+          : sess.game === 'yut' ? <YutGame {...common} state={state as never} />
           : sess.game === 'yacht' ? <YachtGame {...common} state={state as never} />
             : soloTurn && !turnOn && kindInfo ? (
               <div class="mini-intro">

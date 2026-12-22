@@ -2178,3 +2178,40 @@ html:not(.wide) .fit-game:has(> .g-ctrl > .win-plate) .bj-mine-hands { --cwb: cl
 .wide.short .rs-why .btn { min-height: 78px; font-size: 16px; padding: 8px; }
 @keyframes rs-steam { 0% { opacity: 0; transform: translateY(10px); } 45% { opacity: .75; } 100% { opacity: 0; transform: translateY(-12px); } }
 @keyframes rs-count { from { transform: scale(1.7); opacity: 0; } }
+
+/* ── 🛩️ 종이비행기 대작전 (0.54.0) ── 폭죽 단추는 판 위 오른쪽 아래. 비행기를 모는 손가락과 다른 손으로 누른다 */
+.mst.sky { background: #1864ab; }
+.sy-boom { position: absolute; right: 10px; bottom: 10px; width: 66px; height: 66px; border: 3px solid #fff; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #cc5de8, #862e9c); font-size: 30px; line-height: 1; box-shadow: 0 4px 0 rgba(0,0,0,.35); touch-action: none; }
+.sy-boom b { position: absolute; right: -4px; top: -6px; min-width: 26px; height: 26px; padding: 0 5px; border-radius: 13px; background: #ffd43b; color: #1b1b1b; font-size: 18px; line-height: 26px; }
+.sy-boom:disabled { filter: grayscale(1); opacity: .5; }
+.sy-boom:not(:disabled):active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.35); }
+.wide .sy-boom { width: 78px; height: 78px; right: 14px; bottom: 50%; transform: translateY(50%); }
+
+/* ── 🧵 조각보 맞추기 ── 세로: 판 아래에 단추 한 줄. 가로: 단추를 오른쪽에 세워서 판이 낮아지지 않게 */
+.mst.patch { background: #e8c08a; }
+.pt-row { display: flex; gap: 8px; } .pt-row .btn { flex: 1; min-height: 56px; padding: 4px 6px; font-size: 19px; font-weight: 800; touch-action: manipulation; white-space: nowrap; } .pt-help { background: #ffd43b; color: #1b1b1b; } .pt-help small { font-size: 14px; opacity: .75; }
+.pt.flip .pt-row .btn { font-size: 16px; }
+.wide .mg-body > .mini-box.pt { display: grid; grid-template-columns: minmax(0, 1fr) clamp(104px, 15vw, 170px); grid-template-rows: auto minmax(0, 1fr); gap: 8px; } .wide .pt > .mh { grid-column: 1 / -1; } .wide .pt > .pt-row { flex-direction: column; } .wide .pt > .pt-hint { display: none; }
+@media (max-height: 640px) { .pt-hint { display: none; } }
+
+/* ── 🐴 윷놀이 (0.54.0) ── 가운데는 말판 캔버스가 꽉 채운다 (세로: 접시가 아래, 가로: 접시가 오른쪽) */
+.fit-game.yut .g-mid { padding: 0; border-radius: 18px; background: none; box-shadow: none; overflow: visible; display: block; }
+.yu-board { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: manipulation; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.yu-men { gap: 2px; } .yu-men > span { position: relative; display: inline-flex; } .yu-men > .out { opacity: .55; } .yu-tok { display: block; flex: 0 0 auto; } .yu-tok.off { opacity: .55; }
+.yu-men em { position: absolute; right: -3px; bottom: -4px; font-style: normal; font-size: 13px; font-weight: 900; line-height: 1; color: var(--gold); text-shadow: 0 0 3px #000, 0 0 2px #000; }
+/* 던질 때와 고를 때 버튼 칸 높이가 같아야 말판이 커졌다 작아졌다 하지 않는다 */
+:root:not(.wide) .fit-game.yut > .g-ctrl { height: 134px; gap: 5px; }
+.fit-game.yut .hint { font-size: 15px; font-weight: 700; margin: 0; }
+.g-opps.crowd .yu-men .yu-tok { width: 14px; height: 14px; }
+:root:not(.wide) .yut > .g-opps.crowd .seat { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: center; padding: 4px; column-gap: 4px; }
+:root:not(.wide) .yut > .g-opps.crowd .seat > .score { display: none; } :root:not(.wide) .yut > .g-opps.crowd .seat-avatar { grid-row: span 2; } :root:not(.wide) .yut > .g-opps.crowd .avatar { width: 26px !important; height: 26px !important; font-size: 15px !important; }
+.g-ctrl .yu-throw { min-height: 68px; font-size: 25px; }
+.yu-got { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; }
+.yu-chip { min-width: 58px; min-height: 36px; padding: 1px 10px; border: 2px solid rgba(255,255,255,.35); border-radius: 14px; background: rgba(0,0,0,.25); color: inherit; font: inherit; font-size: 19px; font-weight: 900; }
+.yu-chip small { font-size: 13px; opacity: .8; } .yu-chip.on { background: var(--gold); border-color: #fff; color: #1b1b1b; }
+.yu-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .yu-opts.n1, .wide .yu-opts { grid-template-columns: 1fr; }
+.g-ctrl .yu-opt { display: flex; align-items: center; justify-content: flex-start; gap: 7px; min-height: 46px; padding: 3px 9px; text-align: left; }
+.yu-opt > i { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; background: #212529; color: #fff; font-style: normal; font-size: 15px; font-weight: 900; line-height: 24px; text-align: center; box-shadow: 0 0 0 2px var(--gold); }
+.yu-opt > span { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; } .yu-opt b { font-size: 16px; } .yu-opt small { font-size: 14px; font-weight: 700; opacity: .85; }
+.short .g-ctrl .yu-opt { min-height: 46px; padding: 3px 8px; } .short .g-ctrl .yu-throw { min-height: 60px; font-size: 21px; } .short .yu-chip { min-height: 38px; min-width: 52px; font-size: 16px; }

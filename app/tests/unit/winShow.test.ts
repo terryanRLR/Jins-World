@@ -61,6 +61,7 @@ const CASES: [string, Record<string, unknown>][] = [
   ...(['big', 'duel', 'greed', 'target', 'guess', 'hand'].map((mode) => ['dice', { mode }]) as [string, Record<string, unknown>][]),
   ['chuiniu', {}], ['chuiniu', { lose: 'dice' }], ['blackjack', {}], ['onecard', { rounds: 3 }], ['thief', { rounds: 3 }], ['liar', {}], ['hula', { rounds: 3 }],
   ['sevenpoker', {}], ['holdem', {}], ['tycoon', {}], ['sevens', { rounds: 3 }], ['yacht', {}], ['minigames', {}],
+  ['yut', { pieces: 2 }], ['yut', { mode: 'team', pieces: 2, rounds: 3 }],
 ];
 
 describe('승자 연출 · 모든 게임', () => {

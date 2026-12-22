@@ -81,6 +81,10 @@ const CUES: Record<Exclude<Cue, 'shout'>, (m: Partial<Moment>) => void> = {
   bid: (m) => { const f = 330 * 2 ** (Math.min(12, m.n ?? 0) / 12); knuckle(0, 0.6); tone(f, 0.02, 0.12, 'triangle', 0.14); tone(f * 1.5, 0.1, 0.16, 'triangle', 0.13); },
   open: (m) => { const f = 260 * 2 ** (Math.min(9, m.n ?? 0) / 12); tone(f, 0, 0.13, 'sine', 0.36, f * 2.1); hit({ dur: 0.05, freq: 1000, to: 2400, q: 2, gain: 0.4 }); for (let i = 0; i < 3; i++) rattle(0.09 + i * 0.035, 0.6); },
   spin: () => { for (let i = 0; i < 11; i++) tone(j(1500, 0.02), 0.6 * (i / 11) ** 1.7, 0.03, 'square', 0.09); bell(1319, 0.64, 0.24, 0.6); },
+  // 윷가락 넷: 휙 던져서 멍석에 따다닥
+  sticks: () => { whoosh(0, 0.3, 0.55); for (let i = 0; i < 4; i++) for (const [t, g] of [[0.76, 1], [0.86, 0.5], [0.93, 0.28]]) { const at = t + i * 0.03 + r() * 0.012; tone(j(880 + i * 120, 0.08), at, 0.07, 'triangle', 0.34 * g, 520); hit({ at, dur: 0.03, freq: j(2300, 0.15), q: 1.8, gain: 0.95 * g }); } },
+  // 말이 한 칸씩 톡톡
+  hop: (m) => { for (let i = 0; i < Math.min(6, m.n ?? 1); i++) { const at = (i + 0.85) * 0.19; tone(420 * 2 ** ((i * 2) / 12), at, 0.08, 'triangle', 0.26, 300 * 2 ** ((i * 2) / 12)); hit({ at, dur: 0.025, freq: j(1500, 0.1), q: 1.4, gain: 0.55 }); } },
   // 챙! 하고 날아가는 공격
   strike: (m) => { whoosh(0, 0.13, 0.9); for (const f of [2100, 3170, 4430]) tone(j(f, 0.02), 0.12, 0.26, 'triangle', 0.08); hit({ at: 0.12, dur: 0.09, freq: 2600, q: 0.8, gain: 0.6 }); drum(0.13, Math.min(1, 0.6 + (m.n ?? 2) * 0.05), 150); },
   block: () => { drum(0, 0.7, 210); for (const f of [880, 1320, 1990]) tone(f, 0.01, 0.4, 'sine', 0.1); hit({ dur: 0.05, freq: 1800, q: 1, gain: 0.5 }); },
@@ -115,6 +119,9 @@ const SHOUTS: Record<ShoutKind, () => void> = {
   allin: () => { for (let i = 0; i < 20; i++) clack(0.026 * i + r() * 0.012, 1); hit({ dur: 0.5, freq: 600, to: 1500, q: 0.7, gain: 0.28, attack: 0.22 }); drum(0.54, 1, 110); brass([294, 440, 587], 0.56, 0.55, 1.15); },
   yacht: () => { [523, 659, 784, 1047, 1319].forEach((f, i) => bell(f, i * 0.07, 0.3, 1)); brass([523, 784, 1047], 0.4, 0.6, 1.2); drum(0.4, 0.7, 130); tone(196, 0.4, 0.55, 'sawtooth', 0.05); },
   tie: () => { brass([440, 554, 880], 0, 0.16, 1.5); brass([440, 554, 880], 0.18, 0.18, 1.5); bell(1319, 0.36, 0.5, 1); drum(0, 0.6, 150); drum(0.18, 0.6, 150); },
+  // 얼쑤! 장구 가락에 태평소
+  yut: () => { drum(0, 0.8, 150); drum(0.14, 0.7, 190); drum(0.24, 0.9, 130); brass([440, 659], 0.24, 0.14, 1.4); brass([587, 880], 0.38, 0.5, 1.4); bell(1760, 0.4, 0.5, 0.8); },
+  mo: () => { [0, 0.1, 0.2, 0.3].forEach((t, i) => drum(t, 0.6 + i * 0.1, 130 + i * 22)); brass([440, 659], 0.16, 0.12, 1.4); brass([587, 880], 0.28, 0.12, 1.4); brass([659, 988, 1319], 0.42, 0.62, 1.2); [1760, 2093, 2637].forEach((f, i) => bell(f, 0.44 + i * 0.07, 0.5, 0.8)); },
   boom: () => { drum(0, 0.8, 90); hit({ dur: 0.6, freq: 1200, to: 120, q: 0.4, gain: 0.5, attack: 0.015 }); tone(260, 0.1, 0.55, 'triangle', 0.14, 70); },
 };
 

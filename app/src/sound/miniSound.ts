@@ -129,3 +129,20 @@ export const brolly = () => small(() => { whoosh(0, 0.24, 0.8); [523, 659, 784].
 export const drizzle = () => small(() => { hit({ dur: 0.42, freq: 4800, to: 3600, q: 0.5, gain: 0.24, attack: 0.08 }); for (let i = 0; i < 5; i++) tone(j(1500, 0.25), i * 0.07, 0.03, 'sine', 0.07, 900); });
 /** 꼬르륵: 물이 차오른다 · 물에 잠겼다 */
 export const glug = () => big(() => { for (let i = 0; i < 5; i++) tone(j(210 + i * 34, 0.06), i * 0.1, 0.1, 'sine', 0.3, 390 + i * 46); hit({ dur: 0.6, freq: 700, to: 1500, q: 0.6, gain: 0.26, attack: 0.2 }); });
+
+// ── 종이비행기 대작전 ──
+/** 톡톡톡: 1초에 여덟 번이라 아주 짧고 작게 */
+export const pew = () => small(() => { tone(j(1080, 0.03), 0, 0.03, 'triangle', 0.075, 620); });
+/** 종이 찢어지는 소리. 이어질수록 음이 올라간다 */
+export const rip = (n: number, large: boolean) => (large ? big : small)(() => { hit({ dur: large ? 0.34 : 0.09, freq: j(2900, 0.15), to: large ? 900 : 4300, q: 0.9, gain: large ? 0.6 : 0.4 }); const f = note(440, n % 12); tone(f, 0.01, 0.09, 'triangle', 0.2, f * 1.2); if (large) { drum(0, 0.7, 110); bell(f * 2, 0.1, 0.3, 0.8); } });
+/** 폭죽: 슈웅 펑 타다닥 */
+export const firework = () => big(() => { drum(0, 0.9, 120); hit({ dur: 0.4, freq: 1700, to: 420, q: 0.5, gain: 0.55 }); for (let i = 0; i < 9; i++) hit({ at: 0.12 + i * 0.045, dur: 0.03, freq: j(4200, 0.3), q: 1.6, gain: 0.34 }); [1047, 1319, 1568].forEach((f, i) => bell(f, 0.1 + i * 0.07, 0.3, 0.7)); });
+/** 용이 으르렁 */
+export const roar = () => big(() => { tone(130, 0, 0.5, 'sawtooth', 0.15, 72); tone(196, 0, 0.45, 'sawtooth', 0.1, 110); hit({ dur: 0.5, freq: 700, to: 260, q: 0.7, gain: 0.5, attack: 0.08 }); });
+
+// ── 조각보 맞추기 ──
+/** 천이 착 붙고 실이 두 땀 */
+export const stitch = (n: number) => small(() => { tone(j(250), 0, 0.07, 'sine', 0.34, 170); hit({ dur: 0.04, freq: j(1300), q: 1, gain: 0.45 }); const f = note(523, n); tone(f, 0.05, 0.1, 'triangle', 0.19); tone(f * 1.5, 0.11, 0.12, 'triangle', 0.13); });
+/** 한 장 완성: 천을 탁 펼치고 가야금처럼 또르르 */
+export const quiltDone = () => big(() => { whoosh(0, 0.3, 1); [523, 587, 698, 784, 880, 1047, 1175].forEach((f, i) => { tone(f, 0.08 + i * 0.055, 0.3, 'triangle', 0.17); bell(f * 2, 0.08 + i * 0.055, 0.22, 0.3); }); });
+export const unfold = () => small(() => { whoosh(0, 0.2, 0.9); });
