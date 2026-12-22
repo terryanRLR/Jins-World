@@ -49,15 +49,25 @@ class Biquad extends Node {
     return o;
   }
 }
-// 브라우저의 리미터와 같은 셈 (6ms 미리 보고 누르기 · 자동 키우기)
+// 브라우저의 리미터와 같은 셈: 6ms 미리 보고, 누르는 데 attack 만큼 걸리고, 자동으로 키운다.
+// 소리가 갑자기 시작하면 다 누르기 전의 첫 순간이 조금 새어 나온다 (진짜 브라우저도 그렇다)
 class Comp extends Node {
   threshold = new Param(0); knee = new Param(0); ratio = new Param(1); attack = new Param(0); release = new Param(0);
   render(n: number) {
     const x = sum(this.inputs, n); const o = new Float32Array(n); const T = this.threshold.value; const R = this.ratio.value;
-    const down = (db: number) => (db > T ? T + (db - T) / R - db : 0);
-    const make = 10 ** ((-down(0) * 0.6) / 20); const look = Math.floor(RATE * 0.006); const rel = Math.exp(-1 / (RATE * this.release.value)); let env = 0;
-    for (let i = 0; i < n; i++) { const a = Math.abs(x[Math.min(n - 1, i + look)]); env = Math.max(a, env * rel); o[i] = x[i] * 10 ** (down(20 * Math.log10(env + 1e-9)) / 20) * make; }
+    const down = (a: number) => { const db = 20 * Math.log10(a + 1e-9); return db > T ? 10 ** ((T + (db - T) / R - db) / 20) : 1; };
+    const make = down(1) ** -0.6; const look = Math.floor(RATE * 0.006);
+    const up = 1 - Math.exp(-1 / (RATE * this.attack.value)); const rel = 1 - Math.exp(-1 / (RATE * this.release.value)); let g = 1;
+    for (let i = -look; i < n; i++) { const want = down(Math.abs(x[i + look] ?? 0)); g += (want - g) * (want < g ? up : rel); if (i >= 0) o[i] = x[i] * g * make; }
     return o;
+  }
+}
+/** 마지막 문. 들어온 가장 큰 값도 적어 둔다 */
+class Shaper extends Node {
+  curve: Float32Array | null = null; came = 0;
+  render(n: number) {
+    const x = sum(this.inputs, n); const c = this.curve!; const m = c.length - 1; this.came = 0;
+    return x.map((v) => { this.came = Math.max(this.came, Math.abs(v)); const p = ((Math.max(-1, Math.min(1, v)) + 1) / 2) * m; const k = Math.min(m - 1, Math.floor(p)); return c[k] + (c[k + 1] - c[k]) * (p - k); });
   }
 }
 
@@ -67,15 +77,14 @@ export class FakeAudio {
   constructor() { FakeAudio.last = this; }
   resume() { return Promise.resolve(); }
   createGain() { return new Gain(this); } createOscillator() { return new Osc(this); } createBiquadFilter() { return new Biquad(this); }
-  createBufferSource() { return new Src(this); } createDynamicsCompressor() { return new Comp(this); }
+  createBufferSource() { return new Src(this); } createDynamicsCompressor() { return new Comp(this); } createWaveShaper() { return new Shaper(this); }
   createBuffer(_: number, len: number, rate: number) { const d = new Float32Array(len); return { d, sampleRate: rate, getChannelData: () => d }; }
 }
 
-/** make 가 낸 소리를 sec 초 그려서 (리미터까지 지난 소리로) 잰다. peak 가장 큰 값 · loud 가장 시끄러운 0.2초의 크기 · len 들리는 길이(초) */
+/** make 가 낸 소리를 sec 초 그려서 (스피커로 나가는 소리로) 잰다. peak 가장 큰 값 · came 마지막 문에 들어온 가장 큰 값 (1 에 가까우면 그 소리가 너무 세다) · loud 가장 시끄러운 0.2초의 크기 · len 들리는 길이(초) */
 export function measure(make: () => void, sec = 3) {
   const w = globalThis as unknown as { window?: unknown }; w.window ??= { AudioContext: FakeAudio };
-  const before = new Set<Node>();
-  if (FakeAudio.last) walk(FakeAudio.last.destination, (n) => { n.inputs = n instanceof Comp || n instanceof Gain && n.inputs.length === 0 ? n.inputs : n.inputs.filter((x) => { before.add(x); return x instanceof Comp || isMaster(x); }); });
+  const m0 = FakeAudio.last && masterOf(); if (m0) m0.inputs = []; // 앞에서 잰 소리는 치운다
   memo.clear();
   make();
   const out = pull(FakeAudio.last!.destination, Math.floor(sec * RATE));
@@ -85,7 +94,7 @@ export function measure(make: () => void, sec = 3) {
   let peak = 0; let end = 0; let best = 0; const win = Math.floor(RATE * 0.2);
   let acc = 0;
   for (let i = 0; i < out.length; i++) { const a = Math.abs(out[i]); if (a > peak) peak = a; if (a > 0.01) end = i; acc += ear[i] ** 2; if (i >= win) acc -= ear[i - win] ** 2; if (acc > best) best = acc; }
-  return { peak, loud: Math.sqrt(Math.max(0, best) / win), len: end / RATE, out, rate: RATE };
+  return { peak, came: chain().gate!.came, loud: Math.sqrt(Math.max(0, best) / win), len: end / RATE, out, rate: RATE };
 }
-const isMaster = (n: Node) => n instanceof Gain && FakeAudio.last!.destination.inputs.some((c) => c instanceof Comp && c.inputs.includes(n));
-function walk(n: Node, f: (n: Node) => void) { f(n); for (const x of n.inputs) if (x instanceof Comp || isMaster(x)) walk(x, f); }
+const chain = () => { const gate = FakeAudio.last!.destination.inputs.find((n) => n instanceof Shaper) as Shaper | undefined; return { gate, comp: gate?.inputs[0] }; };
+const masterOf = () => chain().comp?.inputs[0];

@@ -44,8 +44,8 @@ function knuckle(at: number, g: number) {
 }
 /** 북 */
 function drum(at: number, g: number, f = 120) {
-  tone(f, at, 0.34, 'sine', 0.6 * g, f * 0.42);
-  hit({ at, dur: 0.07, freq: 900, q: 0.6, gain: 0.6 * g });
+  tone(f, at, 0.34, 'sine', 0.46 * g, f * 0.42);
+  hit({ at, dur: 0.07, freq: 900, q: 0.6, gain: 0.52 * g, attack: 0.006 });
 }
 const bell = (f: number, at: number, d: number, g: number) => { tone(f, at, d, 'sine', 0.2 * g); tone(f * 2.76, at, d * 0.5, 'sine', 0.06 * g); tone(f * 5.4, at, d * 0.2, 'sine', 0.03 * g); };
 const brass = (fs: number[], at: number, d: number, g: number, to?: number) => fs.forEach((f) => { tone(f, at, d, 'sawtooth', 0.07 * g, to ? f * to : undefined); tone(f * 1.006, at, d, 'triangle', 0.1 * g, to ? f * to : undefined); });
@@ -101,21 +101,21 @@ const SHOUTS: Record<ShoutKind, () => void> = {
   onecard: () => { brass([523, 659], 0, 0.11, 1.35); brass([784, 988, 1175], 0.13, 0.55, 1.35); bell(2349, 0.16, 0.5, 0.9); drum(0.13, 0.6, 140); },
   catch: () => { tone(1900, 0, 0.16, 'square', 0.12, 2500); tone(1900, 0.18, 0.3, 'square', 0.12, 2600); hit({ dur: 0.42, freq: 2600, q: 6, gain: 0.2 }); drum(0.2, 0.8, 150); },
   // 히히히 + 쾅
-  joker: () => { [880, 784, 932, 831, 988].forEach((f, i) => tone(f, i * 0.07, 0.075, 'square', 0.075, f * 1.12)); drum(0.38, 1, 105); hit({ at: 0.38, dur: 0.45, freq: 900, to: 180, q: 0.5, gain: 0.6 }); brass([196, 277], 0.38, 0.55, 1.2, 0.8); },
+  joker: () => { [880, 784, 932, 831, 988].forEach((f, i) => tone(f, i * 0.07, 0.075, 'square', 0.075, f * 1.12)); drum(0.38, 1, 105); hit({ at: 0.38, dur: 0.45, freq: 900, to: 180, q: 0.5, gain: 0.36, attack: 0.03 }); brass([196, 277], 0.41, 0.55, 1.15, 0.8); },
   // 끼익! 두둥
   liar: () => { hit({ dur: 0.14, freq: 900, to: 3600, q: 4, gain: 0.8, attack: 0.08 }); hit({ at: 0.13, dur: 0.1, freq: 3400, to: 700, q: 4, gain: 0.7, attack: 0.03 }); drum(0.27, 1, 125); brass([233, 277, 392], 0.27, 0.6, 1.15); },
   hula: () => { [392, 523, 659, 784, 1047].forEach((f, i) => { tone(f, i * 0.045, 0.4, 'triangle', 0.17); tone(f * 2, i * 0.045, 0.2, 'sine', 0.06); }); [523, 659, 784, 1319].forEach((f, i) => tone(f, 0.38 + i * 0.03, 0.6, 'triangle', 0.16)); hit({ at: 0.36, dur: 0.4, freq: 6000, q: 0.6, gain: 0.14 }); drum(0.36, 0.7, 140); },
   thanks: () => { [1047, 1319, 1568, 2093].forEach((f, i) => bell(f, i * 0.07, 0.42, 1.05)); slap(0, 0.9); },
-  stop: () => { brass([392, 494, 784], 0, 0.14, 1.6); brass([392, 494, 784], 0.2, 0.46, 1.6); drum(0, 0.9, 140); drum(0.2, 0.9, 120); },
+  stop: () => { brass([392, 494, 784], 0, 0.14, 1.6); brass([392, 494, 784], 0.2, 0.46, 1.6); drum(0.012, 0.8, 140); drum(0.212, 0.8, 120); },
   // 뒤집히는 소리: 내려갔다 치솟는다
-  rev: () => { tone(900, 0, 0.32, 'sawtooth', 0.09, 130); whoosh(0.05, 0.4, 0.9); drum(0.4, 1, 105); drum(0.55, 0.9, 120); brass([220, 330, 440, 554], 0.42, 0.62, 1.15); hit({ at: 0.4, dur: 0.5, freq: 3600, q: 0.5, gain: 0.26 }); },
+  rev: () => { tone(900, 0, 0.32, 'sawtooth', 0.09, 130); whoosh(0.05, 0.4, 0.9); drum(0.4, 1, 105); drum(0.55, 0.9, 120); brass([220, 330, 440, 554], 0.44, 0.62, 0.92); hit({ at: 0.41, dur: 0.5, freq: 3600, q: 0.5, gain: 0.2, attack: 0.03 }); },
   blackjack: () => { for (let i = 0; i < 5; i++) clack(i * 0.03, 1.1); [494, 622, 740, 932].forEach((f, i) => tone(f, 0.12 + i * 0.02, 0.55, 'triangle', 0.13)); bell(1865, 0.2, 0.55, 1); bell(2489, 0.32, 0.5, 0.8); drum(0.12, 0.5, 150); },
   bust: () => { for (let i = 0; i < 8; i++) hit({ at: i * 0.03, dur: 0.09, freq: j(1700, 0.4), q: 1.2, gain: 0.62 }); tone(420, 0.05, 0.75, 'sawtooth', 0.12, 58); drum(0.3, 1, 95); },
   // 칩을 몽땅 와르르
-  allin: () => { for (let i = 0; i < 20; i++) clack(0.03 * i + r() * 0.015, 1.1); hit({ dur: 0.5, freq: 600, to: 1500, q: 0.7, gain: 0.35, attack: 0.25 }); drum(0.5, 1, 110); brass([294, 440, 587], 0.5, 0.55, 1.2); },
+  allin: () => { for (let i = 0; i < 20; i++) clack(0.026 * i + r() * 0.012, 1); hit({ dur: 0.5, freq: 600, to: 1500, q: 0.7, gain: 0.28, attack: 0.22 }); drum(0.54, 1, 110); brass([294, 440, 587], 0.56, 0.55, 1.15); },
   yacht: () => { [523, 659, 784, 1047, 1319].forEach((f, i) => bell(f, i * 0.07, 0.3, 1)); brass([523, 784, 1047], 0.4, 0.6, 1.2); drum(0.4, 0.7, 130); tone(196, 0.4, 0.55, 'sawtooth', 0.05); },
   tie: () => { brass([440, 554, 880], 0, 0.16, 1.5); brass([440, 554, 880], 0.18, 0.18, 1.5); bell(1319, 0.36, 0.5, 1); drum(0, 0.6, 150); drum(0.18, 0.6, 150); },
-  boom: () => { drum(0, 1, 90); hit({ dur: 0.6, freq: 1200, to: 120, q: 0.4, gain: 0.75 }); tone(260, 0.1, 0.55, 'triangle', 0.14, 70); },
+  boom: () => { drum(0, 0.8, 90); hit({ dur: 0.6, freq: 1200, to: 120, q: 0.4, gain: 0.5, attack: 0.015 }); tone(260, 0.1, 0.55, 'triangle', 0.14, 70); },
 };
 
 /** 남이 한 일은 조금 작게. 외침은 누가 해도 같다 */
