@@ -10,10 +10,11 @@ import {
 } from './miniMath';
 import { BALANCE_QUESTIONS, VOTE_QUESTIONS, WORD_TOPICS } from '../data/questions';
 import {
-  type Battle, type BattleKind, EMPTY_BATTLE, WAR_MS, alive, battleOver, battleValue, fixBattle, iceNpc, iceOk, iceShow, iceStart, iceTurn, isBattle, isOut, isTurn, pickMs, showMs,
+  type Battle, type BattleKind, DUEL_MS, EMPTY_BATTLE, SEND_MAX, WAR_MS, addBox, alive, battleOver, battleValue, boxesOf, closedRest, duelStart, fixBattle, iceNpc, iceOk, iceShow, iceStart, iceTurn, isBattle, isOut, isTurn, pickMs, showMs,
   snowNpc, snowOk, snowShow, snowStart, snowTurn, warNpcHurt, warNpcOut, warNpcThrow, warStart, warThrow,
 } from './mini/battle';
-import { picker } from './mini/pick';
+import { type ParcelRun, botMs, botPlace, fixParcel, rebuild, receive, rushAt, skyOf, skyOk, startParcel, TIDY_MS } from './mini/parcel';
+import { type Pick, picker } from './mini/pick';
 import { COURSE, clampResult, courseMs, courseValue, isCourse, npcCourse } from './miniCourse';
 import {
   type BaseState, type Chips, type Ctx, type GameRules, type LogEntry, type NpcLevel, type SeatInfo, type SettingDef,
@@ -60,6 +61,10 @@ export const WORD_MAX_MS = 50_000;
 export const JUDGE_MS = 3_000;
 export const WORD_MAX = 12;
 
+/** 택배 대결: 심판이 NPC 의 상자를 놓는 박자, 마지막 한 사람이 남은 뒤 늦게 온 소식을 기다리는 시간 */
+export const DUEL_BEAT_MS = 900;
+export const DUEL_LAST_MS = 1_800;
+
 /** 공개 화면에만: 하는 동안은 기록 · 심사 대신 「냈다」는 표시만 */
 export interface MiniMarks { sent?: Record<string, boolean>; judged?: Record<string, boolean> }
 
@@ -105,6 +110,8 @@ export interface MiniState extends BaseState {
   custom: boolean;
   /** 배틀 게임 셋의 판 (공개) */
   bt: Battle;
+  /** 택배 대결: NPC 와 대리가 쌓는 판 (숨은 정보. 남에게는 높이만 보인다) */
+  bots: Record<string, ParcelRun>;
   /** 누가 무엇을 골랐나 (숨은 정보: 익명 · 배틀에서는 펼치기 전까지) */
   votes: Record<string, string>;
   /** 골랐는지만 (공개) */
@@ -136,7 +143,10 @@ export type MiniAction =
   /** 배틀: 몰래 고른 것 (얼음 칸 번호 · 눈싸움 행동) */
   | { type: 'move'; v: string }
   /** 운석 전쟁: 던짐 · 다침(남은 하트) · 떨어짐(버틴 ms) */
-  | { type: 'throw'; to?: string }
+  | { type: 'throw'; to?: string; help?: boolean }
+  /** 택배 대결: 줄을 보냄(남에게 갈 반품 n · 내 창고 높이) · 높이만 알림 */
+  | { type: 'send'; n: number; sky: string }
+  | { type: 'beat'; sky: string }
   | { type: 'hurt'; v: number }
   | { type: 'out'; v: number }
   | { type: 'word'; text: string }
@@ -202,7 +212,7 @@ function startRound(st0: MiniState, ctx: Ctx): MiniState {
   return {
     ...st, rng: r.state, round, kind, kinds: [...st.kinds, kind], phase: 'intro', phaseAt: ctx.now, deadline: 0,
     participants, res: {}, proxy: {}, goAt: 0, endAt: 0, seed: 0, presses: [], holder: '', quiz: EMPTY_QUIZ, passes: 0,
-    explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {}, bt: EMPTY_BATTLE,
+    explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {}, bt: EMPTY_BATTLE, bots: {},
     rank: {}, pts: {}, total,
     log: pushLog(st.log, { at: ctx.now, kind: 'mround', n: round }),
   };
@@ -277,6 +287,11 @@ function startBattle(st: MiniState, kind: BattleKind, ctx: Ctx): MiniState {
     for (const x of P) if (autoOf(ctx, x).auto) { const n = autoOf(ctx, x).level; npcDue[x] = ctx.now + warNpcOut(n, lv, p); npcDue[`t:${x}`] = ctx.now + 4_000 + warNpcThrow(n, false, p); }
     return { ...st, seed, bt: warStart(P, lv), npcDue, endAt: ctx.now + WAR_MS, deadline: ctx.now + WAR_MS + GRACE_MS, rng: p.state() };
   }
+  if (kind === 'duel') {
+    const seed = p.int(1, 2 ** 31 - 2); const npcDue: Record<string, number> = {}; const bots: Record<string, ParcelRun> = {};
+    for (const x of P) if (autoOf(ctx, x).auto) { bots[x] = startParcel(lv); npcDue[x] = ctx.now + botMs(autoOf(ctx, x).level, p); }
+    return { ...st, seed, bt: duelStart(P, lv), bots, npcDue, endAt: ctx.now + DUEL_MS, deadline: ctx.now + DUEL_MS + GRACE_MS, rng: p.state() };
+  }
   const bt = kind === 'ice' ? iceStart(P, lv, p) : snowStart(P, lv);
   return openTurn({ ...st, bt, rng: p.state() }, ctx);
 }
@@ -337,6 +352,64 @@ function throwRock(st: MiniState, seat: string, to: string, now: number, rng: nu
   if (typeof bt === 'string') return bt;
   const s = bt.shots[bt.shots.length - 1]; const due = st.npcDue[s.to];
   return { ...st, bt, rng: p.state(), npcDue: due === undefined ? st.npcDue : { ...st.npcDue, [s.to]: Math.max(now + 700, due - warNpcHurt(s)) } };
+}
+
+// ── 📦 택배 블록 대결 ── 사람은 각자 폰에서 쌓고, 심판은 누가 누구에게 보냈는지와 NPC 의 판만 맡는다
+/** 산 사람이 보낸 반품은 아무에게나 간다 (한 사람만 괴롭히지 않게) */
+function shipTo(bt: Battle, P: string[], seat: string, n: number, at: number, p: Pick): Battle {
+  const foes = alive(bt, P).filter((x) => x !== seat); return n > 0 && foes.length ? addBox(bt, P, { by: seat, to: p.of(foes), at, n }) : bt;
+}
+/** 문을 닫은 사람이 고른 사람에게: 반품 한 줄 또는 응원(반품 한 줄 막아 주기) */
+function closedThrow(st: MiniState, seat: string, to: string, help: boolean, now: number): MiniState | string {
+  const { bt } = st; const P = st.participants; const at = now - st.goAt;
+  if (!isOut(bt, seat)) return '문을 닫은 사람만 골라서 보내요';
+  if (!alive(bt, P).includes(to)) return '아직 남은 사람에게 보내요';
+  if (at < (st.npcDue[`g:${seat}`] ?? 0) - st.goAt) return '조금 쉬었다가 보내요';
+  return { ...st, bt: addBox(bt, P, { by: seat, to, at, n: help ? -1 : 1 }), npcDue: { ...st.npcDue, [`g:${seat}`]: now + closedRest(bt, P) - 600 } };
+}
+function tickDuel(st0: MiniState, ctx: Ctx): MiniState | null {
+  const now = ctx.now; const P = st0.participants; const lv = st0.s.level; let st = st0;
+  if (st.bt.step === 'show') return now >= st.deadline ? endRound({ ...st, bots: {} }, now) : null;
+  const over = () => alive(st.bt, P).length <= 1 || now >= st.endAt;
+  // 한 사람만 남아도 바로 끝내지 않는다: 거의 같이 닫은 사람의 소식이 오는 중일 수 있다 (순위는 버틴 시간으로)
+  const close = (): MiniState => ({ ...st, bt: { ...st.bt, step: 'show' }, deadline: now + DUEL_LAST_MS, npcDue: {} });
+  if (over()) return close();
+  if (now < (st.npcDue['~'] ?? 0)) return null;
+  const p = picker(st.rng); const at = now - st.goAt; const bots = { ...st.bots }; const due: Record<string, number> = { ...st.npcDue }; let bt = st.bt; let changed = false;
+  for (const x of P) {
+    const a = autoOf(ctx, x);
+    if (!a.auto) { if (bots[x]) { delete bots[x]; delete due[x]; changed = true; } continue; }
+    changed = true;
+    if (isOut(bt, x)) { // 문을 닫은 NPC: 가끔 하나씩 보낸다. 넷에 하나는 응원
+      delete bots[x]; const next = due[`g:${x}`] ?? now + closedRest(bt, P); due[`g:${x}`] = next;
+      if (next <= now) { const foes = alive(bt, P); if (foes.length > 1) bt = addBox(bt, P, { by: x, to: p.of(foes), at, n: p.chance(0.25) ? -1 : 1 }); due[`g:${x}`] = now + Math.round(closedRest(bt, P) * p.num(1.1, 1.9)); }
+      continue;
+    }
+    let run = bots[x];
+    if (!run) { // 막 자리를 비운 사람: 보이던 높이 그대로 대리가 이어서 쌓는다
+      run = { ...rebuild(startParcel(lv), bt.sky[x], st.seed), t: at, hp: bt.hp[x] ?? 1, got: bt.nbox, rush: 0 };
+      while (at >= rushAt(run.rush)) run.rush++;
+      // 사람이 놓은 상자 수는 모르니 지난 시간만큼 놓았다고 친다
+      run.i = Math.round(at / 2_250); due[x] = now + 1_500; st = markProxy(st, x, now);
+    } else run = { ...run, q: [...run.q] };
+    for (const b of boxesOf(P, bt.box)) if (b.id >= run.got && b.to === x) receive(run, { n: b.n, at: b.at, id: b.id });
+    run.got = bt.nbox;
+    let when = due[x] ?? now;
+    // 심판 폰이 잠깐 멈췄다 와도 몰아서 놓지 않는다
+    if (now - when > 5_000) when = now;
+    while (when <= now && run.out === null) {
+      for (const e of botPlace(run, st.seed, lv, a.level, when - st.goAt, p)) {
+        if (e.type === 'ship') bt = shipTo(bt, P, x, e.send, at, p);
+        else if (e.type === 'tidy') when += TIDY_MS;
+      }
+      when += botMs(a.level, p);
+    }
+    due[x] = when; bots[x] = run;
+    bt = { ...bt, sky: { ...bt.sky, [x]: skyOf(run.grid) }, hp: { ...bt.hp, [x]: run.hp }, ...(run.out !== null ? { out: { ...bt.out, [x]: run.out } } : {}) };
+  }
+  if (!changed) return null;
+  st = { ...st, bt, bots, npcDue: { ...due, '~': now + DUEL_BEAT_MS }, rng: p.state() };
+  return over() ? close() : st;
 }
 
 /** 폭탄을 든 사람이 NPC 거나 자리를 비웠으면 답할 시각을 정한다 */
@@ -469,7 +542,7 @@ const setOpts = (opts: SettingDef['options']) => opts;
 export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> = {
   id: 'minigames',
   title: '미니게임 마당',
-  rulesVersion: 6,
+  rulesVersion: 7,
   defaultSettings: MINI_DEFAULTS,
   settingsSchema: [
     { key: 'pick', label: '게임', help: '경쟁은 기록 내기, 배틀은 살아남기예요. 섞기는 무작위로 이어 해요', options: setOpts([
@@ -495,7 +568,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
     const st: MiniState = {
       game: 'minigames', s, round: 0, kinds: [], kind: '', phase: 'wait', phaseAt: ctx.now, deadline: 0,
       participants: [], res: {}, proxy: {}, goAt: 0, endAt: 0, seed: 0, presses: [], holder: '', quiz: EMPTY_QUIZ, passes: 0,
-      explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {}, bt: EMPTY_BATTLE,
+      explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {}, bt: EMPTY_BATTLE, bots: {},
       rank: {}, pts: {}, total: {}, bonus: {}, bank, startNet, rng: seed >>> 0, log: [],
     };
     return startRound(st, ctx);
@@ -540,14 +613,27 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
         return { ...st, votes: { ...st.votes, [seat]: v }, voted: { ...st.voted, [seat]: true } };
       }
       case 'throw': {
+        if (st.phase === 'go' && st.kind === 'duel') { const d = closedThrow(st, seat, String(a.to ?? ''), !!a.help, now); return typeof d === 'string' ? { error: d } : d; }
         if (st.phase !== 'go' || st.kind !== 'war') return { error: '지금은 할 수 없어요' };
         const r = throwRock(st, seat, String(a.to ?? ''), now, st.rng);
         return typeof r === 'string' ? { error: r } : r;
       }
+      case 'send':
+      case 'beat': {
+        if (st.phase !== 'go' || st.kind !== 'duel') return { error: '지금은 할 수 없어요' };
+        // 끝나는 순간에 엇갈려 온 것은 조용히 넘긴다. 대리가 쌓는 중이면 그 판이 맞다
+        if (isOut(st.bt, seat) || st.bots[seat] || !skyOk(a.sky)) return st;
+        const bt = { ...st.bt, sky: { ...st.bt.sky, [seat]: a.sky } };
+        const n = a.type === 'send' ? Math.round(Number(a.n)) : 0;
+        if (!(n > 0) || st.bt.step === 'show') return { ...st, bt };
+        const p = picker(st.rng);
+        return { ...st, bt: shipTo(bt, st.participants, seat, Math.min(SEND_MAX, n), now - st.goAt, p), rng: p.state() };
+      }
       case 'hurt':
       case 'out': {
-        if (st.phase !== 'go' || st.kind !== 'war') return { error: '지금은 할 수 없어요' };
-        if (isOut(st.bt, seat)) return { error: '벌써 떨어졌어요' };
+        if (st.phase !== 'go' || (st.kind !== 'war' && st.kind !== 'duel')) return { error: '지금은 할 수 없어요' };
+        if (isOut(st.bt, seat)) return { error: st.kind === 'duel' ? '벌써 문을 닫았어요' : '벌써 떨어졌어요' };
+        if (st.bots[seat]) return st;
         const v = Math.round(Number(a.v)); if (!Number.isFinite(v)) return { error: '모르는 결과예요' };
         // 하트는 줄기만 한다. 떨어진 때는 지난 시간을 넘을 수 없다
         if (a.type === 'hurt') return { ...st, bt: { ...st.bt, hp: { ...st.bt.hp, [seat]: Math.max(1, Math.min(st.bt.hp[seat] ?? 1, v)) } } };
@@ -633,6 +719,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
     }
     if (isTurn(st.kind)) return tickTurn(st, ctx);
     if (st.kind === 'war') return tickWar(st, ctx);
+    if (st.kind === 'duel') return tickDuel(st, ctx);
     switch (st.kind) {
       case 'nunchi': {
         // NPC: 정해 둔 시각에 누른다. 보통 · 어려움은 남이 막 누른 순간이면 조금 미룬다
@@ -687,7 +774,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
   },
 
   publicView(st) {
-    const { rng: _r, explodeAt: _e, votes: _v, npcDue: _n, res, ...rest } = st;
+    const { rng: _r, explodeAt: _e, votes: _v, npcDue: _n, bots: _b, res, ...rest } = st;
     // 숨겨 둔 NPC 결과(~자리)는 늘 뺀다
     const shown: Record<string, number> = {};
     for (const [k, v] of Object.entries(res)) if (!k.startsWith('~')) shown[k] = v;
@@ -712,6 +799,8 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
       judge: typeof m.ok === 'boolean' ? { ...v.judge, [seat]: m.ok } : v.judge,
     };
   },
+
+  lazy: (a) => a?.type === 'send' || a?.type === 'beat',
 
   chips(st) {
     return st.bank;
@@ -756,6 +845,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
       optB: r.optB ?? '',
       custom: !!r.custom,
       bt: fixBattle(r.bt),
+      bots: Object.fromEntries(Object.entries(r.bots ?? {}).map(([x, v]) => [x, fixParcel(v)])),
       votes: r.votes ?? {},
       voted: r.voted ?? {},
       tally: r.tally ?? {},

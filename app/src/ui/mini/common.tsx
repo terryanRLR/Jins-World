@@ -7,7 +7,7 @@ import { serverNow } from '../../net/time';
 import { play } from '../../sound/sfx';
 import { hurry } from '../../sound/miniSound';
 
-export type View = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue'> & MiniMarks;
+export type View = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue' | 'bots'> & MiniMarks;
 export type Act = (a: MiniAction) => void;
 export interface GameProps { st: View; me: string; onAction: Act }
 

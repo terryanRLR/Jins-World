@@ -22,6 +22,7 @@ import { Bricks } from './mini/Bricks';
 import { Dishes } from './mini/Dishes';
 import { Flags } from './mini/Flags';
 import { MeteorRun } from './mini/MeteorRun';
+import { DuelGame, Sky } from './mini/Parcel';
 import { Colors, MathRace, OddColor, Stopwatch, Touch } from './mini/Quick';
 import { Reaction } from './mini/Reaction';
 import { Rush, SensorButton, askSensor, sensorNow } from './mini/Rush';
@@ -231,7 +232,7 @@ function Vote(props: { st: View; me: string; names: Record<string, string>; myVo
 
 function detail(st: View, x: string): string {
   if (isCourse(st.kind)) return courseDetail(st.kind, st.res[x], st.seed, st.s.level);
-  if (isBattle(st.kind)) return !isOut(st.bt, x) ? `살아남음 ${'❤️'.repeat(Math.max(1, st.bt.hp[x] ?? 1))}` : st.kind === 'war' ? `${(st.bt.out[x] / 1000).toFixed(1)}초 버팀` : `${st.bt.out[x]}번째에 ${st.kind === 'ice' ? '풍덩' : '눈사람'}`;
+  if (isBattle(st.kind)) return !isOut(st.bt, x) ? `살아남음 ${'❤️'.repeat(Math.max(1, st.bt.hp[x] ?? 1))}` : st.kind === 'war' || st.kind === 'duel' ? `${(st.bt.out[x] / 1000).toFixed(1)}초 버팀` : `${st.bt.out[x]}번째에 ${st.kind === 'ice' ? '풍덩' : '눈사람'}`;
   switch (st.kind) {
     case 'nunchi': {
       const g = judgeNunchi(st.presses).find((y) => y.seats.includes(x));
@@ -318,7 +319,7 @@ export function MiniGame(props: {
   } else if (st.phase === 'go' || st.phase === 'ask') {
     const pv = props.priv && props.priv.round === st.round ? props.priv.vote ?? undefined : undefined;
     const One = isCourse(kind) ? COURSE_VIEW[kind] : null;
-    const Fight = kind === 'ice' ? IceGame : kind === 'snow' ? SnowGame : kind === 'war' ? WarGame : null;
+    const Fight = kind === 'ice' ? IceGame : kind === 'snow' ? SnowGame : kind === 'war' ? WarGame : kind === 'duel' ? DuelGame : null;
     body = Fight ? <Fight key={st.round} st={st} me={mySeat} players={players} names={names} myVote={pv} onAction={props.onAction} />
       : One ? <One key={st.round} st={st} me={mySeat} onAction={props.onAction} color={players[mySeat]?.color} />
         : kind === 'wordbomb' ? <WordBomb key={st.round} st={st} me={mySeat} names={names} onAction={props.onAction} />
@@ -355,13 +356,14 @@ export function MiniGame(props: {
       else if ((kind === 'vote' || kind === 'balance') && st.voted[seat]) mark = '✔';
       else if (kind === 'nunchi' && st.presses.some((x) => x.seat === seat)) mark = '🙋';
       else if (isBattle(kind) && st.bt.step === 'show' && st.bt.fx[seat] === -1) mark = `❤️${(st.bt.hp[seat] ?? 0) + 1}`; // 펼치는 동안은 결과를 미리 말하지 않는다
-      else if (isBattle(kind)) mark = isOut(st.bt, seat) ? (kind === 'ice' ? '💦' : kind === 'snow' ? '⛄' : '👻') : `❤️${st.bt.hp[seat] ?? 0}`;
+      else if (isBattle(kind)) mark = isOut(st.bt, seat) ? (kind === 'ice' ? '💦' : kind === 'snow' ? '⛄' : kind === 'duel' ? '🚪' : '👻') : `❤️${st.bt.hp[seat] ?? 0}`;
       else if (st.sent?.[seat] || st.res[seat] !== undefined) mark = '✔';
     }
     return (
       <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat} variant={variant}
         away={props.away[seat]} bubble={props.bubbles[seat]} active={(kind === 'bomb' || kind === 'wordbomb') && st.phase === 'go' && st.holder === seat}>
         <div class="score">⭐ {st.total[seat] ?? 0}{st.phase === 'result' && st.pts[seat] ? <b class="plus"> +{st.pts[seat]}</b> : ''}{mark && <b class="mini-mark"> {mark}</b>}</div>
+        {kind === 'duel' && st.phase === 'go' && inRound && variant === 'pod' && <Sky sky={st.bt.sky[seat]} out={isOut(st.bt, seat)} />}
         {(!inRound || st.proxy[seat]) && (
           <div class="dice">
             {!inRound && <span class="hint">{kind && HUMAN_ONLY.includes(kind) ? '쉬는 중' : '다음 판'}</span>}

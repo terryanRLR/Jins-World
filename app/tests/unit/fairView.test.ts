@@ -35,6 +35,7 @@ function scramble(f: Any, only?: string): Any {
     for (const x of Object.keys(g.res)) if (hit(x)) g.res[x] += 17;
     for (const x of Object.keys(g.judge)) if (hit(x)) g.judge[x] = !g.judge[x];
     for (const x of Object.keys(g.votes)) if (hit(x)) g.votes[x] = '바꿈';
+    for (const x of Object.keys(g.bots ?? {})) if (hit(x)) { g.bots[x].grid = [...g.bots[x].grid].reverse().join(''); g.bots[x].i += 3; }
   }
   return g;
 }
@@ -56,7 +57,7 @@ function run(game: string, set: Any, seed: number, each: (prev: Any | null, full
 
 const CASES: [string, Any][] = [
   ['dice', { mode: 'big', dice: 1, rerolls: 2 }], ['dice', { mode: 'big', dice: 3 }], ['dice', { mode: 'hand' }], ['dice', { mode: 'duel' }], ['dice', { mode: 'guess' }], ['dice', { mode: 'target' }],
-  ['yacht', {}], ['practice', {}], ...SOLO_KINDS.map((k): [string, Any] => ['minigames', { pick: k, rounds: 1 }]), ['minigames', { pick: 'ice', rounds: 1 }], ['minigames', { pick: 'snow', rounds: 1 }],
+  ['yacht', {}], ['practice', {}], ...SOLO_KINDS.map((k): [string, Any] => ['minigames', { pick: k, rounds: 1 }]), ['minigames', { pick: 'ice', rounds: 1 }], ['minigames', { pick: 'snow', rounds: 1 }], ['minigames', { pick: 'duel', rounds: 1 }],
 ];
 
 describe('확정하기 전에는 남의 것이 안 보인다', () => {
