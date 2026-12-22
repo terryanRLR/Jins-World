@@ -200,3 +200,30 @@ export function meteorMax(c: MeteorCourse, t: number): number {
   const on = c.rocks.filter((m) => m.t <= t);
   return Math.floor((Math.min(t, c.ms) / 1000) * POINT.second) + on.filter((m) => m.k === 'star').length * POINT.star + on.filter(isRock).length * POINT.near;
 }
+
+// ═══ 🌠 운석 전쟁 (배틀) ═══
+/** 코스를 이어 붙인 긴 판: 갈수록 어려워진다. 날아온 운석을 더하므로 부를 때마다 새로 만든다 */
+export function warCourse(seed: number, lv: MiniLevel, ms: number, hearts: number): MeteorCourse {
+  const parts: MiniLevel[] = lv === 'easy' ? ['easy', 'normal', 'normal'] : lv === 'normal' ? ['normal', 'hard', 'hard'] : ['hard', 'hard', 'hard'];
+  const rocks: Rock[] = []; const waves: Wave[] = []; let t0 = 0;
+  parts.forEach((q, i) => {
+    if (t0 >= ms) return;
+    const c = makeMeteors(seed + i, q);
+    if (i > 0) waves.push({ t: t0, name: '더 거세져요!' });
+    for (const r of c.rocks) if (t0 + r.t < ms) rocks.push({ ...r, t: t0 + r.t, ...(r.end !== undefined ? { end: t0 + r.end } : {}), id: rocks.length });
+    for (const w of c.waves) if (t0 + w.t < ms) waves.push({ ...w, t: t0 + w.t });
+    t0 += c.ms;
+  });
+  return { rocks, waves, ms, hearts };
+}
+/** 누가 던진 운석이 지금(t) 나를 노리고 온다. p 1 혜성(경고 뒤) · 2 거대 운석(쪼개진다) */
+export function addShot(c: MeteorCourse, run: MeteorRun, p: 1 | 2, t: number): void {
+  let id = c.rocks.reduce((m, r) => Math.max(m, r.id), 0) + 1; const x = Math.max(8, Math.min(FIELD_W - 8, run.x));
+  if (p === 1) c.rocks.push({ id, k: 'comet', t: t + WARN_MS, x, y: -6, vx: 0, vy: 165, r: 3.8 });
+  else {
+    const r = 13; const vy = 40; const deep = 52; const start = t + 400; const end = Math.round(start + ((deep + r) / vy) * 1000); const gx = Math.max(16, Math.min(FIELD_W - 16, x));
+    c.rocks.push({ id: id++, k: 'giant', t: start, x: gx, y: -r, vx: 0, vy, r, end });
+    for (let i = 0; i < 5; i++) { const a = Math.PI * (0.2 + (0.6 * (i + 0.5)) / 5); c.rocks.push({ id: id++, k: 'shard', t: end, x: r2(gx + Math.cos(a) * r * 0.5), y: r2(deep + Math.sin(a) * r * 0.5), vx: r2(Math.cos(a) * 56), vy: r2(Math.sin(a) * 56), r: 3.6 }); }
+  }
+  c.rocks.sort((a, b) => a.t - b.t);
+}

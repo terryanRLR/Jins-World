@@ -9,6 +9,11 @@ import {
   npcNunchiDelay, npcQuiz, quizAnswer, rankBy,
 } from './miniMath';
 import { BALANCE_QUESTIONS, VOTE_QUESTIONS, WORD_TOPICS } from '../data/questions';
+import {
+  type Battle, type BattleKind, EMPTY_BATTLE, WAR_MS, alive, battleOver, battleValue, fixBattle, iceNpc, iceOk, iceShow, iceStart, iceTurn, isBattle, isOut, isTurn, pickMs, showMs,
+  snowNpc, snowOk, snowShow, snowStart, snowTurn, warNpcHurt, warNpcOut, warNpcThrow, warStart, warThrow,
+} from './mini/battle';
+import { picker } from './mini/pick';
 import { COURSE, clampResult, courseMs, courseValue, isCourse, npcCourse } from './miniCourse';
 import {
   type BaseState, type Chips, type Ctx, type GameRules, type LogEntry, type NpcLevel, type SeatInfo, type SettingDef,
@@ -95,7 +100,9 @@ export interface MiniState extends BaseState {
   optA: string;
   optB: string;
   custom: boolean;
-  /** 누가 무엇을 골랐나 (숨은 정보: 익명) */
+  /** 배틀 게임 셋의 판 (공개) */
+  bt: Battle;
+  /** 누가 무엇을 골랐나 (숨은 정보: 익명 · 배틀에서는 펼치기 전까지) */
   votes: Record<string, string>;
   /** 골랐는지만 (공개) */
   voted: Record<string, boolean>;
@@ -123,6 +130,12 @@ export type MiniAction =
   | { type: 'ready' }
   | { type: 'vote'; to: string }
   | { type: 'pick'; v: 'a' | 'b' }
+  /** 배틀: 몰래 고른 것 (얼음 칸 번호 · 눈싸움 행동) */
+  | { type: 'move'; v: string }
+  /** 운석 전쟁: 던짐 · 다침(남은 하트) · 떨어짐(버틴 ms) */
+  | { type: 'throw'; to?: string }
+  | { type: 'hurt'; v: number }
+  | { type: 'out'; v: number }
   | { type: 'word'; text: string }
   | { type: 'judge'; ok: boolean };
 
@@ -186,7 +199,7 @@ function startRound(st0: MiniState, ctx: Ctx): MiniState {
   return {
     ...st, rng: r.state, round, kind, kinds: [...st.kinds, kind], phase: 'intro', phaseAt: ctx.now, deadline: 0,
     participants, res: {}, proxy: {}, goAt: 0, endAt: 0, seed: 0, presses: [], holder: '', quiz: EMPTY_QUIZ, passes: 0,
-    explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {},
+    explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {}, bt: EMPTY_BATTLE,
     rank: {}, pts: {}, total,
     log: pushLog(st.log, { at: ctx.now, kind: 'mround', n: round }),
   };
@@ -216,6 +229,7 @@ function startGo(st0: MiniState, ctx: Ctx): MiniState {
     const endAt = now + courseMs(kind, sd.value, lv);
     return { ...st, rng, seed: sd.value, endAt, deadline: endAt + GRACE_MS, npcDue, res };
   }
+  if (isBattle(st.kind)) return startBattle({ ...st, rng }, st.kind, ctx);
   switch (st.kind) {
     case 'nunchi': {
       for (const x of autoSeats) {
@@ -252,6 +266,76 @@ function startGo(st0: MiniState, ctx: Ctx): MiniState {
   }
 }
 
+// ── 배틀 (engine/mini/battle.ts) ──
+function startBattle(st: MiniState, kind: BattleKind, ctx: Ctx): MiniState {
+  const p = picker(st.rng); const P = st.participants; const lv = st.s.level;
+  if (kind === 'war') {
+    const seed = p.int(1, 2 ** 31 - 2); const npcDue: Record<string, number> = {};
+    for (const x of P) if (autoOf(ctx, x).auto) { const n = autoOf(ctx, x).level; npcDue[x] = ctx.now + warNpcOut(n, lv, p); npcDue[`t:${x}`] = ctx.now + 4_000 + warNpcThrow(n, false, p); }
+    return { ...st, seed, bt: warStart(P, lv), npcDue, endAt: ctx.now + WAR_MS, deadline: ctx.now + WAR_MS + GRACE_MS, rng: p.state() };
+  }
+  const bt = kind === 'ice' ? iceStart(P, lv, p) : snowStart(P, lv);
+  return openTurn({ ...st, bt, rng: p.state() }, ctx);
+}
+/** 몰래 고르는 시간을 연다. NPC 와 자리 비운 사람은 조금 있다가 고른다 */
+function openTurn(st0: MiniState, ctx: Ctx): MiniState {
+  const p = picker(st0.rng); const npcDue: Record<string, number> = {}; let st = st0;
+  for (const x of st.participants) { const a = autoOf(ctx, x); if (!a.auto) continue; npcDue[x] = ctx.now + p.int(1_200, 3_600); if (!a.npc) st = markProxy(st, x, ctx.now); }
+  return { ...st, rng: p.state(), votes: {}, voted: {}, npcDue, phaseAt: ctx.now, deadline: ctx.now + pickMs(st.s.level) };
+}
+function tickTurn(st0: MiniState, ctx: Ctx): MiniState | null {
+  const now = ctx.now; const P = st0.participants; let st = st0; const kind = st.kind as 'ice' | 'snow'; const lv = st.s.level;
+  if (st.bt.step === 'show') {
+    if (now < st.deadline) return null;
+    if (battleOver(kind, st.bt, P)) return endRound(st, now);
+    const p = picker(st.rng); const bt = kind === 'ice' ? iceTurn(st.bt, lv, p) : snowTurn(st.bt, P);
+    return openTurn({ ...st, bt, rng: p.state() }, ctx);
+  }
+  for (const [x, t] of Object.entries(st.npcDue)) {
+    if (t > now || st.votes[x] !== undefined) continue;
+    const p = picker(st.rng); const n = autoOf(ctx, x).level; const v = kind === 'ice' ? iceNpc(st.bt, x, n, lv, p) : snowNpc(st.bt, P, x, n, p);
+    st = { ...st, rng: p.state(), votes: { ...st.votes, [x]: v }, voted: { ...st.voted, [x]: true } };
+  }
+  // 막 자리를 비운 사람도 대신 골라 준다
+  for (const x of P) if (st.npcDue[x] === undefined && st.votes[x] === undefined && autoOf(ctx, x).auto) st = markProxy({ ...st, npcDue: { ...st.npcDue, [x]: now + 800 } }, x, now);
+  // 산 사람이 모두 고르면 바로 펼친다 (탈락한 사람은 기다리지 않는다)
+  if (alive(st.bt, P).every((x) => st.voted[x]) || now >= st.deadline) {
+    const p = picker(st.rng); const bt = kind === 'ice' ? iceShow(st.bt, P, st.votes, lv, p) : snowShow(st.bt, P, st.votes);
+    return { ...st, bt, rng: p.state(), votes: {}, voted: {}, npcDue: {}, phaseAt: now, deadline: now + showMs(kind) };
+  }
+  return st === st0 ? null : st;
+}
+function tickWar(st0: MiniState, ctx: Ctx): MiniState | null {
+  const now = ctx.now; const P = st0.participants; let st = st0;
+  for (const x of P) {
+    const a = autoOf(ctx, x); if (!a.auto) continue;
+    const p = picker(st.rng); const due = { ...st.npcDue };
+    if (due[x] === undefined) { // 막 자리를 비운 사람: 조금 버티다 떨어진다
+      due[x] = now + p.int(6_000, 12_000); due[`t:${x}`] = now + 60_000; st = markProxy({ ...st, npcDue: due, rng: p.state() }, x, now); continue;
+    }
+    if (!isOut(st.bt, x)) {
+      const full = st.bt.hp[x] ?? 0; const span = Math.max(1, due[x] - st.goAt); const hp0 = Math.max(full, 1);
+      if (due[x] <= now) { st = { ...st, bt: { ...st.bt, hp: { ...st.bt.hp, [x]: 0 }, out: { ...st.bt.out, [x]: Math.max(1, Math.round(due[x] - st.goAt)) } }, npcDue: { ...due, [`t:${x}`]: now + warNpcThrow(a.level, true, p) }, rng: p.state() }; continue; }
+      // 떨어질 때가 가까울수록 하트가 준다
+      const want = Math.max(1, Math.ceil((1 - (now - st.goAt) / span) * 3)); if (want < hp0) st = { ...st, bt: { ...st.bt, hp: { ...st.bt.hp, [x]: want } } };
+    }
+    if ((st.npcDue[`t:${x}`] ?? Infinity) <= now) {
+      const ghost = isOut(st.bt, x); const foes = alive(st.bt, P).filter((y) => y !== x);
+      const next = foes.length ? throwRock(st, x, p.of(foes), now, p.state()) : st;
+      const q = picker(p.state() + 1); st = { ...(typeof next === 'string' ? st : next), npcDue: { ...(typeof next === 'string' ? st : next).npcDue, [`t:${x}`]: now + warNpcThrow(a.level, ghost, q) }, rng: q.state() };
+    }
+  }
+  if (battleOver('war', st.bt, P) || now >= st.deadline) return endRound(st, now);
+  return st === st0 ? null : st;
+}
+/** 운석을 하나 던진다. 받는 쪽이 NPC 면 버티는 시간이 준다 */
+function throwRock(st: MiniState, seat: string, to: string, now: number, rng: number): MiniState | string {
+  const p = picker(rng); const bt = warThrow(st.bt, st.participants, seat, to, now, p);
+  if (typeof bt === 'string') return bt;
+  const s = bt.shots[bt.shots.length - 1]; const due = st.npcDue[s.to];
+  return { ...st, bt, rng: p.state(), npcDue: due === undefined ? st.npcDue : { ...st.npcDue, [s.to]: Math.max(now + 700, due - warNpcHurt(s)) } };
+}
+
 /** 폭탄을 든 사람이 NPC 거나 자리를 비웠으면 답할 시각을 정한다 */
 function scheduleBomb(st: MiniState, ctx: Ctx): MiniState {
   const a = autoOf(ctx, st.holder);
@@ -275,6 +359,7 @@ function endRound(st: MiniState, now: number): MiniState {
   let tally: Record<string, number> = {};
   let loser = st.loser;
   if (isCourse(st.kind)) for (const x of P) values[x] = courseValue(st.kind, st.res[x]);
+  else if (isBattle(st.kind)) for (const x of P) values[x] = battleValue(st.bt, x);
   else switch (st.kind) {
     case 'nunchi': {
       const groups = judgeNunchi(st.presses);
@@ -381,7 +466,7 @@ const setOpts = (opts: SettingDef['options']) => opts;
 export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> = {
   id: 'minigames',
   title: '미니게임 마당',
-  rulesVersion: 4,
+  rulesVersion: 5,
   defaultSettings: MINI_DEFAULTS,
   settingsSchema: [
     { key: 'pick', label: '게임', help: '경쟁은 기록 내기, 배틀은 살아남기예요. 섞기는 무작위로 이어 해요', options: setOpts([
@@ -407,7 +492,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
     const st: MiniState = {
       game: 'minigames', s, round: 0, kinds: [], kind: '', phase: 'wait', phaseAt: ctx.now, deadline: 0,
       participants: [], res: {}, proxy: {}, goAt: 0, endAt: 0, seed: 0, presses: [], holder: '', quiz: EMPTY_QUIZ, passes: 0,
-      explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {},
+      explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {}, bt: EMPTY_BATTLE,
       rank: {}, pts: {}, total: {}, bonus: {}, bank, startNet, rng: seed >>> 0, log: [],
     };
     return startRound(st, ctx);
@@ -441,6 +526,29 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
         if (st.phase !== 'go' || st.kind !== 'bomb') return { error: '지금은 할 수 없어요' };
         if (seat !== st.holder) return { error: '폭탄을 든 사람만 답해요' };
         return doAnswer(st, Number(a.v), ctx);
+      }
+      case 'move': {
+        if (st.phase !== 'go' || !isTurn(st.kind) || st.bt.step !== 'pick') return { error: '지금은 고를 수 없어요' };
+        if (now > st.deadline) return late();
+        const v = String(a.v);
+        const bad = st.kind === 'ice' ? (iceOk(st.bt, v) ? null : '깨진 얼음이에요') : snowOk(st.bt, st.participants, seat, v);
+        if (bad) return { error: bad };
+        // 펼치기 전에는 바꿀 수 있다
+        return { ...st, votes: { ...st.votes, [seat]: v }, voted: { ...st.voted, [seat]: true } };
+      }
+      case 'throw': {
+        if (st.phase !== 'go' || st.kind !== 'war') return { error: '지금은 할 수 없어요' };
+        const r = throwRock(st, seat, String(a.to ?? ''), now, st.rng);
+        return typeof r === 'string' ? { error: r } : r;
+      }
+      case 'hurt':
+      case 'out': {
+        if (st.phase !== 'go' || st.kind !== 'war') return { error: '지금은 할 수 없어요' };
+        if (isOut(st.bt, seat)) return { error: '벌써 떨어졌어요' };
+        const v = Math.round(Number(a.v)); if (!Number.isFinite(v)) return { error: '모르는 결과예요' };
+        // 하트는 줄기만 한다. 떨어진 때는 지난 시간을 넘을 수 없다
+        if (a.type === 'hurt') return { ...st, bt: { ...st.bt, hp: { ...st.bt.hp, [seat]: Math.max(1, Math.min(st.bt.hp[seat] ?? 1, v)) } } };
+        return { ...st, bt: { ...st.bt, hp: { ...st.bt.hp, [seat]: 0 }, out: { ...st.bt.out, [seat]: Math.max(1, Math.min(now - st.goAt, v)) } } };
       }
       case 'word': {
         if (st.phase !== 'go' || st.kind !== 'wordbomb') return { error: '지금은 할 수 없어요' };
@@ -520,6 +628,8 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
       if (P.every((x) => st.res[x] !== undefined) || now >= st.deadline) return endRound(st, now);
       return changed ? st : null;
     }
+    if (isTurn(st.kind)) return tickTurn(st, ctx);
+    if (st.kind === 'war') return tickWar(st, ctx);
     switch (st.kind) {
       case 'nunchi': {
         // NPC: 정해 둔 시각에 누른다. 보통 · 어려움은 남이 막 누른 순간이면 조금 미룬다
@@ -582,7 +692,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
   },
 
   privateView(st, seat) {
-    // 투표 · 밸런스: 내가 고른 것만 나에게
+    // 투표 · 밸런스 · 배틀: 내가 고른 것만 나에게
     const v = st.votes[seat];
     if (!v || st.phase !== 'go') return null;
     return { round: st.round, vote: v };
@@ -630,6 +740,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
       optA: r.optA ?? '',
       optB: r.optB ?? '',
       custom: !!r.custom,
+      bt: fixBattle(r.bt),
       votes: r.votes ?? {},
       voted: r.voted ?? {},
       tally: r.tally ?? {},
