@@ -38,6 +38,8 @@ export function SiegeGame(p: BattleProps) {
   const again = () => { if (sent.current.turn === now.current.st.bt.turn && now.current.st.bt.step === 'pick') send(aimText(aimRef.current)); };
   // 새 차례: 특별한 풍선과 걸음은 처음으로, 각도와 힘은 지난번 그대로
   const seenTurn = useRef(bt.turn); useEffect(() => { if (seenTurn.current === bt.turn) return; seenTurn.current = bt.turn; setAim({ toy: 'n', step: 0 }); rainRef.current = null; setRainState(null); }, [bt.turn]);
+  // 준비한 뒤 새로고침한 폰: 심판이 나에게만 알려 준 것(조금 늦게 온다)으로 겨눈 것을 되살린다
+  useEffect(() => { if (show || !p.myVote || sent.current.turn === bt.turn) return; sent.current = { turn: bt.turn, v: p.myVote }; if (mine) setAim(mine); const x = readRain(p.myVote, bt.wide); rainRef.current = x; setRainState(x); }, [p.myVote]);
   useEffect(() => { play('beep'); }, []);
 
   const say = (text: string, c = '#ffe066') => { film.current.banner = { text, at: film.current.clock, c }; };
