@@ -74,7 +74,7 @@ function together(b: Battle, P: string[], hp: Record<string, number>, out: Recor
 }
 
 // ═══ 🧊 살얼음판 ═══
-const iceSize = (n: number) => (n <= 4 ? [4, 4] : n <= 6 ? [4, 5] : [5, 5]) as [number, number];
+const iceSize = (n: number) => (n <= 2 ? [4, 4] : n <= 5 ? [4, 5] : [5, 5]) as [number, number];
 /** 아직 남은 칸들 */
 export const left = (b: Battle) => [...b.tiles].flatMap((c, i) => (c === 'x' ? [] : [i]));
 const mark = (s: string, i: number, c: string) => s.slice(0, i) + c + s.slice(i + 1);
@@ -112,6 +112,8 @@ export function iceShow(b: Battle, P: string[], votes: Record<string, string>, l
   const sound = p.shuffle(rest.filter((i) => !down.has(i) && b.tiles[i] === '.')); const surprise = by(lv, 0, b.turn >= 4 ? 1 : 0, b.turn >= 4 ? 2 : 1);
   for (let k = 0; k < surprise && sound.length > 1; k++) down.add(sound.pop()!);
   if (down.size === 0) down.add(p.of(rest.filter((i) => b.tiles[i] === '#').concat(rest)));
+  // 한꺼번에 다 사라져서 모두 비기지 않게 설 곳을 남긴다 (겹친 칸은 봐주지 않는다)
+  const spare = p.shuffle([...down].filter((i) => crowd(i) < 2)); while (down.size > rest.length - (rest.length > 3 ? 2 : 1) && spare.length) down.delete(spare.pop()!);
   const hp = { ...b.hp }; const out = { ...b.out }; const fx: Record<string, number> = {}; let fish = b.fish;
   for (const x of live) {
     if (down.has(on[x])) { hp[x] = Math.max(0, hp[x] - 1); fx[x] = -1; if (hp[x] === 0) out[x] = b.turn; } else if (on[x] === fish) { hp[x] = Math.min(maxHp('ice', lv) + 1, hp[x] + 1); fx[x] = 1; }
