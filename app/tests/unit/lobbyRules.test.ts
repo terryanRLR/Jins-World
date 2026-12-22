@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GAME_LIST, GAMES } from '../../src/engine/registry';
-import { ruleRows } from '../../src/ui/lobbyRules';
+import { SOLO_KINDS } from '../../src/engine/miniMath';
+import { localRuleRows, ruleRows } from '../../src/ui/lobbyRules';
 
 describe('대기실 규칙 한눈에 보기', () => {
   it('아무것도 안 바꾸면 모든 게임에서 「바뀜」 표시가 없고 글자가 다 있다', () => {
@@ -27,4 +28,12 @@ describe('대기실 규칙 한눈에 보기', () => {
     expect(ruleRows('dice', { mode: 'big' }).some((r) => r.def.key === 'goal')).toBe(false);
   });
   it('모르는 게임이면 빈 목록', () => { expect(ruleRows('nope', {})).toEqual([]); });
+  it('폰 하나 모드: 뜻 없는 스위치를 빼고, 미니게임은 한 명씩 되는 것만', () => {
+    for (const [game, key] of [['onecard', 'call'], ['thief', 'peek'], ['liar', 'callers'], ['hula', 'thanks']]) {
+      expect(ruleRows(game, {}).some((r) => r.def.key === key), game).toBe(true);
+      expect(localRuleRows(game, {}).some((r) => r.def.key === key), game).toBe(false);
+    }
+    const pick = localRuleRows('minigames', {}).find((r) => r.def.key === 'pick')!;
+    expect(pick.def.options.map((o) => o.value).sort()).toEqual(['series', ...SOLO_KINDS].sort());
+  });
 });
