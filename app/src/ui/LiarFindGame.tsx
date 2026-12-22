@@ -6,6 +6,7 @@ import { CITIZEN_WIN, LIAR_WIN, MIN_PLAYERS, speakerOf, topicOf } from '../engin
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
 import { FinalBoard } from './FinalBoard';
+import { oppGrid } from './Table';
 import { buzz, play } from '../sound/sfx';
 
 type View = Omit<LiarFindState, 'rng' | 'word' | 'liarWord'>;
@@ -101,14 +102,14 @@ export function LiarFindGame(props: {
   let controls = null;
   if (st.phase === 'word' && iPlay) {
     controls = st.seen[mySeat]
-      ? <div class="hint">다른 사람이 낱말을 보는 중… ⏱ {left}</div>
+      ? <div class="hint">다른 사람이 낱말을 보는 중…</div>
       : <button class="btn primary big" onClick={() => send({ type: 'seen' })}>👀 확인했어요</button>;
   } else if (st.phase === 'talk') {
     const sp = speakerOf(st);
     const lap = st.s.laps === 2 ? ` (${Math.floor(st.speaker / Math.max(1, st.order.length)) + 1}바퀴)` : '';
     controls = (
       <div class="oc-controls">
-        <div class="lc-claim">🎤 {names[sp] ?? '?'} 설명 차례{lap} · ⏱ {left}</div>
+        <div class="lc-claim">🎤 {names[sp] ?? '?'} 설명 차례{lap}</div>
         {sp === mySeat ? <button class="btn primary big" onClick={() => send({ type: 'done' })}>✅ 다 말했어요</button>
           : <div class="hint">잘 듣고 라이어를 찾아요 👂</div>}
       </div>
@@ -116,10 +117,10 @@ export function LiarFindGame(props: {
   } else if (st.phase === 'vote' && iPlay) {
     const mine = priv?.vote ?? '';
     controls = mine
-      ? <div class="hint">🗳 {names[mine] ?? '?'} 에게 투표했어요. 다른 사람을 기다려요 ⏱ {left}</div>
+      ? <div class="hint">🗳 {names[mine] ?? '?'} 에게 투표했어요. 다른 사람을 기다려요</div>
       : (
         <div class="oc-controls">
-          <div class="hint strong">🗳 라이어라고 생각하는 사람을 골라요 ⏱ {left}</div>
+          <div class="hint strong">🗳 라이어라고 생각하는 사람을 골라요</div>
           <div class="bj-buttons">
             {st.participants.filter((x) => x !== mySeat).map((x) => (
               <button key={x} class="btn big" onClick={() => send({ type: 'vote', seat: x })}>{names[x] ?? '?'}</button>
@@ -130,53 +131,52 @@ export function LiarFindGame(props: {
   } else if (st.phase === 'guess') {
     controls = st.liar === mySeat ? (
       <div class="oc-controls">
-        <div class="hint strong">😱 들켰어요! 낱말을 맞히면 그래도 이겨요 ⏱ {left}</div>
+        <div class="hint strong">😱 들켰어요! 낱말을 맞히면 그래도 이겨요</div>
         <div class="choices grid">
           {st.choices.map((w) => <button key={w} class="btn big" onClick={() => send({ type: 'guess', word: w })}>{w}</button>)}
         </div>
       </div>
-    ) : <div class="lc-claim">🕵️ {names[st.liar] ?? '?'} 이(가) 라이어! 낱말을 맞히는 중… ⏱ {left}</div>;
+    ) : <div class="lc-claim">🕵️ {names[st.liar] ?? '?'} 이(가) 라이어! 낱말을 맞히는 중…</div>;
   } else if (!iPlay && st.phase !== 'result') {
     controls = <div class="hint">다음 판부터 같이 해요</div>;
   }
 
+  // ── 자리 하나 (상대 칸 · 내 줄 같이 씀) ──
+  const seatView = (seat: string, p: Player, variant: 'pod' | 'bar') => {
+    const inRound = st.participants.includes(seat);
+    const r = st.phase === 'result' ? st.reveal : null;
+    const got = r ? Object.values(r.votes).filter((v) => v === seat).length : 0;
+    let mark = null;
+    if (!inRound) mark = <span class="hint">{p.isNpc ? 'NPC 쉬는 중' : '다음 판'}</span>;
+    else if (st.phase === 'word') mark = st.seen[seat] ? <span>✔ 봤음</span> : <span class="hint">보는 중…</span>;
+    else if (st.phase === 'talk') mark = speakerOf(st) === seat ? <b>🎤 말하는 중</b> : null;
+    else if (st.phase === 'vote') mark = st.votes[seat] ? <span>🗳 냈음</span> : <span class="hint">고르는 중…</span>;
+    else if (r) mark = <span>{r.liar === seat ? '🤥 라이어' : ''}{got > 0 ? ` 🗳 ${got}` : ''}</span>;
+    return (
+      <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat} variant={variant}
+        away={props.away[seat]} bubble={props.bubbles[seat]} active={st.phase === 'talk' && speakerOf(st) === seat}>
+        {inRound && <div class="score">⭐ {st.points[seat] ?? 0}</div>}
+        {mark && <div class="dice">{mark}</div>}
+        {r && r.votes[seat] && <div class="said">→ {names[r.votes[seat]] ?? '?'}</div>}
+      </Seat>
+    );
+  };
+  const opps = seated.filter(([seat]) => seat !== mySeat);
+  const meSeated = seated.find(([seat]) => seat === mySeat);
+
   return (
-    <div class="dice-game liarfind">
-      <div class="stage">
-      <div class="round-head">
+    <div class="dice-game fit-game liarfind">
+      <div class="round-head g-head">
         <b>{st.round}/{st.s.rounds}판 · 🕵️ 라이어 찾기</b>
         <span class="head-right">
+          {st.phase !== 'wait' && st.phase !== 'result' && <span class={`timer${left <= 5 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>
         </span>
       </div>
-      {center}
-
-      <div class="table">
-        {seated.map(([seat, p]) => {
-          const inRound = st.participants.includes(seat);
-          const r = st.phase === 'result' ? st.reveal : null;
-          const got = r ? Object.values(r.votes).filter((v) => v === seat).length : 0;
-          let mark = null;
-          if (!inRound) mark = <span class="hint">{p.isNpc ? 'NPC 쉬는 중' : '다음 판'}</span>;
-          else if (st.phase === 'word') mark = st.seen[seat] ? <span>✔ 봤음</span> : <span class="hint">보는 중…</span>;
-          else if (st.phase === 'talk') mark = speakerOf(st) === seat ? <b>🎤</b> : null;
-          else if (st.phase === 'vote') mark = st.votes[seat] ? <span>🗳 냈음</span> : <span class="hint">고르는 중…</span>;
-          else if (r) mark = <span>{r.liar === seat ? '🤥 라이어' : ''}{got > 0 ? ` 🗳 ${got}` : ''}</span>;
-          return (
-            <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
-              away={props.away[seat]} bubble={props.bubbles[seat]} active={st.phase === 'talk' && speakerOf(st) === seat}>
-              <div class="dice">{mark}</div>
-              {r && r.votes[seat] && <div class="said">→ {names[r.votes[seat]] ?? '?'}</div>}
-              {inRound && <div class="score">⭐ {st.points[seat] ?? 0}</div>}
-            </Seat>
-          );
-        })}
-      </div>
-
-      </div>
-      <div class="side">
-      <div class="actions column">{controls}</div>
-      </div>
+      <div {...oppGrid(opps.length)}>{opps.map(([seat, p]) => seatView(seat, p, 'pod'))}</div>
+      <div class="g-mid">{center}</div>
+      <div class="g-me">{meSeated && seatView(meSeated[0], meSeated[1], 'bar')}</div>
+      <div class="g-ctrl">{controls}</div>
       {help && (
         <div class="modal-backdrop" onClick={() => setHelp(false)}>
           <div class="modal">

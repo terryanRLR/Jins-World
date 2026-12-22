@@ -1280,3 +1280,68 @@ p.fb-act { text-align: center; font-size: 17px; padding: 8px 0; }
   .fb-main { font-size: 28px; }
   .first .fb-main { font-size: 42px; }
 }
+
+/* ═══ 미니게임 마당 (꽉 찬 판) ═══ 가운데와 버튼을 안 나누고 .mg-body 하나가 남은 자리를 다 쓴다.
+   세로: 상대 칸 · 놀이판 · 내 줄. 가로: 왼쪽에 사람들, 오른쪽이 놀이판. */
+.fit-game.mg { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: 'head' 'opps' 'body' 'me'; }
+.mg-body { grid-area: body; min-height: 0; min-width: 0; display: flex; flex-direction: column; justify-content: center; overflow-y: auto; padding: 4px; }
+.mg-body > .mini-box { flex: 1; min-height: 0; margin: 0; gap: 10px; justify-content: center; }
+.mg .hint { font-size: 16px; }
+.mg .g-opps .hint { font-size: 12px; }
+.mg .mini-mark { min-height: 0; font-size: 15px; }
+.mg .hint.strong { font-size: 20px; }
+.mg .mini-question { font-size: 24px; word-break: keep-all; }
+.mg .mini-intro { margin: auto 0; }
+.mg .mini-intro h2, .fit .room-main > .mini-intro h2 { font-size: 30px; }
+.mg .mini-intro p, .fit .room-main > .mini-intro p { font-size: 18px; line-height: 1.5; color: var(--ink); word-break: keep-all; }
+.fit .room-main > .mini-intro { margin: auto; }
+.mg .mini-light { flex: 1; min-height: 120px; }
+.mg .mini-tap { flex: 1 1 160px; min-height: 90px; max-height: 320px; font-size: 34px; }
+.mg .mini-grid5 { width: min(100%, max(220px, calc(100vh - 390px))); margin: 0 auto; }
+.mg .mini-odd { width: min(100%, max(200px, calc(100vh - 420px)), 480px); }
+.mg .mini-space, .mg .mini-stack { flex: 1; height: auto; min-height: 160px; max-height: 560px; }
+.mg .mini-flags { flex: 0 1 300px; min-height: 110px; }
+.mg .mini-flag { min-height: 0; height: 100%; font-size: 20px; }
+.mg .mini-color-word { flex: 0 1 auto; min-height: 76px; }
+.mg .mini-choices .btn.big { min-height: 64px; font-size: 24px; }
+.mg .mini-ask input { width: 0; }
+.mg .mini-ask .btn { flex: none; white-space: nowrap; }
+.mg .mini-box > .btn.huge:not(.mini-tap) { min-height: clamp(84px, 18vh, 150px); font-size: 40px; }
+.mg .mini-ask input, .mg .mini-ask .btn { min-height: 56px; font-size: 18px; min-width: 0; }
+.mg .mini-presses li { font-size: 18px; }
+.mg .ranking { margin: 0; gap: 6px; }
+.mg .ranking li { background: rgba(0,0,0,.2); padding: 8px 14px; font-weight: 700; }
+.mg .ranking small { font-size: 14px; font-weight: 400; }
+.wide .fit-game.mg { grid-template-columns: clamp(180px, 27vw, 320px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: 'head head' 'opps body' 'me body'; }
+.wide .mg .g-opps { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); align-content: start; min-height: 0; overflow-y: auto; }
+.wide .mg .g-opps.crowd { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.wide .mg .g-me { display: flex; }
+.wide .mg .g-me > .seat.bar { grid-area: auto; }
+.wide .mg .mini-grid5 { width: min(100%, max(220px, calc(100vh - 130px)), 640px); }
+.wide .mg .mini-odd { width: min(100%, max(200px, calc(100vh - 160px)), 560px); }
+.short .mg-body > .mini-box { gap: 5px; }
+.short .mg .hint { font-size: 14px; }
+.short .mg .hint.strong { font-size: 16px; }
+.short .mg .mini-num { aspect-ratio: auto; height: calc((100vh - 130px) / 5); font-size: 20px; border-radius: 8px; }
+.short .mg .mini-emoji { font-size: 48px; }
+.short .mg .mini-count { font-size: 38px; }
+.short .mg .mini-big { font-size: 48px; line-height: 1.1; }
+.short .mg .mini-bomb { font-size: 44px; line-height: 1.1; }
+.short .mg .mini-quiz { font-size: 28px; }
+.short .mg .mini-color-word { font-size: 44px; min-height: 60px; }
+.short .mg .mini-choices .btn.big { min-height: 50px; font-size: 20px; }
+/* 라이어 찾기 (꽉 찬 판) */
+.liarfind .g-mid { font-size: 18px; border-radius: 22px; }
+.liarfind .g-mid .target-box { gap: 8px; }
+.liarfind .lf-secret { font-size: 22px; }
+.liarfind .lf-secret b { font-size: 32px; }
+.liarfind .g-ctrl .hint { font-size: 16px; }
+.liarfind .g-ctrl .btn.big { word-break: keep-all; }
+.liarfind .lc-claim { margin: 0; }
+.fit-game .timer { white-space: nowrap; }
+.liarfind .g-ctrl .bj-buttons { gap: 8px; }
+.short .liarfind .lf-secret b { font-size: 26px; }
+/* 연습 주사위 (꽉 찬 판) */
+.practice .g-mid .dice-row.big { gap: 10px; }
+.practice .g-mid .dice-row.big .die-face { --ds: clamp(56px, 12vh, 96px); }
+.practice .g-mid .target { font-size: 40px; line-height: 1; }

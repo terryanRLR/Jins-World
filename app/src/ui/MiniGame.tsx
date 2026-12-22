@@ -17,6 +17,7 @@ import type { ChatMsg, Player } from '../net/room';
 import { serverNow } from '../net/time';
 import { Seat } from './Seat';
 import { FinalBoard } from './FinalBoard';
+import { oppGrid } from './Table';
 import { buzz, play } from '../sound/sfx';
 
 type View = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue'>;
@@ -857,10 +858,37 @@ export function MiniGame(props: {
     );
   }
 
+  // ── 자리 하나 (상대 칸 · 내 줄 같이 씀) ──
+  const seatView = (seat: string, p: Player, variant: 'pod' | 'bar') => {
+    const inRound = st.participants.includes(seat);
+    let mark = '';
+    if (st.phase === 'go' && inRound) {
+      if ((kind === 'bomb' || kind === 'wordbomb') && st.holder === seat) mark = kind === 'bomb' ? '💣' : '🧨';
+      else if ((kind === 'vote' || kind === 'balance') && st.voted[seat]) mark = '✔';
+      else if (kind === 'nunchi' && st.presses.some((x) => x.seat === seat)) mark = '🙋';
+      else if (st.res[seat] !== undefined) mark = '✔';
+    }
+    return (
+      <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat} variant={variant}
+        away={props.away[seat]} bubble={props.bubbles[seat]} active={(kind === 'bomb' || kind === 'wordbomb') && st.phase === 'go' && st.holder === seat}>
+        <div class="score">⭐ {st.total[seat] ?? 0}{st.phase === 'result' && st.pts[seat] ? <b class="plus"> +{st.pts[seat]}</b> : ''}{mark && <b class="mini-mark"> {mark}</b>}</div>
+        {(!inRound || st.proxy[seat]) && (
+          <div class="dice">
+            {!inRound && <span class="hint">{kind && HUMAN_ONLY.includes(kind) ? '쉬는 중' : '다음 판'}</span>}
+            {st.proxy[seat] && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
+          </div>
+        )}
+        {st.phase === 'result' && st.rank[seat] === 1 && <div class="crown">🏆</div>}
+      </Seat>
+    );
+  };
+  const opps = seated.filter(([seat]) => seat !== mySeat);
+  const meSeated = seated.find(([seat]) => seat === mySeat);
+
+  // 꽉 찬 판이지만 가운데와 버튼을 안 나눈다: 미니게임은 화면 전체가 놀이판이다 (.mg)
   return (
-    <div class="dice-game minigames">
-      <div class="stage">
-      <div class="round-head">
+    <div class="dice-game fit-game mg">
+      <div class="round-head g-head">
         <b>{st.round}/{st.s.rounds}판 · {info ? `${info.emoji} ${info.title}` : '⚡ 미니게임 마당'}</b>
         <span class="head-right">
           {(st.phase === 'go' || st.phase === 'ask') && st.deadline > 0 && kind !== 'reaction' && kind !== 'bomb' && kind !== 'wordbomb' && (
@@ -869,35 +897,9 @@ export function MiniGame(props: {
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>
         </span>
       </div>
-      {body}
-
-      </div>
-      <div class="side">
-      <div class="table">
-        {seated.map(([seat, p]) => {
-          const inRound = st.participants.includes(seat);
-          let mark = '';
-          if (st.phase === 'go' && inRound) {
-            if ((kind === 'bomb' || kind === 'wordbomb') && st.holder === seat) mark = kind === 'bomb' ? '💣' : '🧨';
-            else if ((kind === 'vote' || kind === 'balance') && st.voted[seat]) mark = '✔';
-            else if (kind === 'nunchi' && st.presses.some((x) => x.seat === seat)) mark = '🙋';
-            else if (st.res[seat] !== undefined) mark = '✔';
-          }
-          return (
-            <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
-              away={props.away[seat]} bubble={props.bubbles[seat]} active={(kind === 'bomb' || kind === 'wordbomb') && st.phase === 'go' && st.holder === seat}>
-              <div class="dice">
-                {!inRound ? <span class="hint">{kind && HUMAN_ONLY.includes(kind) ? '쉬는 중' : '다음 판'}</span> : <span class="mini-mark">{mark}</span>}
-                {st.proxy[seat] && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
-              </div>
-              <div class="score">⭐ {st.total[seat] ?? 0}{st.phase === 'result' && st.pts[seat] ? <b class="plus"> +{st.pts[seat]}</b> : ''}</div>
-              {st.phase === 'result' && st.rank[seat] === 1 && <div class="crown">🏆</div>}
-            </Seat>
-          );
-        })}
-      </div>
-
-      </div>
+      <div {...oppGrid(opps.length)}>{opps.map(([seat, p]) => seatView(seat, p, 'pod'))}</div>
+      <div class="mg-body">{body}</div>
+      <div class="g-me">{meSeated && seatView(meSeated[0], meSeated[1], 'bar')}</div>
       {help && (
         <div class="modal-backdrop" onClick={() => setHelp(false)}>
           <div class="modal">
