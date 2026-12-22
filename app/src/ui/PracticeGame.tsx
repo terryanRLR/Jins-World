@@ -2,8 +2,7 @@
 import type { PracticeState } from '../engine/practice';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
-
-const PIPS = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+import { DieFace, oppGrid } from './Table';
 
 export function PracticeGame(props: {
   state: Omit<PracticeState, 'rng' | 'npcDelay'> | null;
@@ -25,55 +24,55 @@ export function PracticeGame(props: {
   const myRoll = s.rolls[mySeat];
   const left = Math.max(0, Math.ceil((s.deadline - now) / 1000));
 
+  const Roll = (p: { roll: [number, number]; big?: boolean; win?: boolean }) => (
+    <span class={`dice-row${p.big ? ' big' : ''}${p.win ? ' win' : ''}`}>{p.roll.map((n, i) => <DieFace key={i} n={n} />)}</span>
+  );
+  const seatView = (seat: string, p: Player, variant: 'pod' | 'bar') => {
+    const roll = s.rolls[seat];
+    const win = s.phase === 'result' && s.winners.includes(seat);
+    return (
+      <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat} variant={variant}
+        away={props.away[seat]} bubble={props.bubbles[seat]}
+        active={s.phase === 'roll' && s.participants.includes(seat) && !roll}>
+        <div class={`dice${win ? ' win' : ''}`}>
+          {roll ? <><Roll roll={roll} win={win} /> <b class="val">{roll[0] + roll[1]}</b></>
+            : <span class="hint">{s.participants.includes(seat) ? '…' : '다음 판'}</span>}
+          {s.proxied.includes(seat) && <span class="proxy" title="자리를 비워서 NPC가 대신 굴렸어요">대리</span>}
+        </div>
+        <div class="score">⭐ {s.scores[seat] ?? 0}</div>
+        {win && <div class="crown">🏆</div>}
+      </Seat>
+    );
+  };
+  const opps = seated.filter(([seat]) => seat !== mySeat);
+  const meSeated = seated.find(([seat]) => seat === mySeat);
+
   return (
-    <div class="practice">
-      <div class="round-head">
+    <div class="dice-game fit-game practice">
+      <div class="round-head g-head">
         <b>{s.round}라운드</b>
-        {s.phase === 'roll' && <span class={`timer${left <= 5 ? ' hurry' : ''}`}>⏱ {left}</span>}
-        {s.phase === 'result' && <span class="timer">결과!</span>}
-        {s.phase === 'wait' && <span class="timer">기다리는 중</span>}
+        <span class="head-right">
+          {s.phase === 'roll' && <span class={`timer${left <= 5 ? ' hurry' : ''}`}>⏱ {left}</span>}
+          {s.phase === 'result' && <span class="timer">결과!</span>}
+          {s.phase === 'wait' && <span class="timer">기다리는 중</span>}
+        </span>
       </div>
-
-      <div class="table">
-        {seated.map(([seat, p]) => {
-          const roll = s.rolls[seat];
-          const win = s.phase === 'result' && s.winners.includes(seat);
-          return (
-            <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
-              away={props.away[seat]} bubble={props.bubbles[seat]}
-              active={s.phase === 'roll' && s.participants.includes(seat) && !roll}>
-              <div class={`dice${win ? ' win' : ''}`}>
-                {roll ? (
-                  <>
-                    <span class="die">{PIPS[roll[0]]}</span>
-                    <span class="die">{PIPS[roll[1]]}</span>
-                    <span class="sum">{roll[0] + roll[1]}</span>
-                  </>
-                ) : s.participants.includes(seat) ? (
-                  <span class="hint">…</span>
-                ) : (
-                  <span class="hint">다음 판</span>
-                )}
-                {s.proxied.includes(seat) && <span class="proxy" title="자리를 비워서 NPC가 대신 굴렸어요">대리</span>}
-              </div>
-              <div class="score">⭐ {s.scores[seat] ?? 0}</div>
-              {win && <div class="crown">🏆</div>}
-            </Seat>
-          );
-        })}
-      </div>
-
-      <div class="actions">
-        {iPlay && s.phase === 'roll' && !myRoll && (
-          <button class="btn primary huge" onClick={props.onRoll}>🎲 굴리기</button>
-        )}
-        {iPlay && myRoll && s.phase === 'roll' && <div class="hint">다른 사람을 기다리는 중…</div>}
-        {!iPlay && s.phase === 'roll' && <div class="hint">다음 라운드부터 같이 해요</div>}
+      <div {...oppGrid(opps.length, opps.length > 4 ? 3 : 2)}>{opps.map(([seat, p]) => seatView(seat, p, 'pod'))}</div>
+      <div class="g-mid">
+        {myRoll ? <><Roll roll={myRoll} big /><b class="target">{myRoll[0] + myRoll[1]}</b></> : <div class="cup">🥤</div>}
         {s.phase === 'result' && (
           <div class="result-line">
             {s.winners.length === 0 ? '이번 판은 아무도 없어요' : `🏆 ${s.winners.map((w) => names[w] ?? '?').join(', ')} 승리!`}
           </div>
         )}
+      </div>
+      <div class="g-me">{meSeated && seatView(meSeated[0], meSeated[1], 'bar')}</div>
+      <div class="g-ctrl">
+        {iPlay && s.phase === 'roll' && !myRoll && (
+          <button class="btn primary huge" onClick={props.onRoll}>🎲 굴리기</button>
+        )}
+        {iPlay && myRoll && s.phase === 'roll' && <div class="hint">다른 사람을 기다리는 중…</div>}
+        {!iPlay && s.phase === 'roll' && <div class="hint">다음 라운드부터 같이 해요</div>}
       </div>
     </div>
   );
