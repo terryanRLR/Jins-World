@@ -11,6 +11,7 @@ import { HelpSheet } from './HelpSheet';
 import { LobbySheet } from './LobbyParts';
 import { ChipText, FinalBoard } from './FinalBoard';
 import { DieFace, oppGrid } from './Table';
+import { shakeInHand } from '../sound/playSound';
 import { buzz, play } from '../sound/sfx';
 
 type View = Omit<YachtState, 'rng' | 'npcAt'>;
@@ -105,7 +106,7 @@ export function YachtGame(props: {
 
   const roll = () => {
     if (!me) return;
-    play('dice');
+    shakeInHand();
     buzz(30);
     props.onAction({ type: 'roll', hold: me.rolls === 0 ? [] : keep });
   };

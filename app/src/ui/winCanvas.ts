@@ -31,7 +31,7 @@ export const AMOUNT: Record<WinLevel, { chips: number; confetti: number; rain: n
   5: { chips: 46, confetti: 120, rain: 44, fireworks: 6, rays: true, edge: true },
 };
 
-const CHIP_COLORS = ['#2fb380', '#2f7de1', '#8a5cf0', '#f0533f', '#f2b01e'];
+export const CHIP_COLORS = ['#2fb380', '#2f7de1', '#8a5cf0', '#f0533f', '#f2b01e'];
 const PALETTE: Record<Scene['tone'], string[]> = {
   me: ['#ffe066', '#ff922b', '#ffffff', '#ff6b8b', '#63e6be'],
   final: ['#ffe066', '#ff922b', '#ffffff', '#ff6b8b', '#74c0fc'],
@@ -46,7 +46,7 @@ const outCubic = (v: number) => 1 - (1 - v) ** 3;
 const inOut = (v: number) => (v < 0.5 ? 2 * v * v : 1 - (2 - 2 * v) ** 2 / 2);
 
 /** 배틀칩 한 닢 (옆 줄무늬 · 안쪽 테 · 별) */
-function chipSprite(mk: MakeCanvas, color: string): HTMLCanvasElement {
+export function chipSprite(mk: MakeCanvas, color: string): HTMLCanvasElement {
   const c = mk(64, 64);
   const g = c.getContext('2d') as Ctx2;
   g.translate(32, 32);
@@ -71,7 +71,7 @@ function chipSprite(mk: MakeCanvas, color: string): HTMLCanvasElement {
 }
 
 /** 부드러운 빛 한 점 */
-function glowSprite(mk: MakeCanvas, color: string): HTMLCanvasElement {
+export function glowSprite(mk: MakeCanvas, color: string): HTMLCanvasElement {
   const c = mk(64, 64);
   const g = c.getContext('2d') as Ctx2;
   const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);

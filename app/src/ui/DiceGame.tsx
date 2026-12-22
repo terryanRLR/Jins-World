@@ -9,6 +9,7 @@ import { Seat } from './Seat';
 import { HelpSheet } from './HelpSheet';
 import { FinalBoard, chipRows } from './FinalBoard';
 import { DieFace, oppGrid } from './Table';
+import { shakeInHand } from '../sound/playSound';
 import { play } from '../sound/sfx';
 
 export const PIPS = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
@@ -171,7 +172,7 @@ export function DiceGame(props: {
           <div class="hint">{who} 이번 라운드 <b>{me.run ?? 0}</b>점 · 저금 {st.gTotal[mySeat] ?? 0}점 → 멈추면 {(st.gTotal[mySeat] ?? 0) + (me.run ?? 0)}점</div>
           <div class="actions">
             <button class="btn primary big" onClick={() => { play('tap'); props.onAction({ type: 'bank' }); }}>✋ 멈춤</button>
-            <button class="btn big" onClick={() => { play('dice'); props.onAction({ type: 'go' }); }}>🎲 계속!</button>
+            <button class="btn big" onClick={() => { shakeInHand(); props.onAction({ type: 'go' }); }}>🎲 계속!</button>
           </div>
         </div>
       );
@@ -179,7 +180,7 @@ export function DiceGame(props: {
   } else if (st.phase === 'play' && iPlay && me && !me.done) {
     if (st.s.mode === 'big' || st.s.mode === 'hand' || st.s.mode === 'duel') {
       if (me.dice.length === 0) {
-        controls = <button class="btn primary huge" onClick={() => { play('dice'); props.onAction({ type: 'roll' }); }}>🎲 굴리기</button>;
+        controls = <button class="btn primary huge" onClick={() => { shakeInHand(); props.onAction({ type: 'roll' }); }}>🎲 굴리기</button>;
       } else {
         // 주사위 하나는 고를 것 없이 그 하나를 다시 굴린다
         const one = me.dice.length === 1;
@@ -195,7 +196,7 @@ export function DiceGame(props: {
             </div>
             <div class="actions">
               <button class="btn" disabled={!sel.some(Boolean)}
-                onClick={() => { play('dice'); props.onAction({ type: 'reroll', keep: sel.map((x) => !x) }); }}>
+                onClick={() => { shakeInHand(); props.onAction({ type: 'reroll', keep: sel.map((x) => !x) }); }}>
                 🎲 {one ? '다시 굴리기' : '고른 것 다시'} · {me.left}번
               </button>
               <button class="btn primary" onClick={() => { play('tap'); props.onAction({ type: 'stand' }); }}>✋ 이대로!</button>

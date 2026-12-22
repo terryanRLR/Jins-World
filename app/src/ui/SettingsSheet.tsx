@@ -3,6 +3,7 @@ import type { Settings } from '../profile/store';
 import { APP_VERSION } from '../version';
 import { LayoutPicker } from './LayoutPicker';
 import { LobbySheet } from './LobbyParts';
+import { play } from '../sound/sfx';
 
 export function SettingsSheet(props: {
   settings: Settings;
@@ -22,11 +23,26 @@ export function SettingsSheet(props: {
       <input type="checkbox" checked={on} onChange={(e) => set((e.target as HTMLInputElement).checked)} />
     </label>
   );
+  function pick<K extends 'volume' | 'fx'>(key: K, label: string, small: string, now: string, list: [string, string][]) {
+    return (
+      <div class="row layout-row">
+        <span class="setting-label"><b>{label}</b><small>{small}</small></span>
+        <div class="chips seg">
+          {list.map(([v, t]) => (
+            <button key={v} class={`chip${now === v ? ' on' : ''}`} aria-pressed={now === v}
+              onClick={() => { props.onSettings({ ...s, [key]: v }); if (key === 'volume') play('ding'); else play('tap'); }}>{t}</button>
+          ))}
+        </div>
+      </div>
+    );
+  }
   return (
     <LobbySheet title="⚙ 설정" onClose={props.onClose}>
       <div class="set-body">
         <div class="set-rows">
           {row('효과음', '카드 · 주사위 · 알림 소리', s.sound, (v) => props.onSettings({ ...s, sound: v }))}
+          {s.sound && pick('volume', '소리 크기', '누르면 소리로 들려줘요', s.volume ?? 'high', [['low', '작게'], ['mid', '보통'], ['high', '크게']])}
+          {pick('fx', '연출', '가볍게: 날아다니는 그림 없이 글자만', s.fx ?? 'full', [['full', '화려하게'], ['light', '가볍게']])}
           {row('진동', '안드로이드 폰에서만 돼요', s.vibrate, (v) => props.onSettings({ ...s, vibrate: v }))}
           {row('나한테 던지기 금지', '아무도 나에게 못 던져요', props.noThrow, props.onNoThrow)}
           <LayoutPicker onChange={(l) => props.onSettings({ ...s, layout: l })} />

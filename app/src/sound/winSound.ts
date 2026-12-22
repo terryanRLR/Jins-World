@@ -69,11 +69,14 @@ function wah(at: number) {
 /** 남이 이긴 소리는 조금 작게 */
 export const OTHER_VOLUME = 0.55;
 
+/** 게임 중 외침(playSound)보다 잭팟이 늘 크게. 겹쳐서 넘치는 것은 sfx 의 리미터가 누른다 */
+export const WIN_GAIN: Record<WinLevel, number> = { 1: 1.5, 2: 1.5, 3: 1.6, 4: 1.7, 5: 1.6 };
+
 /** 단계에 맞는 소리. 돌려주는 함수로 멈춘다 (눌러서 넘기기) */
 export function playWin(level: WinLevel, v: WinVoice): () => void {
   const stops: (() => void)[] = [];
-  if (v.main === 'mine') stops.push(playGroup(1, SONG[level]));
-  if (v.main === 'other') stops.push(playGroup(OTHER_VOLUME, SONG[level]));
+  if (v.main === 'mine') stops.push(playGroup(WIN_GAIN[level], SONG[level]));
+  if (v.main === 'other') stops.push(playGroup(OTHER_VOLUME * WIN_GAIN[level], SONG[level]));
   if (v.main === 'small') stops.push(playGroup(1, SONG[1]));
   if (v.main === 'none') stops.push(playGroup(1, () => run([440, 392], 0, 0.14, 0.2, 0.08)));
   if (v.lose) stops.push(playGroup(1, () => wah(v.main === 'off' ? 0.1 : 0.35)));

@@ -61,7 +61,7 @@ export function LiarGame(props: {
   }, [myTurn, st?.plays, st?.round]);
   useEffect(() => {
     if (!st?.reveal?.at) return;
-    play(st.reveal.taker === mySeat ? 'lose' : st.reveal.caller === mySeat && st.reveal.lie ? 'win' : 'tap');
+    // 소리와 카드 뒤집기는 게임 중 연출(Moments)이 한다
     buzz(st.reveal.taker === mySeat ? [80, 40, 80] : 30);
   }, [st?.reveal?.at]);
 

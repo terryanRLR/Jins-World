@@ -15,6 +15,10 @@ export interface Profile {
 
 export interface Settings {
   sound: boolean;
+  /** 소리 크기. 없으면 크게 (지금까지와 같다) */
+  volume?: 'low' | 'mid' | 'high';
+  /** 연출: full 모두 · light 가볍게 (날아다니는 그림 없이 글자만) */
+  fx?: 'full' | 'light';
   vibrate: boolean;
   /** 나한테 던지기 금지 (설계안 5-4) */
   noThrow?: boolean;

@@ -1,10 +1,33 @@
 // 효과음 · 진동 (설계안 8장). 0단계는 모두 코드로 합성한다: 파일이 없어서 용량 0, 저작권 걱정 0.
-// 녹음 소리(카드 섞기 · 주사위 컵)는 카드 게임 단계에서 CC0 파일로 더한다.
+// 카드 · 주사위 · 칩 · 외침 소리도 녹음 파일 없이 만든다 (playSound.ts).
 import { loadSettings } from '../profile/store';
 
 let ac: AudioContext | null = null;
 /** 잠깐 다른 곳으로 모으는 길 (승자 연출: 통째로 작게 · 멈추게). 없으면 바로 스피커로 */
 let bus: AudioNode | null = null;
+/** 지금 만드는 묶음을 이만큼(초) 뒤에 시작 */
+let later = 0;
+/** 모든 소리가 지나는 끝: 소리 크기 설정 → 여러 소리가 겹쳐도 찢어지지 않게 누르는 리미터 → 스피커 */
+let master: GainNode | null = null;
+let hiss: AudioBuffer | null = null;
+
+/** ⚙ 소리 크기. 리미터가 전체를 조금 키워서(+4.5dB) 크게도 1 보다 작다 */
+export const VOLUME = { low: 0.26, mid: 0.48, high: 0.8 } as const;
+
+function out(): AudioNode {
+  if (bus) return bus;
+  const c = ac!;
+  if (!master || master.context !== c) {
+    master = c.createGain();
+    const l = c.createDynamicsCompressor();
+    l.threshold.value = -8; l.knee.value = 6; l.ratio.value = 14; l.attack.value = 0.002; l.release.value = 0.12;
+    master.connect(l).connect(c.destination);
+  }
+  master.gain.value = VOLUME[loadSettings().volume ?? 'high'];
+  return master;
+}
+/** 묶음 소리(playGroup)도 끝을 거치게 */
+function outside(): AudioNode { const b = bus; bus = null; const o = out(); bus = b; return o; }
 
 /** 아이폰은 첫 터치 뒤에만 소리가 난다. 입장 버튼 같은 첫 터치 때 부른다. */
 export function unlockAudio() {
@@ -18,7 +41,7 @@ export function unlockAudio() {
 
 export function tone(freq: number, start: number, dur: number, type: OscillatorType = 'sine', gain = 0.18, slideTo?: number) {
   if (!ac) return;
-  const t = ac.currentTime + start;
+  const t = ac.currentTime + start + later;
   const o = ac.createOscillator();
   const g = ac.createGain();
   o.type = type;
@@ -27,7 +50,7 @@ export function tone(freq: number, start: number, dur: number, type: OscillatorT
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(gain, t + 0.01);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(bus ?? ac.destination);
+  o.connect(g).connect(out());
   o.start(t);
   o.stop(t + dur + 0.02);
 }
@@ -45,8 +68,36 @@ export function noise(start: number, dur: number, gain = 0.12, freq = 2400) {
   f.frequency.value = freq;
   src.buffer = buf;
   g.gain.value = gain;
-  src.connect(f).connect(g).connect(bus ?? ac.destination);
-  src.start(ac.currentTime + start);
+  src.connect(f).connect(g).connect(out());
+  src.start(ac.currentTime + start + later);
+}
+
+/** 짧은 잡음 한 톨: 종이 스치기 · 나무 두드리기 · 플라스틱 달그락의 재료. 잡음은 한 번만 만들어 돌려쓴다 */
+export function hit(o: { at?: number; dur: number; freq: number; to?: number; q?: number; gain: number; type?: BiquadFilterType; attack?: number }) {
+  if (!ac) return;
+  if (!hiss || hiss.sampleRate !== ac.sampleRate) {
+    const len = Math.floor(ac.sampleRate * 1.5);
+    hiss = ac.createBuffer(1, len, ac.sampleRate);
+    const d = hiss.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const t = ac.currentTime + (o.at ?? 0) + later;
+  const src = ac.createBufferSource();
+  const f = ac.createBiquadFilter();
+  const g = ac.createGain();
+  src.buffer = hiss;
+  f.type = o.type ?? 'bandpass';
+  f.Q.value = o.q ?? 1;
+  f.frequency.setValueAtTime(o.freq, t);
+  if (o.to) f.frequency.exponentialRampToValueAtTime(o.to, t + o.dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(o.gain, t + (o.attack ?? 0.003));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
+  src.connect(f).connect(g).connect(out());
+  // 긴 소리도 재료(1.5초) 안에서 나게 되감는다
+  src.loop = o.dur > 0.4;
+  src.start(t, Math.random() * Math.max(0, 1.5 - Math.min(1.4, o.dur + 0.05)));
+  src.stop(t + o.dur + 0.03);
 }
 
 export type Sfx = 'tap' | 'ding' | 'pop' | 'dice' | 'win' | 'lose' | 'join' | 'react' | 'error' | 'beep' | 'boom' | 'splat' | 'splash' | 'boing';
@@ -90,21 +141,23 @@ export function buzz(pattern: number | number[]) {
   }
 }
 
-/** 여러 소리를 한 묶음으로 낸다 (크기 vol). 돌려주는 함수를 부르면 남은 소리까지 부드럽게 멈춘다 */
-export function playGroup(vol: number, make: () => void): () => void {
+/** 여러 소리를 한 묶음으로 낸다 (크기 vol, delay 초 뒤에). 돌려주는 함수를 부르면 남은 소리까지 부드럽게 멈춘다 */
+export function playGroup(vol: number, make: () => void, delay = 0): () => void {
   if (!loadSettings().sound) return () => {};
   unlockAudio();
   if (!ac) return () => {};
   const g = ac.createGain();
   try {
     g.gain.value = vol;
-    g.connect(ac.destination);
+    g.connect(outside());
     bus = g;
+    later = delay;
     make();
   } catch {
     /* 소리가 안 나도 게임은 된다 */
   } finally {
     bus = null;
+    later = 0;
   }
   const from = ac;
   return () => {

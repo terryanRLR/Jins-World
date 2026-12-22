@@ -5,10 +5,11 @@
 // 단계 · 금액은 engine/winShow.ts 의 표 하나에서 고친다. 모양은 styles.css 「승자 연출」.
 import { createContext } from 'preact';
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { LOSS_STEPS, chipFlow, lossText, stepOf, watchWin, winShow, type WinShow } from '../engine/winShow';
+import { LOSS_STEPS, chipFlow, isFresh, lossText, stepOf, watchWin, winShow, type WinShow } from '../engine/winShow';
 import type { Player } from '../net/room';
 import { buzzWin, playWin, winVoice } from '../sound/winSound';
 import { Avatar } from './Avatar';
+import { fullFx } from './Moments';
 import { seatBox } from './seatSpot';
 import { makeShow, type Pt, type Scene } from './winCanvas';
 
@@ -37,7 +38,18 @@ export function useWinShow(state: unknown, now: number, o: {
 }): WinNow {
   // 같은 판이면 같은 물건을 쓴다 (0.5초마다 다시 그려도 연출이 처음부터 다시 시작하지 않게)
   const kept = useRef<WinShow | null>(null);
-  const fresh = winShow(state, now);
+  const got = winShow(state, now);
+  // 주사위가 아직 구르는 중이면 누가 이겼는지 잠깐 아껴 둔다 (처음 그린 화면 · 가볍게 보기에서는 바로)
+  const [shown, setShown] = useState('');
+  const first = useRef<string | null>(null);
+  if (!state) first.current = null; else first.current ??= got?.key ?? '';
+  const wait = !!got && got.hold > 0 && shown !== got.key && first.current !== got.key && isFresh(got, now) && fullFx();
+  useEffect(() => {
+    if (!wait || !got) return;
+    const t = setTimeout(() => setShown(got.key), got.hold);
+    return () => clearTimeout(t);
+  }, [wait, got?.key]);
+  const fresh = wait ? null : got;
   if (!fresh) kept.current = null;
   else if (kept.current?.key !== fresh.key) kept.current = fresh;
   const win = kept.current;
@@ -224,7 +236,8 @@ export function WinLayer() {
     const g = c?.getContext('2d');
     if (!c || !g) return;
     const W = window.innerWidth; const H = window.innerHeight;
-    let half = slowPhone();
+    const light = !fullFx();
+    let half = light || slowPhone();
     const dpr = Math.min(window.devicePixelRatio || 1, half ? 1 : 1.5);
     c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
     const tone = toneOf(w, me) as Scene['tone'];
@@ -234,7 +247,7 @@ export function WinLayer() {
       seed: [...w.key].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7),
     }, (cw, ch) => { const n = document.createElement('canvas'); n.width = cw; n.height = ch; return n; });
     // 크게 이기면 칩이 닿을 때 판이 한 번 들썩
-    if (w.level >= 4) {
+    if (w.level >= 4 && !light) {
       const k = w.level === 5 ? 5 : 3;
       document.querySelector('.fit-game')?.animate?.(
         [{ transform: 'none' }, { transform: `translate(${k}px, ${-k}px)` }, { transform: `translate(${-k}px, ${k}px)` }, { transform: `translate(${k / 2}px, 0)` }, { transform: 'none' }],
