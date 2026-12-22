@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { canPlay } from '../../src/engine/sevensMath';
+import { optionsOf } from '../../src/engine/yut';
 import {
   LOCAL_GAMES, act, advance, pendingHumans, pendingSeats, soloClock, startLocal, viewOf, type LocalSeat, type LocalSession,
 } from '../../src/local/session';
@@ -45,6 +46,10 @@ function humanMove(s: LocalSession, seat: string): Record<string, unknown> {
       if (st.phase === 'call') return { type: (st.plays as number) % 4 === 0 ? 'call' : 'pass' };
       const hand = (st.hands as Record<string, number[]>)[seat] ?? [];
       return { type: 'play', cards: hand.slice(0, 1) };
+    }
+    case 'yut': {
+      const o = optionsOf(s.full as never)[0];
+      return st.phase === 'throw' ? { type: 'throw' } : { type: 'move', i: o.i, m: o.men[0] };
     }
     case 'sevens': {
       // 낼 수 있는 카드가 있으면 첫 카드, 없으면 패스

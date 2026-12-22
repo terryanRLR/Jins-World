@@ -148,7 +148,7 @@ function paint(st: Stage, m: Moment, me: string, color: (seat: string) => string
       if (c) { const p = mid(boxOf(c)); st.add(ring(p, '#ffe066', m.at + 40, 34)); st.add(burst(p, ['#ffe066', '#fff'], 8, m.at + 40, 44)); }
       break;
     }
-    case 'bid': case 'knock': case 'aim': hop(m.seat); break;
+    case 'bid': case 'knock': case 'aim': case 'sticks': case 'hop': hop(m.seat); break;
     case 'coin': hop(m.seat); break;
     case 'chips': case 'push': {
       const list = m.seats ? m.seats.map((x) => ptOf(`@${x}`)) : [from];

@@ -8,7 +8,7 @@ import { SOLO_KINDS, type MiniKind } from '../engine/miniMath';
 import { callersOf, type LiarState } from '../engine/liar';
 
 /** 폰 하나 모드로 할 수 있는 게임. 미니게임 마당은 한 명씩 해도 되는 것만 */
-export const LOCAL_GAMES = ['dice', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'sevens', 'tycoon', 'liarfind', 'yacht', 'minigames'];
+export const LOCAL_GAMES = ['dice', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'sevens', 'tycoon', 'liarfind', 'yacht', 'minigames', 'yut'];
 
 export interface LocalSeat {
   id: string;
@@ -83,8 +83,9 @@ type Any = Record<string, unknown>;
 /**
  * 지금 손을 기다리는 사람 (자리 순서). 차례 게임은 차례인 사람, 동시에 하는 게임은 아직 안 한 사람.
  * 게임이 끝났으면 룰 카드를 고를 꼴찌.
+ * clock 을 주면 (폰 하나 모드) 윷가락 · 말이 움직이는 동안은 아무도 안 기다린다: 시계가 그림이 끝날 때까지 흐른 다음에 선다.
  */
-export function pendingSeats(full: BaseState): string[] {
+export function pendingSeats(full: BaseState, clock?: number): string[] {
   const st = full as unknown as Any;
   const phase = st.phase as string;
   const P = (st.participants ?? []) as string[];
@@ -101,6 +102,8 @@ export function pendingSeats(full: BaseState): string[] {
     case 'thief':
     case 'sevens':
       return phase === 'play' ? [st.turn as string] : [];
+    case 'yut':
+      return (phase === 'throw' || phase === 'move') && (clock === undefined || clock >= Number(st.readyAt ?? 0)) ? [st.turn as string] : [];
     case 'hula':
       return phase === 'draw' || phase === 'meld' ? [st.turn as string] : [];
     case 'holdem':
@@ -150,9 +153,9 @@ export function pendingSeats(full: BaseState): string[] {
 }
 
 /** 기다리는 사람 중 사람(NPC 아님) */
-export function pendingHumans(s: Pick<LocalSession, 'full' | 'seats'>): string[] {
+export function pendingHumans(s: Pick<LocalSession, 'full' | 'seats'> & Partial<Pick<LocalSession, 'clock'>>): string[] {
   const human = new Set(s.seats.filter((x) => !x.isNpc).map((x) => x.id));
-  return pendingSeats(s.full).filter((x) => human.has(x));
+  return pendingSeats(s.full, s.clock).filter((x) => human.has(x));
 }
 
 /** 시간을 흘린다. 사람 손을 기다리는 동안은 시계가 멈춘다 */

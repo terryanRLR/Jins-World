@@ -14,6 +14,7 @@ import { holdem } from './holdem';
 import { indian } from './indian';
 import { liarfind } from './liarfind';
 import { tycoon } from './tycoon';
+import { yut } from './yut';
 import type { BaseState, GameRules } from './types';
 import { withRuleCards } from './ruleCards';
 import { withPause } from './pause';
@@ -40,6 +41,7 @@ export const GAMES: Record<string, AnyRules> = {
   indian: wrap(indian),
   liarfind: wrap(liarfind),
   tycoon: wrap(tycoon),
+  yut: wrap(yut),
   practice: withPause(practice) as unknown as AnyRules,
 };
 
@@ -73,6 +75,7 @@ export const GAME_LIST: { id: string; title: string; emoji: string; ready: boole
   { id: 'tycoon', title: '대부호', emoji: '👑', ready: true, cat: 'card', blurb: '센 묶음으로 먼저 털기, 계급 · 바치기 · 혁명 (3명부터)' },
   { id: 'liarfind', title: '라이어 찾기', emoji: '🕵️', ready: true, cat: 'party', blurb: '한 명만 낱말을 몰라요. 설명 듣고 투표로 찾기 (3명부터)' },
   { id: 'sevens', title: '세븐', emoji: '7️⃣', ready: true, cat: 'card', blurb: '7부터 이어 내기, 패스는 세 번까지' },
+  { id: 'yut', title: '윷놀이', emoji: '🐴', ready: true, cat: 'board', blurb: '업고 잡고 지름길로! 편을 나눠도 돼요' },
   { id: 'minigames', title: '미니게임 마당', emoji: '⚡', ready: true, cat: 'mini', blurb: '반응속도 · 연타 · 눈치 · 폭탄 …' },
 ];
 

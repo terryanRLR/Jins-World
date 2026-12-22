@@ -39,7 +39,7 @@ const mates = (game: string) => (game === 'liarfind' ? ['A', 'B', 'C', 'D'].map(
 const solo = () => [human('A'), npc('N1'), npc('N2'), npc('N3')];
 
 const CASES: [string, string, Any][] = [
-  ...['chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'sevens', 'holdem', 'indian', 'liarfind', 'tycoon', 'yacht', 'practice'].map((g) => [g, g, {}] as [string, string, Any]),
+  ...['chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'sevens', 'holdem', 'indian', 'liarfind', 'tycoon', 'yacht', 'yut', 'practice'].map((g) => [g, g, {}] as [string, string, Any]),
   ...['big', 'guess', 'hand', 'duel', 'greed'].map((mode) => [`dice:${mode}`, 'dice', { mode }] as [string, string, Any]),
   ...ALL_KINDS.map((k) => [`mini:${k}`, 'minigames', { pick: k, rounds: 3 }] as [string, string, Any]),
 ];
@@ -145,7 +145,7 @@ describe('다른 사람이 있을 때', () => {
     expect(t.p.now).toBeNull(); expect(t.act('A', { type: 'rest', why: 'water' })).toBeNull();
   });
   it('차례대로 하는 게임은 멈추자고 한 사람 차례 앞에서 안 멈춘다 (새 판이 막 열린 때는 괜찮다)', () => {
-    for (const game of ['onecard', 'thief', 'liar', 'hula', 'sevens', 'holdem', 'indian', 'sevenpoker', 'tycoon', 'chuiniu']) for (let seed = 1; seed <= 6; seed++) {
+    for (const game of ['onecard', 'thief', 'liar', 'hula', 'sevens', 'holdem', 'indian', 'sevenpoker', 'tycoon', 'chuiniu', 'yut']) for (let seed = 1; seed <= 6; seed++) {
       const t = new Table(game, four(), {}, seed); t.run(1_000 + seed * 700); if (t.act('A', { type: 'rest', why: 'rest' })) continue;
       const round = t.st.round; t.untilRest(); if (!t.p.now) continue; // 예약한 채 게임이 끝났다
       if (t.st.round === round) expect(t.st.turn, `${game} ${seed}`).not.toBe('A');

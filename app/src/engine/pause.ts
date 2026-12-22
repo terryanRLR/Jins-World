@@ -149,6 +149,7 @@ export function spotOf(st: Any): Spot {
     case 'indian': return at(phase === 'bet', turn, st.street, turn);
     case 'sevenpoker': return at(phase === 'bet' || phase === 'pick', turn, st.street, phase === 'bet' ? turn : '');
     case 'tycoon': return at(phase === 'play' || phase === 'trade', turn, phase === 'play' ? turn : '');
+    case 'yut': return at(phase === 'throw' && st.acts === 0, turn, st.turnNo);
     case 'liarfind': return at(phase === 'talk' || phase === 'word', phase === 'talk' ? String(((st.order ?? []) as string[])[Number(st.speaker ?? 0) % Math.max(1, ((st.order ?? []) as string[]).length)] ?? '') : '', phase === 'talk' ? st.speaker : phase === 'word' ? 'w' : 'v');
     // 모두 같이
     case 'yacht': return at(phase === 'play', '', st.turn);

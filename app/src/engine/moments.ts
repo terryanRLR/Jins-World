@@ -5,6 +5,7 @@ import { handValue } from './blackjackMath';
 import { isJoker, rankOf, suitOf, SUIT_LABEL, type Card } from './cards';
 import { REVEAL_STEP_MS } from './chuiniu';
 import type { BaseState, Chips, LogEntry } from './types';
+import { STEP_MS, THROW_MS } from './yut';
 
 // ═══ 순간의 종류 ═══
 
@@ -14,10 +15,11 @@ export type Cue =
   | 'shuffle' | 'deal' | 'draw' | 'place' | 'flip' | 'fold' | 'pair' | 'sweep' | 'aim'
   | 'chips' | 'push' | 'knock' | 'coin'
   | 'roll' | 'shake' | 'bid' | 'open' | 'spin'
+  | 'sticks' | 'hop'
   | 'strike' | 'block' | 'bust' | 'out' | 'last' | 'good' | 'tension' | 'shout';
 export type ShoutKind =
   | 'kai' | 'pi' | 'fanpi' | 'onecard' | 'catch' | 'joker' | 'liar' | 'hula' | 'thanks' | 'stop' | 'rev'
-  | 'blackjack' | 'bust' | 'allin' | 'yacht' | 'tie' | 'boom';
+  | 'blackjack' | 'bust' | 'allin' | 'yacht' | 'tie' | 'boom' | 'yut' | 'mo';
 
 /** 화면의 자리: 사람 자리는 @자리id, 판의 카드 한 칸은 #카드 번호 */
 export type Spot = `@${string}` | `#${number}` | 'deck' | 'pile' | 'pot' | 'mid' | 'dealer';
@@ -65,7 +67,7 @@ export const SHOUT_MS = 1100;
 
 export const SHOUT_WORD: Record<ShoutKind, string> = {
   kai: '카이!', pi: '피!', fanpi: '판피!', onecard: '원카드!', catch: '잡았다!', joker: '조커 공격!', liar: '거짓말!',
-  hula: '훌라!', thanks: '땡큐!', stop: '스톱!', rev: '혁명!', blackjack: '블랙잭!', bust: '파산!', allin: '올인!', yacht: '요트!', tie: '동점!', boom: '꽝!',
+  hula: '훌라!', thanks: '땡큐!', stop: '스톱!', rev: '혁명!', blackjack: '블랙잭!', bust: '파산!', allin: '올인!', yacht: '요트!', tie: '동점!', boom: '꽝!', yut: '윷!', mo: '모!',
 };
 
 // ═══ 읽기 ═══
@@ -413,6 +415,27 @@ const DIFF: Record<string, Diff> = {
     return out;
   },
 
+  yut(a, b) {
+    const out: Moment[] = [];
+    type T = { seat: string; v: number; nak: boolean; at: number } | null;
+    type M = { seat: string; path: number[]; caught: unknown[]; stacked: boolean; out: number; at: number } | null;
+    const m = b.moved as M; const l = b.last as T;
+    // 도 · 개 · 걸과 업기 · 나기의 글자는 말판(yutArt)이 쓴다. 여기서는 소리와 큰 외침만
+    if (m && m.at !== (a.moved as M)?.at) {
+      const t = m.path.length * STEP_MS;
+      out.push({ cue: 'hop', loud: 1, at: 0, seat: m.seat, n: m.path.length });
+      if (m.caught.length) out.push(shout('catch', m.seat, t, { sub: b.s?.again === 'on' ? '한 번 더 던져요!' : '처음부터 다시!' }));
+      else if (m.out) out.push({ cue: 'out', loud: 2, at: t, seat: m.seat });
+      else if (m.stacked) out.push({ cue: 'good', loud: 1, at: t, seat: m.seat });
+    }
+    if (l && l.at !== (a.last as T)?.at) {
+      out.push({ cue: 'sticks', loud: 2, at: 0, seat: l.seat, n: l.nak ? 0 : l.v });
+      if (!l.nak && l.v >= 4) out.push(shout(l.v === 4 ? 'yut' : 'mo', l.seat, THROW_MS - 160, { sub: '한 번 더!' }));
+      else if (l.nak || l.v < 0) out.push({ cue: 'aim', loud: 1, at: THROW_MS - 100, seat: l.seat });
+    }
+    return out;
+  },
+
   liarfind(a, b) {
     const out: Moment[] = [];
     const va = Object.keys(obj(a.votes)); 
@@ -442,6 +465,7 @@ export function holdMs(state: unknown): number {
   const st = state as Raw | null;
   if (!st || st.phase !== 'result') return 0;
   if (st.game === 'dice') return st.s?.mode === 'target' ? 0 : st.s?.mode === 'guess' ? ROLL_MS + 100 : ROLL_MS + 480;
+  if (st.game === 'yut') return arr((st.moved as { path?: number[] } | null)?.path).length * STEP_MS + 450;
   if (st.game === 'hula') return st.how === 'hula' || st.how === 'stop' ? SHOUT_MS - 100 : 0;
   if (st.game === 'liar') return (st.reveal as { at?: number } | null)?.at === st.phaseAt ? 1300 : 0;
   if (st.game === 'holdem' || st.game === 'sevenpoker' || st.game === 'indian') return seatsOf(st).filter((x) => !obj<boolean>(st.folded)[x]).length > 1 ? 700 : 0;

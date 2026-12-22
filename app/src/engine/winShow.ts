@@ -18,6 +18,7 @@ import { RESULT_MS as SP_MS } from './sevenpoker';
 import { RESULT_MS as SV_MS } from './sevens';
 import { RESULT_MS as TH_MS } from './thief';
 import { RESULT_MS as DF_MS } from './tycoon';
+import { RESULT_MS as YU_MS } from './yut';
 import type { BaseState, Chips } from './types';
 
 // ═══ 고치는 곳은 여기 한 군데 ═══
@@ -105,7 +106,7 @@ export function lossText(lost: number): string {
 
 const RESULT: Record<string, number> = {
   dice: DICE_MS, chuiniu: REVEAL_STEP_MS + REVEAL_END_MS + CH_MS, blackjack: BJ_MS, onecard: OC_MS, thief: TH_MS, liar: LC_MS,
-  hula: HL_MS, sevenpoker: SP_MS, holdem: HD_MS, indian: IN_MS, liarfind: LF_MS, tycoon: DF_MS, sevens: SV_MS,
+  hula: HL_MS, sevenpoker: SP_MS, holdem: HD_MS, indian: IN_MS, liarfind: LF_MS, tycoon: DF_MS, sevens: SV_MS, yut: YU_MS,
   minigames: MG_MS, practice: PR_MS,
 };
 
@@ -253,6 +254,8 @@ function roundOf(st: Raw, now: number): Part | null {
       const w = arr<string>(st.ranking)[0];
       return w ? { ...takeAll(st, w, '가장 먼저 다 냈다!'), winners: P.filter((x) => (pay[x] ?? 0) > 0) } : null;
     }
+    case 'yut':
+      return winners.length ? { kind: 'win', stars: winners, winners, delta: pay, unit: 'chip', why: '말이 모두 났다!' } : null;
     case 'liarfind': {
       const r = st.reveal as { liar: string } | null;
       if (!r) return null;

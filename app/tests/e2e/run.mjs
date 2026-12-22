@@ -50,7 +50,7 @@ async function newPhone(name) {
 }
 
 /** 게임 고르기: 묶음 탭을 누르고 게임 칸을 누른다 (registry 의 GAME_LIST cat 과 같게) */
-const GAME_CAT = { dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', tycoon: 'card', liarfind: 'party', sevens: 'card', minigames: 'mini' };
+const GAME_CAT = { dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', tycoon: 'card', liarfind: 'party', sevens: 'card', yut: 'board', minigames: 'mini' };
 async function pickGame(page, id) {
   // 게임 고르기는 큰 판에서 (0.37.0). 고르면 판이 저절로 닫힌다
   const open = page.locator('button.lb-game');
@@ -736,6 +736,32 @@ try {
   assert.ok(svPlays > 0);
   await E.page.screenshot({ path: `${SHOTS}/22h8-세븐-끝.png` });
   log(`세븐: 이어 내기 · 패스 · 순위 OK (사람이 낸 것 ${svPlays}번)`);
+
+  // ── 윷놀이 (사람 둘 + NPC 둘, 두 편, 말 2개, 1판) ──
+  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await pickGame(E.page, 'yut');
+  await setRule(E.page, ['편', '🤝 두 편'], ['말', '2개 (빠른 판)']);
+  await fact(F.page, '말', '2개 (빠른 판)').waitFor();
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  await E.page.locator('.yu-board').waitFor({ timeout: 8000 });
+  let yuThrows = 0;
+  let yuMoves = 0;
+  const yuUntil = Date.now() + 300_000;
+  while (Date.now() < yuUntil) {
+    if (await E.page.locator('.win-plate').isVisible() || await E.page.locator('.ranking').isVisible()) break;
+    for (const p of [E, F]) {
+      const roll = p.page.locator('.yu-throw');
+      if (await roll.isVisible() && await roll.isEnabled()) { await roll.click(); if (++yuThrows === 1) { await sleep(700); await p.page.screenshot({ path: `${SHOTS}/22h9-윷놀이-던지기.png` }); } continue; }
+      const opt = p.page.locator('.yu-opt').first();
+      if (await opt.isVisible()) { if (++yuMoves === 2) await p.page.screenshot({ path: `${SHOTS}/22ha-윷놀이-고르기.png` }); await opt.click({ timeout: 1000 }).catch(() => {}); }
+    }
+    await sleep(300);
+  }
+  await E.page.locator('.win-plate, .ranking').first().waitFor({ timeout: 10000 });
+  assert.ok(yuThrows > 0);
+  await E.page.screenshot({ path: `${SHOTS}/22hb-윷놀이-끝.png` });
+  log(`윷놀이: 던지기 · 말 옮기기 · 두 편 · 끝 OK (사람이 던진 것 ${yuThrows}번, 옮긴 것 ${yuMoves}번)`);
 
   // ── 확장안: 요트 주사위 (사람 둘 + NPC 둘, 12차례) ──
   await E.page.getByRole('button', { name: '대기실로' }).click();
