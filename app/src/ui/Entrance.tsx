@@ -3,13 +3,14 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Player } from '../net/room';
 import { normalizeDeco } from '../profile/deco';
 import { play } from '../sound/sfx';
+import { seatBox } from './seatSpot';
 
 export const ENTRANCE_MS = 2_200;
 
 interface Show { id: string; kind: string; face: string; name: string; x: number; y: number }
 
 function spot(seat: string): { x: number; y: number } {
-  const b = document.getElementById(`seat-${seat}`)?.getBoundingClientRect();
+  const b = seatBox(seat);
   return b ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : { x: window.innerWidth / 2, y: window.innerHeight * 0.35 };
 }
 

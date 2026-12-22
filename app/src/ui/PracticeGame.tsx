@@ -2,7 +2,8 @@
 import type { PracticeState } from '../engine/practice';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
-import { DieFace, oppGrid } from './Table';
+import { DieFace } from './Table';
+import { OppRow } from './SeatStrip';
 
 export function PracticeGame(props: {
   state: Omit<PracticeState, 'rng' | 'npcDelay'> | null;
@@ -57,7 +58,9 @@ export function PracticeGame(props: {
           {s.phase === 'wait' && <span class="timer">기다리는 중</span>}
         </span>
       </div>
-      <div {...oppGrid(opps.length, opps.length > 4 ? 3 : 2)}>{opps.map(([seat, p]) => seatView(seat, p, 'pod'))}</div>
+      <OppRow n={opps.length} says={{ seats: opps.map(([seat]) => seat), bubbles: props.bubbles, names, players }}>
+        {opps.map(([seat, p]) => seatView(seat, p, 'pod'))}
+      </OppRow>
       <div class="g-mid">
         {myRoll ? <><Roll roll={myRoll} big /><b class="target">{myRoll[0] + myRoll[1]}</b></> : <div class="cup">🥤</div>}
         {s.phase === 'result' && (

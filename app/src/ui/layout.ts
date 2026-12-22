@@ -20,6 +20,9 @@ export function isShort(w: number, h: number): boolean {
   return h < SHORT_MAX && w > h;
 }
 
+/** 가로 · 세로가 바뀌면 window 에 나는 신호 */
+export const LAYOUT_EVENT = 'jw-layout';
+
 let current: Layout = 'auto';
 let listening = false;
 
@@ -28,8 +31,10 @@ function paint() {
   const h = window.innerHeight;
   const wide = isWide(current, w, h);
   const el = document.documentElement;
+  const was = el.classList.contains('wide');
   el.classList.toggle('wide', wide);
   el.classList.toggle('short', wide && isShort(w, h));
+  if (was !== wide) window.dispatchEvent(new Event(LAYOUT_EVENT));
 }
 
 /** 설정이 바뀌면 다시 부른다. 처음 한 번은 main.tsx 에서 */

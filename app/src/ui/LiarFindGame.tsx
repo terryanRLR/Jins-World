@@ -6,7 +6,7 @@ import { CITIZEN_WIN, LIAR_WIN, MIN_PLAYERS, speakerOf, topicOf } from '../engin
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
 import { FinalBoard } from './FinalBoard';
-import { oppGrid } from './Table';
+import { OppRow } from './SeatStrip';
 import { buzz, play } from '../sound/sfx';
 
 type View = Omit<LiarFindState, 'rng' | 'word' | 'liarWord'>;
@@ -147,11 +147,12 @@ export function LiarFindGame(props: {
     const r = st.phase === 'result' ? st.reveal : null;
     const got = r ? Object.values(r.votes).filter((v) => v === seat).length : 0;
     let mark = null;
-    if (!inRound) mark = <span class="hint">{p.isNpc ? 'NPC 쉬는 중' : '다음 판'}</span>;
-    else if (st.phase === 'word') mark = st.seen[seat] ? <span>✔ 봤음</span> : <span class="hint">보는 중…</span>;
-    else if (st.phase === 'talk') mark = speakerOf(st) === seat ? <b>🎤 말하는 중</b> : null;
-    else if (st.phase === 'vote') mark = st.votes[seat] ? <span>🗳 냈음</span> : <span class="hint">고르는 중…</span>;
-    else if (r) mark = <span>{r.liar === seat ? '🤥 라이어' : ''}{got > 0 ? ` 🗳 ${got}` : ''}</span>;
+    const short = variant === 'pod'; // 상대 칸은 좁아서 그림으로만
+    if (!inRound) mark = <span class="hint">{p.isNpc ? '쉬는 중' : '다음 판'}</span>;
+    else if (st.phase === 'word') mark = st.seen[seat] ? <span aria-label="낱말을 봤음">{short ? '✔' : '✔ 봤음'}</span> : <span class="hint" aria-label="낱말을 보는 중">{short ? '⏳' : '보는 중…'}</span>;
+    else if (st.phase === 'talk') mark = speakerOf(st) === seat ? <b aria-label="말하는 중">{short ? '🎤' : '🎤 말하는 중'}</b> : null;
+    else if (st.phase === 'vote') mark = st.votes[seat] ? <span aria-label="투표 냈음">{short ? '🗳' : '🗳 냈음'}</span> : <span class="hint" aria-label="고르는 중">{short ? '⏳' : '고르는 중…'}</span>;
+    else if (r) mark = <span>{r.liar === seat ? (short ? '🤥' : '🤥 라이어') : ''}{got > 0 ? ` 🗳 ${got}` : ''}</span>;
     return (
       <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat} variant={variant}
         away={props.away[seat]} bubble={props.bubbles[seat]} active={st.phase === 'talk' && speakerOf(st) === seat}>
@@ -173,7 +174,9 @@ export function LiarFindGame(props: {
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>
         </span>
       </div>
-      <div {...oppGrid(opps.length)}>{opps.map(([seat, p]) => seatView(seat, p, 'pod'))}</div>
+      <OppRow n={opps.length} all={st.phase === 'result'} focus={st.phase === 'talk' ? speakerOf(st) ?? undefined : undefined} says={{ seats: opps.map(([seat]) => seat), bubbles: props.bubbles, names, players }}>
+        {opps.map(([seat, p]) => seatView(seat, p, 'pod'))}
+      </OppRow>
       <div class="g-mid">{center}</div>
       <div class="g-me">{meSeated && seatView(meSeated[0], meSeated[1], 'bar')}</div>
       <div class="g-ctrl">{controls}</div>

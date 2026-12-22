@@ -1,4 +1,5 @@
 // 채팅 · 빠른 말 · 이모지 리액션 (설계안 5-1, 5-3)
+import { seatBox } from './seatSpot';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { normalizeDeco, textColorOf } from '../profile/deco';
 import type { ChatMsg, FxMsg } from '../net/room';
@@ -24,13 +25,14 @@ export function useBubbles(chat: (ChatMsg & { id: string })[], now: number): Rec
 }
 
 /** 말풍선. deco · color 를 주면 꾸민 모양 (설계안 5-2) */
-export function Bubble(props: { msg?: ChatMsg; deco?: unknown; color?: string }) {
+export function Bubble(props: { msg?: ChatMsg; deco?: unknown; color?: string; /** 말한 사람 이름을 앞에 붙인다 */ who?: string }) {
   if (!props.msg) return null;
   const big = isSingleEmoji(props.msg.text);
   const deco = normalizeDeco(props.deco);
   const c = textColorOf(deco, props.color ?? '#888');
   return (
     <div class={`bubble shape-${deco.bubble}${big ? ' big' : ''}`} style={{ '--bc': c.dark, '--bcl': c.light }}>
+      {props.who && <small class="bubble-who">{props.who}</small>}
       {props.msg.text}
     </div>
   );
@@ -127,8 +129,7 @@ export function FxLayer(props: { fx: (FxMsg & { id: string })[]; onIncoming: (m:
       seen.current.add(f.id);
       if (f.to) continue; // 던지기는 ThrowLayer 가 그린다
       props.onIncoming(f);
-      const el = document.getElementById(`seat-${f.seat}`);
-      const box = el?.getBoundingClientRect();
+      const box = seatBox(f.seat);
       const x = box ? box.left + box.width / 2 : window.innerWidth / 2;
       const y = box ? box.top : window.innerHeight - 80;
       setItems((prev) => {

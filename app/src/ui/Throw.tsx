@@ -6,6 +6,7 @@ import {
   FLY_MS, LONG_PRESS_MS, MARK_MS, THROWABLES, throwableOf, type Throwable,
 } from '../engine/throwing';
 import { buzz, play, type Sfx } from '../sound/sfx';
+import { seatBox } from './seatSpot';
 
 interface ThrowCtx {
   /** 이 자리를 길게 누르면 던지기 메뉴를 연다 (내 자리 · NPC 없음 · 던지기 금지면 false) */
@@ -63,8 +64,7 @@ interface Mark { id: string; stain: string; kind: string; x: number; y: number }
 const HIT_SOUND: Record<string, Sfx> = { tomato: 'splat', water: 'splash', hammer: 'boing', heart: 'react', flower: 'react' };
 
 function center(seat: string): { x: number; y: number } | null {
-  const el = document.getElementById(`seat-${seat}`)?.querySelector('.avatar') ?? document.getElementById(`seat-${seat}`);
-  const b = el?.getBoundingClientRect();
+  const b = seatBox(seat, '.avatar');
   return b ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : null;
 }
 
