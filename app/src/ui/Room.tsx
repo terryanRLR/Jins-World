@@ -328,11 +328,11 @@ export function Room(props: {
   return (
     <StreakCtx.Provider value={fireState.streak}>
     <ThrowProvider canTarget={(s) => s !== mySeat && !!d.players[s] && !d.players[s].noThrow} open={(s) => setThrowAt(s)}>
-    <div class={`screen room${fit ? ' fit' : ''}`}>
+    <div class={`screen room${fit ? ' fit' : ''}${status === 'lobby' ? ' waiting' : ''}`}>
       <header class="room-head">
         <button class="chip ghost" aria-label="나가기" onClick={() => { if (confirm('방에서 나갈까요?')) { void R.leaveRoom(code, mySeat, uid); saveLast(null); props.onLeave(); } }}>{fit ? '←' : '← 나가기'}</button>
         <div class="room-code">방 <b>{code}</b></div>
-        {!fit && <button class="chip" onClick={share}>📣 카톡 부르기</button>}
+        {!fit && <button class="chip share" aria-label="카톡 부르기" onClick={share}>📣 <span class="share-long">카톡 </span>부르기</button>}
         {fit && me.role === 'player' && <button class={`chip${me.brb ? ' on' : ' ghost'}`} onClick={brb} aria-label={me.brb ? '다시 참가' : '잠깐 다녀올게'}>🚽</button>}
         {fit && me.role === 'spectator' && (
           <button class="chip" disabled={myRequest} aria-label="자리에 앉기 요청"

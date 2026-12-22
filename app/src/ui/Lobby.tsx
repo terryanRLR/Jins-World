@@ -1,15 +1,17 @@
-// 대기실 (설계안 3-1)
+// 대기실 (설계안 3-1). 스크롤 없는 한 화면: 자리 · 고른 게임 · 규칙 한눈에 · 시작(준비) 버튼.
+// 게임 고르기와 규칙 바꾸기는 아래에서 올라오는 큰 판(LobbySheet)에서 한다.
 import type { Meta, Player, ChatMsg } from '../net/room';
 import { GAME_LIST, RULES_VERSION } from '../engine/registry';
 import { Seat } from './Seat';
 import { MAX_PLAYERS } from '../net/room';
 import { play } from '../sound/sfx';
-import { GAMES } from '../engine/registry';
 import type { Chips } from '../engine/types';
-import { shownValue } from '../engine/types';
 import { LEVELS, LEVEL_EMOJI, LEVEL_LABEL, nextLevel } from '../data/npcs';
 import type { NpcLevel } from '../engine/types';
 import { GamePicker } from './GamePicker';
+import { GameCard, LobbySheet, RuleRows, RulesCard } from './LobbyParts';
+import { ruleRows } from './lobbyRules';
+import { oppCols } from './Table';
 import { useState } from 'preact/hooks';
 
 export function Lobby(props: {
@@ -47,142 +49,149 @@ export function Lobby(props: {
   const canStart = isHost && seated.length >= 1 && notReady.length === 0 && !rulesMismatch && game.ready;
   // 「＋ NPC」를 누르면 난이도 고르기가 나온다
   const [picking, setPicking] = useState(false);
-  // 「👑 방장 주기」는 두 번 눌러야 넘어간다 (잘못 누름 막기)
+  // 「👑 방장 주기」는 한 번 더 물어본다 (잘못 누름 막기)
   const [giving, setGiving] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<'game' | 'rules' | null>(null);
+  const rows = ruleRows(meta.game, props.settings);
+  // 빈자리: 적어도 네 칸은 보이게, 넷이 넘으면 한 칸만 (첫 빈칸은 방장에게 「＋ NPC」)
+  const empties = seated.length >= MAX_PLAYERS ? 0 : Math.max(1, 4 - seated.length);
+  const slots = seated.length + empties;
 
   return (
-    <div class="lobby">
-      <div class="stage">
-      <div class="table lobby-table">
-        {seated.map(([seat, p]) => (
-          <div key={seat} class="lobby-seat">
-            <Seat id={seat} player={p} name={names[seat]} me={seat === mySeat} host={meta.host?.seat === seat}
-              away={props.away[seat]} bubble={props.bubbles[seat]} />
-            {isHost && p.isNpc ? (
-              <button class={`chip npc-level lv-${p.npcLevel ?? 'normal'}`} aria-label={`${names[seat]} 난이도 ${LEVEL_LABEL[p.npcLevel ?? 'normal']}, 눌러서 바꾸기`}
-                onClick={() => { play('tap'); props.onNpcLevel(seat, nextLevel(p.npcLevel)); }}>
-                {LEVEL_EMOJI[p.npcLevel ?? 'normal']} {LEVEL_LABEL[p.npcLevel ?? 'normal']} 🔁
-              </button>
-            ) : (
-              <div class={`ready ${p.ready || p.isNpc || meta.host?.seat === seat ? 'yes' : ''}`}>
-                {p.isNpc ? `NPC · ${LEVEL_LABEL[p.npcLevel ?? 'normal']}` : meta.host?.seat === seat ? '방장' : p.ready ? '준비 ✔' : '기다리는 중'}
-              </div>
-            )}
-            {props.chips[seat] && <div class="score">🪙 {props.chips[seat].n}{props.chips[seat].debt > 0 ? ` (빚 ${props.chips[seat].debt})` : ''}</div>}
-            {isHost && p.isNpc && (
-              <button class="chip ghost" onClick={() => props.onRemoveSeat(seat)}>빼기</button>
-            )}
-            {isHost && !p.isNpc && seat !== mySeat && (
-              giving === seat ? (
-                <span class="give-host">
-                  <button class="chip on" onClick={() => { play('ding'); setGiving(null); props.onGiveHost(seat); }}>👑 정말 줄게요</button>
-                  <button class="chip ghost" aria-label="방장 넘기기 그만" onClick={() => setGiving(null)}>✕</button>
-                </span>
-              ) : (
-                <button class="chip ghost" aria-label={`${names[seat]} 에게 방장 넘겨주기`} onClick={() => { play('tap'); setGiving(seat); }}>👑 방장 주기</button>
-              )
-            )}
-          </div>
-        ))}
-        {Array.from({ length: Math.max(0, Math.min(2, MAX_PLAYERS - seated.length)) }).map((_, i) => (
-          <div key={`empty${i}`} class="lobby-seat empty">
-            {isHost && i === 0 && picking ? (
-              <div class="npc-level-pick" role="group" aria-label="NPC 난이도 고르기">
-                {LEVELS.map((l) => (
-                  <button key={l} class={`chip lv-${l}`} onClick={() => { play('tap'); setPicking(false); props.onAddNpc(l); }}>
-                    {LEVEL_EMOJI[l]} {LEVEL_LABEL[l]}
+    <div class="lobby lb">
+      <div class="stage lb-stage">
+        <div class={`lb-seats${slots > 4 ? ' many' : ''}`} style={{ '--cols': oppCols(slots) }}>
+          {seated.map(([seat, p]) => {
+            const hostSeat = meta.host?.seat === seat;
+            const ok = p.isNpc || hostSeat || !!p.ready;
+            const lv = p.npcLevel ?? 'normal';
+            return (
+              <div key={seat} class={`lobby-seat${ok ? ' ok' : ' wait'}${isHost && seat !== mySeat ? ' has-corner' : ''}`}>
+                <Seat id={seat} player={p} name={names[seat]} me={seat === mySeat} host={hostSeat}
+                  away={props.away[seat]} bubble={props.bubbles[seat]} size={46} />
+                {props.chips[seat] && (
+                  <div class="score">
+                    <span>🪙 {props.chips[seat].n}</span>{' '}
+                    {props.chips[seat].debt > 0 && <span>(빚 {props.chips[seat].debt})</span>}
+                  </div>
+                )}
+                {isHost && p.isNpc ? (
+                  <button class={`chip npc-level lv-${lv}`} aria-label={`${names[seat]} 난이도 ${LEVEL_LABEL[lv]}, 눌러서 바꾸기`}
+                    onClick={() => { play('tap'); props.onNpcLevel(seat, nextLevel(p.npcLevel)); }}>
+                    {LEVEL_EMOJI[lv]} {LEVEL_LABEL[lv]}
                   </button>
-                ))}
-                <button class="chip ghost" aria-label="NPC 넣기 그만" onClick={() => setPicking(false)}>✕</button>
+                ) : (
+                  <div class={`ready ${ok ? 'yes' : ''}`}>
+                    {p.isNpc ? `${LEVEL_EMOJI[lv]} ${LEVEL_LABEL[lv]}` : hostSeat ? '방장' : p.ready ? '✔ 준비' : '⏳ 아직'}
+                  </div>
+                )}
+                {isHost && p.isNpc && (
+                  <button class="lb-corner" aria-label={`${names[seat]} 빼기`} onClick={() => { play('tap'); props.onRemoveSeat(seat); }}>✕</button>
+                )}
+                {isHost && !p.isNpc && seat !== mySeat && (
+                  <button class="lb-corner" aria-label={`${names[seat]} 에게 방장 넘겨주기`} onClick={() => { play('tap'); setGiving(seat); }}>⋯</button>
+                )}
               </div>
-            ) : isHost && i === 0 ? (
-              <button class="add-npc" onClick={() => { play('tap'); setPicking(true); }}>＋<br />NPC</button>
-            ) : (
-              <span class="empty-seat">빈자리</span>
-            )}
-          </div>
-        ))}
-      </div>
-
-      {watchers.length > 0 && (
-        <div class="watchers">
-          <span class="hint">관전 중:</span>
-          {watchers.map(([seat, p]) => (
-            <span key={seat} class="watcher" id={`seat-${seat}`}>{p.avatar.face} {names[seat]}</span>
+            );
+          })}
+          {Array.from({ length: empties }).map((_, i) => (
+            <div key={`empty${i}`} class="lobby-seat empty">
+              {isHost && i === 0
+                ? <button class="add-npc" onClick={() => { play('tap'); setPicking(true); }}><b>＋</b>NPC 넣기</button>
+                : <span class="empty-seat">빈자리</span>}
+            </div>
           ))}
         </div>
-      )}
 
-      </div>
-      <div class="side">
-      <section class="panel">
-        {isHost ? (
-          <GamePicker value={meta.game} onPick={props.onPickGame} />
-        ) : (
-          <div class="row">
-            <b>게임</b>
-            <span>{game.emoji} {game.title}</span>
+        {watchers.length > 0 && (
+          <div class="watchers">
+            <span class="hint">👀 관전</span>
+            {watchers.map(([seat, p]) => (
+              <span key={seat} class="watcher" id={`seat-${seat}`}>{p.avatar.face} {names[seat]}</span>
+            ))}
           </div>
         )}
-        {(() => {
-          const rules = GAMES[meta.game];
-          const schema = rules?.settingsSchema ?? [];
-          const cur = { ...(rules?.defaultSettings as Record<string, unknown> ?? {}), ...props.settings };
-          return schema.filter((d) => !d.showIf || d.showIf(cur)).map((d) => (
-            <div key={d.key} class="row">
-              {d.help ? <span class="setting-label"><b>{d.label}</b><small>{d.help}</small></span> : <b>{d.label}</b>}
-              {isHost ? (
-                <div class="chips seg">
-                  {d.options.map((o) => (
-                    <button key={String(o.value)} class={`chip${shownValue(d, cur) === o.value ? ' on' : ''}`}
-                      onClick={() => { play('tap'); props.onGameSetting(d.key, o.value); }}>{o.label}</button>
-                  ))}
-                </div>
-              ) : (
-                <span>{d.options.find((o) => o.value === shownValue(d, cur))?.label ?? String(cur[d.key])}</span>
-              )}
-            </div>
-          ));
-        })()}
-        {isHost && (
-          <>
-            <label class="row switch">
-              <span>
-                <b>한자리 모드</b>
-                <small>같은 방에 모였을 때: 남의 소리는 끄고 내 소리만</small>
-              </span>
-              <input type="checkbox" checked={(meta.soundMode ?? 'together') === 'together'}
-                onChange={(e) => props.onSetting({ soundMode: (e.target as HTMLInputElement).checked ? 'together' : 'apart' })} />
-            </label>
-            <label class="row switch">
-              <span>
-                <b>들어올 때 승인</b>
-                <small>켜면 대기실에서도 방장이 승인해야 자리에 앉아요</small>
-              </span>
-              <input type="checkbox" checked={!!meta.approvalInLobby}
-                onChange={(e) => props.onSetting({ approvalInLobby: (e.target as HTMLInputElement).checked })} />
-            </label>
-          </>
-        )}
-        {rulesMismatch && <div class="notice">앱 버전이 다른 폰이 있어요. 모두 새로고침한 뒤 시작해요.</div>}
-      </section>
+      </div>
 
-      <div class="actions">
-        {me?.role === 'spectator' ? (
-          <button class="btn big" disabled={props.requested} onClick={props.onRequestSit}>
-            {props.requested ? '방장 승인 기다리는 중…' : '자리에 앉기 요청'}
-          </button>
-        ) : isHost ? (
-          <button class="btn primary big" disabled={!canStart} onClick={() => { play('tap'); props.onStart(); }}>
-            {notReady.length > 0 ? `준비 기다리는 중 (${notReady.length}명)` : '▶ 시작'}
-          </button>
-        ) : (
-          <button class={`btn big ${me?.ready ? '' : 'primary'}`} onClick={() => { play('tap'); props.onReady(!me?.ready); }}>
-            {me?.ready ? '준비 취소' : '준비 완료'}
-          </button>
-        )}
+      <div class="side lb-side">
+        <GameCard game={game.id} onChange={isHost ? () => setSheet('game') : undefined} />
+        <RulesCard rows={rows} canEdit={isHost} onOpen={() => setSheet('rules')}
+          extra={isHost && meta.approvalInLobby ? ['들어올 때 승인'] : []} />
+        {rulesMismatch && <div class="notice">앱 버전이 다른 폰이 있어요. 모두 새로고침한 뒤 시작해요.</div>}
+        <div class="actions">
+          {me?.role === 'spectator' ? (
+            <button class="btn big" disabled={props.requested} onClick={props.onRequestSit}>
+              {props.requested ? '방장 승인 기다리는 중…' : '🙋 자리에 앉기 요청'}
+            </button>
+          ) : isHost ? (
+            <button class="btn primary huge" disabled={!canStart} onClick={() => { play('tap'); props.onStart(); }}>
+              {notReady.length > 0 ? `준비 기다리는 중 (${notReady.length}명)` : '▶ 시작'}
+            </button>
+          ) : (
+            <button class={`btn huge ${me?.ready ? '' : 'primary'}`} onClick={() => { play('tap'); props.onReady(!me?.ready); }}>
+              {me?.ready ? '준비 취소' : '준비 완료'}
+            </button>
+          )}
+        </div>
       </div>
-      </div>
+
+      {sheet === 'game' && isHost && (
+        <LobbySheet title="무슨 게임 할까요?" onClose={() => setSheet(null)}>
+          <GamePicker value={meta.game} onPick={props.onPickGame} onDone={() => setSheet(null)} />
+        </LobbySheet>
+      )}
+      {sheet === 'rules' && (
+        <LobbySheet title={`${game.emoji} ${game.title} 규칙`} onClose={() => setSheet(null)}>
+          <RuleRows rows={rows} onSet={isHost ? props.onGameSetting : undefined} />
+          {isHost && (
+            <>
+              <h3>방 설정</h3>
+              <label class="row switch">
+                <span>
+                  <b>한자리 모드</b>
+                  <small>같은 방에 모였을 때: 남의 소리는 끄고 내 소리만</small>
+                </span>
+                <input type="checkbox" checked={(meta.soundMode ?? 'together') === 'together'}
+                  onChange={(e) => props.onSetting({ soundMode: (e.target as HTMLInputElement).checked ? 'together' : 'apart' })} />
+              </label>
+              <label class="row switch">
+                <span>
+                  <b>들어올 때 승인</b>
+                  <small>켜면 대기실에서도 방장이 승인해야 자리에 앉아요</small>
+                </span>
+                <input type="checkbox" checked={!!meta.approvalInLobby}
+                  onChange={(e) => props.onSetting({ approvalInLobby: (e.target as HTMLInputElement).checked })} />
+              </label>
+            </>
+          )}
+        </LobbySheet>
+      )}
+
+      {picking && isHost && seated.length < MAX_PLAYERS && (
+        <div class="modal-backdrop" onClick={() => setPicking(false)}>
+          <div class="modal" onClick={(e) => e.stopPropagation()}>
+            <b class="lb-ask">얼마나 잘하는 NPC 를 넣을까요?</b>
+            <div class="npc-level-pick" role="group" aria-label="NPC 난이도 고르기">
+              {LEVELS.map((l) => (
+                <button key={l} class={`btn big lv-${l}`} onClick={() => { play('tap'); setPicking(false); props.onAddNpc(l); }}>
+                  {LEVEL_EMOJI[l]} {LEVEL_LABEL[l]}
+                </button>
+              ))}
+            </div>
+            <button class="btn ghost" onClick={() => setPicking(false)}>그만</button>
+          </div>
+        </div>
+      )}
+      {giving && isHost && players[giving] && (
+        <div class="modal-backdrop" onClick={() => setGiving(null)}>
+          <div class="modal" onClick={(e) => e.stopPropagation()}>
+            <b class="lb-ask">{names[giving]} 님에게 방장을 줄까요?</b>
+            <p class="hint">게임 고르기와 시작을 그 사람이 하게 돼요.</p>
+            <button class="btn primary big" onClick={() => { play('ding'); props.onGiveHost(giving); setGiving(null); }}>👑 정말 줄게요</button>
+            <button class="btn ghost" onClick={() => setGiving(null)}>그만</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
