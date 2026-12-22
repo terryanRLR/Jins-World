@@ -6,7 +6,7 @@ import { play } from '../sound/sfx';
 import type { RuleRow } from './lobbyRules';
 
 /** 아래에서 올라오는 큰 판. 바깥을 누르거나 「다 됐어요」를 누르면 닫힌다 */
-export function LobbySheet(props: { title: string; onClose: () => void; children: ComponentChildren }) {
+export function LobbySheet(props: { title: string; done?: string; onClose: () => void; children: ComponentChildren }) {
   const close = () => { play('tap'); props.onClose(); };
   return (
     <div class="sheet-backdrop" onClick={props.onClose}>
@@ -16,7 +16,7 @@ export function LobbySheet(props: { title: string; onClose: () => void; children
           <button class="chip ghost" aria-label="닫기" onClick={close}>✕</button>
         </div>
         <div class="lb-sheet-body">{props.children}</div>
-        <button class="btn primary big" onClick={close}>다 됐어요</button>
+        <button class="btn primary big" onClick={close}>{props.done ?? '다 됐어요'}</button>
       </div>
     </div>
   );

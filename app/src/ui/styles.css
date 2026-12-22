@@ -1701,3 +1701,69 @@ html:not(.wide) .g-opps.crowd ~ .g-ctrl .bet-ups .btn { min-height: 50px; paddin
 }
 /* 눕힌 폰에서 여덟 명이면 내 카드를 조금 낮춰 가운데 판을 살린다 */
 .wide.short .g-opps.crowd ~ .g-me .pk-hand { --cwb: clamp(42px, 14vh, 62px); }
+
+/* ═══ 큰 판: 설정 · 채팅 · 규칙 설명 · 점수표 (0.44.0) ═══ */
+.lb-sheet .rule-text { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.lb-sheet .rule-text li { padding: 11px 14px; border-radius: 14px; background: rgba(255,255,255,.07); font-size: 18px; line-height: 1.5; word-break: keep-all; }
+.lb-sheet .yc-table { font-size: 17px; margin: 0; }
+.lb-sheet .yc-table th, .lb-sheet .yc-table td { padding: 7px 4px; }
+.lb-sheet .yc-table tbody tr:nth-child(even) { background: rgba(255,255,255,.05); }
+/* 켜고 끄는 단추는 크게 */
+.lb-sheet .switch input[type=checkbox] { appearance: none; -webkit-appearance: none; position: relative; width: 62px; height: 36px; margin: 0; border-radius: 999px; background: rgba(255,255,255,.22); cursor: pointer; transition: background .15s; }
+.lb-sheet .switch input[type=checkbox]::before { content: ''; position: absolute; left: 4px; top: 4px; width: 28px; height: 28px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.lb-sheet .switch input[type=checkbox]:checked { background: var(--accent); }
+.lb-sheet .switch input[type=checkbox]:checked::before { transform: translateX(26px); }
+.lb-sheet .switch input[type=checkbox]:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+/* 설정 */
+.set-body { display: flex; flex-direction: column; gap: 14px; }
+.set-rows .row { min-height: 62px; padding: 8px 4px; }
+.set-rows .switch, .set-rows .setting-label b { font-size: 19px; font-weight: 700; }
+.set-rows small { font-size: 15px !important; font-weight: 400; word-break: keep-all; }
+.set-rows .layout-row { flex-direction: column; align-items: stretch; gap: 8px; }
+.set-rows .layout-row .chips { justify-content: stretch; }
+.set-rows .layout-row .chip { flex: 1; min-height: 50px; font-size: 18px; border-radius: 14px; }
+.set-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.set-acts .btn { flex: 1 1 140px; width: auto; min-height: 58px; padding: 8px 10px; font-size: 18px; word-break: keep-all; }
+.set-acts .hint { flex: 0 0 100%; margin: 0; font-size: 14px; text-align: center; }
+/* 채팅: 빠른 말은 옆으로 넘기는 한 줄, 나머지는 대화에 */
+.chat-sheet { height: 78vh; height: 78dvh; }
+.chat-sheet .chat-log { gap: 10px; padding: 4px 2px; }
+.chat-sheet .chat-log > .hint { margin: auto; font-size: 18px; }
+.chat-sheet .chat-line { align-items: baseline; font-size: 19px; line-height: 1.35; overflow-wrap: anywhere; }
+.chat-sheet .chat-line b { flex: 0 0 auto; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; }
+.chat-sheet .chat-line .big { font-size: 36px; }
+.chat-sheet .quick { flex: 0 0 auto; flex-wrap: nowrap; gap: 8px; margin: 8px -14px; padding: 2px 14px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.chat-sheet .quick .chip { flex: 0 0 auto; min-height: 48px; font-size: 17px; white-space: nowrap; }
+.chat-sheet .quick .hint { flex: 0 0 auto; align-self: center; font-size: 15px; }
+.chat-sheet .chat-input input { min-width: 0; min-height: 54px; font-size: 18px; }
+.chat-sheet .chat-input .btn { flex: 0 0 auto; font-size: 18px; }
+/* 눕힌 폰: 두 칸 */
+.wide.short .sheet.lb-sheet { max-width: 860px; }
+.wide.short .lb-sheet .rule-text { display: block; columns: 2; column-gap: 10px; }
+.wide.short .lb-sheet .rule-text li { break-inside: avoid; margin-bottom: 8px; font-size: 16px; padding: 9px 12px; }
+.wide.short .set-body { flex-direction: row; align-items: flex-start; gap: 20px; }
+.wide.short .set-body > * { flex: 1 1 0; min-width: 0; }
+.wide.short .set-rows .row { min-height: 54px; }
+.wide.short .chat-sheet { height: 92vh; height: 92dvh; }
+@media (min-width: 700px) and (min-height: 700px) {
+  .sheet.lb-sheet { max-width: 720px; }
+  .lb-sheet .rule-text li { font-size: 21px; }
+  .chat-sheet .chat-line { font-size: 22px; }
+}
+/* 작은 창(승인 · 알림 · 모양 고르기)도 글씨를 키우고, 길면 안에서 넘긴다 */
+.modal { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; font-size: 17px; }
+.modal > b:first-child { font-size: 20px; }
+.modal .hint { font-size: 15px; }
+.modal .chip { min-height: 46px; font-size: 17px; }
+.modal .missed { font-size: 17px; line-height: 1.5; }
+
+/* 내 칭호 위 칸을 낮게: 제목과 단추가 한 줄 */
+html:not(.wide) .ach-head { flex-flow: row wrap; align-items: center; gap: 2px 10px; padding: 8px 8px 10px 14px; }
+html:not(.wide) .ach-head .ach-now, html:not(.wide) .ach-head .hint { flex: 0 0 100%; }
+html:not(.wide) .ach-head h2 { flex: 1 1 0; }
+html:not(.wide) .ach-head .btn { width: auto; flex: 0 0 auto; }
+.ach-head h2 small { font-size: 16px; font-weight: 700; color: var(--muted); }
+.ach-head .btn { padding: 6px 14px; font-size: 16px; }
+/* 설명이 두 줄이면 칸이 그만큼 커진다 */
+.ach .ach-body { display: block; min-width: 0; }
+.ach .ach-body b, .ach .ach-body small { display: block; }

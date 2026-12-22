@@ -6,6 +6,7 @@ import { REVEAL_STEP_MS, bidRules, lastBid } from '../engine/chuiniu';
 import { isWild, minCount, type Bid } from '../engine/chuiniuMath';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
+import { HelpSheet } from './HelpSheet';
 import { FinalBoard, chipRows } from './FinalBoard';
 import { DieFace, oppGrid } from './Table';
 import { buzz, play } from '../sound/sfx';
@@ -297,15 +298,7 @@ export function ChuiniuGame(props: {
       <div class="g-ctrl">
         {controls}
       </div>
-      {help && (
-        <div class="modal-backdrop" onClick={() => setHelp(false)}>
-          <div class="modal">
-            <b>🥤 추이니우</b>
-            <ul class="rule-text">{rulesText(st).map((t, i) => <li key={i}>{t}</li>)}</ul>
-            <button class="btn primary" onClick={() => setHelp(false)}>알겠어</button>
-          </div>
-        </div>
-      )}
+      {help && <HelpSheet title="🥤 추이니우" lines={rulesText(st)} onClose={() => setHelp(false)} />}
     </div>
   );
 }

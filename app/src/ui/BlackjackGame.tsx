@@ -6,6 +6,7 @@ import { isNatural, moveOptions } from '../engine/blackjack';
 import { BETS, MIN_BET, handValue, type Card } from '../engine/blackjackMath';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
+import { HelpSheet } from './HelpSheet';
 import { FinalBoard, chipRows } from './FinalBoard';
 import { oppGrid } from './Table';
 import { PlayingCard } from './Card';
@@ -243,15 +244,7 @@ export function BlackjackGame(props: {
       <div class="g-ctrl">
         {controls}
       </div>
-      {help && (
-        <div class="modal-backdrop" onClick={() => setHelp(false)}>
-          <div class="modal">
-            <b>🂡 블랙잭</b>
-            {rulesText(st).map((t, i) => <p key={i} class="rule-text">{t}</p>)}
-            <button class="btn primary" onClick={() => setHelp(false)}>알겠어</button>
-          </div>
-        </div>
-      )}
+      {help && <HelpSheet title="🂡 블랙잭" lines={rulesText(st)} onClose={() => setHelp(false)} />}
     </div>
   );
 }

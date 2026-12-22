@@ -7,6 +7,8 @@ import { MAX_ROLLS, TURNS, totalWith } from '../engine/yacht';
 import { BONUS, BONUS_AT, CATS, CAT_HELP, CAT_LABEL, type Cat, openCats, scoreOf, upperSum } from '../engine/yachtMath';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
+import { HelpSheet } from './HelpSheet';
+import { LobbySheet } from './LobbyParts';
 import { ChipText, FinalBoard } from './FinalBoard';
 import { DieFace, oppGrid } from './Table';
 import { buzz, play } from '../sound/sfx';
@@ -203,24 +205,8 @@ export function YachtGame(props: {
       <div class="g-ctrl">
         {mine}
       </div>
-      {table && (
-        <div class="modal-backdrop" onClick={() => setTable(false)}>
-          <div class="modal" onClick={(e) => e.stopPropagation()}>
-            <b>📋 점수표</b>
-            <SheetTable st={st} names={names} mySeat={mySeat} />
-            <button class="btn primary" onClick={() => setTable(false)}>닫기</button>
-          </div>
-        </div>
-      )}
-      {help && (
-        <div class="modal-backdrop" onClick={() => setHelp(false)}>
-          <div class="modal">
-            <b>⛵ 요트 주사위</b>
-            <ul class="rule-text">{rulesText(st).map((t, i) => <li key={i}>{t}</li>)}</ul>
-            <button class="btn primary" onClick={() => setHelp(false)}>알겠어</button>
-          </div>
-        </div>
-      )}
+      {table && <LobbySheet title="📋 점수표" done="닫기" onClose={() => setTable(false)}><SheetTable st={st} names={names} mySeat={mySeat} /></LobbySheet>}
+      {help && <HelpSheet title="⛵ 요트 주사위" lines={rulesText(st)} onClose={() => setHelp(false)} />}
     </div>
   );
 }

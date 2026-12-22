@@ -16,6 +16,7 @@ import { WORD_MAX } from '../engine/minigames';
 import type { ChatMsg, Player } from '../net/room';
 import { serverNow } from '../net/time';
 import { Seat } from './Seat';
+import { HelpSheet } from './HelpSheet';
 import { FinalBoard } from './FinalBoard';
 import { OppRow } from './SeatStrip';
 import { buzz, play } from '../sound/sfx';
@@ -902,15 +903,7 @@ export function MiniGame(props: {
       </OppRow>
       <div class="mg-body">{body}</div>
       <div class="g-me">{meSeated && seatView(meSeated[0], meSeated[1], 'bar')}</div>
-      {help && (
-        <div class="modal-backdrop" onClick={() => setHelp(false)}>
-          <div class="modal">
-            <b>⚡ 미니게임 마당</b>
-            <ul class="rule-text">{rulesText().map((t, i) => <li key={i}>{t}</li>)}</ul>
-            <button class="btn primary" onClick={() => setHelp(false)}>알겠어</button>
-          </div>
-        </div>
-      )}
+      {help && <HelpSheet title="⚡ 미니게임 마당" lines={rulesText()} onClose={() => setHelp(false)} />}
     </div>
   );
 }

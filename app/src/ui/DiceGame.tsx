@@ -5,6 +5,7 @@ import { MODE_INFO, diceCount, guessChoices, guessLine } from '../engine/dice';
 import { OP_LABEL, OPS, evalExpr, handOf, opValue, type Op, type Tok } from '../engine/diceMath';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
+import { HelpSheet } from './HelpSheet';
 import { FinalBoard, chipRows } from './FinalBoard';
 import { DieFace, oppGrid } from './Table';
 import { play } from '../sound/sfx';
@@ -307,18 +308,7 @@ export function DiceGame(props: {
       <div class="g-ctrl">
         {controls}
       </div>
-      {help && (
-        <div class="modal-backdrop" onClick={() => setHelp(false)}>
-          <div class="modal">
-            <b>{info.emoji} {info.title}</b>
-            <p class="rule-text">{info.help}</p>
-            <p class="hint">{greed
-              ? `목표 ${st.s.goal}점 · 꽝 ${bad} · 처음에 🪙 ${st.s.bet * 5}씩 걸고 끝에 순위대로 나눠요. 모자라면 가족 대출 500!`
-              : `주사위 ${nDice}개 · ${st.s.rounds}라운드 · 한 라운드에 🪙 ${st.s.bet}씩 걸어요. 모자라면 가족 대출 500!`}</p>
-            <button class="btn primary" onClick={() => setHelp(false)}>알겠어</button>
-          </div>
-        </div>
-      )}
+      {help && <HelpSheet title={`${info.emoji} ${info.title}`} lines={[info.help, greed ? `목표 ${st.s.goal}점 · 꽝 ${bad} · 처음에 🪙 ${st.s.bet * 5}씩 걸고 끝에 순위대로 나눠요. 모자라면 가족 대출 500!` : `주사위 ${nDice}개 · ${st.s.rounds}라운드 · 한 라운드에 🪙 ${st.s.bet}씩 걸어요. 모자라면 가족 대출 500!`]} onClose={() => setHelp(false)} />}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { MAX_PLAY, isTrue } from '../engine/liarMath';
 import { type Card } from '../engine/cards';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
+import { HelpSheet } from './HelpSheet';
 import { FinalBoard, chipRows } from './FinalBoard';
 import { PlayingCard } from './Card';
 import { Fan, oppGrid } from './Table';
@@ -215,15 +216,7 @@ export function LiarGame(props: {
       <div class="g-ctrl">
         {controls}
       </div>
-      {help && (
-        <div class="modal-backdrop" onClick={() => setHelp(false)}>
-          <div class="modal">
-            <b>🤥 거짓말 카드</b>
-            <ul class="rule-text">{rulesText(st).map((t, i) => <li key={i}>{t}</li>)}</ul>
-            <button class="btn primary" onClick={() => setHelp(false)}>알겠어</button>
-          </div>
-        </div>
-      )}
+      {help && <HelpSheet title="🤥 거짓말 카드" lines={rulesText(st)} onClose={() => setHelp(false)} />}
     </div>
   );
 }

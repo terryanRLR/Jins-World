@@ -8,7 +8,7 @@ import { serverNow } from '../net/time';
 import * as R from '../net/room';
 import { displayNames } from '../profile/name';
 import { loadLast, loadSettings, saveLast, saveSettings, type Profile } from '../profile/store';
-import { LayoutPicker } from './LayoutPicker';
+import { SettingsSheet } from './SettingsSheet';
 import { APP_VERSION, compareVersion } from '../version';
 import { buzz, play } from '../sound/sfx';
 import { Lobby } from './Lobby';
@@ -608,29 +608,16 @@ export function Room(props: {
       )}
 
       {settingsOpen && (
-        <div class="modal-backdrop" onClick={() => setSettingsOpen(false)}>
-          <div class="modal" onClick={(e) => e.stopPropagation()}>
-            <b>설정</b>
-            <label class="row switch"><span>효과음</span>
-              <input type="checkbox" checked={settings.sound} onChange={(e) => { const s = { ...settings, sound: (e.target as HTMLInputElement).checked }; setSettings(s); saveSettings(s); }} />
-            </label>
-            <label class="row switch"><span>진동 (안드로이드)</span>
-              <input type="checkbox" checked={settings.vibrate} onChange={(e) => { const s = { ...settings, vibrate: (e.target as HTMLInputElement).checked }; setSettings(s); saveSettings(s); }} />
-            </label>
-            <label class="row switch"><span>나한테 던지기 금지</span>
-              <input type="checkbox" checked={!!me.noThrow} onChange={(e) => {
-                const v = (e.target as HTMLInputElement).checked;
-                const s = { ...settings, noThrow: v }; setSettings(s); saveSettings(s);
-                void R.updateMyPlayer(code, mySeat, { noThrow: v });
-              }} />
-            </label>
-            <LayoutPicker onChange={(l) => setSettings({ ...settings, layout: l })} />
-            {fit && <button class="btn" onClick={() => { setSettingsOpen(false); void share(); }}>📣 카톡으로 부르기</button>}
-            {fit && <button class="btn" onClick={() => { setSettingsOpen(false); setRecordOpen(true); }}>📊 오늘의 기록</button>}
-            <button class="btn" onClick={() => { setSettingsOpen(false); props.onEditProfile(); }}>✏️ 내 프로필 바꾸기</button>
-            <p class="hint">버전 {APP_VERSION} · {isRef ? '이 폰이 지금 심판을 보고 있어요' : '심판은 다른 폰이 보고 있어요'}</p>
-          </div>
-        </div>
+        <SettingsSheet settings={settings} noThrow={!!me.noThrow} isRef={isRef}
+          onSettings={(s) => { setSettings(s); saveSettings(s); }}
+          onNoThrow={(v) => {
+            const s = { ...settings, noThrow: v }; setSettings(s); saveSettings(s);
+            void R.updateMyPlayer(code, mySeat, { noThrow: v });
+          }}
+          onShare={fit ? () => { setSettingsOpen(false); void share(); } : undefined}
+          onRecord={fit ? () => { setSettingsOpen(false); setRecordOpen(true); } : undefined}
+          onProfile={() => { setSettingsOpen(false); props.onEditProfile(); }}
+          onClose={() => setSettingsOpen(false)} />
       )}
 
       {photoOpen && resultEntry && d.meta && (

@@ -5,6 +5,7 @@ import type { LiarFindAction, LiarFindState } from '../engine/liarfind';
 import { CITIZEN_WIN, LIAR_WIN, MIN_PLAYERS, speakerOf, topicOf } from '../engine/liarfind';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
+import { HelpSheet } from './HelpSheet';
 import { FinalBoard } from './FinalBoard';
 import { OppRow } from './SeatStrip';
 import { buzz, play } from '../sound/sfx';
@@ -180,15 +181,7 @@ export function LiarFindGame(props: {
       <div class="g-mid">{center}</div>
       <div class="g-me">{meSeated && seatView(meSeated[0], meSeated[1], 'bar')}</div>
       <div class="g-ctrl">{controls}</div>
-      {help && (
-        <div class="modal-backdrop" onClick={() => setHelp(false)}>
-          <div class="modal">
-            <b>🕵️ 라이어 찾기</b>
-            <ul class="rule-text">{rulesText(st).map((t, i) => <li key={i}>{t}</li>)}</ul>
-            <button class="btn primary" onClick={() => setHelp(false)}>알겠어</button>
-          </div>
-        </div>
-      )}
+      {help && <HelpSheet title="🕵️ 라이어 찾기" lines={rulesText(st)} onClose={() => setHelp(false)} />}
     </div>
   );
 }

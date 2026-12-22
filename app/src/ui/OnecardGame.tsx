@@ -8,6 +8,7 @@ import {
 } from '../engine/onecardMath';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
+import { HelpSheet } from './HelpSheet';
 import { FinalBoard, chipRows } from './FinalBoard';
 import { buzz, play } from '../sound/sfx';
 import { PlayingCard } from './Card';
@@ -266,15 +267,7 @@ export function OnecardGame(props: {
 
       {seven && <SuitPicker onCancel={() => setSeven(null)} onPick={(s) => { const c = seven; setSeven(null); send(c, s); }} />}
 
-      {help && (
-        <div class="modal-backdrop" onClick={() => setHelp(false)}>
-          <div class="modal">
-            <b>🃏 원카드</b>
-            <ul class="rule-text">{rulesText(st).map((t, i) => <li key={i}>{t}</li>)}</ul>
-            <button class="btn primary" onClick={() => setHelp(false)}>알겠어</button>
-          </div>
-        </div>
-      )}
+      {help && <HelpSheet title="🃏 원카드" lines={rulesText(st)} onClose={() => setHelp(false)} />}
     </div>
   );
 }

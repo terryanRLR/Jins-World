@@ -7,6 +7,7 @@ import { CAT_NAME, evalHand, valueOf, type BetKind, type HandOpts } from '../eng
 import { SUIT_LABEL, suitOf, type Card } from '../engine/cards';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
+import { HelpSheet } from './HelpSheet';
 import { FinalBoard, chipRows } from './FinalBoard';
 import { PlayingCard } from './Card';
 import { oppGrid } from './Table';
@@ -289,15 +290,7 @@ export function SevenPokerGame(props: {
       <div class="g-ctrl">
         {controls}
       </div>
-      {help && (
-        <div class="modal-backdrop" onClick={() => setHelp(false)}>
-          <div class="modal">
-            <b>♠️ 세븐 포커</b>
-            <ul class="rule-text">{rulesText(st).map((t, i) => <li key={i}>{t}</li>)}</ul>
-            <button class="btn primary" onClick={() => setHelp(false)}>알겠어</button>
-          </div>
-        </div>
-      )}
+      {help && <HelpSheet title="♠️ 세븐 포커" lines={rulesText(st)} onClose={() => setHelp(false)} />}
     </div>
   );
 }

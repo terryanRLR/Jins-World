@@ -7,6 +7,7 @@ import { beats, playOf } from '../engine/tycoonMath';
 import { type Card } from '../engine/cards';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
+import { HelpSheet } from './HelpSheet';
 import { FinalBoard, chipRows } from './FinalBoard';
 import { PlayingCard } from './Card';
 import { Fan, oppGrid } from './Table';
@@ -182,15 +183,7 @@ export function TycoonGame(props: {
       <div class="g-ctrl">
         {controls}
       </div>
-      {help && (
-        <div class="modal-backdrop" onClick={() => setHelp(false)}>
-          <div class="modal">
-            <b>👑 대부호</b>
-            <ul class="rule-text">{rulesText(st).map((x, i) => <li key={i}>{x}</li>)}</ul>
-            <button class="btn primary" onClick={() => setHelp(false)}>알겠어</button>
-          </div>
-        </div>
-      )}
+      {help && <HelpSheet title="👑 대부호" lines={rulesText(st)} onClose={() => setHelp(false)} />}
     </div>
   );
 }
