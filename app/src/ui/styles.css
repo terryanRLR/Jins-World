@@ -499,6 +499,9 @@ button.card { border: none; padding: 0; font: inherit; cursor: pointer; }
 .game-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; }
 .game-tab { flex: 0 0 auto; border: none; border-radius: 999px; padding: 10px 16px; min-height: 44px; font-size: 16px; font-weight: 700; background: rgba(255,255,255,.12); color: inherit; position: relative; }
 .game-tab.on { background: var(--gold); color: #222; }
+.game-tab i { font-style: normal; }
+/* 묶음이 다섯이 되어 폰에서 마지막 「보드」가 옆으로 숨었다: 폰에서는 그림 아래 이름으로 다섯을 한 줄에 다 보인다 */
+@media (max-width: 560px) { .game-tabs { overflow-x: visible; gap: 5px; } .game-tab { flex: 1 1 0; min-width: 0; min-height: 56px; padding: 5px 2px; border-radius: 14px; font-size: 14px; line-height: 1.25; white-space: normal; word-break: keep-all; } .game-tab i { display: block; font-size: 20px; } .game-tab.has:not(.on)::after { top: 5px; right: 6px; } }
 .game-tab.has:not(.on)::after { content: ''; position: absolute; top: 6px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
 .game-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .game-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; border: 2px solid transparent; border-radius: 14px; padding: 12px 8px; min-height: 96px; background: rgba(255,255,255,.1); color: inherit; text-align: center; }
@@ -2198,7 +2201,7 @@ html:not(.wide) .fit-game:has(> .g-ctrl > .win-plate) .bj-mine-hands { --cwb: cl
 .fit-game.yut .g-mid { padding: 0; border-radius: 18px; background: none; box-shadow: none; overflow: visible; display: block; }
 .yu-board { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: manipulation; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.yu-men { gap: 2px; } .yu-men > span { position: relative; display: inline-flex; } .yu-men > .out { opacity: .55; } .yu-tok { display: block; flex: 0 0 auto; } .yu-tok.off { opacity: .55; }
+.yu-men { gap: 2px; } .yu-men > span { position: relative; display: inline-flex; } .yu-men > .out { opacity: .55; } .yu-tok { display: block; flex: 0 0 auto; } .yu-tok.off { opacity: .9; }
 .yu-men em { position: absolute; right: -3px; bottom: -4px; font-style: normal; font-size: 13px; font-weight: 900; line-height: 1; color: var(--gold); text-shadow: 0 0 3px #000, 0 0 2px #000; }
 /* 던질 때와 고를 때 버튼 칸 높이가 같아야 말판이 커졌다 작아졌다 하지 않는다 */
 :root:not(.wide) .fit-game.yut > .g-ctrl { height: 134px; gap: 5px; }

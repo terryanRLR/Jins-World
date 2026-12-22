@@ -26,7 +26,7 @@ export function GamePicker(props: {
             <button key={c.id} role="tab" aria-selected={c.id === shown} data-cat={c.id}
               class={`game-tab${c.id === shown ? ' on' : ''}${c.id === catOf(props.value) ? ' has' : ''}`}
               onClick={() => { play('tap'); setCat(c.id); }}>
-              {c.emoji} {c.title}
+              <i>{c.emoji}</i> {c.title}
             </button>
           ))}
         </div>
