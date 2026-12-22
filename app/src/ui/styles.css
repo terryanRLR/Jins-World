@@ -1433,3 +1433,84 @@ p.fb-act { text-align: center; font-size: 17px; padding: 8px 0; }
 .rec-sheet .rec-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .rec-sheet .rec-row.me { box-shadow: inset 0 0 0 2px var(--gold); }
 .rec-sheet .rec-net { margin-left: auto; white-space: nowrap; }
+
+/* ═══ 세로 화면의 사람 줄 (ui/SeatStrip.tsx) ═══ 작은 칸을 한 줄로, 많으면 옆으로 넘긴다. 가로는 예전 모양 그대로.
+   다섯 이상이면 다음 칸이 반쯤 걸쳐 보여서 옆으로 넘어간다는 게 보인다. */
+.strip-wrap { position: relative; min-width: 0; width: 100%; }
+.fit-game > .strip-wrap { grid-area: opps; min-height: 0; display: flex; flex-direction: column; }
+.fit-game > .strip-wrap > .g-opps { flex: 1 1 auto; min-height: 0; }
+.fit-game > .strip-wrap:has(> .g-opps:empty) { display: none; }
+.strip-wrap.scroll > .seat-strip { display: flex; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+.strip-wrap.scroll > .seat-strip::-webkit-scrollbar { display: none; }
+.strip-says { position: absolute; left: 0; right: 0; bottom: calc(100% - 12px); z-index: 20; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
+.strip-say { align-self: flex-start; max-width: 100%; position: relative; left: calc(var(--f) * 100%); transform: translateX(calc(var(--f) * -100%)); }
+.strip-say .bubble, .lb .strip-say .bubble { position: relative; inset: auto; transform: none; animation: pop-in .2s ease-out; max-width: min(86vw, 420px); font-size: 16px; }
+.strip-say .bubble::after { left: clamp(14px, calc(var(--f) * 100%), calc(100% - 14px)); }
+.strip-say:not(:last-child) .bubble::after { display: none; }
+.strip-wrap.scroll > .g-opps .bubble { display: none; }
+.bubble-who { margin-right: 6px; font-size: 13px; opacity: .7; }
+
+/* 대기실 · 폰 하나 준비 */
+.lb > .lb-stage.strip { overflow: visible; flex: 0 0 auto; }
+.strip-head { display: flex; align-items: center; gap: 10px; min-height: 40px; margin: 0 2px 6px; font-size: 17px; }
+.strip-ready { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gold); font-weight: 700; font-size: 16px; }
+.strip-ready.yes { color: #a9f0b4; }
+.strip-ready small { font-size: 14px; font-weight: 400; color: var(--ink); }
+.lb .strip-head .add-npc { flex: 0 0 auto; width: auto; min-height: 40px; margin-left: auto; padding: 6px 14px; border-radius: 999px; display: block; font-size: 15px; white-space: nowrap; }
+.lb-row { gap: 6px; }
+.lb-row > .mini { flex: 1 1 0; max-width: 150px; }
+.lb-row.over > .mini { flex: 0 0 calc((100% - 24px) / 4.45); max-width: none; }
+.lb .lobby-seat.mini { min-height: 88px; padding: 7px 3px 6px; gap: 2px; border-radius: 14px; cursor: pointer; touch-action: pan-x; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.lb .lobby-seat.mini.wait { box-shadow: inset 0 0 0 3px var(--gold); }
+.lb .lobby-seat.mini.ok { box-shadow: inset 0 0 0 2px rgba(140,233,154,.6); }
+.lb .mini .seat { gap: 3px; }
+.lb .mini .seat-title { display: none; }
+.lb .mini .seat-name { font-size: 15px; line-height: 1.15; overflow-wrap: anywhere; }
+.lb .mini .me-tag { position: absolute; top: -3px; right: 2px; margin: 0; padding: 1px 5px; font-size: 12px; }
+.lb .mini .score { margin-top: auto; font-size: 13px; line-height: 1.2; white-space: nowrap; }
+.lb .mini .score.debt { color: #ffa94d; }
+.lb .mini .seat-fire { top: -5px; right: -14px; transform: scale(.8); }
+.mini-state { position: absolute; top: 3px; left: 4px; z-index: 3; font-size: 16px; line-height: 1.2; font-weight: 900; color: #a9f0b4; }
+.mini-state:empty { display: none; }
+/* 줄어든 자리만큼 아래를 키운다 */
+@media (max-width: 699px) {
+  html:not(.wide) .lb-game { min-height: 88px; }
+  html:not(.wide) .lb-game-emoji { font-size: 46px; }
+  html:not(.wide) .lb-game-text b { font-size: 23px; }
+  html:not(.wide) .lb-game-text small { font-size: 15px; }
+  html:not(.wide) .lb-fact { font-size: 16px; padding: 7px 12px; }
+  html:not(.wide) .lb-fact b { font-size: 17px; }
+  html:not(.wide) .lb-rules-head { font-size: 18px; }
+  html:not(.wide) .lb-rules-btn { font-size: 16px; min-height: 44px; }
+  html:not(.wide) .lb-side .btn.huge { min-height: 66px; }
+}
+/* 태블릿 세로: 넓어서 여덟 명도 다 들어간다 → 안 넘기고 나눈다 */
+@media (min-width: 700px) {
+  .lb-row.over > .mini { flex: 1 1 0; min-width: 0; }
+  .lb .mini .seat-name { font-size: 18px; }
+}
+/* 사람 창 */
+.person { display: flex; flex-direction: column; gap: 12px; padding: 4px 2px; }
+.person-top { display: flex; align-items: center; gap: 18px; padding: 10px 6px; }
+.person-text { min-width: 0; display: flex; flex-direction: column; gap: 5px; font-size: 17px; }
+.person-text b { font-size: 25px; line-height: 1.2; word-break: keep-all; }
+.npc-level-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.npc-level-row .btn { min-height: 58px; padding: 6px 4px; font-size: 18px; white-space: nowrap; }
+.npc-level-row .btn.on { background: var(--gold); color: #222; }
+
+/* 게임 중 상대 칸 (미니게임 · 라이어 찾기 · 연습 주사위) */
+html:not(.wide) .slim .avatar { width: 30px !important; height: 30px !important; font-size: 17px !important; }
+html:not(.wide) .slim .seat-name { font-size: 13px; line-height: 1.2; }
+html:not(.wide) .slim .score { font-size: 12px; }
+html:not(.wide) .slim.narrow:not(.crowd) .seat { flex-flow: row wrap; justify-content: center; align-content: flex-start; gap: 1px 5px; padding: 5px 3px 4px; }
+html:not(.wide) .slim.narrow:not(.crowd) .seat > .seat-avatar, html:not(.wide) .slim.narrow:not(.crowd) .seat > .seat-name { flex: 0 0 100%; }
+html:not(.wide) .slim.narrow:not(.crowd) .seat > .seat-avatar { display: flex; justify-content: center; }
+html:not(.wide) .scroll > .slim .seat { flex: 0 0 calc((100% - 18px) / 3.4); display: flex; flex-flow: row wrap; align-content: center; justify-content: flex-start; align-items: center; gap: 1px 6px; min-height: 46px; padding: 4px 4px 4px 42px; }
+html:not(.wide) .scroll > .slim .seat > .seat-avatar { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); }
+html:not(.wide) .scroll > .slim .seat > .seat-name { flex: 0 0 100%; text-align: left; }
+html:not(.wide) .scroll > .slim .seat > .score, html:not(.wide) .scroll > .slim .seat > .dice { flex: 0 0 auto; flex-wrap: nowrap; white-space: nowrap; }
+html:not(.wide) .scroll > .slim .crown { top: 1px; left: auto; right: 3px; font-size: 15px; }
+html:not(.wide) .practice .scroll > .slim .seat { flex-basis: calc((100% - 12px) / 2.45); }
+@media (min-width: 700px) {
+  html:not(.wide) .scroll > .slim .seat, html:not(.wide) .practice .scroll > .slim .seat { flex: 1 1 0; min-width: 0; }
+}

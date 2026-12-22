@@ -17,7 +17,7 @@ import type { ChatMsg, Player } from '../net/room';
 import { serverNow } from '../net/time';
 import { Seat } from './Seat';
 import { FinalBoard } from './FinalBoard';
-import { oppGrid } from './Table';
+import { OppRow } from './SeatStrip';
 import { buzz, play } from '../sound/sfx';
 
 type View = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue'>;
@@ -897,7 +897,9 @@ export function MiniGame(props: {
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>
         </span>
       </div>
-      <div {...oppGrid(opps.length)}>{opps.map(([seat, p]) => seatView(seat, p, 'pod'))}</div>
+      <OppRow n={opps.length} focus={(kind === 'bomb' || kind === 'wordbomb') && st.phase === 'go' ? st.holder : undefined} says={{ seats: opps.map(([seat]) => seat), bubbles: props.bubbles, names, players }}>
+        {opps.map(([seat, p]) => seatView(seat, p, 'pod'))}
+      </OppRow>
       <div class="mg-body">{body}</div>
       <div class="g-me">{meSeated && seatView(meSeated[0], meSeated[1], 'bar')}</div>
       {help && (

@@ -13,6 +13,9 @@ import { GameCard, LobbySheet, RuleRows, RulesCard } from './LobbyParts';
 import { ruleRows } from './lobbyRules';
 import { oppCols } from './Table';
 import { useState } from 'preact/hooks';
+import { Avatar } from './Avatar';
+import { titleText } from '../engine/achievements';
+import { MiniSeat, PersonCard, shortName, SeatStrip, StripHead, useWide } from './SeatStrip';
 
 export function Lobby(props: {
   meta: Meta;
@@ -44,6 +47,7 @@ export function Lobby(props: {
   const me = players[mySeat];
   const humans = seated.filter(([, p]) => !p.isNpc);
   const notReady = humans.filter(([seat, p]) => seat !== mySeat && !p.ready);
+  const waiting = humans.filter(([seat, p]) => meta.host?.seat !== seat && !p.ready);
   const rulesMismatch = humans.some(([, p]) => p.rulesVersion !== undefined && p.rulesVersion !== RULES_VERSION);
   const game = GAME_LIST.find((g) => g.id === meta.game) ?? GAME_LIST[0];
   const canStart = isHost && seated.length >= 1 && notReady.length === 0 && !rulesMismatch && game.ready;
@@ -52,6 +56,9 @@ export function Lobby(props: {
   // 「👑 방장 주기」는 한 번 더 물어본다 (잘못 누름 막기)
   const [giving, setGiving] = useState<string | null>(null);
   const [sheet, setSheet] = useState<'game' | 'rules' | null>(null);
+  // 세로: 작은 칸을 한 줄로, 누르면 그 사람 창. 가로: 예전처럼 칸마다 다 보인다
+  const wide = useWide();
+  const [person, setPerson] = useState<string | null>(null);
   const rows = ruleRows(meta.game, props.settings);
   // 빈자리: 적어도 네 칸은 보이게, 넷이 넘으면 한 칸만 (첫 빈칸은 방장에게 「＋ NPC」)
   const empties = seated.length >= MAX_PLAYERS ? 0 : Math.max(1, 4 - seated.length);
@@ -59,49 +66,74 @@ export function Lobby(props: {
 
   return (
     <div class="lobby lb">
-      <div class="stage lb-stage">
-        <div class={`lb-seats${slots > 4 ? ' many' : ''}`} style={{ '--cols': oppCols(slots) }}>
-          {seated.map(([seat, p]) => {
-            const hostSeat = meta.host?.seat === seat;
-            const ok = p.isNpc || hostSeat || !!p.ready;
-            const lv = p.npcLevel ?? 'normal';
-            return (
-              <div key={seat} class={`lobby-seat${ok ? ' ok' : ' wait'}${isHost && seat !== mySeat ? ' has-corner' : ''}`}>
-                <Seat id={seat} player={p} name={names[seat]} me={seat === mySeat} host={hostSeat}
-                  away={props.away[seat]} bubble={props.bubbles[seat]} size={46} />
-                {props.chips[seat] && (
-                  <div class="score">
-                    <span>🪙 {props.chips[seat].n}</span>{' '}
-                    {props.chips[seat].debt > 0 && <span>(빚 {props.chips[seat].debt})</span>}
-                  </div>
-                )}
-                {isHost && p.isNpc ? (
-                  <button class={`chip npc-level lv-${lv}`} aria-label={`${names[seat]} 난이도 ${LEVEL_LABEL[lv]}, 눌러서 바꾸기`}
-                    onClick={() => { play('tap'); props.onNpcLevel(seat, nextLevel(p.npcLevel)); }}>
-                    {LEVEL_EMOJI[lv]} {LEVEL_LABEL[lv]}
-                  </button>
-                ) : (
-                  <div class={`ready ${ok ? 'yes' : ''}`}>
-                    {p.isNpc ? `${LEVEL_EMOJI[lv]} ${LEVEL_LABEL[lv]}` : hostSeat ? '방장' : p.ready ? '✔ 준비' : '⏳ 아직'}
-                  </div>
-                )}
-                {isHost && p.isNpc && (
-                  <button class="lb-corner" aria-label={`${names[seat]} 빼기`} onClick={() => { play('tap'); props.onRemoveSeat(seat); }}>✕</button>
-                )}
-                {isHost && !p.isNpc && seat !== mySeat && (
-                  <button class="lb-corner" aria-label={`${names[seat]} 에게 방장 넘겨주기`} onClick={() => { play('tap'); setGiving(seat); }}>⋯</button>
-                )}
+      <div class={`stage lb-stage${wide ? '' : ' strip'}`}>
+        {!wide ? (
+          <>
+            <StripHead count={seated.length} max={MAX_PLAYERS}
+              ready={{ ok: humans.length - waiting.length, all: humans.length, waiting: waiting.map(([seat]) => shortName(names[seat] ?? '')) }}
+              addLabel="＋ NPC 넣기" onAdd={isHost && seated.length < MAX_PLAYERS ? () => setPicking(true) : undefined} />
+            <SeatStrip class={`lb-row${seated.length > 4 ? ' over' : ''}`} scroll
+              says={{ seats: seated.map(([seat]) => seat), bubbles: props.bubbles, names, players }}>
+              {[...seated].sort(([a], [b]) => Number(b === mySeat) - Number(a === mySeat)).map(([seat, p]) => {
+                const hostSeat = meta.host?.seat === seat;
+                const ok = p.isNpc || hostSeat || !!p.ready;
+                const lv = p.npcLevel ?? 'normal';
+                const chips = props.chips[seat];
+                const state = p.isNpc ? `NPC ${LEVEL_LABEL[lv]}` : hostSeat ? '방장' : p.ready ? '준비됨' : '아직 준비 안 함';
+                return (
+                  <MiniSeat key={seat} ok={ok} label={`${names[seat]}, ${state}`} onOpen={() => setPerson(seat)}
+                    mark={p.isNpc ? LEVEL_EMOJI[lv] : hostSeat ? '👑' : p.ready ? '✔' : '⏳'}>
+                    <Seat id={seat} player={p} name={shortName(names[seat] ?? '')} me={seat === mySeat} away={props.away[seat]} size={42} />
+                    {chips && <div class={`score${chips.debt > 0 ? ' debt' : ''}`}>🪙 {chips.n}</div>}
+                  </MiniSeat>
+                );
+              })}
+            </SeatStrip>
+          </>
+        ) : (
+          <div class={`lb-seats${slots > 4 ? ' many' : ''}`} style={{ '--cols': oppCols(slots) }}>
+            {seated.map(([seat, p]) => {
+              const hostSeat = meta.host?.seat === seat;
+              const ok = p.isNpc || hostSeat || !!p.ready;
+              const lv = p.npcLevel ?? 'normal';
+              return (
+                <div key={seat} class={`lobby-seat${ok ? ' ok' : ' wait'}${isHost && seat !== mySeat ? ' has-corner' : ''}`}>
+                  <Seat id={seat} player={p} name={names[seat]} me={seat === mySeat} host={hostSeat}
+                    away={props.away[seat]} bubble={props.bubbles[seat]} size={46} />
+                  {props.chips[seat] && (
+                    <div class="score">
+                      <span>🪙 {props.chips[seat].n}</span>{' '}
+                      {props.chips[seat].debt > 0 && <span>(빚 {props.chips[seat].debt})</span>}
+                    </div>
+                  )}
+                  {isHost && p.isNpc ? (
+                    <button class={`chip npc-level lv-${lv}`} aria-label={`${names[seat]} 난이도 ${LEVEL_LABEL[lv]}, 눌러서 바꾸기`}
+                      onClick={() => { play('tap'); props.onNpcLevel(seat, nextLevel(p.npcLevel)); }}>
+                      {LEVEL_EMOJI[lv]} {LEVEL_LABEL[lv]}
+                    </button>
+                  ) : (
+                    <div class={`ready ${ok ? 'yes' : ''}`}>
+                      {p.isNpc ? `${LEVEL_EMOJI[lv]} ${LEVEL_LABEL[lv]}` : hostSeat ? '방장' : p.ready ? '✔ 준비' : '⏳ 아직'}
+                    </div>
+                  )}
+                  {isHost && p.isNpc && (
+                    <button class="lb-corner" aria-label={`${names[seat]} 빼기`} onClick={() => { play('tap'); props.onRemoveSeat(seat); }}>✕</button>
+                  )}
+                  {isHost && !p.isNpc && seat !== mySeat && (
+                    <button class="lb-corner" aria-label={`${names[seat]} 에게 방장 넘겨주기`} onClick={() => { play('tap'); setGiving(seat); }}>⋯</button>
+                  )}
+                </div>
+              );
+            })}
+            {Array.from({ length: empties }).map((_, i) => (
+              <div key={`empty${i}`} class="lobby-seat empty">
+                {isHost && i === 0
+                  ? <button class="add-npc" onClick={() => { play('tap'); setPicking(true); }}><b>＋</b>NPC 넣기</button>
+                  : <span class="empty-seat">빈자리</span>}
               </div>
-            );
-          })}
-          {Array.from({ length: empties }).map((_, i) => (
-            <div key={`empty${i}`} class="lobby-seat empty">
-              {isHost && i === 0
-                ? <button class="add-npc" onClick={() => { play('tap'); setPicking(true); }}><b>＋</b>NPC 넣기</button>
-                : <span class="empty-seat">빈자리</span>}
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
 
         {watchers.length > 0 && (
           <div class="watchers">
@@ -135,6 +167,28 @@ export function Lobby(props: {
         </div>
       </div>
 
+      {person && players[person] && (() => {
+        const p = players[person];
+        const hostSeat = meta.host?.seat === person;
+        const chips = props.chips[person];
+        const other = isHost && person !== mySeat;
+        return (
+          <LobbySheet title={person === mySeat ? '나' : p.isNpc ? 'NPC' : '이 사람'} onClose={() => setPerson(null)}>
+            <PersonCard name={names[person]} color={p.color}
+              face={<Avatar avatar={p.avatar} size={84} ring={p.color} badge={p.brb ? '🚽' : props.away[person] ? '💤' : p.isNpc ? '🤖' : undefined} />}
+              lines={[
+                p.isNpc ? '' : titleText(p.title),
+                chips ? `🪙 배틀칩 ${chips.n}${chips.debt > 0 ? ` (빚 ${chips.debt})` : ''}` : '',
+                p.isNpc ? (isHost ? '' : `${LEVEL_EMOJI[p.npcLevel ?? 'normal']} ${LEVEL_LABEL[p.npcLevel ?? 'normal']}`) : hostSeat ? '👑 방장' : p.ready ? '✔ 준비됐어요' : '⏳ 아직 준비 안 했어요',
+                p.brb ? '🚽 잠깐 자리를 비웠어요' : props.away[person] ? '💤 연결이 끊겼어요' : '',
+              ].filter(Boolean)}
+              level={p.isNpc ? p.npcLevel ?? 'normal' : undefined}
+              onLevel={other && p.isNpc ? (l) => props.onNpcLevel(person, l) : undefined}
+              onRemove={other && p.isNpc ? () => { setPerson(null); props.onRemoveSeat(person); } : undefined}
+              onGive={other && !p.isNpc ? () => { setPerson(null); setGiving(person); } : undefined} />
+          </LobbySheet>
+        );
+      })()}
       {sheet === 'game' && isHost && (
         <LobbySheet title="무슨 게임 할까요?" onClose={() => setSheet(null)}>
           <GamePicker value={meta.game} onPick={props.onPickGame} onDone={() => setSheet(null)} />

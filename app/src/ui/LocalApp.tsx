@@ -38,6 +38,7 @@ import { Avatar } from './Avatar';
 import { FIT_GAMES, oppCols } from './Table';
 import { FinalExtra } from './FinalBoard';
 import { LayoutPicker } from './LayoutPicker';
+import { MiniSeat, PersonCard, shortName, SeatStrip, StripHead, useWide } from './SeatStrip';
 import { buzz, play, unlockAudio } from '../sound/sfx';
 
 const STORE = 'jw.local';
@@ -65,18 +66,22 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
   const [game, setGame] = useState(saved && LOCAL_GAMES.includes(saved.game) ? saved.game : 'onecard');
   const [settings, setSettings] = useState<Record<string, Record<string, unknown>>>(saved?.settings ?? {});
   const [text, setText] = useState('');
+  // 방금 넣은 사람이 줄에서 보이게 넘긴다
+  const [added, setAdded] = useState('');
   const nextId = () => `L${Math.max(0, ...seats.map((x) => Number(x.id.slice(1)) || 0)) + 1}`;
   const addHuman = (name: string) => {
     const n = name.trim().slice(0, 12);
     if (!n || seats.length >= 8) return;
     play('tap');
     const i = seats.length;
+    setAdded(nextId());
     setSeats([...seats, { id: nextId(), name: n, face: FACES[i % FACES.length], bg: BGS[i % BGS.length], color: '#ffd43b', isNpc: false }]);
     setText('');
   };
   const addNpc = (level: NpcLevel) => {
     if (seats.length >= 8) return;
     play('tap');
+    setAdded(nextId());
     const used = seats.filter((x) => x.isNpc).map((x) => NPCS.find((n) => n.face === x.face)?.npc);
     const n = pickNpc(used, level);
     setSeats([...seats, { id: nextId(), name: n.name, face: n.face, bg: '#e9ecef', color: '#adb5bd', isNpc: true, npcLevel: n.level }]);
@@ -95,6 +100,9 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
   const empties = full ? 0 : Math.max(1, 4 - seats.length);
   const slots = seats.length + empties;
   const close = () => setSheet(null);
+  const wide = useWide();
+  const [person, setPerson] = useState<string | null>(null);
+  const who = seats.find((x) => x.id === person);
   return (
     <div class="screen room waiting solo">
       <header class="room-head">
@@ -103,33 +111,52 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
       </header>
       <main class="room-main">
         <div class="lobby lb">
-          <div class="stage lb-stage">
-            <div class={`lb-seats${slots > 4 ? ' many' : ''}`} style={{ '--cols': oppCols(slots) }}>
-              {seats.map((x) => {
-                const lv = x.npcLevel ?? 'normal';
-                return (
-                  <div key={x.id} class={`lobby-seat ok${seats.length > 1 ? ' has-corner' : ''}`}>
-                    <div class="seat">
-                      <div class="seat-avatar"><Avatar avatar={{ face: x.face, bg: x.bg, acc: '' }} size={46} ring={x.color} badge={x.isNpc ? '🤖' : undefined} /></div>
-                      <div class="seat-name" style={{ color: x.color }}>{x.name}</div>
+          <div class={`stage lb-stage${wide ? '' : ' strip'}`}>
+            {!wide ? (
+              <>
+                <StripHead count={seats.length} max={8} addLabel="＋ 사람 · NPC" onAdd={full ? undefined : () => setSheet('who')} />
+                <SeatStrip class={`lb-row${seats.length > 4 ? ' over' : ''}`} scroll focus={added}>
+                  {seats.map((x) => {
+                    const lv = x.npcLevel ?? 'normal';
+                    return (
+                      <MiniSeat key={x.id} ok label={`${x.name}, ${x.isNpc ? `NPC ${LEVEL_LABEL[lv]}` : '사람'}`} mark={x.isNpc ? LEVEL_EMOJI[lv] : ''} onOpen={() => setPerson(x.id)}>
+                        <div class="seat" id={`seat-${x.id}`}>
+                          <div class="seat-avatar"><Avatar avatar={{ face: x.face, bg: x.bg, acc: '' }} size={42} ring={x.color} badge={x.isNpc ? '🤖' : undefined} /></div>
+                          <div class="seat-name" style={{ color: x.color }}>{shortName(x.name)}</div>
+                        </div>
+                      </MiniSeat>
+                    );
+                  })}
+                </SeatStrip>
+              </>
+            ) : (
+              <div class={`lb-seats${slots > 4 ? ' many' : ''}`} style={{ '--cols': oppCols(slots) }}>
+                {seats.map((x) => {
+                  const lv = x.npcLevel ?? 'normal';
+                  return (
+                    <div key={x.id} class={`lobby-seat ok${seats.length > 1 ? ' has-corner' : ''}`}>
+                      <div class="seat">
+                        <div class="seat-avatar"><Avatar avatar={{ face: x.face, bg: x.bg, acc: '' }} size={46} ring={x.color} badge={x.isNpc ? '🤖' : undefined} /></div>
+                        <div class="seat-name" style={{ color: x.color }}>{x.name}</div>
+                      </div>
+                      {x.isNpc ? (
+                        <button class={`chip npc-level lv-${lv}`} aria-label={`${x.name} 난이도 ${LEVEL_LABEL[lv]}, 눌러서 바꾸기`}
+                          onClick={() => cycleLevel(x.id)}>{LEVEL_EMOJI[lv]} {LEVEL_LABEL[lv]}</button>
+                      ) : <div class="ready yes">사람</div>}
+                      {seats.length > 1 && (
+                        <button class="lb-corner" aria-label={`${x.name} 빼기`} onClick={() => { play('tap'); setSeats(seats.filter((y) => y.id !== x.id)); }}>✕</button>
+                      )}
                     </div>
-                    {x.isNpc ? (
-                      <button class={`chip npc-level lv-${lv}`} aria-label={`${x.name} 난이도 ${LEVEL_LABEL[lv]}, 눌러서 바꾸기`}
-                        onClick={() => cycleLevel(x.id)}>{LEVEL_EMOJI[lv]} {LEVEL_LABEL[lv]}</button>
-                    ) : <div class="ready yes">사람</div>}
-                    {seats.length > 1 && (
-                      <button class="lb-corner" aria-label={`${x.name} 빼기`} onClick={() => { play('tap'); setSeats(seats.filter((y) => y.id !== x.id)); }}>✕</button>
-                    )}
+                  );
+                })}
+                {Array.from({ length: empties }).map((_, i) => (
+                  <div key={`empty${i}`} class="lobby-seat empty">
+                    {i === 0 ? <button class="add-npc" onClick={() => { play('tap'); setSheet('who'); }}><b>＋</b>사람 · NPC</button>
+                      : <span class="empty-seat">빈자리</span>}
                   </div>
-                );
-              })}
-              {Array.from({ length: empties }).map((_, i) => (
-                <div key={`empty${i}`} class="lobby-seat empty">
-                  {i === 0 ? <button class="add-npc" onClick={() => { play('tap'); setSheet('who'); }}><b>＋</b>사람 · NPC</button>
-                    : <span class="empty-seat">빈자리</span>}
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
           <div class="side lb-side">
             <GameCard game={game} onChange={() => setSheet('game')} />
@@ -146,6 +173,15 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
         </div>
       </main>
 
+      {who && (
+        <LobbySheet title={who.isNpc ? 'NPC' : '사람'} onClose={() => setPerson(null)}>
+          <PersonCard name={who.name} color={who.color} lines={[]}
+            face={<Avatar avatar={{ face: who.face, bg: who.bg, acc: '' }} size={84} ring={who.color} badge={who.isNpc ? '🤖' : undefined} />}
+            level={who.isNpc ? who.npcLevel ?? 'normal' : undefined}
+            onLevel={who.isNpc ? (l) => setSeats(seats.map((x) => (x.id === who.id ? { ...x, npcLevel: l } : x))) : undefined}
+            onRemove={seats.length > 1 ? () => { setPerson(null); setSeats(seats.filter((x) => x.id !== who.id)); } : undefined} />
+        </LobbySheet>
+      )}
       {sheet === 'who' && (
         <LobbySheet title={`누가 하나요? (${seats.length}/8)`} onClose={close}>
           <h3>사람</h3>

@@ -131,8 +131,10 @@ try {
   await A.page.locator('.add-npc').click();
   await A.page.locator('.npc-level-pick').getByRole('button', { name: '🌱 쉬움' }).click(); // 난이도 고르기
   await A.page.getByText('느긋한 거북이').waitFor();
-  await A.page.getByRole('button', { name: /느긋한 거북이 난이도 쉬움/ }).click(); // 눌러서 바꾸기 → 보통
-  await A.page.getByRole('button', { name: /느긋한 거북이 난이도 보통/ }).waitFor();
+  await A.page.getByRole('button', { name: /느긋한 거북이, NPC 쉬움/ }).click(); // 작은 칸을 누르면 그 사람 창
+  await A.page.locator('.npc-level-row').getByRole('button', { name: '⭐ 보통' }).click();
+  await A.page.getByRole('button', { name: '다 됐어요' }).click();
+  await A.page.getByRole('button', { name: /느긋한 거북이, NPC 보통/ }).waitFor();
   await pickGame(A.page, 'practice');
   await A.page.screenshot({ path: `${SHOTS}/1-대기실.png` });
   // 화면 모드: 자동이면 옆으로 넓은 화면에서 가로(두 칸)
@@ -230,7 +232,9 @@ try {
   await E.page.locator('.add-npc').click();
   await E.page.locator('.npc-level-pick').getByRole('button', { name: '🔥 어려움' }).click();
   await E.page.getByText('허풍 여우').waitFor(); // 어려움은 어울리는 성격(여우)이 먼저
-  await F.page.locator('.lobby-seat .ready', { hasText: '어려움' }).waitFor(); // 방장 아닌 사람에게는 글로 보인다
+  await F.page.getByRole('button', { name: /NPC 어려움/ }).click(); // 작은 칸을 누르면 그 사람 창
+  await F.page.locator('.person', { hasText: '어려움' }).waitFor(); // 방장 아닌 사람에게는 글로 보인다
+  await F.page.getByRole('button', { name: '다 됐어요' }).click();
   await setRule(E.page, ['라운드', '3']); // 라운드 3
   await fact(F.page, '라운드', '3').waitFor(); // 방장 아닌 사람에게도 보인다
   await F.page.getByRole('button', { name: '준비 완료' }).click();

@@ -1,4 +1,5 @@
 // 연승 불꽃 화면 (설계안 7-5): 아바타 위 🔥, 연승이 끊기면 🧯
+import { seatBox } from './seatSpot';
 import { createContext } from 'preact';
 import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { onValue, ref } from 'firebase/database';
@@ -41,7 +42,7 @@ export function FireOutLayer(props: { fire: FireOut | null; names: Record<string
     if (last.current === null) { last.current = f?.at ?? 0; return; }
     if (!f || f.at <= last.current) return;
     last.current = f.at;
-    const b = document.getElementById(`seat-${f.out}`)?.getBoundingClientRect();
+    const b = seatBox(f.out);
     if (b) {
       setShow({ x: b.left + b.width / 2, y: b.top + b.height / 2, id: f.at });
       setTimeout(() => setShow((s) => (s?.id === f.at ? null : s)), 2200);
