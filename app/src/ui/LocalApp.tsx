@@ -36,6 +36,7 @@ import { RuleBadge, RuleCardPick } from './RuleCards';
 import type { CardFields } from '../engine/ruleCards';
 import { Avatar } from './Avatar';
 import { FIT_GAMES, oppCols } from './Table';
+import { FinalExtra } from './FinalBoard';
 import { LayoutPicker } from './LayoutPicker';
 import { buzz, play, unlockAudio } from '../sound/sfx';
 
@@ -291,17 +292,21 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
               : <MiniGame {...common} state={miniState as never} priv={priv as never} clock={turnOn ? () => Date.now() : () => ref.current.clock} />;
   const seatOf = (id: string) => props.saved.seats.find((x) => x.id === id)!;
   const fit = !cover && FIT_GAMES.has(sess.game) && st.phase !== 'final';
+  const ended = !cover && st.phase === 'final';
   return (
-    <div class={`screen room local${fit ? ' fit' : ''}`}>
+    <div class={`screen room local${fit ? ' fit' : ''}${ended ? ' ended' : ''}`}>
       <div class="room-head">
         <b>📱 폰 하나 모드</b>
         <button class="chip ghost" onClick={props.onSetup}>그만하기</button>
       </div>
       {st.phase !== 'final' && <RuleBadge id={st.ruleCard} />}
-      {view}
-      {!cover && st.phase === 'final' && (
-        <RuleCardPick offer={st.cardOffer} names={names} mySeat={me}
-          onPick={(id) => { const r = act(ref.current, st.cardOffer!.picker, { type: 'card', id }); if (!('error' in r)) setSess(r); }} />
+      {!ended ? view : (
+        <main class="room-main">
+          <FinalExtra.Provider value={(
+            <RuleCardPick offer={st.cardOffer} names={names} mySeat={me}
+              onPick={(id) => { const r = act(ref.current, st.cardOffer!.picker, { type: 'card', id }); if (!('error' in r)) setSess(r); }} />
+          )}>{view}</FinalExtra.Provider>
+        </main>
       )}
       {!cover && !me && st.phase !== 'final' && <p class="hint center-line">NPC 가 하는 중이에요…</p>}
       {cover && <Cover seat={seatOf(want)} onOk={() => setViewer(want)} />}

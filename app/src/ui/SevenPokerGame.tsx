@@ -7,6 +7,7 @@ import { CAT_NAME, evalHand, valueOf, type BetKind, type HandOpts } from '../eng
 import { SUIT_LABEL, suitOf, type Card } from '../engine/cards';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
+import { FinalBoard, chipRows } from './FinalBoard';
 import { PlayingCard } from './Card';
 import { oppGrid } from './Table';
 import { buzz, play } from '../sound/sfx';
@@ -98,28 +99,9 @@ export function SevenPokerGame(props: {
 
   // ── 끝 ──
   if (st.phase === 'final') {
-    const rows = Object.keys(st.bank).filter((x) => players[x])
-      .map((x) => ({ x, gain: st.bank[x].n - st.bank[x].debt - (st.startNet[x] ?? st.bank[x].n) }))
-      .sort((a, b) => b.gain - a.gain);
     return (
-      <div class="dice-game final">
-        <h2>🏁 ♠️ 세븐 포커 끝!</h2>
-        <ol class="ranking">
-          {rows.map(({ x, gain }, i) => (
-            <li key={x} class={x === mySeat ? 'mine' : ''}>
-              <span>{['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`} {names[x]}</span>
-              <span class={gain < 0 ? 'minus' : 'plus'}>{gain >= 0 ? '+' : ''}{gain}</span>
-              <small>🪙 {st.bank[x].n}{st.bank[x].debt > 0 ? <b class="minus"> (빚 {st.bank[x].debt})</b> : ''}</small>
-            </li>
-          ))}
-        </ol>
-        {props.isHost ? (
-          <div class="actions">
-            <button class="btn primary big" onClick={props.onAgain}>🔁 한 판 더</button>
-            <button class="btn ghost" onClick={props.onLobby}>대기실로</button>
-          </div>
-        ) : <p class="hint">방장이 다음 판을 고르고 있어요</p>}
-      </div>
+      <FinalBoard title="♠️ 세븐 포커" rows={chipRows(st, players)} players={players} names={names} mySeat={mySeat}
+        isHost={props.isHost} onAgain={props.onAgain} onLobby={props.onLobby} />
     );
   }
 

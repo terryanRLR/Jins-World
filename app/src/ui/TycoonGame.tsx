@@ -7,6 +7,7 @@ import { beats, playOf } from '../engine/tycoonMath';
 import { type Card } from '../engine/cards';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
+import { FinalBoard, chipRows } from './FinalBoard';
 import { PlayingCard } from './Card';
 import { Fan, oppGrid } from './Table';
 import { buzz, play } from '../sound/sfx';
@@ -66,28 +67,9 @@ export function TycoonGame(props: {
 
   // ── 끝 ──
   if (st.phase === 'final') {
-    const rows = Object.keys(st.bank).filter((x) => players[x])
-      .map((x) => ({ x, gain: st.bank[x].n - st.bank[x].debt - (st.startNet[x] ?? st.bank[x].n) }))
-      .sort((a, b) => b.gain - a.gain);
     return (
-      <div class="dice-game final">
-        <h2>🏁 👑 대부호 끝!</h2>
-        <ol class="ranking">
-          {rows.map(({ x, gain }, i) => (
-            <li key={x} class={x === mySeat ? 'mine' : ''}>
-              <span>{['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`} {names[x]} {st.titles[x] ? <small>{TITLE_NAME[st.titles[x]]}</small> : null}</span>
-              <span class={gain < 0 ? 'minus' : 'plus'}>{gain >= 0 ? '+' : ''}{gain}</span>
-              <small>🪙 {st.bank[x].n}{st.bank[x].debt > 0 ? <b class="minus"> (빚 {st.bank[x].debt})</b> : ''}</small>
-            </li>
-          ))}
-        </ol>
-        {props.isHost ? (
-          <div class="actions">
-            <button class="btn primary big" onClick={props.onAgain}>🔁 한 판 더</button>
-            <button class="btn ghost" onClick={props.onLobby}>대기실로</button>
-          </div>
-        ) : <p class="hint">방장이 다음 판을 고르고 있어요</p>}
-      </div>
+      <FinalBoard title="👑 대부호" rows={chipRows(st, players, (x) => ({ note: st.titles[x] ? TITLE_NAME[st.titles[x]] : undefined }))} players={players} names={names} mySeat={mySeat}
+        isHost={props.isHost} onAgain={props.onAgain} onLobby={props.onLobby} />
     );
   }
 

@@ -6,6 +6,7 @@ import { REVEAL_STEP_MS, bidRules, lastBid } from '../engine/chuiniu';
 import { isWild, minCount, type Bid } from '../engine/chuiniuMath';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
+import { FinalBoard, chipRows } from './FinalBoard';
 import { DieFace, oppGrid } from './Table';
 import { buzz, play } from '../sound/sfx';
 
@@ -162,32 +163,14 @@ export function ChuiniuGame(props: {
 
   // ── 끝 ──
   if (st.phase === 'final') {
+    // 주사위 모드는 남은 주사위 순 (먼저 탈락한 사람이 꼴찌), 배틀칩 모드는 번 만큼
     const rows = diceMode
-      ? [...Object.keys(st.alive).filter((x) => (st.alive[x] ?? 0) > 0), ...[...st.out].reverse()]
-        .filter((x) => players[x]).map((x) => ({ seat: x, main: (st.alive[x] ?? 0) > 0 ? `🎲 ${st.alive[x]}개 남음` : '탈락', sub: '' }))
-      : Object.keys(st.bank).filter((x) => players[x])
-        .map((x) => ({ x, gain: st.bank[x].n - st.bank[x].debt - (st.startNet[x] ?? st.bank[x].n) }))
-        .sort((a, b) => b.gain - a.gain)
-        .map(({ x, gain }) => ({ seat: x, main: `${gain >= 0 ? '+' : ''}${gain}`, sub: `🪙 ${st.bank[x].n}${st.bank[x].debt > 0 ? ` (빚 ${st.bank[x].debt})` : ''}` }));
+      ? [...Object.keys(st.alive).filter((x) => (st.alive[x] ?? 0) > 0), ...[...st.out].reverse()].filter((x) => players[x])
+        .map((x) => ((st.alive[x] ?? 0) > 0 ? { seat: x, main: `🎲 ${st.alive[x]}개` } : { seat: x, main: '탈락', minus: true }))
+      : chipRows(st, players);
     return (
-      <div class="dice-game final">
-        <h2>🏁 🥤 추이니우 끝!</h2>
-        <ol class="ranking">
-          {rows.map((r, i) => (
-            <li key={r.seat} class={r.seat === mySeat ? 'mine' : ''}>
-              <span>{['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`} {names[r.seat]}</span>
-              <span class={r.main.startsWith('-') || r.main === '탈락' ? 'minus' : 'plus'}>{r.main}</span>
-              {r.sub && <small>{r.sub}</small>}
-            </li>
-          ))}
-        </ol>
-        {props.isHost ? (
-          <div class="actions">
-            <button class="btn primary big" onClick={props.onAgain}>🔁 한 판 더</button>
-            <button class="btn ghost" onClick={props.onLobby}>대기실로</button>
-          </div>
-        ) : <p class="hint">방장이 다음 판을 고르고 있어요</p>}
-      </div>
+      <FinalBoard title="🥤 추이니우" rows={rows} players={players} names={names} mySeat={mySeat}
+        isHost={props.isHost} onAgain={props.onAgain} onLobby={props.onLobby} />
     );
   }
 
