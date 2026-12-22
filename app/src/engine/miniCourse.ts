@@ -3,6 +3,9 @@
 // 새 게임은 COURSE 에 한 칸을 더한다 (문제 만들기는 engine/mini/<게임>.ts). 순수 함수만.
 import { type Pick, picker } from './mini/pick';
 import { type FlagCmd, flagsMs, makeFlags } from './mini/flags';
+import { BR_MS, bricksMax } from './mini/bricks';
+import { SD_MS, sideMax } from './mini/sidedish';
+import { type Sudoku, SK_MS, sudokuMax, sudokuSet } from './mini/sudoku';
 import { meteorCourse, meteorMax, meteorPlan } from './mini/meteor';
 import {
   type MiniKind, type MiniLevel, type Quiz, MASH_MAX, REACTION_MISS_MS, REACTION_MIN_MS, REACTION_TRIES, SHAKE_MAX, hasFever, makeQuiz, normal,
@@ -192,6 +195,9 @@ export function stackGrow(L: number, w: number, lv: MiniLevel): { L: number; w: 
 // ── ☄️ 운석: 결과 숫자 = 점수 × 100 + 버틴 초 ──
 export const meteorPack = (score: number, ms: number) => score * 100 + Math.min(99, Math.floor(ms / 1000));
 
+// ── 🔲 꼬마 스도쿠 ──
+export const sudokuOf: (seed: number, lv: MiniLevel) => Sudoku[] = memo(sudokuSet);
+
 // ═══ 게임마다: 길이 · 받는 범위 · 순위 · NPC · 결과 한 줄 ═══
 interface Def {
   /** go 시작부터 끝까지 */
@@ -213,6 +219,7 @@ const bell = (p: Pick, mean: number, sd: number) => normal(p.int(1, 2 ** 31), me
 const table = (rows: Record<MiniLevel, [number, number, number]>, sd: number, lo: number, hi: number) =>
   (n: NpcLevel, lv: MiniLevel, p: Pick) => Math.round(clamp(bell(p, rows[lv][nth(n)], sd), lo, hi));
 
+const NPC_BRICKS: Record<MiniLevel, [number, number, number]> = { easy: [750, 1_100, 1_500], normal: [650, 1_000, 1_400], hard: [500, 800, 1_200] };
 export const COURSE: Record<CourseKind, Def> = {
   reaction: {
     ms: (s, lv) => signalsOf(s, lv)[REACTION_TRIES - 1].end, end: true, low: true,
@@ -281,6 +288,18 @@ export const COURSE: Record<CourseKind, Def> = {
   stack: {
     ms: () => STACK_MS, end: false, clamp: (v) => clamp(v, 0, STACK_N),
     npc: table({ easy: [9, 14, 20], normal: [7, 12, 18], hard: [5, 9, 15] }, 2.6, 1, STACK_N), detail: (v) => `${v}층`,
+  },
+  bricks: {
+    ms: () => BR_MS, end: true, clamp: (v) => clamp(v, 0, bricksMax(BR_MS)),
+    npc: table(NPC_BRICKS, 130, 60, 6_000), detail: (v) => `${v}점`,
+  },
+  dishes: {
+    ms: () => SD_MS, end: true, clamp: (v) => clamp(v, 0, sideMax(SD_MS)),
+    npc: (n, lv, p) => Math.round(table({ easy: [1_100, 1_700, 2_500], normal: [900, 1_400, 2_100], hard: [650, 1_050, 1_650] }, 220, 200, 9_000)(n, lv, p) / 5) * 5, detail: (v) => `${v}점`,
+  },
+  sudoku: {
+    ms: (_s, lv) => SK_MS[lv], end: true, clamp: (v, s, lv) => clamp(v, 0, sudokuMax(sudokuOf(s, lv))),
+    npc: (n, lv, p) => Math.round(table({ easy: [170, 290, 430], normal: [150, 270, 410], hard: [120, 220, 350] }, 40, 20, 900)(n, lv, p) / 5) * 5, detail: (v) => `${v}점`,
   },
 };
 

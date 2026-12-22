@@ -4,7 +4,7 @@ import {
   type MiniSettings, type MiniState,
 } from '../../src/engine/minigames';
 import {
-  KINDS, MASH_MAX, REACTION_FALSE, countShakes, countTaps, judgeNunchi, quizAnswer, rankBy, reactionResult,
+  KINDS, KIND_SHELVES, MASH_MAX, SOLO_KINDS, groupOf, REACTION_FALSE, countShakes, countTaps, judgeNunchi, quizAnswer, rankBy, reactionResult,
   type MiniKind,
 } from '../../src/engine/miniMath';
 import { isError, type Ctx, type NpcLevel, type SeatInfo } from '../../src/engine/types';
@@ -71,6 +71,16 @@ describe('미니게임 · 연타왕 · 흔들기왕', () => {
     expect(act(st, 'd', { type: 'result', v: 70 }, st.endAt + GRACE_MS + 1)).toEqual({ error: '시간이 지났어요' });
     st = minigames.tick(st, ctx(st.deadline, four))!;
     expect(st.rank).toEqual({ b: 1, a: 2, c: 2, d: 4 });
+  });
+  it('갈래: 모든 게임이 꼭 한 갈래에 있고, 경쟁 · 배틀만 섞으면 그 갈래만 나온다', () => {
+    expect(KIND_SHELVES.flatMap((s) => s.list).sort()).toEqual([...KINDS].sort());
+    expect(allowedKinds({ ...MINI_DEFAULTS, pick: 'race' }, 4).sort()).toEqual([...SOLO_KINDS].sort());
+    expect(allowedKinds({ ...MINI_DEFAULTS, pick: 'race', shake: 'off' }, 4)).not.toContain('shake');
+    expect(allowedKinds({ ...MINI_DEFAULTS, pick: 'battle' }, 4).every((k) => groupOf(k) === 'battle')).toBe(true);
+    expect(allowedKinds({ ...MINI_DEFAULTS, pick: 'battle' }, 1).length).toBeGreaterThan(1); // 사람이 하나여도 NPC 와 배틀
+    const pick = minigames.settingsSchema!.find((d) => d.key === 'pick')!;
+    expect(pick.options.map((o) => o.value).sort()).toEqual(['series', 'race', 'battle', ...KINDS].sort());
+    expect(pick.options.every((o) => o.shelf)).toBe(true);
   });
   it('흔들기는 끄면 연속 모드에 안 나온다', () => {
     expect(allowedKinds({ ...MINI_DEFAULTS, shake: 'off' }, 4)).not.toContain('shake');

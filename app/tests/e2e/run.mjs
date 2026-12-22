@@ -779,7 +779,7 @@ try {
   await E.page.screenshot({ path: `${SHOTS}/24-미니게임-소개.png` });
 
   const seen = new Set();
-  const miniUntil = Date.now() + 240_000;
+  const miniUntil = Date.now() + 420_000; // 긴 게임(스도쿠 80초 · 벽돌 60초)이 셋 걸려도
   while (Date.now() < miniUntil) {
     if (await E.page.getByText('미니게임 마당 끝').isVisible()) break;
     for (const p of [E, F]) {
@@ -814,6 +814,7 @@ try {
       if (await click(pg.locator('.fl-key').first(), '청기백기')) continue;
       if (await click(pg.locator('.mini-choices .btn').first(), '고르기')) continue;
       if (await click(pg.locator('.mini-balance .btn').first(), '밸런스')) continue;
+      if (await pg.locator('.sk-num:not([disabled])').count()) { if (!seen.has('스도쿠')) { seen.add('스도쿠'); await pg.screenshot({ path: `${SHOTS}/25-미니게임-스도쿠.png` }); } for (const b of await pg.locator('.sk-num:not([disabled])').all()) await b.dispatchEvent('pointerdown'); continue; }
       await click(pg.getByRole('button', { name: '이 질문으로 ▶' }), '투표');
     }
     await sleep(250);

@@ -51,7 +51,8 @@ export interface SettingDef {
   key: string;
   label: string;
   help?: string;
-  options: { value: string | number; label: string }[];
+  /** shelf = 칸이 많을 때 묶어 보일 갈래 이름 */
+  options: { value: string | number; label: string; shelf?: string }[];
   /** 다른 스위치 값에 따라 보일 때만 */
   showIf?: (s: Record<string, unknown>) => boolean;
 }

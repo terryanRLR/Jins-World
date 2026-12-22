@@ -71,7 +71,7 @@ export const RULE_CARDS: RuleCard[] = [
   { id: 'mg-short', emoji: '⏱', title: '짧게 3판', text: '5판 · 7판이면 3판만 해요', games: ['minigames'], apply: (s) => (Number(s.rounds) > 3 ? { ...s, rounds: 3 } : null) },
   { id: 'mg-easy', emoji: '🌱', title: '모두 쉽게', text: '이번 판은 난이도가 쉬움이에요', games: ['minigames'], apply: set({ level: 'easy' }) },
   { id: 'mg-hard', emoji: '🔥', title: '불꽃 난이도', text: '이번 판은 난이도가 어려움이에요', games: ['minigames'], apply: set({ level: 'hard' }) },
-  { id: 'mg-noshake', emoji: '📵', title: '흔들기 빼기', text: '연속 모드에 흔들기왕이 안 나와요', games: ['minigames'], apply: set({ shake: 'off' }) },
+  { id: 'mg-noshake', emoji: '📵', title: '흔들기 빼기', text: '섞어 할 때 흔들기왕이 안 나와요', games: ['minigames'], apply: set({ shake: 'off' }) },
 ];
 
 export const cardById = (id: string | undefined) => RULE_CARDS.find((c) => c.id === id);

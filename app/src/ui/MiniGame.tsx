@@ -16,6 +16,8 @@ import { OppRow } from './SeatStrip';
 import { buzz, play } from '../sound/sfx';
 import * as S from '../sound/miniSound';
 import { clockNow, setClock, untilServer, useTick, type Act, type GameProps, type View } from './mini/common';
+import { Bricks } from './mini/Bricks';
+import { Dishes } from './mini/Dishes';
 import { Flags } from './mini/Flags';
 import { MeteorRun } from './mini/MeteorRun';
 import { Colors, MathRace, OddColor, Stopwatch, Touch } from './mini/Quick';
@@ -23,6 +25,7 @@ import { Reaction } from './mini/Reaction';
 import { Rush, SensorButton, askSensor, sensorNow } from './mini/Rush';
 import { Stack } from './mini/Stack';
 import { useFx } from './mini/Stage';
+import { SudokuGame } from './mini/Sudoku';
 
 export { askSensor };
 
@@ -30,12 +33,13 @@ export { askSensor };
 const COURSE_VIEW: Record<CourseKind, ComponentType<GameProps & { color?: string }>> = {
   reaction: Reaction, mash: (p) => <Rush {...p} kind="mash" />, shake: (p) => <Rush {...p} kind="shake" />, stopwatch: Stopwatch, touch: Touch,
   flags: Flags, colors: Colors, oddcolor: OddColor, mathrace: MathRace, meteor: MeteorRun, stack: Stack,
+  bricks: Bricks, dishes: Dishes, sudoku: SudokuGame,
 };
 const LEVEL_NAME = { easy: '🌱 쉬움', normal: '🙂 보통', hard: '🔥 어려움' } as const;
 
 export function rulesText(lv: View['s']['level'] = 'normal'): string[] {
   return [
-    '짧은 게임을 이어 해요. 연속 모드는 무작위로 골라요 (같은 게임이 붙어 나오지 않아요). 1판만 할 수도 있어요.',
+    '경쟁은 각자 해서 기록을 겨루고, 배틀은 서로 맞붙어서 살아남아요. 섞기는 무작위로 이어 해요 (같은 게임이 붙어 나오지 않아요). 1판만 할 수도 있어요.',
     '한 판마다 나보다 아래 순위인 사람 수만큼 점수를 받아요. 총점 1 · 2 · 3등은 은행이 배틀칩 보너스를 줘요.',
     `지금 난이도: ${LEVEL_NAME[lv]}. 대기실 규칙에서 바꿔요.`,
     ...(Object.keys(KIND_INFO) as MiniKind[]).map((k) => `${KIND_INFO[k].emoji} ${KIND_INFO[k].title}: ${howOf(k, lv)}`),

@@ -4,7 +4,7 @@ import { rngInt, rngNext } from './rng';
 import type { NpcLevel } from './types';
 
 export type MiniKind = 'reaction' | 'nunchi' | 'mash' | 'shake' | 'bomb' | 'vote' | 'balance' | 'stopwatch' | 'touch' | 'flags' | 'colors'
-  | 'oddcolor' | 'mathrace' | 'meteor' | 'stack' | 'wordbomb';
+  | 'oddcolor' | 'mathrace' | 'meteor' | 'stack' | 'wordbomb' | 'bricks' | 'dishes' | 'sudoku';
 
 /** 난이도 스위치: 코스를 만드는 모든 게임이 따른다. 쉬움은 아이 · 어르신도 편하게 */
 export type MiniLevel = 'easy' | 'normal' | 'hard';
@@ -12,12 +12,26 @@ export const MINI_LEVELS: MiniLevel[] = ['easy', 'normal', 'hard'];
 
 export const KINDS: MiniKind[] = [
   'reaction', 'nunchi', 'mash', 'shake', 'bomb', 'vote', 'balance', 'stopwatch', 'touch', 'flags', 'colors',
-  'oddcolor', 'mathrace', 'meteor', 'stack', 'wordbomb',
+  'oddcolor', 'mathrace', 'meteor', 'stack', 'wordbomb', 'bricks', 'dishes', 'sudoku',
 ];
 /** NPC 가 끼지 않는 게임 (가족 이야기 · 낱말을 가족이 심사해서, 설계안 1-5) */
 export const HUMAN_ONLY: MiniKind[] = ['vote', 'balance', 'wordbomb'];
 /** 한 명씩 해도 되는 게임 (폰 하나 모드, 설계안 2-6: 반응속도 · 연타 · 흔들기 + 같은 시드 코스) */
-export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch', 'touch', 'flags', 'colors', 'oddcolor', 'mathrace', 'meteor', 'stack'];
+export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch', 'touch', 'flags', 'colors', 'oddcolor', 'mathrace', 'meteor', 'stack', 'bricks', 'dishes', 'sudoku'];
+
+/**
+ * 갈래 (오빠 요청 2026-12-22): 경쟁 = 각자 해서 기록을 겨룬다 (가장 빠르게 · 오래 · 많이), 배틀 = 서로 맞붙어서 살아남는다, 이야기 = 가족 생각을 고른다.
+ * 경쟁은 수가 많아서 대기실에서 셋으로 나눠 보인다.
+ */
+export type MiniGroup = 'race' | 'battle' | 'talk';
+export const KIND_SHELVES: { group: MiniGroup; title: string; list: MiniKind[] }[] = [
+  { group: 'race', title: '🏁 경쟁: 오락실', list: ['meteor', 'bricks', 'stack'] },
+  { group: 'race', title: '🏁 경쟁: 머리 쓰기', list: ['dishes', 'sudoku', 'mathrace', 'touch', 'oddcolor', 'colors'] },
+  { group: 'race', title: '🏁 경쟁: 순발력', list: ['reaction', 'flags', 'stopwatch', 'mash', 'shake'] },
+  { group: 'battle', title: '⚔️ 배틀: 끝까지 살아남기', list: ['nunchi', 'bomb', 'wordbomb'] },
+  { group: 'talk', title: '💬 가족 이야기', list: ['vote', 'balance'] },
+];
+export const groupOf = (k: MiniKind): MiniGroup => KIND_SHELVES.find((s) => s.list.includes(k))!.group;
 
 type How = string | Record<MiniLevel, string>;
 export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: How }> = {
@@ -57,6 +71,18 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: Ho
     hard: '두 자리, 나누기, 세 수 셈까지! 25초 동안 최대한 많이. 맞히면 +1, 틀리면 −1.' } },
   meteor: { title: '운석 피하기', emoji: '☄️', how: '화면을 누르고 움직이면 우주선이 따라와요. 운석을 피하고 별을 먹어요! 아슬아슬하게 스치면 점수를 더 줘요.' },
   stack: { title: '시루떡 쌓기', emoji: '🍰', how: '왔다 갔다 하는 떡을 눌러서 떨어뜨려요. 삐져나온 만큼 잘려요. 세 번 이어서 딱 맞추면 떡이 다시 커져요!' },
+  bricks: { title: '벽돌 깨기', emoji: '🧱', how: {
+    easy: '막대를 움직여 공을 튕기고 벽돌을 깨요! 떨어지는 아이템을 받으면 막대가 길어지거나 공이 늘어나요. 60초 점수 내기!',
+    normal: '막대를 움직여 공을 튕기고 벽돌을 깨요! 떨어지는 아이템을 받아요: 긴 막대, 관통, 공 셋. 막대에 닿기 전에 이어서 깨면 점수가 커져요.',
+    hard: '짧은 막대, 빠른 공, 안 깨지는 쇠벽돌! 아이템을 받고 60초 동안 최대한 많이 깨요. 공을 놓치면 잠깐 쉬어요.' } },
+  dishes: { title: '반찬 맞추기', emoji: '🍱', how: {
+    easy: '이웃한 반찬 둘을 바꿔서 같은 반찬 셋을 나란히! 60초 동안 많이 먹어요. 넷이면 젓가락, 다섯이면 도시락이 나와요.',
+    normal: '이웃한 반찬 둘을 바꿔서 같은 반찬 셋을 나란히! 넷이면 한 줄을 먹는 젓가락, 다섯이면 같은 반찬을 다 먹는 도시락이 나와요.',
+    hard: '반찬이 일곱 가지! 둘을 바꿔서 셋을 나란히 놓아요. 이어서 터지면 점수가 최대 다섯 배예요.' } },
+  sudoku: { title: '꼬마 스도쿠', emoji: '🔲', how: {
+    easy: '가로, 세로, 굵은 네모 안에 1부터 4까지 한 번씩! 60초 동안 빈칸을 채워요. 틀리면 −5점.',
+    normal: '가로, 세로, 굵은 네모 안에 숫자가 한 번씩만! 4칸으로 몸을 풀고 6칸으로 가요. 80초, 틀리면 −5점.',
+    hard: '처음부터 6칸! 가로, 세로, 굵은 네모 안에 1부터 6까지 한 번씩. 100초, 틀리면 −5점.' } },
   wordbomb: { title: '폭탄 낱말 돌리기', emoji: '🧨', how: '폭탄을 받으면 주제에 맞는 낱말을 써서 넘겨요. 가족이 👍 👎 로 심사해요. 언제 터질지 몰라요!' },
 };
 export const howOf = (k: MiniKind, lv: MiniLevel) => { const h = KIND_INFO[k].how; return typeof h === 'string' ? h : h[lv]; };
