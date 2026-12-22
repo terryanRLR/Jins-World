@@ -6,6 +6,7 @@ import { buzz } from '../../sound/sfx';
 import * as S from '../../sound/miniSound';
 import { useFx } from './Stage';
 import { Hud, useCourse, useTick, type GameProps } from './common';
+import { playLater, stopLater } from './playClock';
 
 const NAME = ['청기', '백기'];
 const WORD: Record<FlagPos, string> = { 1: '올림', 0: '제자리', [-1]: '내림' } as Record<FlagPos, string>;
@@ -64,8 +65,8 @@ export function Flags(p: GameProps) {
     let run = 0; for (let k = i; k >= 0 && got.current[k] > 0; k--) run++;
     if (pts > 0) { S.good(run - 1); fx.ok(man.current, run); fx.say(man.current, `+${pts}`, '#8ce99a', 34); } else { S.bad(); fx.bad(man.current); buzz(40); }
     redraw((x) => x + 1);
-    const id = setTimeout(() => { up.current = [0, 0]; last.current = null; S.flagBack(); redraw((x) => x + 1); }, 330);
-    return () => clearTimeout(id);
+    const id = playLater(() => { up.current = [0, 0]; last.current = null; S.flagBack(); redraw((x) => x + 1); }, 330);
+    return () => stopLater(id);
   }, [i, phase]);
   useEffect(() => { if (phase === 'ask') { up.current = [0, 0]; last.current = null; S.whistle(); redraw((x) => x + 1); } }, [i, phase]);
   const press = (k: 0 | 1, d: 1 | -1) => (e: Event) => {

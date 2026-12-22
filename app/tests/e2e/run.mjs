@@ -778,12 +778,24 @@ try {
   await E.page.locator('.mini-intro').waitFor({ timeout: 8000 });
   await E.page.screenshot({ path: `${SHOTS}/24-미니게임-소개.png` });
 
+  // 쉬는 시간: E 가 예약하면 이번 판이 끝난 뒤 둘 다 멈추고 판이 가려진다. 둘 다 준비하면 이어진다
+  await E.page.getByRole('button', { name: '쉬는 시간' }).click();
+  await E.page.screenshot({ path: `${SHOTS}/24b-쉬는시간-고르기.png` });
+  await E.page.getByRole('button', { name: '화장실 타임' }).click();
+  await F.page.getByRole('button', { name: '곧 쉬어요' }).waitFor({ timeout: 5000 });
+  let rested = false;
   const seen = new Set();
   const miniUntil = Date.now() + 420_000; // 긴 게임(스도쿠 80초 · 벽돌 60초)이 셋 걸려도
   while (Date.now() < miniUntil) {
     if (await E.page.getByText('미니게임 마당 끝').isVisible()) break;
     for (const p of [E, F]) {
       const pg = p.page;
+      if (await pg.locator('.rs').isVisible()) {
+        if (!rested) { rested = true; assert.equal(await pg.locator('.fit-game').count(), 0); await pg.screenshot({ path: `${SHOTS}/24c-쉬는시간.png` }); }
+        const ok = pg.getByRole('button', { name: '준비 됐어요' });
+        if (await ok.isVisible()) await ok.click();
+        continue;
+      }
       const click = async (loc, tag) => {
         if (await loc.isVisible() && await loc.isEnabled()) {
           if (!seen.has(tag)) { seen.add(tag); await pg.screenshot({ path: `${SHOTS}/25-미니게임-${tag}.png` }); }
@@ -828,6 +840,7 @@ try {
     await sleep(250);
   }
   await E.page.getByText('미니게임 마당 끝').waitFor({ timeout: 5000 });
+  assert.ok(rested, '쉬는 시간이 한 번 있었다');
   assert.equal(await E.page.locator('.ranking li').count(), 4);
   assert.ok(await E.page.getByText(/은행 보너스/).count() >= 1);
   await E.page.screenshot({ path: `${SHOTS}/26-미니게임-끝.png` });

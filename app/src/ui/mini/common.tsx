@@ -6,6 +6,7 @@ import type { MiniLevel } from '../../engine/miniMath';
 import { serverNow } from '../../net/time';
 import { play } from '../../sound/sfx';
 import { hurry } from '../../sound/miniSound';
+import { isStopped, playNow } from './playClock';
 
 export type View = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue' | 'bots'> & MiniMarks;
 export type Act = (a: MiniAction) => void;
@@ -22,7 +23,10 @@ export const untilServer = (t: number) => t - clock();
 export function useAtServer(t: number, fn: () => void, deps: unknown[]) {
   useEffect(() => {
     if (!t) return;
-    const id = setTimeout(fn, Math.max(0, untilServer(t)));
+    // 쉬는 시간에는 게임 시계가 서 있으니 다시 본다
+    let id: ReturnType<typeof setTimeout>;
+    const go = () => { const left = untilServer(t); if (isStopped()) id = setTimeout(go, 100); else if (left > 4) id = setTimeout(go, left); else fn(); };
+    id = setTimeout(go, Math.max(0, untilServer(t)));
     return () => clearTimeout(id);
   }, deps);
 }
@@ -62,9 +66,9 @@ export function useCourse(p: GameProps, onEnd: () => number, quiet = false): Cou
   const act = useRef(p.onAction);
   act.current = p.onAction;
   const [, redraw] = useState(0);
-  // goAt 이 된 순간의 performance.now(). 늦게 열려도 지난 만큼 뺀다
+  // goAt 이 된 순간의 놀이 시각. 늦게 열려도 지난 만큼 뺀다
   useAtServer(st.goAt, () => {
-    t0.current = performance.now() + Math.min(0, untilServer(st.goAt));
+    t0.current = playNow() + Math.min(0, untilServer(st.goAt));
     if (!quiet) play('beep');
     redraw((x) => x + 1);
   }, [st.goAt]);
@@ -78,8 +82,8 @@ export function useCourse(p: GameProps, onEnd: () => number, quiet = false): Cou
   const left = () => Math.max(0, untilServer(st.endAt));
   return {
     lv: st.s.level, seed: st.seed, left, sent, send,
-    t: () => (t0.current === null ? -1 : performance.now() - t0.current),
-    running: () => t0.current !== null && !sent.current && left() > 0,
+    t: () => (t0.current === null ? -1 : playNow() - t0.current),
+    running: () => !isStopped() && t0.current !== null && !sent.current && left() > 0,
     done: sent.current || st.res[me] !== undefined,
   };
 }

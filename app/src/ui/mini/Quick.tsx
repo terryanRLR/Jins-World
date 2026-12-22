@@ -9,6 +9,7 @@ import { buzz } from '../../sound/sfx';
 import * as S from '../../sound/miniSound';
 import { useFx } from './Stage';
 import { Hud, useCourse, useTick, type GameProps } from './common';
+import { playNow } from './playClock';
 
 const el = (e: Event) => e.currentTarget as HTMLElement;
 const secs = (ms: number, d = 2) => (ms / 1000).toFixed(d);
@@ -121,11 +122,11 @@ export function Colors(p: GameProps) {
 export function OddColor(p: GameProps) {
   const list = oddOf(p.st.seed, p.st.s.level); const found = useRef(0); const combo = useRef(0); const [i, setI] = useState(0); const [lock, setLock] = useState(0);
   const c = useCourse(p, () => found.current); const fx = useFx();
-  const run = c.running() && i < list.length; const locked = performance.now() < lock; const q = list[i];
+  const run = c.running() && i < list.length; const locked = playNow() < lock; const q = list[i];
   const tap = (k: number) => (e: Event) => {
     e.preventDefault();
-    if (!c.running() || performance.now() < lock || !q) return;
-    if (k !== q.at) { setLock(performance.now() + ODD_LOCK_MS); combo.current = 0; S.bad(); fx.bad(el(e)); buzz(40); return; }
+    if (!c.running() || playNow() < lock || !q) return;
+    if (k !== q.at) { setLock(playNow() + ODD_LOCK_MS); combo.current = 0; S.bad(); fx.bad(el(e)); buzz(40); return; }
     found.current++; combo.current++; S.good(combo.current - 1); fx.ok(el(e), combo.current, [oddColor(q, true), '#ffffff', '#ffe066']); setI(i + 1);
   };
   return (

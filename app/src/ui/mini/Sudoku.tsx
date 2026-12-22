@@ -6,6 +6,7 @@ import { buzz } from '../../sound/sfx';
 import * as S from '../../sound/miniSound';
 import { useFx } from './Stage';
 import { Hud, useCourse, type GameProps } from './common';
+import { playLater, playNow, stopLater, type Later } from './playClock';
 
 const NEXT_MS = 700;
 
@@ -17,22 +18,22 @@ export function SudokuGame(p: GameProps) {
   const [cells, setCells] = useState<number[]>(() => [...(q?.given ?? [])]);
   const [sel, setSel] = useState(() => (q ? q.given.indexOf(0) : -1));
   const [wrong, setWrong] = useState<{ i: number; v: number } | null>(null); const [won, setWon] = useState(false);
-  const fx = useFx(); const board = useRef<HTMLDivElement>(null); const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const fx = useFx(); const board = useRef<HTMLDivElement>(null); const timers = useRef<Later[]>([]);
+  useEffect(() => () => timers.current.forEach(stopLater), []);
   const run = c.running() && !!q && !won;
 
   const put = (v: number) => {
-    if (!c.running() || !q || won || sel < 0 || cells[sel] || performance.now() < lock.current) return;
+    if (!c.running() || !q || won || sel < 0 || cells[sel] || playNow() < lock.current) return;
     const at = board.current?.children[sel];
     if (q.answer[sel] !== v) {
-      score.current = Math.max(0, score.current - SK_POINT.wrong); combo.current = 0; lock.current = performance.now() + SK_LOCK_MS;
-      setWrong({ i: sel, v }); S.bad(); buzz(40); fx.bad(at); timers.current.push(setTimeout(() => setWrong(null), SK_LOCK_MS)); return;
+      score.current = Math.max(0, score.current - SK_POINT.wrong); combo.current = 0; lock.current = playNow() + SK_LOCK_MS;
+      setWrong({ i: sel, v }); S.bad(); buzz(40); fx.bad(at); timers.current.push(playLater(() => setWrong(null), SK_LOCK_MS)); return;
     }
     const next = [...cells]; next[sel] = v; score.current += SK_POINT.cell; combo.current++; S.good(combo.current - 1); fx.ok(at, combo.current % 5 === 0 ? combo.current : 0); setCells(next);
     const left = next.flatMap((x, i) => (x ? [] : [i]));
     if (left.length) { setSel(left.find((i) => i > sel) ?? left[0]); return; }
     score.current += SK_POINT.clear; setWon(true); setSel(-1); S.clear(); buzz(60); fx.say(board.current, `한 판 완성! +${SK_POINT.clear}`, '#ffe066', 34);
-    timers.current.push(setTimeout(() => { const n = list[k + 1]; setK(k + 1); setWon(false); if (n) { setCells([...n.given]); setSel(n.given.indexOf(0)); } }, NEXT_MS));
+    timers.current.push(playLater(() => { const n = list[k + 1]; setK(k + 1); setWon(false); if (n) { setCells([...n.given]); setSel(n.given.indexOf(0)); } }, NEXT_MS));
   };
   const putNow = useRef(put); putNow.current = put;
   useEffect(() => {

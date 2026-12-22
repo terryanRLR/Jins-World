@@ -8,6 +8,7 @@ import { HUMAN_ONLY, KIND_INFO, howOf, judgeNunchi, quizAnswer, quizText, type M
 import { courseDetail, isCourse, type CourseKind } from '../engine/miniCourse';
 import { WORD_CHAIN } from '../data/questions';
 import type { ChatMsg, Player } from '../net/room';
+import { playLater, stopLater, type Later } from './mini/playClock';
 import { WinPlate } from './WinShow';
 import { Seat } from './Seat';
 import { HelpSheet } from './HelpSheet';
@@ -145,10 +146,10 @@ function Nunchi(props: { st: View; me: string; names: Record<string, string>; on
 function BombArt(props: { st: View; mine: boolean }) {
   const [, beat] = useState(0);
   useEffect(() => {
-    let id: ReturnType<typeof setTimeout>;
-    const go = () => { const sec = Math.max(0, -untilServer(props.st.goAt)) / 1000; if (props.mine) S.fuse(); beat((x) => x + 1); id = setTimeout(go, Math.max(260, 900 - sec * 17)); };
-    id = setTimeout(go, 500);
-    return () => clearTimeout(id);
+    let id: Later;
+    const go = () => { const sec = Math.max(0, -untilServer(props.st.goAt)) / 1000; if (props.mine) S.fuse(); beat((x) => x + 1); id = playLater(go, Math.max(260, 900 - sec * 17)); };
+    id = playLater(go, 500);
+    return () => stopLater(id);
   }, [props.mine, props.st.round]);
   const hot = Math.min(1, Math.max(0, -untilServer(props.st.goAt)) / 40_000);
   return (
