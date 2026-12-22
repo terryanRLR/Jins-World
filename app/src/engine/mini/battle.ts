@@ -1,15 +1,17 @@
-// ⚔️ 배틀 게임 셋의 규칙: 🧊 살얼음판 · ⛄ 눈싸움 · 🌠 운석 전쟁. 마지막까지 살아남으면 이긴다.
+// ⚔️ 배틀 게임 넷의 규칙: 🧊 살얼음판 · ⛄ 눈싸움 · 🌠 운석 전쟁 · 📦 택배 블록 대결. 마지막까지 살아남으면 이긴다.
 // 앞의 둘은 「모두 몰래 고르고 → 한꺼번에 펼친다」라서 인터넷이 느려도 공정하다. 고른 것은 펼칠 때까지 심판만 안다 (MiniState.votes).
 // 운석 전쟁은 각자 폰에서 피하고, 「던졌다 · 다쳤다 · 떨어졌다」만 보낸다 (자리는 안 맞춘다).
+// 택배 블록 대결도 각자 폰에서 쌓고(판의 셈은 parcel.ts), 「보냈다 · 창고 높이 · 하트를 잃었다 · 문을 닫았다」만 보낸다.
 // 탈락해도 구경만 하지 않는다: 얼음에 금 내기 · 눈뭉치 녹이기 · 운석 던지기로 끼어든다.
 import type { MiniKind, MiniLevel } from '../miniMath';
 import type { NpcLevel } from '../types';
+import { DUEL_MS, PH, duelHearts, skyTop } from './parcel';
 import { type Pick } from './pick';
 
 export type TurnKind = 'ice' | 'snow';
-export type BattleKind = TurnKind | 'war';
-export const BATTLE_KINDS: BattleKind[] = ['ice', 'snow', 'war'];
-export const isBattle = (k: MiniKind | ''): k is BattleKind => k === 'ice' || k === 'snow' || k === 'war';
+export type BattleKind = TurnKind | 'war' | 'duel';
+export const BATTLE_KINDS: BattleKind[] = ['ice', 'snow', 'war', 'duel'];
+export const isBattle = (k: MiniKind | ''): k is BattleKind => (BATTLE_KINDS as string[]).includes(k);
 export const isTurn = (k: MiniKind | ''): k is TurnKind => k === 'ice' || k === 'snow';
 
 export interface Shot {
@@ -48,16 +50,22 @@ export interface Battle {
   tired: Record<string, boolean>;
   // ── 운석 전쟁 ──
   shots: Shot[];
+  // ── 택배 블록 대결 ──
+  /** 세로줄 여덟의 높이 (36진수 한 글자씩). 남의 판은 이것만 보인다: 상자까지 보이면 다음에 올 상자를 미리 안다 */
+  sky: Record<string, string>;
+  /** 요즘 오간 반품과 응원 (짧게 글자로: boxText) · 다음 번호 */
+  box: string[];
+  nbox: number;
 }
-export const EMPTY_BATTLE: Battle = { turn: 0, step: 'pick', hp: {}, out: {}, moves: {}, fx: {}, w: 0, tiles: '', fish: -1, on: {}, fell: '', ammo: {}, tired: {}, shots: [] };
+export const EMPTY_BATTLE: Battle = { turn: 0, step: 'pick', hp: {}, out: {}, moves: {}, fx: {}, w: 0, tiles: '', fish: -1, on: {}, fell: '', ammo: {}, tired: {}, shots: [], sky: {}, box: [], nbox: 0 };
 export const fixBattle = (b: Partial<Battle> | undefined): Battle => ({
-  ...EMPTY_BATTLE, ...(b ?? {}), hp: b?.hp ?? {}, out: b?.out ?? {}, moves: b?.moves ?? {}, fx: b?.fx ?? {}, on: b?.on ?? {}, ammo: b?.ammo ?? {}, tired: b?.tired ?? {}, shots: Object.values(b?.shots ?? []),
+  ...EMPTY_BATTLE, ...(b ?? {}), hp: b?.hp ?? {}, out: b?.out ?? {}, moves: b?.moves ?? {}, fx: b?.fx ?? {}, on: b?.on ?? {}, ammo: b?.ammo ?? {}, tired: b?.tired ?? {}, shots: Object.values(b?.shots ?? []), sky: b?.sky ?? {}, box: Object.values(b?.box ?? []),
 });
 
 const by = <T>(lv: MiniLevel, a: T, b: T, c: T) => (lv === 'easy' ? a : lv === 'hard' ? c : b);
 export const pickMs = (lv: MiniLevel) => by(lv, 10_000, 8_000, 6_000);
 export const showMs = (k: TurnKind) => (k === 'ice' ? 2_800 : 2_700);
-export const maxHp = (k: BattleKind, lv: MiniLevel) => (k === 'ice' ? by(lv, 3, 2, 2) : k === 'snow' ? by(lv, 3, 3, 2) : by(lv, 4, 3, 2));
+export const maxHp = (k: BattleKind, lv: MiniLevel) => (k === 'ice' ? by(lv, 3, 2, 2) : k === 'snow' ? by(lv, 3, 3, 2) : k === 'duel' ? duelHearts(lv) : by(lv, 4, 3, 2));
 export const maxTurn = (k: TurnKind) => (k === 'ice' ? 12 : 13);
 export const isOut = (b: Battle, seat: string) => b.out[seat] !== undefined;
 export const alive = (b: Battle, P: string[]) => P.filter((x) => !isOut(b, x));
@@ -65,7 +73,7 @@ export const alive = (b: Battle, P: string[]) => P.filter((x) => !isOut(b, x));
 /** 끝났나: 하나 이하로 남았거나, 턴이 다 됐거나, 얼음이 하나 이하 */
 export const battleOver = (k: BattleKind, b: Battle, P: string[]) => alive(b, P).length <= 1 || (isTurn(k) && b.turn >= maxTurn(k)) || (k === 'ice' && left(b).length <= 1);
 /** 순위 값: 살아남은 사람(하트 많은 순) > 늦게 탈락한 사람 */
-export const battleValue = (b: Battle, seat: string) => (isOut(b, seat) ? b.out[seat] : 1e7 + (b.hp[seat] ?? 0));
+export const battleValue = (b: Battle, seat: string) => (isOut(b, seat) ? b.out[seat] : 1e7 + (b.hp[seat] ?? 0) * 100 + (b.sky[seat] ? Math.max(0, PH - skyTop(b.sky[seat])) : 0));
 
 /** 남은 사람이 다 같이 떨어지면 승부가 안 난다: 하트 하나로 살려서 이어 한다 */
 function together(b: Battle, P: string[], hp: Record<string, number>, out: Record<string, number>) {
@@ -212,3 +220,23 @@ export function warThrow(b: Battle, P: string[], seat: string, to: string, now: 
   // 산 사람이 별로 보낸 것은 아무에게나 간다
   return { ...b, shots: [...b.shots, { by: seat, to: ghost ? to : p.of(foes), at: now, p: ghost ? 1 : 2 }] };
 }
+
+// ═══ 📦 택배 블록 대결 ═══ 판 하나의 셈은 parcel.ts. 여기는 누가 누구에게 보냈나
+export { DUEL_MS };
+/** 한 번에 보낼 수 있는 가장 큰 반품 (네 줄 6 + 이어서 2 + 특급 2 + 텅 빈 창고 3) */
+export const SEND_MAX = 13;
+/** 이보다 오래된 반품은 상태에서 지운다 (폰들이 이미 다 받았다) */
+export const BOX_KEEP_MS = 12_000;
+export interface Box { id: number; by: string; to: string; /** go 시작부터 ms */ at: number; /** 반품 줄 수. 0 보다 작으면 응원 */ n: number }
+export const boxText = (P: string[], b: Box) => `${b.id}:${P.indexOf(b.by)}:${P.indexOf(b.to)}:${b.at}:${b.n}`;
+export function boxesOf(P: string[], list: string[]): Box[] {
+  return list.map((s) => { const [id, a, c, at, n] = s.split(':').map(Number); return { id, by: P[a] ?? '', to: P[c] ?? '', at, n }; });
+}
+export const duelStart = (P: string[], lv: MiniLevel): Battle => ({ ...EMPTY_BATTLE, turn: 1, hp: Object.fromEntries(P.map((x) => [x, duelHearts(lv)])), sky: Object.fromEntries(P.map((x) => [x, '00000000'])) });
+/** 하나 보낸다. 오래된 것은 지운다. at 은 go 시작부터 ms */
+export function addBox(b: Battle, P: string[], o: Omit<Box, 'id'>): Battle {
+  const keep = b.box.filter((s) => Number(s.split(':')[3]) > o.at - BOX_KEEP_MS);
+  return { ...b, box: [...keep, boxText(P, { ...o, id: b.nbox })], nbox: b.nbox + 1 };
+}
+/** 문을 닫은 사람이 다시 보낼 때까지. 닫은 사람이 많을수록 천천히 (마지막 둘에게 쏟아지지 않게) */
+export const closedRest = (b: Battle, P: string[]) => 5_000 + Math.max(0, P.length - alive(b, P).length - 1) * 1_500;

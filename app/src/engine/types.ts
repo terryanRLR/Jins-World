@@ -82,6 +82,8 @@ export interface GameRules<S extends BaseState, A, Settings> {
   privateView(state: S, seatId: string): unknown | null;
   /** 모두 동시에 하는 게임: 공개 화면에서 가린 내 것(privateView)을 도로 합친 「내 화면」. 없으면 공개 화면 그대로 */
   withMine?(view: unknown, priv: unknown, seatId: string): unknown;
+  /** 자주 오는 가벼운 행동인가. 심판이 하나마다 쓰지 않고 모아서 다음 박자(0.5초)에 한 번에 쓴다 (Firebase 에 쓰는 양을 줄인다) */
+  lazy?(action: A): boolean;
   /** 배틀칩을 쓰는 게임이면 지금 자리별 배틀칩. 심판이 방에 저장한다 */
   chips?(state: S): Record<string, Chips> | null;
   /** Firebase는 빈 배열 · 빈 객체를 저장하지 않아서, 다시 읽은 상태의 빈칸을 채운다. */

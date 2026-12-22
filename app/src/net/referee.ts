@@ -51,6 +51,13 @@ export class Referee {
   private rec: DayRecord | null = null;
   private recDirty = false;
   private seenFx = new Set<string>();
+  /**
+   * 모아 둔 가벼운 행동 (rules.lazy): 셈은 바로 하고, 쓰기는 다음 박자(0.5초)에 한 번만 한다. 여럿이 줄을 마구 보내도 쓰는 횟수가 1초에 두 번을 안 넘는다.
+   * 쓰기 전에 심판이 바뀌어도 행동이 actions 에 남아 있어서, 새 심판이 마지막으로 쓴 상태에 다시 얹는다 (빠지거나 두 번 세지 않는다).
+   */
+  private held: string[] = [];
+  /** 마지막으로 쓴 상태 (오늘의 기록은 쓴 것끼리 견준다) */
+  private saved: BaseState | null = null;
 
   constructor(
     private code: string,
@@ -91,6 +98,7 @@ export class Referee {
     const rules = this.rules();
     if (val?.full && rules) {
       this.full = rules.normalize(val.full);
+      this.saved = this.full;
       this.session = val.session ?? -1;
     }
     const rec = await get(ref(db, `${this.base}/record`)).catch(() => null);
@@ -123,6 +131,8 @@ export class Referee {
   private async commit(next: BaseState, extra: Record<string, unknown> = {}) {
     const rules = this.rules()!;
     const full = clean(next);
+    const held = this.held;
+    for (const key of held) extra = { ...extra, [`actions/${key}`]: null };
     const updates: Record<string, unknown> = {
       'secret/full': full,
       'secret/session': this.session,
@@ -134,8 +144,10 @@ export class Referee {
       if (pv !== null) updates[`private/${seat}`] = clean(pv);
     }
     await update(ref(getDb(), this.base), updates);
-    this.noteRecord(this.full, rules.normalize(full));
+    this.held = this.held.filter((k) => !held.includes(k));
     this.full = rules.normalize(full);
+    this.noteRecord(this.saved, this.full);
+    this.saved = this.full;
     // 배틀칩은 따로 쓴다: 보안 규칙을 아직 새로 게시하지 않은 방이라도 게임은 멈추지 않게
     const chips = rules.chips?.(full);
     if (chips && Object.keys(chips).length > 0) {
@@ -162,13 +174,22 @@ export class Referee {
     const withAt = action.type === 'press' && typeof at === 'number' ? { ...action, at } : action;
     const res = rules.apply(this.full, a.seat, withAt, this.ctx());
     if (isError(res)) return fail(res.error);
+    if (rules.lazy?.(action)) {
+      this.full = rules.normalize(clean(res));
+      this.held = [...this.held, key];
+      return;
+    }
     await this.commit(res, drop);
   }
 
   private async tick() {
     const meta = this.view().meta;
     if (!meta || meta.ref?.uid !== this.uid) return;
-    if (meta.status !== 'playing') return;
+    if (meta.status !== 'playing') {
+      // 대기실로 돌아갔으면 모아 둔 것은 버린다
+      if (this.held.length) { const drop = Object.fromEntries(this.held.map((k) => [`actions/${k}`, null])); this.held = []; await update(ref(getDb(), this.base), drop); }
+      return;
+    }
     const rules = this.rules();
     if (!rules) return;
     const ctx = this.ctx();
@@ -186,6 +207,7 @@ export class Referee {
     }
     const next = rules.tick(this.full, ctx);
     if (next) await this.commit(next);
+    else if (this.held.length) await this.commit(this.full);
   }
 
   /** 새 기록 줄 · 끝난 게임을 오늘의 기록에 더한다 */

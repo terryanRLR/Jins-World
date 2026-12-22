@@ -71,3 +71,8 @@ export const loadLast = () => read<LastRoom>(K.last);
 export const saveLast = (l: LastRoom | null) => write(K.last, l);
 export const inAppHintSeen = () => read<boolean>(K.hint) === true;
 export const markInAppHintSeen = () => write(K.hint, true);
+
+/** 택배 대결을 하다가 새로고침한 폰이 쌓던 판을 이어 하게, 이 창이 열려 있는 동안만 적어 둔다 */
+const DUEL = 'jw.duel';
+export function saveDuel(key: string, run: unknown) { try { sessionStorage.setItem(DUEL, JSON.stringify({ key, run })); } catch { /* 저장이 막혀도 게임은 된다 */ } }
+export function loadDuel(key: string): unknown { try { const v = JSON.parse(sessionStorage.getItem(DUEL) ?? 'null') as { key?: string; run?: unknown } | null; return v?.key === key ? v.run ?? null : null; } catch { return null; } }

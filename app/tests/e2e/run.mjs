@@ -813,6 +813,8 @@ try {
       }
       if (await click(pg.locator('.ic-tile:not([disabled])').first(), '살얼음판')) continue;
       if (await click(pg.locator('.sn-act:not([disabled])').first(), '눈싸움')) continue;
+      // 택배 대결: 아무 데나 쿵쿵 (문을 닫으면 아래 줄이 배달 기사로 이어진다)
+      if (await pg.locator('.pk-key.primary').isVisible()) { if (!seen.has('택배대결')) { seen.add('택배대결'); await pg.screenshot({ path: `${SHOTS}/25-미니게임-택배대결.png` }); } await pg.locator('.pk-key').nth(p === E ? 0 : 1).dispatchEvent('pointerdown'); await pg.locator('.pk-key.primary').dispatchEvent('pointerdown'); continue; }
       if (await click(pg.locator('.wr-foe:not([disabled])').first(), '운석전쟁')) continue;
       if (await click(pg.locator('.fl-key').first(), '청기백기')) continue;
       if (await click(pg.locator('.mini-choices .btn').first(), '고르기')) continue;

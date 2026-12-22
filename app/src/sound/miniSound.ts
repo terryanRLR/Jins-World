@@ -91,6 +91,26 @@ export const poof = () => big(() => { hit({ dur: 0.16, freq: 1500, to: 480, q: 0
 export const thud = () => small(() => { tone(260, 0, 0.12, 'triangle', 0.34, 170); hit({ dur: 0.05, freq: 900, q: 1, gain: 0.5 }); });
 export const incoming = () => big(() => { [880, 698, 880, 698].forEach((f, i) => tone(f, i * 0.09, 0.08, 'square', 0.09)); whoosh(0.1, 0.4, 0.8, false); });
 
+// ── 택배 블록 대결 ──
+export const nudge = () => small(() => { hit({ dur: 0.022, freq: j(1500, 0.1), q: 1.6, gain: 0.3 }); tone(j(300), 0, 0.03, 'sine', 0.12, 260); });
+export const turnBox = () => small(() => { hit({ dur: 0.05, freq: j(1900, 0.1), to: 2700, q: 1.2, gain: 0.34, attack: 0.015 }); tone(j(430, 0.03), 0, 0.05, 'triangle', 0.13, 540); });
+/** 종이 상자가 놓이는 소리. 쿵 내리면 더 묵직하게 */
+export const putBox = (hard: boolean) => small(() => { tone(j(hard ? 190 : 235), 0, 0.08, 'sine', hard ? 0.36 : 0.24, 105); hit({ dur: hard ? 0.075 : 0.045, freq: j(hard ? 640 : 880, 0.12), q: 0.8, gain: hard ? 0.55 : 0.38 }); });
+/** 발송! 테이프 찍 → 경적 빵빵 → 이어질수록 높은 음 */
+export const shipOut = (n: number, combo: number) => big(() => {
+  hit({ dur: 0.13, freq: 2600, to: 4200, q: 1.4, gain: 0.34, attack: 0.03 });
+  for (const at of n > 1 ? [0.1, 0.24] : [0.1]) { tone(415, at, 0.1, 'square', 0.07); tone(523, at, 0.1, 'square', 0.07); }
+  for (let i = 0; i < Math.min(4, n); i++) bell(note(523, Math.min(9, combo - 1) + i * 2), 0.12 + i * 0.07, 0.3, 0.75);
+});
+/** 반품이 올라온다: 드르륵 + 도장 쾅 */
+export const comeBack = (n: number) => big(() => { for (let i = 0; i < Math.min(4, n); i++) { tone(150 - i * 8, i * 0.06, 0.1, 'triangle', 0.3, 95); hit({ at: i * 0.06, dur: 0.05, freq: j(520, 0.15), q: 0.8, gain: 0.5 }); } hit({ at: 0.24, dur: 0.05, freq: 1200, q: 0.7, gain: 0.6 }); });
+/** 반품을 막았다 */
+export const blocked = () => small(() => { tone(740, 0, 0.08, 'triangle', 0.2, 1110); tone(1110, 0.07, 0.13, 'sine', 0.16); });
+/** 대목 시작: 종 댕댕댕 */
+export const rushBell = () => big(() => { for (let i = 0; i < 3; i++) { bell(988, i * 0.16, 0.3, 0.9); bell(1319, i * 0.16 + 0.08, 0.26, 0.7); } drum(0, 0.6, 120); drum(0.32, 0.6, 140); });
+/** 와르르 → 빗자루 */
+export const spillOver = () => big(() => { for (let i = 0; i < 6; i++) hit({ at: i * 0.05, dur: 0.07, freq: j(700, 0.35), q: 0.9, gain: 0.45 }); drum(0.05, 0.7, 95); for (const at of [0.5, 0.72]) hit({ at, dur: 0.16, freq: 2400, to: 3600, q: 0.9, gain: 0.3, attack: 0.08 }); });
+
 // ── 눈치 · 폭탄 ──
 export const pressed = (n: number, clash: boolean) => (clash ? big(() => { drum(0, 0.9, 140); tone(233, 0, 0.32, 'sawtooth', 0.13, 165); tone(247, 0, 0.32, 'sawtooth', 0.13, 175); }) : small(() => { const f = note(440, n); tone(f, 0, 0.13, 'triangle', 0.26, f * 1.25); }));
 export const fuse = () => small(() => { hit({ dur: 0.09, freq: j(4600, 0.2), q: 1.6, gain: 0.26 }); tone(1480, 0, 0.03, 'square', 0.07); });

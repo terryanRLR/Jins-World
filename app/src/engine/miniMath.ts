@@ -5,7 +5,7 @@ import type { NpcLevel } from './types';
 
 export type MiniKind = 'reaction' | 'nunchi' | 'mash' | 'shake' | 'bomb' | 'vote' | 'balance' | 'stopwatch' | 'touch' | 'flags' | 'colors'
   | 'oddcolor' | 'mathrace' | 'meteor' | 'stack' | 'wordbomb' | 'bricks' | 'dishes' | 'sudoku'
-  | 'ice' | 'snow' | 'war';
+  | 'ice' | 'snow' | 'war' | 'duel';
 
 /** 난이도 스위치: 코스를 만드는 모든 게임이 따른다. 쉬움은 아이 · 어르신도 편하게 */
 export type MiniLevel = 'easy' | 'normal' | 'hard';
@@ -14,7 +14,7 @@ export const MINI_LEVELS: MiniLevel[] = ['easy', 'normal', 'hard'];
 export const KINDS: MiniKind[] = [
   'reaction', 'nunchi', 'mash', 'shake', 'bomb', 'vote', 'balance', 'stopwatch', 'touch', 'flags', 'colors',
   'oddcolor', 'mathrace', 'meteor', 'stack', 'wordbomb', 'bricks', 'dishes', 'sudoku',
-  'ice', 'snow', 'war',
+  'ice', 'snow', 'war', 'duel',
 ];
 /** NPC 가 끼지 않는 게임 (가족 이야기 · 낱말을 가족이 심사해서, 설계안 1-5) */
 export const HUMAN_ONLY: MiniKind[] = ['vote', 'balance', 'wordbomb'];
@@ -30,7 +30,7 @@ export const KIND_SHELVES: { group: MiniGroup; title: string; list: MiniKind[] }
   { group: 'race', title: '🏁 경쟁: 오락실', list: ['meteor', 'bricks', 'stack'] },
   { group: 'race', title: '🏁 경쟁: 머리 쓰기', list: ['dishes', 'sudoku', 'mathrace', 'touch', 'oddcolor', 'colors'] },
   { group: 'race', title: '🏁 경쟁: 순발력', list: ['reaction', 'flags', 'stopwatch', 'mash', 'shake'] },
-  { group: 'battle', title: '⚔️ 배틀: 끝까지 살아남기', list: ['ice', 'snow', 'war', 'nunchi', 'bomb', 'wordbomb'] },
+  { group: 'battle', title: '⚔️ 배틀: 끝까지 살아남기', list: ['duel', 'ice', 'snow', 'war', 'nunchi', 'bomb', 'wordbomb'] },
   { group: 'talk', title: '💬 가족 이야기', list: ['vote', 'balance'] },
 ];
 export const groupOf = (k: MiniKind): MiniGroup => KIND_SHELVES.find((s) => s.list.includes(k))!.group;
@@ -94,6 +94,10 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: Ho
     normal: '뭉치기, 막기, 던지기 중 하나를 몰래 골라요! 한꺼번에 펼쳐요. 막으면 눈뭉치가 하나 생기지만, 이어서 두 번은 못 막아요.',
     hard: '하트는 둘뿐! 뭉치기, 막기, 던지기 중 하나를 몰래 골라요. 이어서 두 번은 못 막으니 방금 막은 사람을 노려요.' } },
   war: { title: '운석 전쟁', emoji: '🌠', how: '운석을 피해 끝까지 살아남아요! 별 셋을 먹으면 다른 사람에게 거대 운석이 날아가요. 떨어져도 끝이 아니에요. 유령이 되어 혜성을 던져요!' },
+  duel: { title: '택배 블록 대결', emoji: '📦', how: {
+    easy: '내려오는 상자를 돌리고 옮겨서 가로 한 줄을 꽉 채워요! 채운 줄은 발송되고, 상대 창고에 「반품」 줄이 올라가요. 하트는 둘, 창고가 넘치지 않게 버텨요.',
+    normal: '상자로 가로 한 줄을 꽉 채우면 발송! 상대 창고에 「반품」 줄이 올라가요. 나에게 오는 반품은 줄을 채워서 막아요. 창고가 넘치면 하트를 잃어요.',
+    hard: '상자가 빨리 내려와요! 줄을 채워 반품을 보내고, 오는 반품은 채워서 막아요. 한꺼번에 여러 줄, 이어서 보내기, ⭐ 특급이면 더 많이 보내요.' } },
   wordbomb: { title: '폭탄 낱말 돌리기', emoji: '🧨', how: '폭탄을 받으면 주제에 맞는 낱말을 써서 넘겨요. 가족이 👍 👎 로 심사해요. 언제 터질지 몰라요!' },
 };
 export const howOf = (k: MiniKind, lv: MiniLevel) => { const h = KIND_INFO[k].how; return typeof h === 'string' ? h : h[lv]; };

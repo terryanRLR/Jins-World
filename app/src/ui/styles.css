@@ -1482,6 +1482,19 @@ p.fb-act { text-align: center; font-size: 17px; padding: 8px 0; }
 .wr-foes { flex: 1; min-height: 0; display: grid; gap: 9px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: center; } .wr-foes.n1 { grid-template-columns: minmax(0, 240px); justify-content: center; }
 .wr-foe { min-height: 118px; background: #232b5c; color: #fff; } .wr-foe.aim { background: #5c1f4a; } .wr-foe:disabled { opacity: .62; }
 .wr-fly { position: absolute; font-size: 54px; animation: wr-fly .6s ease-in both; } @keyframes wr-fly { from { transform: translate(120px, -190px) scale(.5); } }
+/* 📦 택배 블록 대결 .pk: 세로는 판 아래에 단추 한 줄, 가로는 판 양옆에 단추 */
+.mg-body > .mini-box.pk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: 'hud hud' 'board board' 'l r'; gap: 8px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.pk > .pk-hud { grid-area: hud; padding: 3px 14px 8px; } .pk > .mst { grid-area: board; background: #131d38; } .pk-l { grid-area: l; } .pk-r { grid-area: r; }
+.pk-l, .pk-r { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.pk-key { min-height: 66px; padding: 4px; font-size: 26px; line-height: 1.05; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; touch-action: none; -webkit-touch-callout: none; } .pk-key small { font-size: 14px; font-weight: 800; } .pk-key:active { transform: scale(.95); filter: brightness(1.15); }
+.pk-tip { top: 34%; font-size: 15px; text-align: center; word-break: keep-all; }
+.pk-sky { display: flex; align-items: flex-end; justify-content: center; gap: 1px; width: 100%; max-width: 92px; height: 26px; padding: 2px 3px 0; border-radius: 5px; background: rgba(8,14,34,.55); overflow: hidden; } .pk-sky i { flex: 1; min-width: 0; background: linear-gradient(#ffd8a8, #d9843b); border-radius: 1.5px 1.5px 0 0; transition: height .25s ease-out; } .pk-sky.hot { box-shadow: inset 0 0 0 1.5px #ff6b6b; } .pk-sky.hot i { background: linear-gradient(#ffa8a8, #e03131); } .pk-sky.out { opacity: .4; filter: grayscale(1); }
+.pk-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .pk-pick .btn { min-height: 48px; padding: 4px 6px; font-size: 16px; word-break: keep-all; } .pk-pick .btn.on { background: var(--gold); color: #222; }
+.pk-out .wr-foe .pk-sky { height: 34px; }
+.wide .mg-body > .mini-box.pk { grid-template-columns: clamp(76px, 13vw, 150px) minmax(0, 1fr) clamp(76px, 13vw, 150px); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: 'hud hud hud' 'l board r'; }
+.wide .pk-l, .wide .pk-r { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); align-self: end; height: min(100%, 300px); } .wide .pk-key { min-height: 0; font-size: 30px; }
+@media (max-height: 700px) { .pk-key { min-height: 54px; } .g-opps .pk-sky { height: 18px; } } .short .pk-key { min-height: 0; } .short .g-opps .pk-sky { height: 15px; padding-top: 1px; }
+.short .pk-pick .btn { min-height: 38px; font-size: 14px; } .short .pk-out .wr-foe { min-height: 84px; }
 .wide .mg-body > .mini-box.ic { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; } .wide .ic > * { grid-column: 2; } .wide .ic > .ic-sea { grid-row: 1 / 4; grid-column: 1; } .wide .ic > .mfx { grid-column: 1 / -1; } .wide .ic > .bt-line { align-self: center; }
 .wide .mg-body > .mini-box.sn { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; } .wide .sn > .mh { grid-column: 1 / -1; } .wide .sn > .sn-foes { grid-row: 2 / 5; grid-column: 1; } .wide .sn > .sn-foes.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .wide .sn > .sn-foes.n7 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .wide .wr-foes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
