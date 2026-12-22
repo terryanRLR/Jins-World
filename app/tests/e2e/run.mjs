@@ -842,7 +842,9 @@ try {
   await L.page.getByRole('button', { name: /폰 하나로 하기/ }).waitFor({ timeout: 15000 });
   await L.ctx.setOffline(true);
   await L.page.getByRole('button', { name: /폰 하나로 하기/ }).click();
+  await L.page.locator('.add-npc').click();
   await L.page.getByRole('button', { name: '+ 엄마' }).click();
+  await L.page.getByRole('button', { name: '다 됐어요' }).click();
   await pickGame(L.page, 'onecard');
   await L.page.screenshot({ path: `${SHOTS}/28-폰하나-준비.png` });
   await L.page.getByRole('button', { name: /▶ 시작/ }).click();

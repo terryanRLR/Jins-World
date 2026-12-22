@@ -47,13 +47,10 @@ h3 { font-size: 15px; color: var(--muted); margin-top: 18px; }
 .actions .btn.ghost { flex: 0 0 auto; }
 
 /* 첫 화면 */
-.home .logo { text-align: center; margin: 36px 0 24px; }
+.home .logo { text-align: center; }
 .logo-dice { font-size: 64px; display: inline-block; animation: wobble 2.4s ease-in-out infinite; }
 .logo h1 { font-size: 40px; letter-spacing: -1px; }
 .tagline { color: var(--muted); margin: 0; }
-.me { display: flex; align-items: center; gap: 10px; margin: 0 auto 20px; padding: 8px 14px 8px 8px; border: none; border-radius: 999px; background: var(--panel); font-size: 17px; font-weight: 700; }
-.me .edit { opacity: .7; }
-.home-actions { display: flex; flex-direction: column; gap: 12px; }
 .join { display: flex; gap: 8px; }
 .join input { flex: 1; min-height: 56px; border-radius: var(--radius); border: none; padding: 0 16px; font-size: 22px; letter-spacing: 6px; text-align: center; background: rgba(255,255,255,.92); color: #222; }
 .notice { background: rgba(255, 146, 43, .18); border: 1px solid rgba(255,146,43,.5); border-radius: var(--radius); padding: 12px; font-size: 14px; margin: 12px 0; }
@@ -347,10 +344,6 @@ button.card { border: none; padding: 0; font: inherit; cursor: pointer; }
 .rule-emoji { font-size: 30px; }
 
 /* 폰 하나 모드 (설계안 2-6) */
-.local-entry { margin-top: 14px; }
-.local-seats { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
-.local-seats .lobby-seat small { max-width: 80px; text-align: center; word-break: keep-all; }
-.local .panel { display: flex; flex-direction: column; gap: 10px; }
 .local-cover { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; background: radial-gradient(ellipse at 50% 30%, var(--felt) 0%, var(--felt-dark) 85%); }
 .local-cover h2 { font-size: 30px; margin: 0; }
 .local-cover p { color: var(--muted); margin: 0; }
@@ -603,12 +596,9 @@ button.card { border: none; padding: 0; font: inherit; cursor: pointer; }
    세로(기본): .stage · .side 는 없는 것처럼 (display: contents) → 예전과 똑같다.
    가로(html.wide): 게임 · 대기실이 두 칸. 왼쪽 = 테이블과 가운데 판, 오른쪽 = 내 조작 · 손패 · 설정. */
 .stage, .side { display: contents; }
-.home-layout { margin-top: 18px; }
 
 .wide .screen { padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
 .wide .screen.room { max-width: 1240px; }
-.wide .screen.lobby.local { max-width: 1080px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 18px; align-items: start; }
-.wide .screen.lobby.local > .room-head, .wide .screen.lobby.local > .hint, .wide .screen.lobby.local > .actions { grid-column: 1 / -1; }
 .wide .banner { max-width: 1240px; }
 .wide .room-main .dice-game:not(.final):not(.fit-game),
 .wide .room-main .lobby,
@@ -1030,10 +1020,10 @@ button.card { border: none; padding: 0; font: inherit; cursor: pointer; }
 .lb .lobby-seat { position: relative; min-width: 0; min-height: 118px; padding: 8px 4px 6px; gap: 3px; border-radius: 16px; background: rgba(0,0,0,.2); justify-content: flex-start; }
 .lb .lobby-seat.ok { box-shadow: inset 0 0 0 2px rgba(140,233,154,.4); }
 .lb .lobby-seat.wait { box-shadow: inset 0 0 0 2px rgba(255,224,102,.45); }
-/* margin: 첫 화면의 .me 칸 여백(아래 20px)이 내 자리(.seat.me)에도 먹어서 빈틈이 생겼다 */
 .lb .lobby-seat .seat { min-width: 0; max-width: none; width: 100%; margin: 0; padding: 0; gap: 3px; background: none; }
 .lb .seat-name { font-size: 14px; line-height: 1.2; max-width: 100%; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .lb .seat-title { font-size: 12px; max-width: 100%; }
+.lb .me-tag { font-size: 12px; padding: 0 5px; }
 .lb .score { font-size: 13px; text-align: center; }
 .lb .score span { white-space: nowrap; }
 .lb .ready, .lb .chip.npc-level { margin-top: auto; min-height: 30px; border-radius: 999px; padding: 4px 10px; font-size: 14px; font-weight: 800; line-height: 1.4; white-space: nowrap; }
@@ -1161,3 +1151,63 @@ button.lb-game:active { transform: scale(.98); }
   .lb-fact b { font-size: 18px; }
   .lb-side .btn.huge { min-height: 76px; }
 }
+
+/* 폰 하나 모드 준비: 대기실과 같은 모양, 리액션 줄만 없다 */
+.solo .room-code { font-weight: 800; }
+.lb-note { margin: 0; word-break: keep-all; text-align: center; flex: 0 0 auto; }
+.short .lb-note { display: none; }
+.lb-sheet h3 { margin: 6px 0 8px; font-size: 17px; }
+.lb-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.lb-pick .btn { padding: 8px 4px; min-height: 52px; font-size: 17px; white-space: nowrap; }
+
+/* ═══ 첫 화면 ═══ 세로: 이름 · 내 모습 · 큰 버튼들. 가로: 왼쪽 이름 · 내 모습, 오른쪽 버튼. 폰 한 화면에 들어가고, 넘치면 굴러간다 */
+.screen.home { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; gap: clamp(12px, 3vh, 28px); padding: max(12px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom)); }
+.hm-top { display: flex; flex-direction: column; gap: clamp(10px, 2.4vh, 22px); }
+.home .logo-dice { font-size: clamp(44px, 9vh, 76px); line-height: 1.1; }
+.home .logo h1 { font-size: clamp(34px, 6vh, 48px); margin: 0; line-height: 1.1; }
+.home .tagline { font-size: 17px; }
+.hm-me { display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 14px; border: none; border-radius: 18px; background: rgba(0,0,0,.2); text-align: left; }
+.hm-me-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.hm-me-text b { font-size: 20px; word-break: keep-all; }
+.hm-me-text small { font-size: 14px; color: var(--muted); word-break: keep-all; }
+.hm-main { display: flex; flex-direction: column; gap: 10px; }
+.hm-main .btn.huge { min-height: 66px; }
+.hm-main .notice { margin: 0; font-size: 15px; }
+.hm-main .join input { min-height: 60px; font-size: 24px; }
+.hm-main .join input::placeholder { font-size: 18px; letter-spacing: 0; }
+.hm-main .join .btn { flex: 0 0 auto; min-width: 112px; font-size: 18px; }
+.hm-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hm-tiles .game-tile { min-height: 92px; padding: 10px 6px; justify-content: center; border: 2px solid rgba(255,255,255,.14); border-radius: 18px; }
+.hm-tiles .game-tile b { font-size: 18px; }
+.hm-tiles .game-tile small { font-size: 14px; }
+.home .panel { margin: 0; padding: 0 12px; }
+.home .layout-row { padding: 6px 0; }
+.home .layout-row small { display: none; }
+.home .layout-row .chips { flex-wrap: nowrap; }
+.wide .screen.home { max-width: 1080px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: clamp(20px, 4vw, 56px); align-content: center; align-items: center; }
+.short .screen.home { padding-top: 8px; padding-bottom: 8px; }
+.short .hm-main { gap: 7px; }
+.short .hm-main .btn.huge { min-height: 50px; font-size: 20px; }
+.short .hm-main .join input, .short .hm-main .join .btn { min-height: 48px; }
+.short .hm-tiles .game-tile { min-height: 60px; flex-direction: row; flex-wrap: wrap; gap: 2px 6px; padding: 4px; }
+.short .hm-tiles .game-emoji { font-size: 22px; }
+.short .hm-tiles .game-tile b { font-size: 16px; }
+.short .hm-tiles .game-tile small { display: none; }
+@media (min-width: 700px) and (min-height: 700px) {
+  html:not(.wide) .screen.home { max-width: 640px; }
+  .home .tagline { font-size: 20px; }
+  .hm-me-text b { font-size: 25px; }
+  .hm-me-text small, .hm-tiles .game-tile small { font-size: 16px; }
+  .hm-main { gap: 14px; }
+  .hm-main .btn.huge { min-height: 82px; font-size: 27px; }
+  .hm-main .join input, .hm-main .join .btn { min-height: 72px; }
+  .hm-tiles .game-tile { min-height: 124px; }
+  .hm-tiles .game-tile b { font-size: 22px; }
+}
+
+/* 돌아온 사람 고르기 */
+.reclaim .table { box-shadow: none; padding: 12px; border-radius: 18px; }
+.reclaim .seat.pick { min-width: 104px; padding: 14px 10px; border-radius: 16px; box-shadow: inset 0 0 0 2px rgba(255,224,102,.45); }
+.reclaim .seat.pick.small { box-shadow: none; }
+.reclaim .seat-name { font-size: 16px; }
+.reclaim .hint { font-size: 16px; line-height: 1.5; word-break: keep-all; }

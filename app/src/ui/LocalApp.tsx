@@ -1,10 +1,11 @@
 // 폰 하나 돌려 쓰기 화면 (설계안 2-6): 인터넷 없이 폰 한 대를 돌려 가며 논다.
 // 차례가 바뀌면 가림 화면 「아빠 차례예요. 폰을 받고 눌러 주세요」 → 남의 손패를 못 보게.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { GAMES } from '../engine/registry';
+import { gameTitleOf } from '../engine/registry';
 import { GamePicker } from './GamePicker';
+import { GameCard, LobbySheet, RuleRows, RulesCard } from './LobbyParts';
+import { localRuleRows } from './lobbyRules';
 import type { NpcLevel } from '../engine/types';
-import { shownValue } from '../engine/types';
 import { LEVELS, LEVEL_EMOJI, LEVEL_LABEL, NPCS, nextLevel, pickNpc } from '../data/npcs';
 import { TITLES } from '../data/names';
 import type { Player } from '../net/room';
@@ -30,11 +31,11 @@ import { YachtGame } from './YachtGame';
 import { MiniGame, askSensor } from './MiniGame';
 import { GO_MS } from '../engine/minigames';
 import { COURSE_KINDS, courseMs, type CourseKind } from '../engine/miniCourse';
-import { KIND_INFO, REACTION_MAX_MS, SOLO_KINDS, type MiniKind } from '../engine/miniMath';
+import { KIND_INFO, REACTION_MAX_MS, type MiniKind } from '../engine/miniMath';
 import { RuleBadge, RuleCardPick } from './RuleCards';
 import type { CardFields } from '../engine/ruleCards';
 import { Avatar } from './Avatar';
-import { FIT_GAMES } from './Table';
+import { FIT_GAMES, oppCols } from './Table';
 import { LayoutPicker } from './LayoutPicker';
 import { buzz, play, unlockAudio } from '../sound/sfx';
 
@@ -83,72 +84,98 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
     play('tap');
     setSeats(seats.map((x) => (x.id === id ? { ...x, npcLevel: nextLevel(x.npcLevel) } : x)));
   };
-  const rules = GAMES[game];
-  const cur = { ...(rules.defaultSettings as Record<string, unknown>), ...(settings[game] ?? {}) };
+  const rows = localRuleRows(game, settings[game] ?? {});
+  const [sheet, setSheet] = useState<'who' | 'game' | 'rules' | null>(null);
   const humans = seats.filter((x) => !x.isNpc).length;
   // 라이어 찾기는 사람끼리 이야기하는 게임이라 사람이 셋 있어야 한다 (NPC 는 쉰다)
   const needHumans = game === 'liarfind' ? 3 : 1;
   const can = seats.length >= 2 && humans >= needHumans;
+  const full = seats.length >= 8;
+  const empties = full ? 0 : Math.max(1, 4 - seats.length);
+  const slots = seats.length + empties;
+  const close = () => setSheet(null);
   return (
-    <div class="screen lobby local">
-      <div class="room-head">
-        <b>📱 폰 하나 모드</b>
-        <button class="chip ghost" onClick={props.onExit}>처음으로</button>
-      </div>
-      <p class="hint">인터넷 없이 폰 한 대를 돌려 가며 놀아요. 차례가 오면 「○○ 차례예요」 화면이 나오니 그 사람에게 폰을 건네주세요.</p>
-
-      <section class="panel">
-        <b>누가 하나요? ({seats.length}/8)</b>
-        <div class="local-seats">
-          {seats.map((x) => (
-            <div key={x.id} class="lobby-seat">
-              <Avatar avatar={{ face: x.face, bg: x.bg, acc: '' }} size={48} ring={x.color} />
-              <small>{x.name}</small>
-              {x.isNpc && (
-                <button class={`chip npc-level lv-${x.npcLevel ?? 'normal'}`} aria-label={`${x.name} 난이도 ${LEVEL_LABEL[x.npcLevel ?? 'normal']}, 눌러서 바꾸기`}
-                  onClick={() => cycleLevel(x.id)}>{LEVEL_EMOJI[x.npcLevel ?? 'normal']} {LEVEL_LABEL[x.npcLevel ?? 'normal']} 🔁</button>
-              )}
-              {seats.length > 1 && <button class="chip ghost" aria-label={`${x.name} 빼기`} onClick={() => setSeats(seats.filter((y) => y.id !== x.id))}>빼기</button>}
-            </div>
-          ))}
-        </div>
-        <div class="chips">
-          {TITLES.slice(0, 9).map((t) => <button key={t} class="chip" disabled={seats.length >= 8} onClick={() => addHuman(t)}>+ {t}</button>)}
-        </div>
-        <form class="join" onSubmit={(e) => { e.preventDefault(); addHuman(text); }}>
-          <input value={text} maxLength={12} placeholder="이름 직접 쓰기" aria-label="이름 직접 쓰기"
-            onInput={(e) => setText((e.target as HTMLInputElement).value)} />
-          <button class="btn" disabled={!text.trim() || seats.length >= 8}>더하기</button>
-        </form>
-        <div class="chips">
-          {LEVELS.map((l) => (
-            <button key={l} class={`chip lv-${l}`} disabled={seats.length >= 8} onClick={() => addNpc(l)}>+ NPC {LEVEL_EMOJI[l]} {LEVEL_LABEL[l]}</button>
-          ))}
-        </div>
-      </section>
-
-      <section class="panel">
-        <GamePicker value={game} onPick={setGame} only={LOCAL_GAMES} />
-        {(rules.settingsSchema ?? []).filter((d) => !d.showIf || d.showIf(cur)).filter((d) => !(game === 'onecard' && d.key === 'call') && !(game === 'thief' && d.key === 'peek') && !(game === 'liar' && d.key === 'callers') && !(game === 'hula' && d.key === 'thanks')).map((d) => (
-          <div key={d.key} class="row">
-            {d.help ? <span class="setting-label"><b>{d.label}</b><small>{d.help}</small></span> : <b>{d.label}</b>}
-            <div class="chips seg">
-              {d.options.filter((o) => !(game === 'minigames' && d.key === 'pick' && o.value !== 'series' && !SOLO_KINDS.includes(o.value as MiniKind))).map((o) => (
-                <button key={String(o.value)} class={`chip${shownValue(d, cur) === o.value ? ' on' : ''}`}
-                  onClick={() => { play('tap'); setSettings({ ...settings, [game]: { ...(settings[game] ?? {}), [d.key]: o.value } }); }}>{o.label}</button>
+    <div class="screen room waiting solo">
+      <header class="room-head">
+        <button class="chip ghost" onClick={props.onExit}>← 처음으로</button>
+        <div class="room-code">📱 폰 하나 모드</div>
+      </header>
+      <main class="room-main">
+        <div class="lobby lb">
+          <div class="stage lb-stage">
+            <div class={`lb-seats${slots > 4 ? ' many' : ''}`} style={{ '--cols': oppCols(slots) }}>
+              {seats.map((x) => {
+                const lv = x.npcLevel ?? 'normal';
+                return (
+                  <div key={x.id} class={`lobby-seat ok${seats.length > 1 ? ' has-corner' : ''}`}>
+                    <div class="seat">
+                      <div class="seat-avatar"><Avatar avatar={{ face: x.face, bg: x.bg, acc: '' }} size={46} ring={x.color} badge={x.isNpc ? '🤖' : undefined} /></div>
+                      <div class="seat-name" style={{ color: x.color }}>{x.name}</div>
+                    </div>
+                    {x.isNpc ? (
+                      <button class={`chip npc-level lv-${lv}`} aria-label={`${x.name} 난이도 ${LEVEL_LABEL[lv]}, 눌러서 바꾸기`}
+                        onClick={() => cycleLevel(x.id)}>{LEVEL_EMOJI[lv]} {LEVEL_LABEL[lv]}</button>
+                    ) : <div class="ready yes">사람</div>}
+                    {seats.length > 1 && (
+                      <button class="lb-corner" aria-label={`${x.name} 빼기`} onClick={() => { play('tap'); setSeats(seats.filter((y) => y.id !== x.id)); }}>✕</button>
+                    )}
+                  </div>
+                );
+              })}
+              {Array.from({ length: empties }).map((_, i) => (
+                <div key={`empty${i}`} class="lobby-seat empty">
+                  {i === 0 ? <button class="add-npc" onClick={() => { play('tap'); setSheet('who'); }}><b>＋</b>사람 · NPC</button>
+                    : <span class="empty-seat">빈자리</span>}
+                </div>
               ))}
             </div>
           </div>
-        ))}
-        <LayoutPicker />
-        <p class="hint">{game === 'minigames' ? '미니게임 마당은 한 명씩 할 수 있는 게임만 해요 (눈치게임 · 폭탄 · 투표처럼 같이 하는 건 빠져요). 차례가 오면 「시작」을 눌러요.' : '폰 하나로는 사람 차례에 시간이 멈춰요.'}</p>
-      </section>
+          <div class="side lb-side">
+            <GameCard game={game} onChange={() => setSheet('game')} />
+            <RulesCard rows={rows} canEdit onOpen={() => setSheet('rules')} />
+            <p class="hint lb-note">{game === 'minigames'
+              ? '한 명씩 할 수 있는 게임만 나와요. 차례가 오면 「시작」을 눌러요.'
+              : '차례가 오면 「○○ 차례예요」가 나와요. 그 사람에게 폰을 건네주세요.'}</p>
+            <div class="actions">
+              <button class="btn primary huge" disabled={!can} onClick={() => { unlockAudio(); play('join'); const s = { seats, game, settings }; save(s); props.onStart(s); }}>
+                ▶ 시작 {can ? '' : needHumans > 1 ? '(사람 셋 이상)' : '(두 명 이상)'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </main>
 
-      <div class="actions sticky">
-        <button class="btn primary big" disabled={!can} onClick={() => { unlockAudio(); play('join'); const s = { seats, game, settings }; save(s); props.onStart(s); }}>
-          ▶ 시작 {can ? '' : needHumans > 1 ? '(사람 셋 이상)' : '(두 명 이상)'}
-        </button>
-      </div>
+      {sheet === 'who' && (
+        <LobbySheet title={`누가 하나요? (${seats.length}/8)`} onClose={close}>
+          <h3>사람</h3>
+          <div class="lb-pick">
+            {TITLES.slice(0, 9).map((t) => <button key={t} class="btn" disabled={full} onClick={() => addHuman(t)}>+ {t}</button>)}
+          </div>
+          <form class="join" onSubmit={(e) => { e.preventDefault(); addHuman(text); }}>
+            <input value={text} maxLength={12} placeholder="이름 직접 쓰기" aria-label="이름 직접 쓰기"
+              onInput={(e) => setText((e.target as HTMLInputElement).value)} />
+            <button class="btn" disabled={!text.trim() || full}>더하기</button>
+          </form>
+          <h3>NPC</h3>
+          <div class="lb-pick">
+            {LEVELS.map((l) => (
+              <button key={l} class={`btn lv-${l}`} disabled={full} onClick={() => addNpc(l)}>+ {LEVEL_EMOJI[l]} {LEVEL_LABEL[l]}</button>
+            ))}
+          </div>
+        </LobbySheet>
+      )}
+      {sheet === 'game' && (
+        <LobbySheet title="무슨 게임 할까요?" onClose={close}>
+          <GamePicker value={game} onPick={setGame} only={LOCAL_GAMES} onDone={close} />
+        </LobbySheet>
+      )}
+      {sheet === 'rules' && (
+        <LobbySheet title={`${gameTitleOf(game)} 규칙`} onClose={close}>
+          <RuleRows rows={rows} onSet={(key, value) => setSettings({ ...settings, [game]: { ...(settings[game] ?? {}), [key]: value } })} />
+          <p class="hint">폰 하나로는 사람 차례에 시간이 멈춰요.</p>
+          <LayoutPicker />
+        </LobbySheet>
+      )}
     </div>
   );
 }

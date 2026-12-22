@@ -1,5 +1,6 @@
 // 대기실 규칙 스위치: 지금 보일 스위치와 고른 값 (대기실 · 폰 하나 모드 준비 화면이 같이 쓴다). 화면을 모르는 순수 함수.
 import { GAMES } from '../engine/registry';
+import { SOLO_KINDS, type MiniKind } from '../engine/miniMath';
 import { shownValue, type SettingDef } from '../engine/types';
 
 export interface RuleRow {
@@ -10,6 +11,18 @@ export interface RuleRow {
   text: string;
   /** 기본(바닐라)과 다른가 */
   changed: boolean;
+}
+
+/** 폰 하나 모드에서 뜻이 없는 스위치 (사람이 동시에 누르는 것들). local/session.ts 가 값을 알아서 정한다 */
+const LOCAL_HIDE: Record<string, string> = { onecard: 'call', thief: 'peek', liar: 'callers', hula: 'thanks' };
+
+/** 폰 하나 모드용: 뜻 없는 스위치를 빼고, 미니게임은 한 명씩 할 수 있는 것만 고르게 */
+export function localRuleRows(game: string, saved: Record<string, unknown>): RuleRow[] {
+  return ruleRows(game, saved)
+    .filter((r) => LOCAL_HIDE[game] !== r.def.key)
+    .map((r) => (game === 'minigames' && r.def.key === 'pick'
+      ? { ...r, def: { ...r.def, options: r.def.options.filter((o) => o.value === 'series' || SOLO_KINDS.includes(o.value as MiniKind)) } }
+      : r));
 }
 
 /** 지금 보여야 하는 스위치들. saved 는 방에 저장된 값 (기본값 위에 덮는다) */
