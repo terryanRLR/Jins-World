@@ -80,6 +80,17 @@ export const munch = (chain: number, n: number) => small(() => { for (let i = 0;
 export const zap = () => big(() => { whoosh(0, 0.28, 1.1); [784, 1175, 1568].forEach((f, i) => bell(f, 0.06 + i * 0.05, 0.3, 0.9)); });
 export const land = () => small(() => { tone(j(170), 0, 0.06, 'sine', 0.3, 120); });
 
+// ── 배틀: 살얼음판 · 눈싸움 · 운석 전쟁 ──
+export const hop = () => small(() => { tone(j(360), 0, 0.09, 'sine', 0.3, 640); });
+export const iceBreak = () => big(() => { for (let i = 0; i < 7; i++) hit({ at: i * 0.028, dur: 0.05, freq: j(3400, 0.35), q: 1.8, gain: 0.5 }); for (const f of [1870, 2490, 3130]) tone(j(f, 0.03), 0.02, 0.16, 'triangle', 0.06); drum(0.02, 0.5, 100); });
+export const plunge = () => big(() => { tone(320, 0, 0.22, 'sine', 0.36, 90); hit({ at: 0.1, dur: 0.5, freq: 1500, to: 500, q: 0.6, gain: 0.5, attack: 0.05 }); });
+export const yum = () => small(() => { tone(660, 0, 0.09, 'triangle', 0.22, 880); tone(988, 0.08, 0.16, 'triangle', 0.2); });
+export const pack = () => small(() => { for (let i = 0; i < 3; i++) hit({ at: i * 0.06, dur: 0.05, freq: j(1100, 0.2), q: 0.8, gain: 0.42 }); });
+export const hurl = () => small(() => { whoosh(0, 0.24, 1.1); });
+export const poof = () => big(() => { hit({ dur: 0.16, freq: 1500, to: 480, q: 0.5, gain: 0.6 }); tone(190, 0, 0.12, 'sine', 0.36, 90); });
+export const thud = () => small(() => { tone(260, 0, 0.12, 'triangle', 0.34, 170); hit({ dur: 0.05, freq: 900, q: 1, gain: 0.5 }); });
+export const incoming = () => big(() => { [880, 698, 880, 698].forEach((f, i) => tone(f, i * 0.09, 0.08, 'square', 0.09)); whoosh(0.1, 0.4, 0.8, false); });
+
 // ── 눈치 · 폭탄 ──
 export const pressed = (n: number, clash: boolean) => (clash ? big(() => { drum(0, 0.9, 140); tone(233, 0, 0.32, 'sawtooth', 0.13, 165); tone(247, 0, 0.32, 'sawtooth', 0.13, 175); }) : small(() => { const f = note(440, n); tone(f, 0, 0.13, 'triangle', 0.26, f * 1.25); }));
 export const fuse = () => small(() => { hit({ dur: 0.09, freq: j(4600, 0.2), q: 1.6, gain: 0.26 }); tone(1480, 0, 0.03, 'square', 0.07); });

@@ -811,6 +811,9 @@ try {
         }
         continue;
       }
+      if (await click(pg.locator('.ic-tile:not([disabled])').first(), '살얼음판')) continue;
+      if (await click(pg.locator('.sn-act:not([disabled])').first(), '눈싸움')) continue;
+      if (await click(pg.locator('.wr-foe:not([disabled])').first(), '운석전쟁')) continue;
       if (await click(pg.locator('.fl-key').first(), '청기백기')) continue;
       if (await click(pg.locator('.mini-choices .btn').first(), '고르기')) continue;
       if (await click(pg.locator('.mini-balance .btn').first(), '밸런스')) continue;

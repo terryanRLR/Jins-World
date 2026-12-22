@@ -16,6 +16,8 @@ import { OppRow } from './SeatStrip';
 import { buzz, play } from '../sound/sfx';
 import * as S from '../sound/miniSound';
 import { clockNow, setClock, untilServer, useTick, type Act, type GameProps, type View } from './mini/common';
+import { isBattle, isOut } from '../engine/mini/battle';
+import { IceGame, SnowGame, WarGame } from './mini/Battle';
 import { Bricks } from './mini/Bricks';
 import { Dishes } from './mini/Dishes';
 import { Flags } from './mini/Flags';
@@ -229,6 +231,7 @@ function Vote(props: { st: View; me: string; names: Record<string, string>; myVo
 
 function detail(st: View, x: string): string {
   if (isCourse(st.kind)) return courseDetail(st.kind, st.res[x], st.seed, st.s.level);
+  if (isBattle(st.kind)) return !isOut(st.bt, x) ? `살아남음 ${'❤️'.repeat(Math.max(1, st.bt.hp[x] ?? 1))}` : st.kind === 'war' ? `${(st.bt.out[x] / 1000).toFixed(1)}초 버팀` : `${st.bt.out[x]}번째에 ${st.kind === 'ice' ? '풍덩' : '눈사람'}`;
   switch (st.kind) {
     case 'nunchi': {
       const g = judgeNunchi(st.presses).find((y) => y.seats.includes(x));
@@ -315,7 +318,9 @@ export function MiniGame(props: {
   } else if (st.phase === 'go' || st.phase === 'ask') {
     const pv = props.priv && props.priv.round === st.round ? props.priv.vote : undefined;
     const One = isCourse(kind) ? COURSE_VIEW[kind] : null;
-    body = One ? <One key={st.round} st={st} me={mySeat} onAction={props.onAction} color={players[mySeat]?.color} />
+    const Fight = kind === 'ice' ? IceGame : kind === 'snow' ? SnowGame : kind === 'war' ? WarGame : null;
+    body = Fight ? <Fight key={st.round} st={st} me={mySeat} players={players} names={names} myVote={pv} onAction={props.onAction} />
+      : One ? <One key={st.round} st={st} me={mySeat} onAction={props.onAction} color={players[mySeat]?.color} />
         : kind === 'wordbomb' ? <WordBomb key={st.round} st={st} me={mySeat} names={names} onAction={props.onAction} />
         : kind === 'nunchi' ? <Nunchi st={st} me={mySeat} names={names} onAction={props.onAction} />
           : kind === 'bomb' ? <Bomb st={st} me={mySeat} names={names} onAction={props.onAction} />
@@ -349,6 +354,8 @@ export function MiniGame(props: {
       if ((kind === 'bomb' || kind === 'wordbomb') && st.holder === seat) mark = kind === 'bomb' ? '💣' : '🧨';
       else if ((kind === 'vote' || kind === 'balance') && st.voted[seat]) mark = '✔';
       else if (kind === 'nunchi' && st.presses.some((x) => x.seat === seat)) mark = '🙋';
+      else if (isBattle(kind) && st.bt.step === 'show' && st.bt.fx[seat] === -1) mark = `❤️${(st.bt.hp[seat] ?? 0) + 1}`; // 펼치는 동안은 결과를 미리 말하지 않는다
+      else if (isBattle(kind)) mark = isOut(st.bt, seat) ? (kind === 'ice' ? '💦' : kind === 'snow' ? '⛄' : '👻') : `❤️${st.bt.hp[seat] ?? 0}`;
       else if (st.res[seat] !== undefined) mark = '✔';
     }
     return (
@@ -374,7 +381,7 @@ export function MiniGame(props: {
       <div class="round-head g-head">
         <b>{st.round}/{st.s.rounds}판 · {info ? `${info.emoji} ${info.title}` : '⚡ 미니게임 마당'}</b>
         <span class="head-right">
-          {(st.phase === 'go' || st.phase === 'ask') && st.deadline > 0 && !isCourse(kind) && kind !== 'bomb' && kind !== 'wordbomb' && (
+          {(st.phase === 'go' || st.phase === 'ask') && st.deadline > 0 && !isCourse(kind) && !isBattle(kind) && kind !== 'bomb' && kind !== 'wordbomb' && (
             <span class="timer">⏱ {Math.max(0, Math.ceil((st.deadline - now) / 1000))}</span>
           )}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>

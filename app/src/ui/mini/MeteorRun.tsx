@@ -1,6 +1,6 @@
 // ☄️ 운석 피하기 화면. 셈은 engine/mini/meteor.ts, 그림은 meteorArt.ts.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { FIELD_H, FIELD_W, SAFE_MS, SHIP_START, meteorCourse, meteorScore, startMeteor, stepMeteor, type MeteorEvent } from '../../engine/mini/meteor';
+import { FIELD_H, FIELD_W, SAFE_MS, SHIP_START, meteorCourse, meteorScore, startMeteor, stepMeteor, type MeteorEvent, type MeteorRun as MeteorState } from '../../engine/mini/meteor';
 import { meteorPack } from '../../engine/miniCourse';
 import { buzz } from '../../sound/sfx';
 import * as S from '../../sound/miniSound';
@@ -13,6 +13,19 @@ import { drawMeteor, type MeteorFx } from './meteorArt';
 const mk = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 /** 손가락에 우주선이 가려지지 않게 이만큼 위에 뜬다 */
 const LIFT = 13;
+
+/** 일어난 일마다 소리와 불똥 (운석 전쟁도 같이 쓴다) */
+export function paintMeteor(e: MeteorEvent, run: MeteorState, f: MeteorFx) {
+  const { ps } = f;
+  if (e.type === 'star') { S.starUp(run.stars - 1); ps.burst(e.x, e.y, ['#ffe066', '#fff3bf', '#ffffff'], 12, 34, { size: 1.1, ms: 520 }); ps.text(e.x, e.y - 3, '+30', '#ffe066', 6.5); buzz(12); }
+  else if (e.type === 'near') { S.near(); ps.text(run.x, run.y - 9, '아슬! +5', '#8ce99a', 5.2, 650); ps.ring(run.x, run.y, '#8ce99a', 8, 260); }
+  else if (e.type === 'shield') { S.shieldOn(); ps.ring(e.x, e.y, '#63e6be', 14); ps.text(e.x, e.y - 4, '보호막!', '#63e6be', 6.5); }
+  else if (e.type === 'block') { S.shieldPop(); ps.ring(run.x, run.y, '#63e6be', 20); ps.burst(run.x, run.y, ['#63e6be', '#ffffff'], 18, 60, { size: 1.6, shard: true }); ps.quake(1); buzz(30); }
+  else if (e.type === 'crack') { S.crumble(); ps.burst(e.x, e.y, ['#ff922b', '#ffd43b', '#e8590c', '#5c1a1a'], 34, 72, { size: 2.6, shard: true, ms: 800 }); ps.ring(e.x, e.y, '#ffd43b', 24); ps.quake(1.6); }
+  else if (e.type === 'hit') { S.blast(e.r); f.flash = 0.6; ps.burst(e.x, e.y, ['#ff6b35', '#ffd43b', '#ffffff', '#adb5bd'], 30, 66, { size: 1.8, ms: 700 }); ps.burst(e.x, e.y, ['#868e96', '#495057'], 10, 44, { size: 2, shard: true }); ps.ring(e.x, e.y, '#ffffff', 18); ps.quake(2.6); buzz([60, 40, 60]); }
+  else if (run.hp > 0) { S.clear(); for (let i = 0; i < 5; i++) ps.burst(15 + i * 17, 40 + (i % 2) * 18, ['#ffe066', '#ff8787', '#74c0fc', '#8ce99a'], 16, 46, { size: 1.4, ms: 1100, gravity: 30 }); ps.text(50, 60, '끝까지 버텼다!', '#ffe066', 10, 2200); }
+  else { S.giveUp(); ps.text(50, 60, '쾅! 여기까지', '#ffffff', 9, 2200); }
+}
 
 export function MeteorRun(p: GameProps & { color?: string }) {
   const lv = p.st.s.level; const seed = p.st.seed;
@@ -32,17 +45,7 @@ export function MeteorRun(p: GameProps & { color?: string }) {
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
   }, []);
 
-  const paint = (e: MeteorEvent) => {
-    const { ps } = fx.current!;
-    if (e.type === 'star') { S.starUp(run.stars - 1); ps.burst(e.x, e.y, ['#ffe066', '#fff3bf', '#ffffff'], 12, 34, { size: 1.1, ms: 520 }); ps.text(e.x, e.y - 3, '+30', '#ffe066', 6.5); buzz(12); }
-    else if (e.type === 'near') { S.near(); ps.text(run.x, run.y - 9, '아슬! +5', '#8ce99a', 5.2, 650); ps.ring(run.x, run.y, '#8ce99a', 8, 260); }
-    else if (e.type === 'shield') { S.shieldOn(); ps.ring(e.x, e.y, '#63e6be', 14); ps.text(e.x, e.y - 4, '보호막!', '#63e6be', 6.5); }
-    else if (e.type === 'block') { S.shieldPop(); ps.ring(run.x, run.y, '#63e6be', 20); ps.burst(run.x, run.y, ['#63e6be', '#ffffff'], 18, 60, { size: 1.6, shard: true }); ps.quake(1); buzz(30); }
-    else if (e.type === 'crack') { S.crumble(); ps.burst(e.x, e.y, ['#ff922b', '#ffd43b', '#e8590c', '#5c1a1a'], 34, 72, { size: 2.6, shard: true, ms: 800 }); ps.ring(e.x, e.y, '#ffd43b', 24); ps.quake(1.6); }
-    else if (e.type === 'hit') { S.blast(e.r); fx.current!.flash = 0.6; ps.burst(e.x, e.y, ['#ff6b35', '#ffd43b', '#ffffff', '#adb5bd'], 30, 66, { size: 1.8, ms: 700 }); ps.burst(e.x, e.y, ['#868e96', '#495057'], 10, 44, { size: 2, shard: true }); ps.ring(e.x, e.y, '#ffffff', 18); ps.quake(2.6); buzz([60, 40, 60]); }
-    else if (run.hp > 0) { S.clear(); for (let i = 0; i < 5; i++) ps.burst(15 + i * 17, 40 + (i % 2) * 18, ['#ffe066', '#ff8787', '#74c0fc', '#8ce99a'], 16, 46, { size: 1.4, ms: 1100, gravity: 30 }); ps.text(50, 60, '끝까지 버텼다!', '#ffe066', 10, 2200); }
-    else { S.giveUp(); ps.text(50, 60, '쾅! 여기까지', '#ffffff', 9, 2200); }
-  };
+  const paint = (e: MeteorEvent) => paintMeteor(e, run, fx.current!);
 
   const step = (dt: number) => {
     const f = fx.current!; f.ps.step(dt); f.flash = Math.max(0, f.flash - dt / 500);
