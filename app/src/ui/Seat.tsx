@@ -1,10 +1,12 @@
 import type { ComponentChildren } from 'preact';
+import { useContext } from 'preact/hooks';
 import type { Player } from '../net/room';
 import { Avatar } from './Avatar';
 import { Bubble } from './Social';
 import { SeatTitle } from './Achievements';
 import { useLongPress } from './Throw';
 import { SeatFire } from './Streak';
+import { WinCtx } from './WinShow';
 import type { ChatMsg } from '../net/room';
 
 /** 테이블 위 한 자리: 아바타 · 이름 · 상태 표시 · 말풍선 */
@@ -27,9 +29,13 @@ export function Seat(props: {
   const { id, player, name, me, host, away, active, bubble, variant } = props;
   const size = props.size ?? (variant === 'bar' ? 30 : variant === 'pod' ? 36 : 56);
   const press = useLongPress(id);
+  // 이긴 자리는 결과 동안 금색으로 (도둑잡기의 도둑은 보라)
+  const { win, live } = useContext(WinCtx);
+  const star = !!win && win.kind !== 'none' && win.stars.includes(id);
+  const won = star ? ` won${win!.kind === 'caught' ? ' caught' : ''}${live ? ' won-live' : ''}` : '';
   const badge = player.brb ? '🚽' : away ? '💤' : player.isNpc ? '🤖' : undefined;
   return (
-    <div class={`seat${me ? ' me' : ''}${active ? ' active' : ''}${variant ? ` ${variant}` : ''}${props.extra ? ` ${props.extra}` : ''}`} id={`seat-${id}`}>
+    <div class={`seat${me ? ' me' : ''}${active ? ' active' : ''}${variant ? ` ${variant}` : ''}${props.extra ? ` ${props.extra}` : ''}${won}`} id={`seat-${id}`}>
       <Bubble msg={bubble} deco={player.deco} color={player.color} />
       <div class="seat-avatar" {...press}>
         <SeatFire seat={id} />

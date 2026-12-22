@@ -56,6 +56,7 @@ import { ThrowLayer, ThrowMenu, ThrowProvider } from './Throw';
 import { EntranceLayer } from './Entrance';
 import { DayRecordSheet } from './DayRecord';
 import { FireOutLayer, StreakCtx, useStreak } from './Streak';
+import { WinCtx, WinLayer, useWinShow } from './WinShow';
 import { SharePhoto } from './SharePhoto';
 import { gameEntry } from '../engine/record';
 import { fileName, resultCard } from '../engine/shareCard';
@@ -231,8 +232,7 @@ export function Room(props: {
     // 미니게임 마당도 화면이 스스로 소리를 낸다 (판 결과가 순위라서)
     const own = st.game === 'blackjack' || st.game === 'minigames';
     if (!own && st.game !== 'onecard' && st.game !== 'thief' && st.game !== 'liar' && st.game !== 'hula' && st.game !== 'sevenpoker' && st.game !== 'holdem' && st.game !== 'indian' && st.game !== 'liarfind' && st.game !== 'tycoon' && st.game !== 'sevens' && st.game !== 'yacht' && (st.phase === 'roll' || st.phase === 'play') && st.participants?.includes(mySeat)) { play('ding'); buzz([30, 50, 30]); }
-    if (!own && st.phase === 'result' && st.participants?.includes(mySeat)) play('winners' in st && st.winners?.includes(mySeat) ? 'win' : 'lose');
-    if (st.phase === 'final') play('win');
+    // 판 결과 · 끝난 게임 소리는 승자 연출(useWinShow)이 금액에 맞춰 낸다
   }, [st?.session, st?.round, st?.phase]);
   const lastChat = useRef<string | null>(null);
   const [unread, setUnread] = useState(false);
@@ -264,6 +264,11 @@ export function Room(props: {
     play('win');
   });
   const myTitle = useProgress().progress.title;
+
+  // ── 승자 연출: 누가 · 얼마 이겼는지 크게 (ui/WinShow.tsx) ──
+  const winNow = useWinShow(d.meta?.status === 'playing' ? st : null, now, {
+    me: mySeat ?? '', players: d.players, names, together, away, hostSeat: d.meta?.host?.seat,
+  });
 
   // ── 던지기 (설계안 5-4) ──
   const [throwAt, setThrowAt] = useState<string | null>(null);
@@ -337,6 +342,7 @@ export function Room(props: {
 
   return (
     <StreakCtx.Provider value={fireState.streak}>
+    <WinCtx.Provider value={winNow}>
     <ThrowProvider canTarget={(s) => s !== mySeat && !!d.players[s] && !d.players[s].noThrow} open={(s) => setThrowAt(s)}>
     <div class={`screen room${fit ? ' fit' : ''}${status === 'lobby' ? ' waiting' : ''}${ended ? ' ended' : ''}`}>
       <header class="room-head">
@@ -545,6 +551,7 @@ export function Room(props: {
         onSend={(t) => { play('tap'); void R.sendChat(code, mySeat, uid, t); }}
         onClose={() => setChatOpen(false)} />
       <FxLayer fx={d.fx} onIncoming={(f) => { if (f.seat !== mySeat && !together) play('react'); }} />
+      <WinLayer />
       <FireOutLayer fire={fireState.fire} names={names} onText={(t) => { setToast(t); setTimeout(() => setToast(null), 3000); }} />
       <EntranceLayer players={d.players} names={names} mySeat={mySeat} sound={together} />
       <ThrowLayer fx={d.fx} mySeat={mySeat} together={together} onHit={(f) => {
@@ -632,6 +639,7 @@ export function Room(props: {
       {toast && <div class="toast">{toast}</div>}
     </div>
     </ThrowProvider>
+    </WinCtx.Provider>
     </StreakCtx.Provider>
   );
 }

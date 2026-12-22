@@ -5,6 +5,7 @@ import type { ChuiniuAction, ChuiniuState } from '../engine/chuiniu';
 import { REVEAL_STEP_MS, bidRules, lastBid } from '../engine/chuiniu';
 import { isWild, minCount, type Bid } from '../engine/chuiniuMath';
 import type { ChatMsg, Player } from '../net/room';
+import { WinPlate } from './WinShow';
 import { Seat } from './Seat';
 import { HelpSheet } from './HelpSheet';
 import { FinalBoard, chipRows } from './FinalBoard';
@@ -220,17 +221,6 @@ export function ChuiniuGame(props: {
     controls = <div class="hint">{diceMode && st.round > 0 ? '구경하는 중이에요' : '다음 판부터 같이 해요'}</div>;
   }
 
-  // ── 결과 줄 ──
-  let resultLine = null;
-  if (opening && revealDone && st.winners.length > 0) {
-    const w = st.winners[0];
-    const l = st.losers[0];
-    const by = st.mult > 1 ? ` (×${st.mult})` : '';
-    resultLine = diceMode
-      ? <div class="result-line">😭 {names[l] ?? '?'} 주사위 −{st.mult}{(st.alive[l] ?? 0) === 0 ? ' · 탈락!' : ''}</div>
-      : <div class="result-line">🏆 {names[w] ?? '?'} +{st.payout[w] ?? 0} · 😭 {names[l] ?? '?'} {st.payout[l] ?? 0}{by}</div>;
-  }
-
   // 컵 열기가 끝나기 전에는 배틀칩 숫자도 바뀌기 전 것을 보여 준다
   const chipsOf = (x: string) => (st.bank[x]?.n ?? 0) - (opening && !revealDone ? st.payout[x] ?? 0 : 0);
   const lastOf = (x: string): Bid | undefined => [...st.bids].reverse().find((b) => b.seat === x);
@@ -281,7 +271,6 @@ export function ChuiniuGame(props: {
       </div>
       <div class="g-mid">
         {center}
-        {resultLine}
         {st.bids.length > 1 && !opening && (
           <div class="hint bid-trail">{st.bids.slice(-4, -1).map((b) => `${names[b.seat] ?? '?'} 「${bidLabel(b)}」`).join(' → ')}</div>
         )}
@@ -297,6 +286,7 @@ export function ChuiniuGame(props: {
       </div>
       <div class="g-ctrl">
         {controls}
+        <WinPlate />
       </div>
       {help && <HelpSheet title="🥤 추이니우" lines={rulesText(st)} onClose={() => setHelp(false)} />}
     </div>

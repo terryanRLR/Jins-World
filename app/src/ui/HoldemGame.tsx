@@ -6,6 +6,7 @@ import { STREET_NAME, alive, optsOf, raiseTo, smallBlind } from '../engine/holde
 import { CAT_NAME, evalHand } from '../engine/pokerMath';
 import { type Card } from '../engine/cards';
 import type { ChatMsg, Player } from '../net/room';
+import { WinPlate } from './WinShow';
 import { Seat } from './Seat';
 import { HelpSheet } from './HelpSheet';
 import { FinalBoard, chipRows } from './FinalBoard';
@@ -60,9 +61,6 @@ export function HoldemGame(props: {
   useEffect(() => {
     if (myTurn) { play('ding'); buzz([30, 50, 30]); }
   }, [myTurn, st?.board.length, st?.last?.at]);
-  useEffect(() => {
-    if (st?.phase === 'result') play(st.winners.includes(mySeat) ? 'win' : 'lose');
-  }, [st?.phase, st?.round]);
 
   if (!st || st.game !== 'holdem') return <div class="center hint">게임을 준비하고 있어요…</div>;
   const iPlay = st.participants.includes(mySeat);
@@ -152,12 +150,6 @@ export function HoldemGame(props: {
     controls = <div class="hint">다음 판부터 같이 해요</div>;
   }
 
-  let resultLine = null;
-  if (st.phase === 'result' && st.winners.length > 0) {
-    const w = st.winners;
-    const how = st.shown[w[0]] ? st.shown[w[0]].name : '다 폴드해서';
-    resultLine = <div class="result-line">🏆 {w.map((x) => names[x] ?? '?').join(' · ')} {how} +{st.payout[w[0]] ?? 0}</div>;
-  }
 
   const role = (x: string) => [x === st.button ? '🔘' : '', x === st.sb ? 'SB' : '', x === st.bb ? 'BB' : ''].filter(Boolean).join(' ');
 
@@ -218,7 +210,6 @@ export function HoldemGame(props: {
       <div class="g-mid">
         {center}
         {lastLine}
-        {resultLine}
       </div>
       <div class="g-me">
         {meSeated && seatView(meSeated[0], meSeated[1], 'bar')}
@@ -236,6 +227,7 @@ export function HoldemGame(props: {
       </div>
       <div class="g-ctrl">
         {controls}
+        <WinPlate />
       </div>
       {help && <HelpSheet title="♦️ 텍사스 홀덤" lines={rulesText(st)} onClose={() => setHelp(false)} />}
     </div>

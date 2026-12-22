@@ -15,6 +15,7 @@ import { WORD_CHAIN } from '../data/questions';
 import { WORD_MAX } from '../engine/minigames';
 import type { ChatMsg, Player } from '../net/room';
 import { serverNow } from '../net/time';
+import { WinPlate } from './WinShow';
 import { Seat } from './Seat';
 import { HelpSheet } from './HelpSheet';
 import { FinalBoard } from './FinalBoard';
@@ -780,7 +781,6 @@ export function MiniGame(props: {
   const key = st ? `${st.round}:${st.phase}` : '';
   useEffect(() => {
     if (!st) return;
-    if (st.phase === 'result' && st.participants.includes(mySeat)) play(st.rank[mySeat] === 1 ? 'win' : 'lose');
     if (st.phase === 'result' && (st.kind === 'bomb' || st.kind === 'wordbomb')) play('boom');
   }, [key]);
   useTick(250, !!st && st.phase === 'intro');
@@ -843,6 +843,7 @@ export function MiniGame(props: {
     const rows = [...st.participants].sort((a, b) => (st.rank[a] ?? 9) - (st.rank[b] ?? 9));
     body = (
       <div class="mini-box">
+        <WinPlate small />
         {kind === 'balance' && <div class="mini-question">{st.optA} {st.tally.a ?? 0} : {st.tally.b ?? 0} {st.optB}</div>}
         {kind === 'vote' && <div class="mini-question">「{st.question}」</div>}
         {kind === 'wordbomb' && <div class="hint">{st.topic} · 나온 낱말 {st.words.length ? st.words.join(', ') : '없음'}</div>}

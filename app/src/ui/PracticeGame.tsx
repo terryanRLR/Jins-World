@@ -1,6 +1,7 @@
 // 연습 주사위 화면 (0단계 확인용 작은 게임)
 import type { PracticeState } from '../engine/practice';
 import type { ChatMsg, Player } from '../net/room';
+import { WinPlate } from './WinShow';
 import { Seat } from './Seat';
 import { DieFace } from './Table';
 import { OppRow } from './SeatStrip';
@@ -63,11 +64,6 @@ export function PracticeGame(props: {
       </OppRow>
       <div class="g-mid">
         {myRoll ? <><Roll roll={myRoll} big /><b class="target">{myRoll[0] + myRoll[1]}</b></> : <div class="cup">🥤</div>}
-        {s.phase === 'result' && (
-          <div class="result-line">
-            {s.winners.length === 0 ? '이번 판은 아무도 없어요' : `🏆 ${s.winners.map((w) => names[w] ?? '?').join(', ')} 승리!`}
-          </div>
-        )}
       </div>
       <div class="g-me">{meSeated && seatView(meSeated[0], meSeated[1], 'bar')}</div>
       <div class="g-ctrl">
@@ -76,6 +72,7 @@ export function PracticeGame(props: {
         )}
         {iPlay && myRoll && s.phase === 'roll' && <div class="hint">다른 사람을 기다리는 중…</div>}
         {!iPlay && s.phase === 'roll' && <div class="hint">다음 라운드부터 같이 해요</div>}
+        <WinPlate />
       </div>
     </div>
   );

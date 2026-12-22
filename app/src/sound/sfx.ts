@@ -3,6 +3,8 @@
 import { loadSettings } from '../profile/store';
 
 let ac: AudioContext | null = null;
+/** 잠깐 다른 곳으로 모으는 길 (승자 연출: 통째로 작게 · 멈추게). 없으면 바로 스피커로 */
+let bus: AudioNode | null = null;
 
 /** 아이폰은 첫 터치 뒤에만 소리가 난다. 입장 버튼 같은 첫 터치 때 부른다. */
 export function unlockAudio() {
@@ -14,7 +16,7 @@ export function unlockAudio() {
   }
 }
 
-function tone(freq: number, start: number, dur: number, type: OscillatorType = 'sine', gain = 0.18, slideTo?: number) {
+export function tone(freq: number, start: number, dur: number, type: OscillatorType = 'sine', gain = 0.18, slideTo?: number) {
   if (!ac) return;
   const t = ac.currentTime + start;
   const o = ac.createOscillator();
@@ -25,12 +27,12 @@ function tone(freq: number, start: number, dur: number, type: OscillatorType = '
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(gain, t + 0.01);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(ac.destination);
+  o.connect(g).connect(bus ?? ac.destination);
   o.start(t);
   o.stop(t + dur + 0.02);
 }
 
-function noise(start: number, dur: number, gain = 0.12) {
+export function noise(start: number, dur: number, gain = 0.12, freq = 2400) {
   if (!ac) return;
   const len = Math.floor(ac.sampleRate * dur);
   const buf = ac.createBuffer(1, len, ac.sampleRate);
@@ -40,10 +42,10 @@ function noise(start: number, dur: number, gain = 0.12) {
   const g = ac.createGain();
   const f = ac.createBiquadFilter();
   f.type = 'bandpass';
-  f.frequency.value = 2400;
+  f.frequency.value = freq;
   src.buffer = buf;
   g.gain.value = gain;
-  src.connect(f).connect(g).connect(ac.destination);
+  src.connect(f).connect(g).connect(bus ?? ac.destination);
   src.start(ac.currentTime + start);
 }
 
@@ -86,4 +88,29 @@ export function buzz(pattern: number | number[]) {
   } catch {
     /* 없으면 넘어간다 */
   }
+}
+
+/** 여러 소리를 한 묶음으로 낸다 (크기 vol). 돌려주는 함수를 부르면 남은 소리까지 부드럽게 멈춘다 */
+export function playGroup(vol: number, make: () => void): () => void {
+  if (!loadSettings().sound) return () => {};
+  unlockAudio();
+  if (!ac) return () => {};
+  const g = ac.createGain();
+  try {
+    g.gain.value = vol;
+    g.connect(ac.destination);
+    bus = g;
+    make();
+  } catch {
+    /* 소리가 안 나도 게임은 된다 */
+  } finally {
+    bus = null;
+  }
+  const from = ac;
+  return () => {
+    try {
+      g.gain.cancelScheduledValues(from.currentTime);
+      g.gain.setTargetAtTime(0, from.currentTime, 0.04);
+    } catch { /* 이미 끝났다 */ }
+  };
 }
