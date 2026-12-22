@@ -4,7 +4,7 @@ import { rngInt, rngNext } from './rng';
 import type { NpcLevel } from './types';
 
 export type MiniKind = 'reaction' | 'nunchi' | 'mash' | 'shake' | 'bomb' | 'vote' | 'balance' | 'stopwatch' | 'touch' | 'flags' | 'colors'
-  | 'oddcolor' | 'mathrace' | 'meteor' | 'stack' | 'wordbomb' | 'bricks' | 'dishes' | 'sudoku' | 'sky'
+  | 'oddcolor' | 'mathrace' | 'meteor' | 'stack' | 'wordbomb' | 'bricks' | 'dishes' | 'sudoku' | 'sky' | 'patch'
   | 'ice' | 'snow' | 'siege' | 'war' | 'duel';
 
 /** 난이도 스위치: 코스를 만드는 모든 게임이 따른다. 쉬움은 아이 · 어르신도 편하게 */
@@ -13,13 +13,13 @@ export const MINI_LEVELS: MiniLevel[] = ['easy', 'normal', 'hard'];
 
 export const KINDS: MiniKind[] = [
   'reaction', 'nunchi', 'mash', 'shake', 'bomb', 'vote', 'balance', 'stopwatch', 'touch', 'flags', 'colors',
-  'oddcolor', 'mathrace', 'meteor', 'stack', 'wordbomb', 'bricks', 'dishes', 'sudoku', 'sky',
+  'oddcolor', 'mathrace', 'meteor', 'stack', 'wordbomb', 'bricks', 'dishes', 'sudoku', 'sky', 'patch',
   'ice', 'snow', 'siege', 'war', 'duel',
 ];
 /** NPC 가 끼지 않는 게임 (가족 이야기 · 낱말을 가족이 심사해서, 설계안 1-5) */
 export const HUMAN_ONLY: MiniKind[] = ['vote', 'balance', 'wordbomb'];
 /** 한 명씩 해도 되는 게임 (폰 하나 모드, 설계안 2-6: 반응속도 · 연타 · 흔들기 + 같은 시드 코스) */
-export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch', 'touch', 'flags', 'colors', 'oddcolor', 'mathrace', 'meteor', 'stack', 'bricks', 'dishes', 'sudoku', 'sky'];
+export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch', 'touch', 'flags', 'colors', 'oddcolor', 'mathrace', 'meteor', 'stack', 'bricks', 'dishes', 'sudoku', 'sky', 'patch'];
 
 /**
  * 갈래 (오빠 요청 2026-12-22): 경쟁 = 각자 해서 기록을 겨룬다 (가장 빠르게 · 오래 · 많이), 배틀 = 서로 맞붙어서 살아남는다, 이야기 = 가족 생각을 고른다.
@@ -28,7 +28,7 @@ export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch',
 export type MiniGroup = 'race' | 'battle' | 'talk';
 export const KIND_SHELVES: { group: MiniGroup; title: string; list: MiniKind[] }[] = [
   { group: 'race', title: '🏁 경쟁: 오락실', list: ['sky', 'meteor', 'bricks', 'stack'] },
-  { group: 'race', title: '🏁 경쟁: 머리 쓰기', list: ['dishes', 'sudoku', 'mathrace', 'touch', 'oddcolor', 'colors'] },
+  { group: 'race', title: '🏁 경쟁: 머리 쓰기', list: ['patch', 'dishes', 'sudoku', 'mathrace', 'touch', 'oddcolor', 'colors'] },
   { group: 'race', title: '🏁 경쟁: 순발력', list: ['reaction', 'flags', 'stopwatch', 'mash', 'shake'] },
   { group: 'battle', title: '⚔️ 배틀: 끝까지 살아남기', list: ['siege', 'duel', 'ice', 'snow', 'war', 'nunchi', 'bomb', 'wordbomb'] },
   { group: 'talk', title: '💬 가족 이야기', list: ['vote', 'balance'] },
@@ -89,6 +89,10 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: Ho
     easy: '손가락으로 비행기를 움직여요. 총알은 저절로! 종이접기 친구들을 날리고, 위험하면 폭죽이 저절로 지켜 줘요. 60초 점수 내기!',
     normal: '손가락으로 비행기를 움직여요. 총알은 저절로! 이어서 맞히면 점수가 5배까지. 위험하면 🎆 폭죽! 마지막엔 대장 종이용이 나와요.',
     hard: '먹물이 비처럼 쏟아져요! 틈으로 빠져나가고, 스치면 점수를 더 줘요. 이어서 맞히면 5배까지, 위험하면 🎆 폭죽! 대장 종이용을 이겨요.' } },
+  patch: { title: '조각보 맞추기', emoji: '🧵', how: {
+    easy: '천 조각을 끌어다 빈 모양을 빈틈없이 덮어요! 가까이 가면 착 붙어요. 90초 동안 많이 만들어요. 막히면 💡 도와줘!',
+    normal: '천 조각을 끌어다 빈 모양을 빈틈없이 덮어요! 톡 누르면 조각이 돌아가요. 90초 동안 많이 만들어요. 막히면 💡 도와줘!',
+    hard: '조각을 돌리고 뒤집어서 빈 모양을 덮어요! 조각은 다섯에서 여덟 개. 90초 동안 많이 만들어요. 점수가 같으면 먼저 끝낸 사람이 위!' } },
   ice: { title: '살얼음판', emoji: '🧊', how: {
     easy: '어느 얼음에 설지 몰래 골라요! 금 간 얼음은 잘 깨지고, 둘이 같은 칸에 서면 꼭 깨져요. 하트 셋, 마지막까지 버텨요.',
     normal: '어느 얼음에 설지 몰래 골라요! 금 간 얼음은 잘 깨지고, 둘이 같은 칸에 서면 꼭 깨져요. 물고기를 먹으면 하트 하나 더!',
