@@ -42,6 +42,8 @@ export function GameCard(props: { game: string; onChange?: () => void }) {
 
 /** 규칙 한눈에: 기본과 다른 것은 금색. 누르면 큰 판이 열린다 */
 export function RulesCard(props: { rows: RuleRow[]; extra?: string[]; canEdit: boolean; onOpen: () => void }) {
+  // 바꾼 규칙이 먼저 보이게 (칸이 좁으면 뒤쪽은 굴려야 보인다)
+  const rows = [...props.rows.filter((r) => r.changed), ...props.rows.filter((r) => !r.changed)];
   return (
     <section class="lb-rules">
       <div class="lb-rules-head">
@@ -51,11 +53,11 @@ export function RulesCard(props: { rows: RuleRow[]; extra?: string[]; canEdit: b
         </button>
       </div>
       <div class="lb-facts">
-        {props.rows.map((r) => (
+        {(props.extra ?? []).map((t) => <span key={t} class="lb-fact changed">{t}</span>)}
+        {rows.map((r) => (
           <span key={r.def.key} class={`lb-fact${r.changed ? ' changed' : ''}`}>{r.def.label} <b>{r.text}</b></span>
         ))}
-        {(props.extra ?? []).map((t) => <span key={t} class="lb-fact changed">{t}</span>)}
-        {props.rows.length === 0 && !props.extra?.length && <span class="hint">바꿀 규칙이 없는 게임이에요</span>}
+        {rows.length === 0 && !props.extra?.length && <span class="hint">바꿀 규칙이 없는 게임이에요</span>}
       </div>
     </section>
   );
