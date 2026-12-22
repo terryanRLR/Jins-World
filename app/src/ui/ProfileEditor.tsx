@@ -73,6 +73,11 @@ function PartField(props: {
   );
 }
 
+type Tab = 'name' | 'face' | 'color' | 'deco';
+const TABS: { id: Tab; text: string }[] = [
+  { id: 'name', text: '이름' }, { id: 'face', text: '얼굴' }, { id: 'color', text: '색' }, { id: 'deco', text: '말풍선' },
+];
+
 export function ProfileEditor(props: {
   initial: Profile;
   /** 링크로 바로 들어올 때: 호칭 버튼과 입장 버튼만 크게, 나머지는 접어 둔다 */
@@ -83,98 +88,122 @@ export function ProfileEditor(props: {
 }) {
   const [p, setP] = useState<Profile>(props.initial);
   const [more, setMore] = useState(!props.quick);
+  const [tab, setTab] = useState<Tab>('name');
   const setParts = (patch: Partial<NameParts>) => setP({ ...p, parts: { ...p.parts, ...patch } });
   const name = composeName(p.parts, p.avatar.face);
   const got = useProgress().progress.got;
   const deco = normalizeDeco(p.deco, got);
   const setDeco = (patch: Partial<typeof deco>) => { play('tap'); setP({ ...p, deco: { ...deco, ...patch } }); };
 
-  return (
-    <div class="screen profile">
-      <h2>{props.quick ? '누구세요?' : '내 프로필'}</h2>
+  const titleField = (
+    <PartField label="호칭" value={p.parts.title} options={TITLES} placeholder="직접 쓰기 (비워도 돼요)"
+      onChange={(v) => setParts({ title: v })} max={NAME_MAX} />
+  );
+  const faces = (label: string, list: { key: string; name: string; show: string }[], value: string, pick: (k: string) => void) => (
+    <section class="pf-sec">
+      <h3>{label}</h3>
+      <div class="grid faces">
+        {list.map((f) => (
+          <button key={f.key || 'none'} class={`cell${value === f.key ? ' on' : ''}`}
+            onClick={() => { play('tap'); pick(f.key); }} aria-label={f.name}>{f.show}</button>
+        ))}
+      </div>
+    </section>
+  );
+  const swatches = (label: string, list: string[], value: string, pick: (c: string) => void) => (
+    <section class="pf-sec">
+      <h3>{label}</h3>
+      <div class="grid swatches">
+        {list.map((c) => (
+          <button key={c} class={`swatch${value === c ? ' on' : ''}`} style={{ background: c }}
+            onClick={() => { play('tap'); pick(c); }} aria-label={`${label} ${c}`} />
+        ))}
+      </div>
+    </section>
+  );
 
-      <div class="preview">
+  // 스크롤은 가운데 고르는 칸(.pf-body)만 한다. 내 모습 · 갈래 단추 · 저장은 늘 보인다
+  return (
+    <div class={`screen profile pf${more ? '' : ' quick'}`}>
+      <div class="pf-me">
         <Avatar avatar={p.avatar} size={84} ring={p.color} />
-        <div class="preview-name" style={{ color: p.color }}>
-          {name.auto ? `${name.text}1` : name.text}
-        </div>
-        <div class="hint">
-          {name.auto ? '세 칸을 다 비우면 동물 이름에 숫자가 붙어요' : `${charCount(name.text)} / ${NAME_MAX}글자`}
+        <div class="pf-me-text">
+          <h2>{props.quick ? '누구세요?' : '내 프로필'}</h2>
+          <div class="preview-name" style={{ color: p.color }}>
+            {name.auto ? `${name.text}1` : name.text}
+          </div>
+          <div class="hint">
+            {name.auto ? '세 칸을 다 비우면 동물 이름에 숫자가 붙어요' : `${charCount(name.text)} / ${NAME_MAX}글자`}
+          </div>
         </div>
       </div>
 
-      <PartField label="호칭" value={p.parts.title} options={TITLES} placeholder="직접 쓰기 (비워도 돼요)"
-        onChange={(v) => setParts({ title: v })} max={NAME_MAX} />
-
-      {!more && (
-        <button class="link" onClick={() => setMore(true)}>
-          꾸밈말 · 이모지 · 아바타 꾸미기 ▾
-        </button>
-      )}
-
       {more && (
-        <>
-          <PartField label="꾸밈말" value={p.parts.mod} options={MODIFIERS} placeholder="직접 쓰기 (비워도 돼요)"
-            onChange={(v) => setParts({ mod: v })} max={NAME_MAX} />
-          <PartField label="이모지" value={p.parts.emoji} options={NAME_EMOJIS} placeholder="하나 (비워도 돼요)"
-            onChange={(v) => setParts({ emoji: v })} max={2} />
-          <button class="btn small" onClick={() => { play('tap'); setParts(suggestParts()); }}>
-            🎲 꾸밈말 · 이모지 추천
-          </button>
-
-          <h3>얼굴</h3>
-          <div class="grid faces">
-            {FACES.map((f) => (
-              <button key={f.emoji} class={`cell${p.avatar.face === f.emoji ? ' on' : ''}`}
-                onClick={() => setP({ ...p, avatar: { ...p.avatar, face: f.emoji } })} aria-label={f.name}>
-                {f.emoji}
-              </button>
-            ))}
-          </div>
-          <h3>배경색</h3>
-          <div class="grid swatches">
-            {BGS.map((c) => (
-              <button key={c} class={`swatch${p.avatar.bg === c ? ' on' : ''}`} style={{ background: c }}
-                onClick={() => setP({ ...p, avatar: { ...p.avatar, bg: c } })} aria-label={`배경 ${c}`} />
-            ))}
-          </div>
-          <h3>소품</h3>
-          <div class="grid faces">
-            {ACCS.map((a) => (
-              <button key={a || 'none'} class={`cell${p.avatar.acc === a ? ' on' : ''}`}
-                onClick={() => setP({ ...p, avatar: { ...p.avatar, acc: a } })} aria-label={a || '없음'}>
-                {a || '✕'}
-              </button>
-            ))}
-          </div>
-          <h3>내 색</h3>
-          <div class="grid swatches">
-            {COLORS.map((c) => (
-              <button key={c} class={`swatch${p.color === c ? ' on' : ''}`} style={{ background: c }}
-                onClick={() => setP({ ...p, color: c })} aria-label={`내 색 ${c}`} />
-            ))}
-          </div>
-
-          <h3>말풍선 꾸미기</h3>
-          <div class="deco-preview">
-            <Bubble msg={{ seat: '', uid: '', text: '한 판 더!' }} deco={deco} color={p.color} />
-          </div>
-          <DecoGrid label="모양" items={BUBBLES} value={deco.bubble} got={got} onPick={(id) => setDeco({ bubble: id })} />
-          <div class="part-label">글자색</div>
-          <div class="grid swatches">
-            {TEXT_COLORS.map((c) => (
-              <button key={c.id} class={`swatch text-swatch${deco.text === c.id ? ' on' : ''}`}
-                style={{ color: textColorOf({ ...deco, text: c.id }, p.color).dark }}
-                onClick={() => setDeco({ text: c.id })} aria-label={`글자색 ${c.name}`}>가</button>
-            ))}
-          </div>
-          <DecoGrid label="입장 효과" items={ENTRANCES} value={deco.entrance} got={got} onPick={(id) => setDeco({ entrance: id })} />
-        </>
+        <div class="pf-tabs">
+          {TABS.map((t) => (
+            <button key={t.id} class={`pf-tab${tab === t.id ? ' on' : ''}`} aria-pressed={tab === t.id}
+              onClick={() => { play('tap'); setTab(t.id); }}>{t.text}</button>
+          ))}
+        </div>
       )}
 
-      <div class="actions sticky">
-        {props.onCancel && <button class="btn ghost" onClick={props.onCancel}>취소</button>}
-        <button class="btn primary big" onClick={() => props.onSubmit({ ...p, deco: normalizeDeco(p.deco, got) })}>{props.submitLabel}</button>
+      <div class="pf-body" key={more ? tab : 'quick'}>
+        {!more && (
+          <>
+            {titleField}
+            <button class="btn" onClick={() => { play('tap'); setMore(true); }}>🎨 꾸밈말 · 이모지 · 아바타 꾸미기</button>
+          </>
+        )}
+        {more && tab === 'name' && (
+          <>
+            {titleField}
+            <PartField label="꾸밈말" value={p.parts.mod} options={MODIFIERS} placeholder="직접 쓰기 (비워도 돼요)"
+              onChange={(v) => setParts({ mod: v })} max={NAME_MAX} />
+            <PartField label="이모지" value={p.parts.emoji} options={NAME_EMOJIS} placeholder="하나 (비워도 돼요)"
+              onChange={(v) => setParts({ emoji: v })} max={2} />
+            <button class="btn" onClick={() => { play('tap'); setParts(suggestParts()); }}>
+              🎲 꾸밈말 · 이모지 추천
+            </button>
+          </>
+        )}
+        {more && tab === 'face' && (
+          <>
+            {faces('얼굴', FACES.map((f) => ({ key: f.emoji, name: f.name, show: f.emoji })), p.avatar.face,
+              (face) => setP({ ...p, avatar: { ...p.avatar, face } }))}
+            {faces('소품', ACCS.map((a) => ({ key: a, name: a || '없음', show: a || '✕' })), p.avatar.acc,
+              (acc) => setP({ ...p, avatar: { ...p.avatar, acc } }))}
+          </>
+        )}
+        {more && tab === 'color' && (
+          <>
+            {swatches('배경색', BGS, p.avatar.bg, (bg) => setP({ ...p, avatar: { ...p.avatar, bg } }))}
+            {swatches('내 색', COLORS, p.color, (color) => setP({ ...p, color }))}
+          </>
+        )}
+        {more && tab === 'deco' && (
+          <>
+            <div class="deco-preview">
+              <Bubble msg={{ seat: '', uid: '', text: '한 판 더!' }} deco={deco} color={p.color} />
+            </div>
+            <DecoGrid label="말풍선 모양" items={BUBBLES} value={deco.bubble} got={got} onPick={(id) => setDeco({ bubble: id })} />
+            <section class="pf-sec">
+              <h3>글자색</h3>
+              <div class="grid swatches">
+                {TEXT_COLORS.map((c) => (
+                  <button key={c.id} class={`swatch text-swatch${deco.text === c.id ? ' on' : ''}`}
+                    style={{ color: textColorOf({ ...deco, text: c.id }, p.color).dark }}
+                    onClick={() => setDeco({ text: c.id })} aria-label={`글자색 ${c.name}`}>가</button>
+                ))}
+              </div>
+            </section>
+            <DecoGrid label="입장 효과" items={ENTRANCES} value={deco.entrance} got={got} onPick={(id) => setDeco({ entrance: id })} />
+          </>
+        )}
+      </div>
+
+      <div class="pf-act">
+        {props.onCancel && <button class="btn big ghost" onClick={props.onCancel}>취소</button>}
+        <button class="btn primary huge" onClick={() => props.onSubmit({ ...p, deco: normalizeDeco(p.deco, got) })}>{props.submitLabel}</button>
       </div>
     </div>
   );

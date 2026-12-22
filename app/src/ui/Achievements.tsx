@@ -4,6 +4,7 @@ import { ACHIEVEMENTS, achById, newTracker, scan, titleText } from '../engine/ac
 import { chooseTitle, enterCode, record, syncNow, useProgress } from '../profile/myProgress';
 import { formatCode } from '../profile/progress';
 import { play } from '../sound/sfx';
+import { LobbySheet } from './LobbyParts';
 
 /**
  * 방에서 게임 상태가 바뀔 때마다 내가 해낸 일을 센다.
@@ -47,6 +48,7 @@ export function AchievementScreen(props: { onBack: () => void; online: boolean }
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [codeOpen, setCodeOpen] = useState(false);
 
   // 화면을 열면 서버와 한 번 맞춘다 (다른 폰에서 얻은 것을 가져오려고)
   useEffect(() => { if (props.online) void syncNow(); }, []);
@@ -70,8 +72,12 @@ export function AchievementScreen(props: { onBack: () => void; online: boolean }
 
   return (
     <div class="screen ach">
-      <h2>🏅 내 칭호</h2>
-      <p class="hint">얻은 업적 {gotCount} / {ACHIEVEMENTS.length}. 하나를 고르면 방에서 이름 아래에 붙어요.</p>
+      <div class="ach-head">
+        <h2>🏅 내 칭호</h2>
+        <b class="ach-now">{titleText(progress.title) || '붙인 칭호 없음'}</b>
+        <p class="hint">얻은 업적 {gotCount} / {ACHIEVEMENTS.length}. 하나를 고르면 방에서 이름 아래에 붙어요.</p>
+        <button class="btn" onClick={() => { play('tap'); setCodeOpen(true); }}>📱 다른 폰에서 이어 쓰기</button>
+      </div>
 
       <div class="ach-list">
         <button class={`ach-item${progress.title === '' ? ' picked' : ''}`} onClick={() => { play('tap'); chooseTitle(''); }}>
@@ -98,30 +104,35 @@ export function AchievementScreen(props: { onBack: () => void; online: boolean }
         })}
       </div>
 
-      <div class="ach-code">
-        <h3>내 코드</h3>
-        {code ? (
-          <>
-            <button class="code-big" onClick={copy} aria-label="내 코드 복사">{formatCode(code)}</button>
-            <p class="hint">{copied ? '복사했어요' : '다른 폰이나 카톡 안 브라우저에서 이 코드를 넣으면 기록이 이어져요. 적어 두세요. 비밀번호처럼 남에게는 알려 주지 마세요.'}</p>
-          </>
-        ) : (
-          <p class="hint">업적을 처음 세면 코드가 생겨요. 다른 폰에서 쓰던 코드가 있으면 아래에 넣어 주세요.</p>
-        )}
-        {props.online ? (
-          <form class="join" onSubmit={submit}>
-            <input value={input} maxLength={9} placeholder="다른 폰의 코드 (예: K7QM-4X2B)" autocapitalize="characters"
-              onInput={(e) => setInput((e.target as HTMLInputElement).value.toUpperCase())} aria-label="다른 폰의 코드" />
-            <button class="btn" disabled={busy || input.replace(/[\s-]/g, '').length !== 8}>가져오기</button>
-          </form>
-        ) : (
-          <p class="hint">인터넷이 없어서 코드를 가져올 수 없어요. 기록은 이 폰에 저장돼요.</p>
-        )}
-        {msg && <p class="hint strong">{msg}</p>}
-        {code && <p class="hint">코드를 넣으면 이 폰은 그 코드의 기록을 써요. 지금 코드의 기록은 서버에 그대로 남아요.</p>}
+      <div class="ach-act">
+        <button class="btn big ghost" onClick={() => { play('tap'); props.onBack(); }}>← 돌아가기</button>
       </div>
 
-      <button class="btn big ghost" onClick={() => { play('tap'); props.onBack(); }}>← 돌아가기</button>
+      {codeOpen && (
+        <LobbySheet title="📱 내 코드" onClose={() => setCodeOpen(false)}>
+          <div class="ach-code">
+            {code ? (
+              <>
+                <button class="code-big" onClick={copy} aria-label="내 코드 복사">{formatCode(code)}</button>
+                <p class="hint">{copied ? '복사했어요' : '다른 폰이나 카톡 안 브라우저에서 이 코드를 넣으면 기록이 이어져요. 적어 두세요. 비밀번호처럼 남에게는 알려 주지 마세요.'}</p>
+              </>
+            ) : (
+              <p class="hint">업적을 처음 세면 코드가 생겨요. 다른 폰에서 쓰던 코드가 있으면 아래에 넣어 주세요.</p>
+            )}
+            {props.online ? (
+              <form class="join" onSubmit={submit}>
+                <input value={input} maxLength={9} placeholder="다른 폰의 코드 (예: K7QM-4X2B)" autocapitalize="characters"
+                  onInput={(e) => setInput((e.target as HTMLInputElement).value.toUpperCase())} aria-label="다른 폰의 코드" />
+                <button class="btn" disabled={busy || input.replace(/[\s-]/g, '').length !== 8}>가져오기</button>
+              </form>
+            ) : (
+              <p class="hint">인터넷이 없어서 코드를 가져올 수 없어요. 기록은 이 폰에 저장돼요.</p>
+            )}
+            {msg && <p class="hint strong">{msg}</p>}
+            {code && <p class="hint">코드를 넣으면 이 폰은 그 코드의 기록을 써요. 지금 코드의 기록은 서버에 그대로 남아요.</p>}
+          </div>
+        </LobbySheet>
+      )}
     </div>
   );
 }
