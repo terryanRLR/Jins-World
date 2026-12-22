@@ -57,6 +57,7 @@ import { EntranceLayer } from './Entrance';
 import { DayRecordSheet } from './DayRecord';
 import { FireOutLayer, StreakCtx, useStreak } from './Streak';
 import { WinCtx, WinLayer, useWinShow } from './WinShow';
+import { MomentLayer, turnLeft, useMoments } from './Moments';
 import { SharePhoto } from './SharePhoto';
 import { gameEntry } from '../engine/record';
 import { fileName, resultCard } from '../engine/shareCard';
@@ -228,10 +229,11 @@ export function Room(props: {
     if (key === lastRound.current) return;
     lastRound.current = key;
     // 블랙잭은 걸기 · 보험 · 고르기마다 화면이 스스로 소리를 낸다 (이긴 사람이 여럿이고 비김도 있어서)
+    // 추이니우는 컵 흔드는 소리로 시작한다 (Moments)
     // 원카드 · 도둑잡기 · 거짓말 카드 · 요트 주사위는 내 차례마다 화면이 스스로 소리를 낸다 (판 시작 소리는 여기서 안 낸다)
     // 미니게임 마당도 화면이 스스로 소리를 낸다 (판 결과가 순위라서)
     const own = st.game === 'blackjack' || st.game === 'minigames';
-    if (!own && st.game !== 'onecard' && st.game !== 'thief' && st.game !== 'liar' && st.game !== 'hula' && st.game !== 'sevenpoker' && st.game !== 'holdem' && st.game !== 'indian' && st.game !== 'liarfind' && st.game !== 'tycoon' && st.game !== 'sevens' && st.game !== 'yacht' && (st.phase === 'roll' || st.phase === 'play') && st.participants?.includes(mySeat)) { play('ding'); buzz([30, 50, 30]); }
+    if (!own && st.game !== 'onecard' && st.game !== 'thief' && st.game !== 'liar' && st.game !== 'hula' && st.game !== 'sevenpoker' && st.game !== 'holdem' && st.game !== 'indian' && st.game !== 'liarfind' && st.game !== 'tycoon' && st.game !== 'sevens' && st.game !== 'yacht' && st.game !== 'chuiniu' && (st.phase === 'roll' || st.phase === 'play') && st.participants?.includes(mySeat)) { play('ding'); buzz([30, 50, 30]); }
     // 판 결과 · 끝난 게임 소리는 승자 연출(useWinShow)이 금액에 맞춰 낸다
   }, [st?.session, st?.round, st?.phase]);
   const lastChat = useRef<string | null>(null);
@@ -268,6 +270,13 @@ export function Room(props: {
   // ── 승자 연출: 누가 · 얼마 이겼는지 크게 (ui/WinShow.tsx) ──
   const winNow = useWinShow(d.meta?.status === 'playing' ? st : null, now, {
     me: mySeat ?? '', players: d.players, names, together, away, hostSeat: d.meta?.host?.seat,
+  });
+
+  // ── 게임 중 연출: 주사위 · 카드 · 칩 · 외침 (ui/Moments.tsx) ──
+  const playing = d.meta?.status === 'playing' ? st : null;
+  const moments = useMoments(playing, now, {
+    ready: !!d.meta && !!mySeat, me: mySeat ?? '', players: d.players, together, away, hostSeat: d.meta?.host?.seat, online: d.connected,
+    left: turnLeft(playing, mySeat ?? '', now),
   });
 
   // ── 던지기 (설계안 5-4) ──
@@ -551,6 +560,7 @@ export function Room(props: {
         onSend={(t) => { play('tap'); void R.sendChat(code, mySeat, uid, t); }}
         onClose={() => setChatOpen(false)} />
       <FxLayer fx={d.fx} onIncoming={(f) => { if (f.seat !== mySeat && !together) play('react'); }} />
+      <MomentLayer now={moments} players={d.players} names={names} me={mySeat} />
       <WinLayer />
       <FireOutLayer fire={fireState.fire} names={names} onText={(t) => { setToast(t); setTimeout(() => setToast(null), 3000); }} />
       <EntranceLayer players={d.players} names={names} mySeat={mySeat} sound={together} />

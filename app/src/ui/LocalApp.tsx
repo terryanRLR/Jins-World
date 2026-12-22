@@ -41,6 +41,7 @@ import { LayoutPicker } from './LayoutPicker';
 import { MiniSeat, PersonCard, shortName, SeatStrip, StripHead } from './SeatStrip';
 import { useWide } from './useWide';
 import { WinCtx, WinLayer, useWinShow } from './WinShow';
+import { MomentLayer, useMoments } from './Moments';
 import { buzz, play, unlockAudio } from '../sound/sfx';
 
 const STORE = 'jw.local';
@@ -268,6 +269,8 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
   });
   // 승자 연출. 폰이 하나라 소리는 늘 이 폰에서 난다
   const winNow = useWinShow(cover ? null : state, sess.clock, { me, players, names, together: false });
+  // 게임 중 연출. 사람 차례에는 시계가 멈추니 「남은 시간」 소리는 없다
+  const moments = useMoments(state, sess.clock, { ready: true, fromStart: true, me, players, together: false, left: null });
   const onAction = (a: unknown) => {
     if (!me) return;
     const r = act(ref.current, me, a as Record<string, unknown>);
@@ -351,6 +354,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
       )}
       {!cover && !me && st.phase !== 'final' && <p class="hint center-line">NPC 가 하는 중이에요…</p>}
       {cover && <Cover seat={seatOf(want)} onOk={() => setViewer(want)} />}
+      <MomentLayer now={moments} players={players} names={names} me={me} />
       <WinLayer />
       {toast && <div class="toast">{toast}</div>}
     </div>

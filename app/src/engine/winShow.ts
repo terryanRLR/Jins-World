@@ -11,6 +11,7 @@ import { RESULT_MS as IN_MS } from './indian';
 import { RESULT_MS as LC_MS } from './liar';
 import { CITIZEN_WIN, LIAR_WIN, RESULT_MS as LF_MS } from './liarfind';
 import { RESULT_MS as MG_MS } from './minigames';
+import { holdMs } from './moments';
 import { RESULT_MS as OC_MS } from './onecard';
 import { RESULT_MS as PR_MS } from './practice';
 import { RESULT_MS as SP_MS } from './sevenpoker';
@@ -62,6 +63,8 @@ export interface WinShow {
   at: number;
   /** 연출 길이 */
   ms: number;
+  /** 주사위가 멈추거나 외침이 지나가기를 기다렸다가 시작하는 시간 */
+  hold: number;
   /** win 한 명(여럿) · split 똑같이 나눔 · none 이긴 사람 없음 · caught 도둑처럼 진 사람이 주인공 · final 게임 끝 */
   kind: 'win' | 'split' | 'none' | 'caught' | 'final';
   /** 크게 보일 사람 */
@@ -324,7 +327,7 @@ export function winShow(state: unknown, now: number): WinShow | null {
     ...part, special, level,
     key: `${st.game}:${st.session ?? 0}:${last ? 'final' : st.round ?? 0}`,
     at: part.at ?? st.phaseAt,
-    ms: showMs(level, last ? undefined : RESULT[st.game]),
+    ms: showMs(level, last ? undefined : RESULT[st.game] - holdMs(st)), hold: holdMs(st),
   };
 }
 

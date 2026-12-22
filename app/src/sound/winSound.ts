@@ -25,8 +25,8 @@ function clink(at: number, i: number) {
 }
 const clinks = (from: number, len: number, n: number) => { for (let i = 0; i < n; i++) clink(from + (len * i) / n, i); };
 const run = (fs: number[], at: number, gap: number, dur: number, gain = 0.15) => fs.forEach((f, i) => tone(f, at + i * gap, dur, 'triangle', gain));
-const chord = (fs: number[], at: number, dur: number, gain = 0.09) => fs.forEach((f) => { tone(f, at, dur, 'triangle', gain); tone(f * 1.003, at, dur, 'sawtooth', gain * 0.16); });
-const thump = (at: number) => { tone(130, at, 0.4, 'sine', 0.32, 46); noise(at, 0.16, 0.14, 900); };
+const chord = (fs: number[], at: number, dur: number, gain = 0.09) => fs.forEach((f, i) => { const t = at + i * 0.007; tone(f, t, dur, 'triangle', gain); tone(f * 1.003, t, dur, 'sawtooth', gain * 0.16); });
+const thump = (at: number) => { tone(130, at, 0.4, 'sine', 0.24, 46); noise(at, 0.16, 0.1, 900); };
 
 const SONG: Record<WinLevel, () => void> = {
   1: () => { run([784, 1047], 0, 0.08, 0.16, 0.13); clinks(0.12, 0.3, 3); },
@@ -69,11 +69,14 @@ function wah(at: number) {
 /** 남이 이긴 소리는 조금 작게 */
 export const OTHER_VOLUME = 0.55;
 
+/** 게임 중 외침(playSound)보다 잭팟이 늘 크게. 겹쳐서 넘치는 것은 sfx 의 리미터가 누른다 */
+export const WIN_GAIN: Record<WinLevel, number> = { 1: 1.5, 2: 1.5, 3: 1.6, 4: 1.7, 5: 1.6 };
+
 /** 단계에 맞는 소리. 돌려주는 함수로 멈춘다 (눌러서 넘기기) */
 export function playWin(level: WinLevel, v: WinVoice): () => void {
   const stops: (() => void)[] = [];
-  if (v.main === 'mine') stops.push(playGroup(1, SONG[level]));
-  if (v.main === 'other') stops.push(playGroup(OTHER_VOLUME, SONG[level]));
+  if (v.main === 'mine') stops.push(playGroup(WIN_GAIN[level], SONG[level]));
+  if (v.main === 'other') stops.push(playGroup(OTHER_VOLUME * WIN_GAIN[level], SONG[level]));
   if (v.main === 'small') stops.push(playGroup(1, SONG[1]));
   if (v.main === 'none') stops.push(playGroup(1, () => run([440, 392], 0, 0.14, 0.2, 0.08)));
   if (v.lose) stops.push(playGroup(1, () => wah(v.main === 'off' ? 0.1 : 0.35)));

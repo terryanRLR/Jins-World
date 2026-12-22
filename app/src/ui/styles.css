@@ -1892,3 +1892,35 @@ html:not(.wide) .fit-game:has(> .g-ctrl > .win-plate) .bj-mine-hands { --cwb: cl
   html:not(.wide) .win-plate:not(.small) .wp-why { font-size: 22px; }
   html:not(.wide) .win-plate:not(.small) .wp-sum > b { font-size: 54px; }
 }
+
+/* ═══ 게임 중 연출 (0.46.0) ═══ 굴러가는 주사위 · 날아가는 카드와 칩은 캔버스, 외침(.shout)은 판 가운데를 가로지르는 띠.
+   만질 수 없고(.fx-layer) 1.1초 뒤 사라진다. 내 손패 · 버튼 자리는 안 가린다. */
+.moment-layer { z-index: 31; }
+.moment-layer canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.shout { --a: #f08c00; --b: #e8590c; position: absolute; left: 0; right: 0; top: 40%; height: 0; }
+.sh-band { position: absolute; top: 0; left: -12%; right: -12%; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 12px 14%; color: #fff; transform: translateY(-50%) rotate(-4deg);
+  background: linear-gradient(100deg, var(--b), var(--a) 50%, var(--b)); box-shadow: 0 0 0 4px #fff, 0 10px 30px rgba(0,0,0,.5); animation: shout-in .2s cubic-bezier(.2,1.3,.4,1) both, shout-out .2s ease-in calc(var(--ms) - 200ms) forwards; }
+.sh-text { display: flex; flex-direction: column; align-items: center; min-width: 0; line-height: 1.1; }
+.sh-text b { font-size: clamp(38px, 13vw, 68px); font-weight: 900; line-height: 1.05; white-space: nowrap; letter-spacing: -1px; text-shadow: 0 .05em 0 rgba(0,0,0,.35), 0 0 .4em rgba(255,255,255,.35); animation: shout-word .34s cubic-bezier(.2,1.9,.4,1) .06s both; }
+.sh-text small { font-size: 17px; font-weight: 800; }
+.sh-band .avatar { flex: 0 0 auto; animation: win-face .4s cubic-bezier(.2,1.7,.4,1) .05s both; }
+.shout:is(.kai, .liar, .stop) { --a: #fa5252; --b: #c92a2a; }
+.shout:is(.pi, .fanpi, .allin) { --a: #ff922b; --b: #d9480f; }
+.shout:is(.onecard, .tie) { --a: #fab005; --b: #e67700; }
+.shout:is(.catch, .yacht) { --a: #339af0; --b: #1864ab; }
+.shout:is(.joker, .rev) { --a: #7950f2; --b: #3b1f94; }
+.shout.hula { --a: #20c997; --b: #087f5b; }
+.shout.thanks { --a: #f06595; --b: #a61e4d; }
+.shout.blackjack { --a: #343a40; --b: #111; }
+.shout.blackjack b { color: #ffe066; }
+.shout:is(.bust, .boom) { --a: #868e96; --b: #343a40; }
+.shout.still .sh-band, .shout.still .sh-band * { animation: none; }
+.shout.still .sh-band { transform: translateY(-50%); }
+.wide .shout { top: 44%; right: 34%; }
+.wide .sh-band { padding: 8px 14%; }
+.wide .sh-text b { font-size: clamp(36px, 7vw, 66px); }
+.short .sh-text small { font-size: 15px; }
+.short .sh-band .avatar { zoom: .8; }
+@keyframes shout-in { from { transform: translateY(-50%) rotate(-4deg) translateX(-110%); } }
+@keyframes shout-out { to { transform: translateY(-50%) rotate(-4deg) translateX(110%); } }
+@keyframes shout-word { from { transform: scale(2.6); opacity: 0; } }

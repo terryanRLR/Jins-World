@@ -104,6 +104,7 @@ export function pendingSeats(full: BaseState): string[] {
     case 'hula':
       return phase === 'draw' || phase === 'meld' ? [st.turn as string] : [];
     case 'holdem':
+    case 'indian':
       return phase === 'bet' ? [st.turn as string] : [];
     case 'tycoon':
       if (phase === 'trade') return Object.keys((st.owe ?? {}) as Record<string, number>);
