@@ -38,7 +38,8 @@ import { Avatar } from './Avatar';
 import { FIT_GAMES, oppCols } from './Table';
 import { FinalExtra } from './FinalBoard';
 import { LayoutPicker } from './LayoutPicker';
-import { MiniSeat, PersonCard, shortName, SeatStrip, StripHead, useWide } from './SeatStrip';
+import { MiniSeat, PersonCard, shortName, SeatStrip, StripHead } from './SeatStrip';
+import { useWide } from './useWide';
 import { buzz, play, unlockAudio } from '../sound/sfx';
 
 const STORE = 'jw.local';

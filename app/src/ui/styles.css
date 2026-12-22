@@ -574,7 +574,7 @@ button.card { border: none; padding: 0; font: inherit; cursor: pointer; }
 .lf-secret b { color: var(--gold); font-size: 26px; }
 .lf-secret.liar { background: rgba(255,107,107,.22); }
 .in-forehead { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
-.in-forehead b { font-size: 12px; color: var(--gold); }
+.in-forehead > b { font-size: 12px; color: var(--gold); }
 .hd-role { font-size: 11px; font-weight: 800; color: var(--gold); }
 .sp-card { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
 .sp-card small { color: var(--muted); font-size: 13px; }
@@ -1516,3 +1516,159 @@ html:not(.wide) .practice .scroll > .slim .seat { flex-basis: calc((100% - 12px)
 @media (min-width: 700px) {
   html:not(.wide) .scroll > .slim .seat, html:not(.wide) .practice .scroll > .slim .seat { flex: 1 1 0; min-width: 0; }
 }
+
+/* ═══ 넓게 쓰는 게임 화면 (0.43.0) ═══ 상대 칸은 낮게, 카드 · 주사위 · 글씨는 남는 자리만큼 크게.
+   상대 칸: 이름을 위에 한 줄, 그 아래 왼쪽 얼굴 · 오른쪽 패 장수와 배틀칩. 세로 전부와 가로 다섯 명부터. */
+:is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat {
+  --av: 28px; display: flex; flex-flow: row wrap; align-content: flex-start; align-items: center; justify-content: flex-start; gap: 1px 5px;
+  padding: 3px 4px 5px calc(var(--av) + 9px); min-height: calc(var(--av) + 27px);
+}
+:is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat > .seat-avatar { position: absolute; left: 4px; top: 21px; }
+:is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat .avatar { width: var(--av) !important; height: var(--av) !important; font-size: calc(var(--av) * .57) !important; }
+:is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat > .seat-name,
+:is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat > :is(.said, .hd-role, .seen, .sp-open) {
+  flex: 0 0 calc(100% + var(--av) + 5px); max-width: none; margin-left: calc(-5px - var(--av)); }
+:is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat > .seat-name { height: 17px; line-height: 17px; font-size: 13px; text-align: center; }
+:is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat > :is(.dice, .bj-seat, .score) { flex: 0 0 100%; justify-content: flex-start; text-align: left; font-size: 14px; }
+:is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat > .score { font-size: 12px; line-height: 1.15; white-space: nowrap; }
+:is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat > :is(.said, .hd-role, .seen) { order: 5; font-size: 13px; line-height: 1.25; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat > .crown { top: -4px; left: auto; right: 2px; font-size: 17px; }
+.g-opps .pod .mini-backs.two { display: none; }
+.g-opps .pod .oc-count { font-size: 16px; }
+.g-opps .pod .role { font-size: 11px; }
+.g-opps .pod .hint { font-size: 13px; }
+.g-opps .pod .small-cards { flex-wrap: wrap; justify-content: center; max-height: 72px; overflow-y: auto; }
+.wide .g-opps.crowd .pod .oc-count .mini-backs { display: none; }
+html:not(.wide) .g-opps:not(.slim) > .seat > .dice:has(.small-cards) { order: 4; flex-basis: calc(100% + var(--av) + 5px); margin-left: calc(-5px - var(--av)); justify-content: center; }
+.wide .g-opps.crowd:not(.slim) > .seat { --av: 24px; }
+.wide .g-opps.crowd:not(.slim) > .seat > .seat-name { font-size: 12px; }
+.wide .g-opps.crowd:not(.slim) > .seat > .score { flex-basis: calc(100% + var(--av) + 5px); margin-left: calc(-5px - var(--av)); display: flex; justify-content: center; gap: 2px; margin-top: 8px; }
+/* 게임마다 조금씩 */
+.yacht .g-opps:not(.slim) > .seat > .dice { order: 4; }
+html:not(.wide) .yacht .g-opps > .seat > .dice { flex-basis: calc(100% + var(--av) + 5px); margin-left: calc(-5px - var(--av)); justify-content: center; }
+.yacht .g-opps.narrow .dice-row .die-face, .yacht .g-opps.crowd .dice-row .die-face { --ds: 15px; }
+.yacht .g-opps .dice-row { gap: 1px; flex-wrap: nowrap; }
+.yacht .g-opps .score { font-size: 14px !important; font-weight: 800; }
+html:not(.wide) .indian .g-opps .in-forehead { --cwb: clamp(34px, 6.4vh, 50px); }
+html:not(.wide) .bj-game .g-opps .bj-hand { flex-wrap: wrap; gap: 1px 0; font-size: 15px; font-weight: 800; }
+html:not(.wide) .bj-game .g-opps .bj-hand .card + .card { margin-left: -7px; }
+.chuiniu .g-opps .cup-closed { font-size: 17px; }
+.chuiniu .g-opps .cup-closed small { font-size: 14px; }
+
+/* 내 손패 · 내 주사위 (세로) */
+html:not(.wide) .fit-game { --hand-cw: clamp(48px, 10.5vh, 84px); }
+html:not(.wide) .fan-rows { --hand-cw: clamp(46px, 9.2vh, 74px); }
+html:not(.wide) .fan-rows .fan-2 { margin-top: calc(var(--hand-cw) * -0.47); }
+html:not(.wide) .pk-hand { --cwb: clamp(54px, 12vh, 96px); }
+html:not(.wide) .sp-hand { --cwb: min(calc((100vw - 44px) / var(--n, 7) - 4px), clamp(44px, 10.5vh, 80px)); }
+html:not(.wide) .bj-mine-hands { --cwb: clamp(50px, 11vh, 84px); }
+html:not(.wide) .fit-game .my-cup .dice-row.big .die-face { --ds: min(14vw, clamp(40px, 8.6vh, 66px)); }
+html:not(.wide) .fit-game .yc-dice { flex-wrap: nowrap; gap: 8px; }
+html:not(.wide) .fit-game .yc-dice .die-btn { width: min(15vw, clamp(50px, 9.6vh, 76px)); height: min(15vw, clamp(50px, 9.6vh, 76px)); }
+html:not(.wide) .fit-game .yc-cat { min-height: 48px; font-size: 14px; }
+html:not(.wide) .fit-game .yc-cat b { font-size: 19px; }
+html:not(.wide) .fit-game .die-btn { width: clamp(60px, 11vh, 88px); height: clamp(60px, 11vh, 88px); }
+
+/* 가운데 판: 판 크기(cqh)에 맞춰 커진다. 좁으면 줄어들어서 안 잘린다 */
+@supports (width: 1cqh) {
+  .fit-game > .g-mid { container-type: size; }
+  .fit-game .g-pile { --cwb: clamp(44px, 40cqh, 132px); }
+  .fit-game .oc-deck { --cwb: clamp(30px, 25cqh, 84px); }
+  .fit-game .hd-board { --cwb: clamp(30px, min(16.5cqw, 34cqh), 84px); }
+  .fit-game .df-table { --cwb: clamp(36px, min(20cqw, 38cqh), 100px); }
+  .fit-game .dealer { --cwb: clamp(36px, min(18cqw, 34cqh), 92px); }
+  .fit-game .th-row .fan { --cwb: clamp(38px, 34cqh, 84px); }
+  .g-mid .sp-pot b, .wide .g-mid .sp-pot b { font-size: clamp(22px, 15cqh, 52px); }
+  .g-mid .sp-pot small { font-size: clamp(13px, 6.5cqh, 19px); }
+  .fit-game .bid-big { font-size: clamp(20px, 14cqh, 44px); }
+  .fit-game .bid-big .die-face { --ds: clamp(24px, 17cqh, 56px); }
+  .fit-game .g-mid .roulette { font-size: clamp(15px, 7cqh, 22px); }
+  .fit-game .g-mid .roulette b { font-size: clamp(22px, 15cqh, 52px); }
+  .fit-game .lc-rank b { font-size: clamp(30px, 24cqh, 84px); }
+  .fit-game .lc-rank small, .fit-game .lc-next, .fit-game .g-mid .hint { font-size: clamp(14px, 6.5cqh, 19px); }
+  .fit-game .lc-next b { font-size: clamp(20px, 13cqh, 44px); }
+  .fit-game .g-mid .lc-claim, .fit-game .g-mid .oc-last, .fit-game .g-mid .th-flow { font-size: clamp(15px, 7.5cqh, 22px); }
+  .fit-game .g-mid .th-discard small, .fit-game .g-mid .oc-deck small { font-size: clamp(13px, 6cqh, 18px); }
+  .fit-game .hl-melds .card { --w: clamp(22px, 11cqh, 34px); }
+  .hula .g-pile { --cwb: clamp(40px, 25cqh, 96px); }
+  .hula .oc-deck { --cwb: clamp(28px, 18cqh, 66px); }
+  .fit-game .sv-slot { font-size: clamp(11px, min(4cqw, 11cqh), 24px); }
+  .fit-game .sv-board { width: 100%; max-width: 760px; }
+  .fit-game .sv-slot { aspect-ratio: auto; height: clamp(18px, calc(25cqh - 19px), 44px); }
+  .fit-game .sv-suit { line-height: 1; font-size: clamp(16px, 5cqw, 28px); }
+}
+
+/* 버튼과 안내 글씨 */
+.bet-ups .btn { min-height: 50px; font-size: 17px; }
+.bet-ups .btn small { font-size: 15px; opacity: .9; }
+.g-ctrl .btn.big { font-size: 19px; }
+.g-ctrl > .hint, .g-ctrl .hint, .g-me > .hint { font-size: 15px; }
+.seat.bar .seat-name { font-size: 15px; }
+.seat.bar .score { font-size: 15px; }
+.seat.bar .oc-count { font-size: 17px; }
+.fit-game > .g-head { font-size: 17px; }
+.pk-name small, .pk-line { font-size: 14px; }
+.sp-group > small, .fit-game .sp-card small { font-size: 13px; }
+.wide.short .bet-ups .btn { min-height: 44px; font-size: 15px; }
+.wide.short .bet-ups .btn small { font-size: 13px; }
+.wide.short .g-ctrl .btn.big { font-size: 16px; }
+
+/* 추이니우 버튼 칸: 눈 고르기는 낮게, 부르기와 카이는 한 줄에 */
+html:not(.wide) .bid-faces .face-btn { aspect-ratio: auto; height: 48px; }
+html:not(.wide) .bid-faces .face-btn .die-face { --ds: 38px; }
+html:not(.wide) .bid-picker.two { flex-flow: row wrap; }
+html:not(.wide) .bid-picker.two > * { flex: 0 0 100%; }
+html:not(.wide) .bid-picker.two > .btn { flex: 1.6 1 0; }
+html:not(.wide) .bid-picker.two > .kai-row { flex: 1 1 0; }
+.bid-big { white-space: nowrap; }
+.g-opps .pod .hint { line-height: 1.15; }
+
+.lc-rank small { white-space: nowrap; }
+/* 상대가 다섯 이상이면 가운데 판이 보이게 내 카드를 조금 덜 키운다 */
+html:not(.wide) .g-opps.crowd ~ .g-me .pk-hand { --cwb: clamp(50px, 10vh, 80px); }
+/* 판이 낮으면 판돈과 바닥 카드를 옆으로 나란히 */
+@container (max-height: 170px) {
+  .fit-game .hd-center, .wide .fit-game .hd-center { flex-direction: row; justify-content: center; gap: 12px; }
+  .fit-game .hd-center .sp-pot, .wide .fit-game .hd-center .sp-pot { flex: 0 1 34%; max-width: 34%; }
+  .fit-game .hd-center .sp-pot small { line-height: 1.2; font-size: 13px; }
+  .fit-game .hd-board, .wide .fit-game .hd-board { --cwb: clamp(30px, min(11.5cqw, 42cqh), 60px); }
+}
+
+/* 둥근 판은 귀퉁이를 못 쓴다 → 사람이 많거나 바닥 카드가 넓은 게임은 네모난 판으로 */
+.g-opps.crowd ~ .g-mid, .fit-game:is(.holdem, .thief, .bj-game) > .g-mid { border-radius: 24px; }
+.fit-game .g-mid .oc-deck small, .fit-game .g-mid .oc-pile small { white-space: nowrap; }
+@container (max-height: 110px) {
+  .fit-game .bid-now { margin: 0; line-height: 1.2; }
+  .fit-game .bid-now .hint { font-size: 13px; }
+  .hd-center, .fit-game .hd-center .sp-pot { gap: 2px; }
+  .fit-game .hd-center .sp-pot small { font-size: 12px; line-height: 1.15; }
+  .fit-game .hd-board, .wide .fit-game .hd-board { --cwb: clamp(28px, min(11.5cqw, 36cqh), 60px); }
+  .fit-game .g-mid .oc-last { font-size: 14px; line-height: 1.2; }
+}
+@media (max-height: 659px) { html:not(.wide) .g-opps.crowd ~ .g-me .pk-hand { --cwb: 50px; } }
+
+/* 세운 태블릿: 폭을 끝까지 쓰고 사람 칸 · 카드 · 단추 글씨를 한 단계 키운다 */
+@media (min-width: 700px) and (min-height: 700px) {
+  html:not(.wide) .screen.room.fit { max-width: none; }
+  html:not(.wide) .fit-game .g-opps:not(.slim) > .seat { --av: 46px; padding-top: 5px; padding-bottom: 8px; }
+  html:not(.wide) .fit-game .g-opps:not(.slim) > .seat > .seat-avatar { top: 28px; }
+  html:not(.wide) .fit-game .g-opps:not(.slim) > .seat > .seat-name { height: 23px; line-height: 23px; font-size: 18px; }
+  html:not(.wide) .fit-game .g-opps:not(.slim) > .seat > .score { font-size: 17px; }
+  html:not(.wide) .fit-game .g-opps:not(.slim) > .seat > :is(.said, .hd-role, .seen) { font-size: 17px; }
+  html:not(.wide) .fit-game .g-opps .pod .oc-count { font-size: 22px; }
+  html:not(.wide) .fit-game { --hand-cw: clamp(84px, 9.5vh, 118px); }
+  html:not(.wide) .fan-rows { --hand-cw: clamp(80px, 9vh, 110px); }
+  html:not(.wide) .fit-game .pk-hand { --cwb: clamp(90px, 11vh, 130px); }
+  html:not(.wide) .fit-game .sp-hand { --cwb: min(calc((100vw - 60px) / var(--n, 7) - 6px), 110px); }
+  html:not(.wide) .seat.bar :is(.seat-name, .score, .oc-count) { font-size: 20px; }
+  html:not(.wide) .g-ctrl .btn { font-size: 20px; min-height: 58px; }
+  html:not(.wide) .g-ctrl .btn.big { font-size: 24px; min-height: 66px; }
+  html:not(.wide) :is(.g-ctrl, .g-me) .hint { font-size: 18px; }
+  html:not(.wide) .fit-game .yc-dice { gap: 14px; }
+  html:not(.wide) .fit-game .yc-dice .die-btn { width: 112px; height: 112px; }
+  html:not(.wide) .fit-game .yc-cat { min-height: 66px; font-size: 18px; }
+  html:not(.wide) .fit-game .yc-cat b { font-size: 26px; }
+  html:not(.wide) .fit-game .my-cup .dice-row.big .die-face { --ds: 88px; }
+}
+/* 눕힌 폰에서 여덟 명이면 내 카드를 조금 낮춰 가운데 판을 살린다 */
+.wide.short .g-opps.crowd ~ .g-me .pk-hand { --cwb: clamp(42px, 14vh, 62px); }

@@ -261,7 +261,7 @@ export function DiceGame(props: {
     else if (st.s.mode === 'big' || st.s.mode === 'hand' || st.s.mode === 'duel') {
       body = ps?.dice.length
         ? <><Dice dice={ps.dice} win={win} /> <b class="val">{valueLabel(st, ps.dice)}</b>{ps.done && st.phase === 'play' ? <span title="다 했어요">✋</span> : null}</>
-        : <span class="hint rolling">{st.phase === 'play' ? '🎲 굴리는 중' : '…'}</span>;
+        : <span class="hint rolling">{st.phase !== 'play' ? '…' : variant === 'pod' ? '⏳' : '🎲 굴리는 중'}</span>;
     } else if (st.s.mode === 'guess') {
       body = ps?.pick && ps.pick !== 'hidden' ? <b class="val">{guessLabel(ps.pick, nDice)}</b> : ps?.done ? <span>✔ 골랐음</span> : <span class="hint">…</span>;
     } else {
@@ -293,7 +293,7 @@ export function DiceGame(props: {
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>
         </span>
       </div>
-      <div {...oppGrid(opps.length, opps.length > 4 ? 3 : 2)}>
+      <div {...oppGrid(opps.length)}>
         {opps.map(([seat, p]) => seatView(seat, p, 'pod'))}
       </div>
       <div class="g-mid">

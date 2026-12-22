@@ -270,7 +270,7 @@ export function SevenPokerGame(props: {
         {meSeated && seatView(meSeated[0], meSeated[1], 'bar')}
         {myCardsOn && (
           <div class="g-hand">
-            <div class="my-cup oc-hand sp-hand">
+            <div class="my-cup oc-hand sp-hand" style={{ '--n': Math.max(4, hand.length) }}>
             {picking || myOpen.length === 0
               ? <span class="cards sp-row">{hand.map(myCard)}</span>
               : (

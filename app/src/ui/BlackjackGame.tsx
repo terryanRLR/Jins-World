@@ -193,7 +193,7 @@ export function BlackjackGame(props: {
             : ps?.hands.length && variant === 'pod' ? ps.hands.map((h, i) => (
               <HandView key={i} hand={h} active={st.phase === 'play' && ps.hands.length > 1 && i === ps.active && !h.done} showOutcome={showResult} />
             ))
-              : ps?.hands.length ? null : ps?.bet ? <span>🪙 {ps.bet} 걸었음</span> : <span class="hint">거는 중…</span>}
+              : ps?.hands.length ? null : ps?.bet ? <span>🪙 {ps.bet} 걸었음</span> : <span class="hint" aria-label="거는 중">{variant === 'pod' ? '⏳' : '거는 중…'}</span>}
           {ps?.proxy && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
         </div>
         <div class="score">
