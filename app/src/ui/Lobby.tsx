@@ -15,7 +15,8 @@ import { oppCols } from './Table';
 import { useState } from 'preact/hooks';
 import { Avatar } from './Avatar';
 import { titleText } from '../engine/achievements';
-import { MiniSeat, PersonCard, shortName, SeatStrip, StripHead, useWide } from './SeatStrip';
+import { MiniSeat, PersonCard, shortName, SeatStrip, StripHead } from './SeatStrip';
+import { useWide } from './useWide';
 
 export function Lobby(props: {
   meta: Meta;

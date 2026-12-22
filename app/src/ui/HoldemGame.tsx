@@ -94,7 +94,11 @@ export function HoldemGame(props: {
     : (
       <div class="hd-center">
         <div class="sp-pot">
-          <small>판돈{live ? ` · ${STREET_NAME[st.board.length] ?? ''}${st.curBet > 0 ? ` · 이번 바퀴 ${st.curBet}` : ''}` : ''}</small>
+          <small>
+            <span>판돈{live ? ' ·' : ''}</span>
+            {live && <span class="st">{STREET_NAME[st.board.length] ?? ''}{st.curBet > 0 ? ' ·' : ''}</span>}
+            {live && st.curBet > 0 && <span>이번 바퀴 {st.curBet}</span>}
+          </small>
           <b>🪙 {st.pot}</b>
         </div>
         <div class="hd-board cards" aria-label="가운데 카드">
@@ -177,7 +181,7 @@ export function HoldemGame(props: {
             : shownAll
               ? <span class="cards small-cards">{shownAll.map((c) => <PlayingCard key={c} card={c} can={st.shown[seat]?.best.includes(c) ? true : undefined} />)}</span>
               : seat !== mySeat && !folded && <i class="mini-backs two" aria-label="엎은 카드 2장" />}
-          {inRound && roleTags(seat)}
+          {inRound && !shownAll && roleTags(seat)}
           {st.proxy[seat] && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
         </div>
         {folded && <div class="said fold-tag">🏳️ 폴드</div>}

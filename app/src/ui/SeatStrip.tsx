@@ -7,23 +7,10 @@ import { LONG_PRESS_MS } from '../engine/throwing';
 import { LEVELS, LEVEL_EMOJI, LEVEL_LABEL } from '../data/npcs';
 import type { NpcLevel } from '../engine/types';
 import { play } from '../sound/sfx';
-import { LAYOUT_EVENT } from './layout';
+import { useWide } from './useWide';
 import { seatBox } from './seatSpot';
 import { Bubble } from './Social';
 import { oppGrid } from './Table';
-
-/** 지금 가로 화면인지 (화면을 돌리거나 설정을 바꾸면 다시 그린다) */
-export function useWide(): boolean {
-  const read = () => document.documentElement.classList.contains('wide');
-  const [wide, setWide] = useState(read);
-  useEffect(() => {
-    const f = () => setWide(read());
-    f();
-    window.addEventListener(LAYOUT_EVENT, f);
-    return () => window.removeEventListener(LAYOUT_EVENT, f);
-  }, []);
-  return wide;
-}
 
 interface SaysProps {
   seats: string[];

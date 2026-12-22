@@ -88,7 +88,7 @@ function BidPicker(props: { st: View; myDice: number[]; onAction: (a: ChuiniuAct
   const showZhai = r.zhai && (!prev?.zhai || r.fly);
 
   return (
-    <div class="bid-picker">
+    <div class={`bid-picker${prev && st.s.pi !== 'on' ? ' two' : ''}`}>
       <div class="bid-row">
         <span class="bid-label">개수</span>
         <button class="key" aria-label="개수 줄이기" disabled={min === null || count <= min}
