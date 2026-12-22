@@ -6,6 +6,7 @@ import { RANK_NAME, REVEAL_MS, callersOf } from '../engine/liar';
 import { MAX_PLAY, isTrue } from '../engine/liarMath';
 import { type Card } from '../engine/cards';
 import type { ChatMsg, Player } from '../net/room';
+import { WinPlate } from './WinShow';
 import { Seat } from './Seat';
 import { HelpSheet } from './HelpSheet';
 import { FinalBoard, chipRows } from './FinalBoard';
@@ -148,11 +149,6 @@ export function LiarGame(props: {
     controls = <div class="hint">다음 판부터 같이 해요</div>;
   }
 
-  let resultLine = null;
-  if (st.phase === 'result' && st.winners.length > 0) {
-    const w = st.winners[0];
-    resultLine = <div class="result-line">🏆 {names[w] ?? '?'} +{st.payout[w] ?? 0}</div>;
-  }
 
   // ── 자리 하나 (상대 칸 · 내 줄 같이 씀) ──
   const seatView = (seat: string, p: Player, variant: 'pod' | 'bar') => {
@@ -198,7 +194,6 @@ export function LiarGame(props: {
       <div class="g-mid">
         {revealBox ?? center}
         {claimLine}
-        {resultLine}
       </div>
       <div class="g-me">
         {meSeated && seatView(meSeated[0], meSeated[1], 'bar')}
@@ -215,6 +210,7 @@ export function LiarGame(props: {
       </div>
       <div class="g-ctrl">
         {controls}
+        <WinPlate />
       </div>
       {help && <HelpSheet title="🤥 거짓말 카드" lines={rulesText(st)} onClose={() => setHelp(false)} />}
     </div>

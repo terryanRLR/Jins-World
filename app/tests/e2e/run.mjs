@@ -153,7 +153,7 @@ try {
 
   // 6) 모두 굴리기 → 결과
   for (const p of [A, B, C]) await p.page.getByRole('button', { name: '🎲 굴리기' }).click();
-  await A.page.locator('.result-line').waitFor({ timeout: 8000 });
+  await A.page.locator('.win-plate').waitFor({ timeout: 8000 });
   await A.page.screenshot({ path: `${SHOTS}/2-결과.png` });
   log('굴리기 · 결과 OK');
 
@@ -250,7 +250,7 @@ try {
       await E.page.getByRole('button', { name: '✋ 이대로!' }).click();
     }
     await F.page.getByRole('button', { name: '✋ 이대로!' }).click();
-    await E.page.locator('.result-line').filter({ hasText: /🏆|이월/ }).waitFor({ timeout: 20000 });
+    await E.page.locator('.win-plate').filter({ hasText: /🏆|이월/ }).waitFor({ timeout: 20000 });
   }
   await E.page.getByRole('button', { name: '▶ 시작' }).click();
   await E.page.locator('.roulette').waitFor({ timeout: 8000 });
@@ -278,7 +278,7 @@ try {
     await keys.nth(1).click();
     await p.page.getByRole('button', { name: /이 식으로 낼래요/ }).click();
   }
-  await E.page.locator('.result-line').filter({ hasText: /🏆|이월/ }).waitFor({ timeout: 20000 });
+  await E.page.locator('.win-plate').filter({ hasText: /🏆|이월/ }).waitFor({ timeout: 20000 });
   await E.page.screenshot({ path: `${SHOTS}/9-목표숫자.png` });
   log('목표 숫자 만들기: 식 내기 · 결과 OK');
 
@@ -288,7 +288,7 @@ try {
   await F.page.getByRole('button', { name: '준비 완료' }).click();
   await E.page.getByRole('button', { name: '▶ 시작' }).click();
   for (const p of [E, F]) await p.page.locator('.choices button').first().click({ timeout: 8000 });
-  await E.page.locator('.result-line').filter({ hasText: /🏆|이월/ }).waitFor({ timeout: 20000 });
+  await E.page.locator('.win-plate').filter({ hasText: /🏆|이월/ }).waitFor({ timeout: 20000 });
   log('맞히기 (주사위 1개): 고르기 · 결과 OK');
 
   // 한 방 대결
@@ -297,7 +297,7 @@ try {
   await F.page.getByRole('button', { name: '준비 완료' }).click();
   await E.page.getByRole('button', { name: '▶ 시작' }).click();
   for (const p of [E, F]) await p.page.getByRole('button', { name: '🎲 굴리기' }).click({ timeout: 15000 });
-  await E.page.locator('.result-line').filter({ hasText: /🏆|동점/ }).waitFor({ timeout: 20000 });
+  await E.page.locator('.win-plate, .result-line').filter({ hasText: /🏆|동점/ }).waitFor({ timeout: 20000 });
   log('한 방 대결: 굴리기 · 결과 OK');
 
   // 다 같이 욕심 주사위: 한 사람은 멈추고, 한 사람은 계속 (라운드 결과까지)
@@ -305,9 +305,9 @@ try {
   await setRule(E.page, ['모드', '🐷 다 같이 욕심 주사위']);
   await F.page.getByRole('button', { name: '준비 완료' }).click();
   await E.page.getByRole('button', { name: '▶ 시작' }).click();
-  await E.page.locator('.result-line').or(E.page.getByRole('button', { name: '✋ 멈춤' })).first().waitFor({ timeout: 15000 });
+  await E.page.locator('.win-plate').or(E.page.getByRole('button', { name: '✋ 멈춤' })).first().waitFor({ timeout: 15000 });
   if (await E.page.getByRole('button', { name: '✋ 멈춤' }).isVisible()) await E.page.getByRole('button', { name: '✋ 멈춤' }).click();
-  await E.page.locator('.result-line').waitFor({ timeout: 150000 }); // 안 고르면 5초마다 계속: 꽝이 나올 때까지
+  await E.page.locator('.win-plate').waitFor({ timeout: 150000 }); // 안 고르면 5초마다 계속: 꽝이 나올 때까지
   log('다 같이 욕심 주사위: 멈춤 · 라운드 결과 OK');
 
   // ── 2단계: 추이니우 (사람 둘 + NPC 둘) ──
@@ -437,7 +437,7 @@ try {
   const ocUntil = Date.now() + 300_000;
   while (Date.now() < ocUntil) {
     if (await E.page.locator('.ranking').isVisible()) break;
-    if (!sawResult2 && await E.page.locator('.result-line').isVisible()) {
+    if (!sawResult2 && await E.page.locator('.win-plate').isVisible()) {
       sawResult2 = true;
       await E.page.screenshot({ path: `${SHOTS}/21-원카드-결과.png` });
     }
@@ -480,7 +480,7 @@ try {
   const thUntil = Date.now() + 300_000;
   while (Date.now() < thUntil) {
     if (await E.page.locator('.ranking').isVisible()) break;
-    if (!sawThief && await E.page.locator('.result-line').isVisible()) {
+    if (!sawThief && await E.page.locator('.win-plate').isVisible()) {
       sawThief = true;
       await E.page.screenshot({ path: `${SHOTS}/22c-도둑잡기-도둑.png` });
     }
@@ -558,7 +558,7 @@ try {
   let hlMelds = 0;
   const hlUntil = Date.now() + 360_000;
   while (Date.now() < hlUntil) {
-    if (await E.page.locator('.result-line').isVisible()) break;
+    if (await E.page.locator('.win-plate').isVisible()) break;
     for (const p of [E, F]) {
       const pg = p.page;
       const thanks = pg.getByRole('button', { name: /땡큐!/ }).first();
@@ -579,7 +579,7 @@ try {
     }
     await sleep(300);
   }
-  await E.page.locator('.result-line').waitFor({ timeout: 5000 });
+  await E.page.locator('.win-plate').waitFor({ timeout: 5000 });
   assert.ok(hlTurns > 0);
   await E.page.screenshot({ path: `${SHOTS}/22h3-훌라-끝.png` });
   log(`훌라: 가져오기 · 등록 · 버리기 · 끝 OK (사람 차례 ${hlTurns}번, 등록 ${hlMelds}번)`);
@@ -603,7 +603,7 @@ try {
   let spBets = 0;
   const spUntil = Date.now() + 300_000;
   while (Date.now() < spUntil) {
-    if (await E.page.locator('.result-line').isVisible() || await E.page.locator('.ranking').isVisible()) break;
+    if (await E.page.locator('.win-plate').isVisible() || await E.page.locator('.ranking').isVisible()) break;
     for (const p of [E, F]) {
       const pg = p.page;
       for (const name of [/체크/, /콜 🪙/]) {
@@ -613,7 +613,7 @@ try {
     }
     await sleep(300);
   }
-  await E.page.locator('.result-line, .ranking').first().waitFor({ timeout: 10000 });
+  await E.page.locator('.win-plate, .ranking').first().waitFor({ timeout: 10000 });
   assert.ok(spBets > 0);
   await E.page.screenshot({ path: `${SHOTS}/22h6-세븐포커-끝.png` });
   log(`세븐 포커: 고르기 · 체크 · 콜 · 족보 비교 · 끝 OK (사람이 건 것 ${spBets}번)`);
@@ -631,7 +631,7 @@ try {
   const hdUntil = Date.now() + 400_000;
   while (Date.now() < hdUntil) {
     if (await E.page.locator('.ranking').isVisible()) break; // 3판 끝
-    if (!hdResult && await E.page.locator('.result-line').isVisible()) { hdResult = true; await E.page.screenshot({ path: `${SHOTS}/22h8-홀덤-결과.png` }); }
+    if (!hdResult && await E.page.locator('.win-plate').isVisible()) { hdResult = true; await E.page.screenshot({ path: `${SHOTS}/22h8-홀덤-결과.png` }); }
     for (const p of [E, F]) {
       const pg = p.page;
       for (const name of [/체크/, /콜 🪙/]) {
@@ -722,7 +722,7 @@ try {
   let svPlays = 0;
   const svUntil = Date.now() + 300_000;
   while (Date.now() < svUntil) {
-    if (await E.page.locator('.result-line').isVisible() || await E.page.locator('.ranking').isVisible()) break;
+    if (await E.page.locator('.win-plate').isVisible() || await E.page.locator('.ranking').isVisible()) break;
     for (const p of [E, F]) {
       const pg = p.page;
       const card = pg.locator('.oc-hand button.card.can').first();
@@ -732,7 +732,7 @@ try {
     }
     await sleep(300);
   }
-  await E.page.locator('.result-line, .ranking').first().waitFor({ timeout: 10000 });
+  await E.page.locator('.win-plate, .ranking').first().waitFor({ timeout: 10000 });
   assert.ok(svPlays > 0);
   await E.page.screenshot({ path: `${SHOTS}/22h8-세븐-끝.png` });
   log(`세븐: 이어 내기 · 패스 · 순위 OK (사람이 낸 것 ${svPlays}번)`);

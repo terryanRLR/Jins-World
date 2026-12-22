@@ -7,6 +7,7 @@ import {
   RANK_LABEL, SUIT_LABEL, SUIT_NAME, SEVEN, isJoker, rankOf, suitOf, type Card,
 } from '../engine/onecardMath';
 import type { ChatMsg, Player } from '../net/room';
+import { WinPlate } from './WinShow';
 import { Seat } from './Seat';
 import { HelpSheet } from './HelpSheet';
 import { FinalBoard, chipRows } from './FinalBoard';
@@ -182,13 +183,6 @@ export function OnecardGame(props: {
     controls = <div class="hint">다음 판부터 같이 해요</div>;
   }
 
-  // ── 결과 줄 ──
-  let resultLine = null;
-  if (st.phase === 'result' && st.winners.length > 0) {
-    const w = st.winners[0];
-    resultLine = <div class="result-line">🏆 {names[w] ?? '?'} +{st.payout[w] ?? 0}</div>;
-  }
-
   // ── 자리 하나 (상대 칸 · 내 줄 같이 씀) ──
   const seatView = (seat: string, p: Player, variant: 'pod' | 'bar') => {
     const inRound = st.participants.includes(seat);
@@ -239,7 +233,6 @@ export function OnecardGame(props: {
         {center}
         {suitNote && <div class={`oc-suit${st.suit === 1 || st.suit === 2 ? ' red' : ''}`}>{suitNote}</div>}
         {lastLine && <div class="hint oc-last">{lastLine}</div>}
-        {resultLine}
       </div>
       <div class="g-me">
         {meSeated && seatView(meSeated[0], meSeated[1], 'bar')}
@@ -263,6 +256,7 @@ export function OnecardGame(props: {
         )}
         {myTurn && <div class="hint">{multi ? '같은 숫자를 골라 담고 「내기」' : '낼 카드를 누르면 바로 내요'}</div>}
         {controls}
+        <WinPlate />
       </div>
 
       {seven && <SuitPicker onCancel={() => setSeven(null)} onPick={(s) => { const c = seven; setSeven(null); send(c, s); }} />}

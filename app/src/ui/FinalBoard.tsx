@@ -5,6 +5,7 @@ import { useContext } from 'preact/hooks';
 import type { Player } from '../net/room';
 import type { Chips } from '../engine/types';
 import { Avatar } from './Avatar';
+import { WinCtx } from './WinShow';
 
 /** 결과판 안에 같이 넣을 것 (룰 카드 고르기 · 사진 저장). 게임 화면들을 거치지 않고 바로 넘긴다 */
 export const FinalExtra = createContext<ComponentChildren>(null);
@@ -57,6 +58,7 @@ export function FinalBoard(props: {
 }) {
   const { rows, players, names, mySeat } = props;
   const extra = useContext(FinalExtra);
+  const cheer = useContext(WinCtx).live;
   return (
     <div class="dice-game final fb">
       <div class="fb-scroll">
@@ -66,7 +68,7 @@ export function FinalBoard(props: {
             {rows.map((r, i) => {
               const place = r.place ?? i + 1;
               return (
-                <li key={r.seat} id={`seat-${r.seat}`} class={`${r.seat === mySeat ? 'mine' : ''}${i === 0 ? ' first' : ''}`}>
+                <li key={r.seat} id={`seat-${r.seat}`} class={`${r.seat === mySeat ? 'mine' : ''}${i === 0 ? ` first${cheer ? ' cheer' : ''}` : ''}`}>
                   <span class="fb-medal">{['🥇', '🥈', '🥉'][place - 1] ?? place}</span>
                   <Avatar avatar={players[r.seat].avatar} size={i === 0 ? 64 : 40} ring={players[r.seat].color} />
                   <span class="fb-name">

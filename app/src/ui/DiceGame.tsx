@@ -4,6 +4,7 @@ import type { DiceAction, DiceState, GuessQ } from '../engine/dice';
 import { MODE_INFO, diceCount, guessChoices, guessLine } from '../engine/dice';
 import { OP_LABEL, OPS, evalExpr, handOf, opValue, type Op, type Tok } from '../engine/diceMath';
 import type { ChatMsg, Player } from '../net/room';
+import { WinPlate } from './WinShow';
 import { Seat } from './Seat';
 import { HelpSheet } from './HelpSheet';
 import { FinalBoard, chipRows } from './FinalBoard';
@@ -228,15 +229,6 @@ export function DiceGame(props: {
   // ── 결과 줄 ──
   let resultLine = null;
   if (st.phase === 'tiebreak') resultLine = <div class="result-line">동점! {st.tie.map((x) => names[x]).join(' · ')} 한 번 더 굴려요 🎲</div>;
-  if (st.phase === 'result' && greed) {
-    resultLine = st.winners.length === 0
-      ? <div class="result-line">이번 라운드는 아무도 저금 못 했어요 🐷</div>
-      : <div class="result-line">🏆 이번 라운드 최고 저금: {st.winners.map((w) => `${names[w] ?? '?'} +${st.players[w]?.run ?? 0}`).join(' · ')}</div>;
-  } else if (st.phase === 'result') {
-    resultLine = st.winners.length === 0
-      ? <div class="result-line">아무도 못 이겼어요 · 🪙 {st.carry} 이월!</div>
-      : <div class="result-line">🏆 {st.winners.map((w) => `${names[w] ?? '?'} +${st.payout[w] ?? 0}`).join(' · ')} 🪙</div>;
-  }
 
   // ── 끝 ──
   if (st.phase === 'final') {
@@ -307,6 +299,7 @@ export function DiceGame(props: {
       </div>
       <div class="g-ctrl">
         {controls}
+        <WinPlate />
       </div>
       {help && <HelpSheet title={`${info.emoji} ${info.title}`} lines={[info.help, greed ? `목표 ${st.s.goal}점 · 꽝 ${bad} · 처음에 🪙 ${st.s.bet * 5}씩 걸고 끝에 순위대로 나눠요. 모자라면 가족 대출 500!` : `주사위 ${nDice}개 · ${st.s.rounds}라운드 · 한 라운드에 🪙 ${st.s.bet}씩 걸어요. 모자라면 가족 대출 500!`]} onClose={() => setHelp(false)} />}
     </div>

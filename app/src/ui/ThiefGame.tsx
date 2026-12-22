@@ -5,6 +5,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { ThiefAction, ThiefState } from '../engine/thief';
 import { type Card } from '../engine/cards';
 import type { ChatMsg, Player } from '../net/room';
+import { WinPlate } from './WinShow';
 import { Seat } from './Seat';
 import { HelpSheet } from './HelpSheet';
 import { FinalBoard, chipRows } from './FinalBoard';
@@ -161,17 +162,6 @@ export function ThiefGame(props: {
     controls = <div class="hint">다음 판부터 같이 해요</div>;
   }
 
-  // ── 결과 줄 ──
-  let resultLine = null;
-  if (st.phase === 'result') {
-    resultLine = (
-      <div class="result-line">
-        {st.thieves.length > 0 ? `🦹 도둑: ${st.thieves.map((x) => names[x] ?? '?').join(', ')}` : '도둑이 없어요'}
-        {st.out[0] ? ` · 🥇 ${names[st.out[0]] ?? '?'}` : ''}
-      </div>
-    );
-  }
-
   // ── 자리 하나 (상대 칸 · 내 줄 같이 씀) ──
   const seatView = (seat: string, p: Player, variant: 'pod' | 'bar') => {
     const inRound = st.participants.includes(seat);
@@ -217,7 +207,6 @@ export function ThiefGame(props: {
       <div class="g-mid">
         {myTurn ? pickRow : center}
         {!myTurn && lastLine && <div class="hint oc-last">{lastLine}</div>}
-        {resultLine}
       </div>
       <div class="g-me">
         {meSeated && seatView(meSeated[0], meSeated[1], 'bar')}
@@ -237,6 +226,7 @@ export function ThiefGame(props: {
       <div class="g-ctrl">
         {beingDrawn && peek && st.aim >= 0 && <div class="hint">👆 {names[st.turn] ?? '?'}이(가) 내 카드에 손가락을 올렸어요</div>}
         {controls}
+        <WinPlate />
         {iPlay && hand.length > 1 && st.phase === 'play' && (
           <button class="btn ghost" onClick={() => { play('tap'); props.onAction({ type: 'shuffle' }); }}>🔀 내 손패 섞기</button>
         )}

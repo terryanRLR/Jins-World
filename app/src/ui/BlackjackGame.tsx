@@ -5,6 +5,7 @@ import type { BjHand, BjPlayer, BlackjackAction, BlackjackState, Outcome } from 
 import { isNatural, moveOptions } from '../engine/blackjack';
 import { BETS, MIN_BET, handValue, type Card } from '../engine/blackjackMath';
 import type { ChatMsg, Player } from '../net/room';
+import { WinPlate } from './WinShow';
 import { Seat } from './Seat';
 import { HelpSheet } from './HelpSheet';
 import { FinalBoard, chipRows } from './FinalBoard';
@@ -89,12 +90,6 @@ export function BlackjackGame(props: {
     play('ding');
     buzz([30, 50, 30]);
   }, [myTurn, st?.phase, st?.round]);
-  // 결과 소리
-  useEffect(() => {
-    if (st?.phase !== 'result' || !me) return;
-    if (me.net > 0) play('win');
-    else if (me.net < 0) play('lose');
-  }, [st?.phase, st?.round]);
 
   if (!st || st.game !== 'blackjack') return <div class="center hint">게임을 준비하고 있어요…</div>;
   const timed = st.s.rounds === 0;
@@ -171,15 +166,6 @@ export function BlackjackGame(props: {
     controls = <div class="hint">다음 판부터 같이 해요</div>;
   }
 
-  let resultLine = null;
-  if (showResult && me && iPlay) {
-    resultLine = (
-      <div class="result-line">
-        {me.net > 0 ? `🏆 +${me.net} 🪙` : me.net < 0 ? `😭 ${me.net} 🪙` : '비겼어요 🤝'}
-      </div>
-    );
-  }
-
   // ── 자리 하나 (상대 칸 · 내 줄 같이 씀) ──
   const seatView = (seat: string, p: Player, variant: 'pod' | 'bar') => {
     const ps = st.players[seat];
@@ -229,7 +215,6 @@ export function BlackjackGame(props: {
           </span>
           {typeof st.cardsLeft === 'number' && <small class="hint">남은 카드 {st.cardsLeft}장</small>}
         </div>
-        {resultLine}
       </div>
       <div class="g-me">
         {meSeated && seatView(meSeated[0], meSeated[1], 'bar')}
@@ -243,6 +228,7 @@ export function BlackjackGame(props: {
       </div>
       <div class="g-ctrl">
         {controls}
+        <WinPlate />
       </div>
       {help && <HelpSheet title="🂡 블랙잭" lines={rulesText(st)} onClose={() => setHelp(false)} />}
     </div>

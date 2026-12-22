@@ -6,6 +6,7 @@ import { TOTAL, alive, optsOf } from '../engine/sevenpoker';
 import { CAT_NAME, evalHand, valueOf, type BetKind, type HandOpts } from '../engine/pokerMath';
 import { SUIT_LABEL, suitOf, type Card } from '../engine/cards';
 import type { ChatMsg, Player } from '../net/room';
+import { WinPlate } from './WinShow';
 import { Seat } from './Seat';
 import { HelpSheet } from './HelpSheet';
 import { FinalBoard, chipRows } from './FinalBoard';
@@ -83,9 +84,6 @@ export function SevenPokerGame(props: {
     if (myTurn) { play('ding'); buzz([30, 50, 30]); }
   }, [myTurn, st?.street, st?.last?.at]);
   useEffect(() => { setDrop(null); setShow(null); }, [st?.round]);
-  useEffect(() => {
-    if (st?.phase === 'result') play(st.winners.includes(mySeat) ? 'win' : 'lose');
-  }, [st?.phase, st?.round]);
 
   if (!st || st.game !== 'sevenpoker') return <div class="center hint">게임을 준비하고 있어요…</div>;
   const iPlay = st.participants.includes(mySeat);
@@ -172,12 +170,6 @@ export function SevenPokerGame(props: {
     controls = <div class="hint">다음 판부터 같이 해요</div>;
   }
 
-  let resultLine = null;
-  if (st.phase === 'result' && st.winners.length > 0) {
-    const w = st.winners;
-    const how = st.shown[w[0]] ? st.shown[w[0]].name : '다 다이해서';
-    resultLine = <div class="result-line">🏆 {w.map((x) => names[x] ?? '?').join(' · ')} {how} +{st.payout[w[0]] ?? 0}</div>;
-  }
 
   // 내 카드 고르기 (고르는 단계)
   const tapPick = (c: Card) => {
@@ -265,7 +257,6 @@ export function SevenPokerGame(props: {
       <div class="g-mid">
         {center}
         {lastLine}
-        {resultLine}
       </div>
       <div class="g-me">
         {meSeated && seatView(meSeated[0], meSeated[1], 'bar')}
@@ -289,6 +280,7 @@ export function SevenPokerGame(props: {
       </div>
       <div class="g-ctrl">
         {controls}
+        <WinPlate />
       </div>
       {help && <HelpSheet title="♠️ 세븐 포커" lines={rulesText(st)} onClose={() => setHelp(false)} />}
     </div>

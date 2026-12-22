@@ -6,6 +6,7 @@ import { active, passLeft } from '../engine/sevens';
 import { canPlay } from '../engine/sevensMath';
 import { type Card, RANK_LABEL, SUIT_LABEL, cardOf, cardLabel } from '../engine/cards';
 import type { ChatMsg, Player } from '../net/room';
+import { WinPlate } from './WinShow';
 import { Seat } from './Seat';
 import { HelpSheet } from './HelpSheet';
 import { FinalBoard, chipRows } from './FinalBoard';
@@ -122,11 +123,6 @@ export function SevensGame(props: {
     controls = <div class="hint">다음 판부터 같이 해요</div>;
   }
 
-  let resultLine = null;
-  if (st.phase === 'result' && st.ranking.length > 0) {
-    const w = st.ranking[0];
-    resultLine = <div class="result-line">🏆 {names[w] ?? '?'} +{st.payout[w] ?? 0}</div>;
-  }
 
   // ── 자리 하나 (상대 칸 · 내 줄 같이 씀) ──
   const seatView = (seat: string, p: Player, variant: 'pod' | 'bar') => {
@@ -173,7 +169,6 @@ export function SevensGame(props: {
       <div class="g-mid">
         {board}
         {lastLine}
-        {resultLine}
       </div>
       <div class="g-me">
         {meSeated && seatView(meSeated[0], meSeated[1], 'bar')}
@@ -190,6 +185,7 @@ export function SevensGame(props: {
       </div>
       <div class="g-ctrl">
         {controls}
+        <WinPlate />
       </div>
       {help && <HelpSheet title="7️⃣ 세븐" lines={rulesText(st)} onClose={() => setHelp(false)} />}
     </div>

@@ -6,6 +6,7 @@ import { TITLE_NAME, active, tablePlay } from '../engine/tycoon';
 import { beats, playOf } from '../engine/tycoonMath';
 import { type Card } from '../engine/cards';
 import type { ChatMsg, Player } from '../net/room';
+import { WinPlate } from './WinShow';
 import { Seat } from './Seat';
 import { HelpSheet } from './HelpSheet';
 import { FinalBoard, chipRows } from './FinalBoard';
@@ -52,7 +53,6 @@ export function TycoonGame(props: {
   const myTurn = !!st && st.phase === 'play' && st.turn === mySeat;
   useEffect(() => { if (myTurn) { play('ding'); buzz([30, 50, 30]); } }, [myTurn, st?.table?.cards.join()]);
   useEffect(() => { setSel([]); }, [st?.round, st?.phase, st?.turn, st?.table?.cards.join()]);
-  useEffect(() => { if (st?.phase === 'result') play(st.out[0] === mySeat ? 'win' : 'lose'); }, [st?.phase, st?.round]);
 
   if (!st || st.game !== 'tycoon') return <div class="center hint">게임을 준비하고 있어요…</div>;
   const iPlay = st.participants.includes(mySeat);
@@ -120,7 +120,7 @@ export function TycoonGame(props: {
 
   let resultLine = null;
   if (st.phase === 'result') {
-    resultLine = <div class="result-line">{st.out.map((x, i) => `${i + 1}. ${names[x] ?? '?'} ${TITLE_NAME[st.titles[x]] ?? ''}`).join(' · ')}</div>;
+    resultLine = <div class="hint df-order">{st.out.map((x, i) => `${i + 1}. ${names[x] ?? '?'} ${TITLE_NAME[st.titles[x]] ?? ''}`).join(' · ')}</div>;
   }
 
   // ── 자리 하나 (상대 칸 · 내 줄 같이 씀) ──
@@ -182,6 +182,7 @@ export function TycoonGame(props: {
       </div>
       <div class="g-ctrl">
         {controls}
+        <WinPlate />
       </div>
       {help && <HelpSheet title="👑 대부호" lines={rulesText(st)} onClose={() => setHelp(false)} />}
     </div>

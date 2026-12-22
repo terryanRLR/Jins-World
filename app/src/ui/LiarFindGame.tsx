@@ -4,6 +4,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { LiarFindAction, LiarFindState } from '../engine/liarfind';
 import { CITIZEN_WIN, LIAR_WIN, MIN_PLAYERS, speakerOf, topicOf } from '../engine/liarfind';
 import type { ChatMsg, Player } from '../net/room';
+import { WinPlate } from './WinShow';
 import { Seat } from './Seat';
 import { HelpSheet } from './HelpSheet';
 import { FinalBoard } from './FinalBoard';
@@ -46,12 +47,6 @@ export function LiarFindGame(props: {
   const [help, setHelp] = useState(false);
   const mySpeak = !!st && st.phase === 'talk' && speakerOf(st) === mySeat;
   useEffect(() => { if (mySpeak) { play('ding'); buzz([30, 50, 30]); } }, [mySpeak, st?.speaker]);
-  useEffect(() => {
-    if (st?.phase === 'result' && st.reveal) {
-      const iWon = st.outcome === 'liar' ? st.reveal.liar === mySeat : st.reveal.liar !== mySeat;
-      play(iWon ? 'win' : 'lose');
-    }
-  }, [st?.phase, st?.round]);
 
   if (!st || st.game !== 'liarfind') return <div class="center hint">게임을 준비하고 있어요…</div>;
   const iPlay = st.participants.includes(mySeat);
@@ -82,7 +77,6 @@ export function LiarFindGame(props: {
       <div class="target-box lf-reveal">
         <div>{topic?.emoji} 주제 <b>{topic?.title}</b> · 낱말 <b class="target">{r.word}</b></div>
         <div>🕵️ 라이어는 <b>{names[r.liar] ?? '?'}</b>{r.liarWord ? ` (받은 낱말: ${r.liarWord})` : ''}</div>
-        <div class="result-line">{st.outcome === 'liar' ? `🤥 라이어 승리! +${LIAR_WIN}` : `🎉 라이어를 찾았다! 모두 +${CITIZEN_WIN}`}</div>
         {st.guess && <small class="hint">라이어가 고른 낱말: {st.guess}</small>}
       </div>
     );
@@ -180,7 +174,7 @@ export function LiarFindGame(props: {
       </OppRow>
       <div class="g-mid">{center}</div>
       <div class="g-me">{meSeated && seatView(meSeated[0], meSeated[1], 'bar')}</div>
-      <div class="g-ctrl">{controls}</div>
+      <div class="g-ctrl">{controls}<WinPlate /></div>
       {help && <HelpSheet title="🕵️ 라이어 찾기" lines={rulesText(st)} onClose={() => setHelp(false)} />}
     </div>
   );

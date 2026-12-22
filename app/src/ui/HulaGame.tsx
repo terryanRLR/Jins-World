@@ -6,6 +6,7 @@ import { THANKS_MS, rulesOf } from '../engine/hula';
 import { bestMelds, canAttach, handPoints, isMeld, usesOf, type UseCard } from '../engine/hulaMath';
 import { type Card, cardLabel, isJoker } from '../engine/cards';
 import type { ChatMsg, Player } from '../net/room';
+import { WinPlate } from './WinShow';
 import { Seat } from './Seat';
 import { HelpSheet } from './HelpSheet';
 import { FinalBoard, chipRows } from './FinalBoard';
@@ -64,9 +65,6 @@ export function HulaGame(props: {
     if (myTurn && st?.phase === 'draw') { play('ding'); buzz([30, 50, 30]); }
     setSel([]);
   }, [myTurn, st?.phase, st?.turns, st?.round]);
-  useEffect(() => {
-    if (st?.phase === 'result' && st.how === 'hula') play('win');
-  }, [st?.phase, st?.round]);
 
   if (!st || st.game !== 'hula') return <div class="center hint">게임을 준비하고 있어요…</div>;
   const R = rulesOf(st.s);
@@ -200,13 +198,6 @@ export function HulaGame(props: {
     controls = <div class="hint">다음 판부터 같이 해요</div>;
   }
 
-  let resultLine = null;
-  if (st.phase === 'result' && st.winners.length > 0) {
-    const w = st.winners[0];
-    const how = st.how === 'hula' ? '🀄 훌라!' : st.how === 'stop' ? (st.stopBy === w ? '✋ 스톱 성공' : `✋ ${names[st.stopBy] ?? '?'} 스톱 실패`)
-      : st.how === 'deck' ? '덱이 떨어져서 점수가 가장 낮은 사람' : '다 냈다!';
-    resultLine = <div class="result-line">🏆 {names[w] ?? '?'} {how} +{st.payout[w] ?? 0}</div>;
-  }
 
   // ── 자리 하나 (상대 칸 · 내 줄 같이 씀) ──
   const seatView = (seat: string, p: Player, variant: 'pod' | 'bar') => {
@@ -253,7 +244,6 @@ export function HulaGame(props: {
       <div class="g-mid">
         {center}
         {meldBox}
-        {resultLine}
       </div>
       <div class="g-me">
         {meSeated && seatView(meSeated[0], meSeated[1], 'bar')}
@@ -270,6 +260,7 @@ export function HulaGame(props: {
       <div class="g-ctrl">
         {iPlay && hand.length > 0 && live && <div class="hint">내 손패 {hand.length}장 · {handPoints(hand)}점</div>}
         {controls}
+        <WinPlate />
       </div>
       {help && <HelpSheet title="🀄 훌라" lines={rulesText(st)} onClose={() => setHelp(false)} />}
     </div>

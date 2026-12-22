@@ -2,9 +2,10 @@
 // 남의 카드는 privateView 의 others 로 받는다. 내 카드는 판이 끝날 때까지 안 보인다 (뒷면 + 🙈).
 import { useEffect, useState } from 'preact/hooks';
 import type { IndianAction, IndianBet, IndianState } from '../engine/indian';
-import { PENALTY_X, alive, cardValue, raiseTo } from '../engine/indian';
+import { PENALTY_X, raiseTo } from '../engine/indian';
 import { type Card } from '../engine/cards';
 import type { ChatMsg, Player } from '../net/room';
+import { WinPlate } from './WinShow';
 import { Seat } from './Seat';
 import { HelpSheet } from './HelpSheet';
 import { FinalBoard, chipRows } from './FinalBoard';
@@ -53,9 +54,6 @@ export function IndianGame(props: {
   useEffect(() => {
     if (myTurn) { play('ding'); buzz([30, 50, 30]); }
   }, [myTurn, st?.last?.at]);
-  useEffect(() => {
-    if (st?.phase === 'result') play(st.winners.includes(mySeat) ? 'win' : 'lose');
-  }, [st?.phase, st?.round]);
 
   if (!st || st.game !== 'indian') return <div class="center hint">게임을 준비하고 있어요…</div>;
   const iPlay = st.participants.includes(mySeat);
@@ -126,18 +124,10 @@ export function IndianGame(props: {
     controls = <div class="hint">다음 판부터 같이 해요</div>;
   }
 
-  let resultLine = null;
-  if (st.phase === 'result' && st.winners.length > 0 && st.cards) {
-    const w = st.winners;
-    const c = st.cards[w[0]];
-    const how = alive(st).length > 1 && c !== undefined ? `카드 ${cardValue(c, st.s.deck) === 14 ? 'A' : cardValue(c, st.s.deck)}` : '다 폴드해서';
-    resultLine = (
-      <div class="result-line">
-        🏆 {w.map((x) => names[x] ?? '?').join(' · ')} {how} +{(st.payout[w[0]] ?? 0)}
-        {st.fined.length > 0 && <div class="hint">💸 {st.fined.map((x) => names[x] ?? '?').join(' · ')} 벌금!</div>}
-      </div>
-    );
-  }
+  // 이긴 사람은 승자판(WinPlate)이 보여 준다. 여기는 벌금만
+  const fineLine = st.phase === 'result' && st.fined.length > 0
+    ? <div class="hint">💸 {st.fined.map((x) => names[x] ?? '?').join(' · ')} 벌금!</div>
+    : null;
 
   // ── 자리 하나 (상대 칸 · 내 줄 같이 씀) ──
   const seatView = (seat: string, p: Player, variant: 'pod' | 'bar') => {
@@ -186,13 +176,14 @@ export function IndianGame(props: {
       <div class="g-mid">
         {center}
         {lastLine}
-        {resultLine}
+        {fineLine}
       </div>
       <div class="g-me">
         {meSeated && seatView(meSeated[0], meSeated[1], 'bar')}
       </div>
       <div class="g-ctrl">
         {controls}
+        <WinPlate />
       </div>
       {help && <HelpSheet title="🙈 인디언 포커" lines={rulesText(st)} onClose={() => setHelp(false)} />}
     </div>

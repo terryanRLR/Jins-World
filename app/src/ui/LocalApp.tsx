@@ -40,6 +40,7 @@ import { FinalExtra } from './FinalBoard';
 import { LayoutPicker } from './LayoutPicker';
 import { MiniSeat, PersonCard, shortName, SeatStrip, StripHead } from './SeatStrip';
 import { useWide } from './useWide';
+import { WinCtx, WinLayer, useWinShow } from './WinShow';
 import { buzz, play, unlockAudio } from '../sound/sfx';
 
 const STORE = 'jw.local';
@@ -265,6 +266,8 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
     };
     names[x.id] = x.name;
   });
+  // 승자 연출. 폰이 하나라 소리는 늘 이 폰에서 난다
+  const winNow = useWinShow(cover ? null : state, sess.clock, { me, players, names, together: false });
   const onAction = (a: unknown) => {
     if (!me) return;
     const r = act(ref.current, me, a as Record<string, unknown>);
@@ -331,6 +334,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
   const fit = !cover && FIT_GAMES.has(sess.game) && st.phase !== 'final';
   const ended = !cover && st.phase === 'final';
   return (
+    <WinCtx.Provider value={winNow}>
     <div class={`screen room local${fit ? ' fit' : ''}${ended ? ' ended' : ''}`}>
       <div class="room-head">
         <b>📱 폰 하나 모드</b>
@@ -347,8 +351,10 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
       )}
       {!cover && !me && st.phase !== 'final' && <p class="hint center-line">NPC 가 하는 중이에요…</p>}
       {cover && <Cover seat={seatOf(want)} onOk={() => setViewer(want)} />}
+      <WinLayer />
       {toast && <div class="toast">{toast}</div>}
     </div>
+    </WinCtx.Provider>
   );
 }
 
