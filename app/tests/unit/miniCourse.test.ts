@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { minigames, GRACE_MS, INTRO_MS, MINI_DEFAULTS, allowedKinds, type MiniState } from '../../src/engine/minigames';
+import { minigames, GRACE_MS, INTRO_MS, MINI_DEFAULTS, allowedKinds, type MiniSettings, type MiniState } from '../../src/engine/minigames';
 import {
-  COLOR_N, COURSE_KINDS, FLAG_N, STOP_NONE, TOUCH_MS, TOUCH_N, TOUCH_UNFINISHED, type CourseKind,
-  clampResult, colorScore, courseDetail, courseMs, courseValue, flagWindow, makeColors, makeFlags, makeLayout, makeTarget,
-  npcCourse,
+  COLOR_N, COURSE, COURSE_KINDS, FAKE_MS, MATH_N, ODD_N, STACK_N, STOP_NONE, TOUCH_UNFINISHED, type CourseKind, cakesOf, clampResult, colorAnswer, colorScore,
+  colorsOf, courseDetail, courseMs, courseValue, flagPack, flagsOf, layoutOf, npcCourse, oddOf, quizzesOf, signalsOf, slideX, stackDrop, stackGrow,
+  stackL0, stackSnap, stackW0, targetOf, touchMs, touchN,
 } from '../../src/engine/miniCourse';
+import { MINI_LEVELS, REACTION_TRIES, SOLO_KINDS, alternate, howOf, makeQuiz, quizAnswer, quizText, quizTotal, reactionAvg, withFever, type MiniLevel } from '../../src/engine/miniMath';
 import { isError, type Ctx, type NpcLevel, type SeatInfo } from '../../src/engine/types';
 
 const seat = (id: string, o: Partial<SeatInfo> = {}): SeatInfo => ({ id, isNpc: false, role: 'player', awayMs: 0, brb: false, ...o });
@@ -14,155 +15,181 @@ const ok = (r: ReturnType<typeof minigames.apply>): MiniState => {
   if (isError(r)) throw new Error(r.error);
   return r;
 };
-function go(kind: CourseKind, seats = four, seed = 7): MiniState {
-  const st = minigames.init({ pick: kind }, ctx(0, seats), seed);
+function go(kind: CourseKind, seats = four, seed = 7, s: Partial<MiniSettings> = {}): MiniState {
+  const st = minigames.init({ pick: kind, ...s }, ctx(0, seats), seed);
   return minigames.tick(st, ctx(INTRO_MS, seats))!;
 }
-const act = (st: MiniState, who: string, v: number, now: number, seats = four) =>
-  minigames.apply(st, who, { type: 'result', v }, ctx(now, seats));
+const act = (st: MiniState, who: string, v: number, now: number, seats = four) => minigames.apply(st, who, { type: 'result', v }, ctx(now, seats));
+const seeds = Array.from({ length: 120 }, (_, i) => i * 977 + 1);
 
-describe('미니게임 코스 · 문제 만들기 (같은 시드면 모두 같은 문제)', () => {
-  it('스톱워치 목표는 5 · 5.5 · … · 9초, 같은 시드면 같다', () => {
-    const seen = new Set<number>();
-    for (let s = 1; s < 300; s++) {
-      const t = makeTarget(s).target;
-      expect(t % 500).toBe(0);
-      expect(t).toBeGreaterThanOrEqual(5000);
-      expect(t).toBeLessThanOrEqual(9000);
-      seen.add(t);
-    }
-    expect(seen.size).toBe(9);
-    expect(makeTarget(42)).toEqual(makeTarget(42));
+describe('미니게임 코스 만들기 (같은 시드면 모두 같은 문제)', () => {
+  it('어느 폰에서나 같다: 같은 시드와 난이도면 같은 코스, 다른 시드면 다른 코스', () => {
+    const make = (s: number, lv: MiniLevel) => JSON.stringify([signalsOf(s, lv), targetOf(s, lv), layoutOf(s, lv), flagsOf(s, lv), colorsOf(s, lv), oddOf(s, lv), quizzesOf(s, lv), cakesOf(s, lv)]);
+    for (const lv of MINI_LEVELS) { const a = make(5, lv); const b = make(6, lv); expect(make(5, lv)).toBe(a); expect(b).not.toBe(a); }
   });
-  it('숫자 터치 판은 1~25 가 한 번씩', () => {
-    const { layout } = makeLayout(5);
-    expect([...layout].sort((a, b) => a - b)).toEqual(Array.from({ length: TOUCH_N }, (_, i) => i + 1));
-    expect(makeLayout(5)).toEqual(makeLayout(5));
-    expect(makeLayout(6).layout).not.toEqual(layout);
-  });
-  it('청기 백기: 명령대로 깃발을 바꾸면 want 와 같고, 「~하지 마」는 그대로 둔다', () => {
-    for (let s = 1; s < 200; s++) {
-      const { flags } = makeFlags(s);
-      expect(flags).toHaveLength(FLAG_N);
-      let cur: [boolean, boolean] = [false, false];
-      for (const f of flags) {
-        const changed = [f.want[0] !== cur[0], f.want[1] !== cur[1]].filter(Boolean).length;
-        if (f.text.endsWith('마!')) expect(changed).toBe(0);
-        else if (f.text.includes('고 ')) expect(changed).toBe(2);
-        else expect(changed).toBe(1);
-        // 문장이 말하는 깃발 상태와 같은지
-        if (f.text.startsWith('청기 올려') || f.text.startsWith('청기 올리고')) expect(f.want[0]).toBe(true);
-        if (f.text.startsWith('백기 내려') || f.text.startsWith('백기 내리고')) expect(f.want[1]).toBe(false);
-        cur = f.want;
+  it('신호등: 세 번, 속임수 불은 쉬움에 없고 초록과 겹치지 않는다', () => {
+    let fakes = 0;
+    for (const s of seeds) for (const lv of MINI_LEVELS) {
+      const list = signalsOf(s, lv);
+      expect(list).toHaveLength(REACTION_TRIES);
+      let from = 0;
+      for (const x of list) {
+        expect(x.green - from).toBeGreaterThanOrEqual(1_500);
+        for (const f of x.fakes) { expect(f.t).toBeGreaterThanOrEqual(from); expect(f.t + FAKE_MS).toBeLessThan(x.green - 200); }
+        if (lv === 'easy') expect(x.fakes).toEqual([]); else fakes += x.fakes.length;
+        if (lv === 'normal') expect(x.fakes.every((f) => f.c === 'yellow')).toBe(true);
+        from = x.end;
       }
+      expect(courseMs('reaction', s, lv)).toBeLessThan(20_000);
+    }
+    expect(fakes).toBeGreaterThan(200);
+    expect(reactionAvg([200, 300, 400])).toBe(300);
+    expect(reactionAvg([200, -1])).toBe(Math.round((200 + 1000 + 1000) / 3)); // 부정출발과 안 누른 번은 1초
+  });
+  it('스톱워치 목표: 쉬움 1초씩 4~7, 보통 0.5초씩 5~10, 어려움 0.1초씩 5~12', () => {
+    for (const s of seeds) {
+      expect(targetOf(s, 'easy') % 1000).toBe(0); expect(targetOf(s, 'normal') % 500).toBe(0); expect(targetOf(s, 'hard') % 100).toBe(0);
+      for (const lv of MINI_LEVELS) { expect(targetOf(s, lv)).toBeGreaterThanOrEqual(4000); expect(targetOf(s, lv)).toBeLessThanOrEqual(12_000); }
     }
   });
-  it('청기 백기 명령 칸은 1초 뒤부터 이어 붙는다', () => {
-    expect(flagWindow(0).to).toBe(flagWindow(1).from);
-    expect(courseMs('flags', 0, FLAG_N)).toBe(flagWindow(FLAG_N - 1).to);
+  it('숫자 터치 판은 1~16 · 1~25 · 1~36 이 한 번씩', () => {
+    expect(MINI_LEVELS.map(touchN)).toEqual([16, 25, 36]);
+    for (const lv of MINI_LEVELS) expect([...layoutOf(5, lv)].sort((a, b) => a - b)).toEqual(Array.from({ length: touchN(lv) }, (_, i) => i + 1));
   });
-  it('색깔 함정: 글자와 색이 다른 문제가 더 많다. 점수는 0 아래로 안 내려간다', () => {
-    const { colors } = makeColors(9);
-    expect(colors).toHaveLength(COLOR_N);
-    const tricky = colors.filter((c) => c.word !== c.ink).length;
-    expect(tricky).toBeGreaterThan(COLOR_N / 2);
+  it('색깔 함정: 어려울수록 글자와 색이 다르고, 「글자」를 묻는 문제는 어려움에만 있다. 점수는 0 아래로 안 간다', () => {
+    const tricky = MINI_LEVELS.map((lv) => seeds.reduce((n, s) => n + colorsOf(s, lv).filter((c) => c.word !== c.ink).length, 0));
+    expect(tricky[0]).toBeLessThan(tricky[1]); expect(tricky[1]).toBeLessThan(tricky[2]);
+    for (const s of seeds) { expect(colorsOf(s, 'normal')).toHaveLength(COLOR_N); expect(colorsOf(s, 'normal').every((c) => c.ask === 'ink')).toBe(true); expect(colorsOf(s, 'hard').some((c) => c.ask === 'word')).toBe(true); }
+    expect(colorAnswer({ word: 1, ink: 2, ask: 'word' })).toBe(1); expect(colorAnswer({ word: 1, ink: 2, ask: 'ink' })).toBe(2);
     expect(colorScore([false, false, true, true, true])).toBe(3);
     expect(colorScore([true, false, false, true])).toBe(1);
+  });
+  it('다른 색깔 찾기: 칸은 늘고 색 차이는 줄어든다. 어려울수록 차이가 작다', () => {
+    for (const lv of MINI_LEVELS) {
+      const odd = oddOf(11, lv);
+      expect(odd).toHaveLength(ODD_N);
+      for (let i = 0; i < odd.length; i++) {
+        if (i) { expect(odd[i].n).toBeGreaterThanOrEqual(odd[i - 1].n); expect(Math.abs(odd[i].d)).toBeLessThanOrEqual(Math.abs(odd[i - 1].d)); }
+        expect(odd[i].at).toBeGreaterThanOrEqual(0); expect(odd[i].at).toBeLessThan(odd[i].n ** 2); expect(Math.abs(odd[i].d)).toBeGreaterThanOrEqual(3);
+      }
+    }
+    const last = MINI_LEVELS.map((lv) => oddOf(3, lv)[ODD_N - 1]);
+    expect(last.map((o) => o.n)).toEqual([5, 7, 8]);
+    expect(Math.abs(last[0].d)).toBeGreaterThan(Math.abs(last[1].d)); expect(Math.abs(last[1].d)).toBeGreaterThan(Math.abs(last[2].d));
+  });
+  it('셈 문제: 보기 넷 중에 답이 하나 있고, 나누기는 딱 떨어지고, 음수가 없다', () => {
+    let rng = 1; const seen = new Set<string>();
+    for (const lv of MINI_LEVELS) for (let i = 0; i < 800; i++) {
+      const r = makeQuiz(rng, lv); rng = r.rng; const q = r.quiz; const a = quizAnswer(q);
+      expect(new Set(q.choices).size).toBe(4); expect(q.choices).toContain(a);
+      for (const v of [...q.choices, quizTotal(q), q.b]) { expect(Number.isInteger(v)).toBe(true); expect(v).toBeGreaterThanOrEqual(0); }
+      if (lv === 'easy') { expect(a).toBeLessThanOrEqual(45); expect(q.hole).toBeUndefined(); expect(q.op2).toBeUndefined(); }
+      seen.add(`${lv}${q.op}${q.op2 ?? ''}${q.hole ?? ''}`);
+      expect(quizText(q)).toContain(q.hole ? '□' : '?');
+    }
+    for (const k of ['normal÷', 'normal×b', 'hard×+', 'hard×-', 'hard-a', 'easy×']) expect(seen).toContain(k);
+    expect(quizText({ a: 7, op: '+', b: 5, hole: 'b' })).toBe('7 + □ = 12');
+    expect(quizAnswer({ a: 3, op: '×', b: 4, op2: '-', c: 5 })).toBe(7);
+    expect(quizzesOf(9, 'normal')).toHaveLength(MATH_N);
+  });
+  it('시루떡: 어려울수록 좁고 빠르다. 층마다 빨라진다', () => {
+    const avg = MINI_LEVELS.map((lv) => cakesOf(8, lv).slice(0, 15).reduce((a, b) => a + b, 0) / 15);
+    expect(avg[0]).toBeGreaterThan(avg[1]); expect(avg[1]).toBeGreaterThan(avg[2]);
+    for (const lv of MINI_LEVELS) { const c = cakesOf(8, lv); expect(c[0]).toBeGreaterThan(c[STACK_N - 1]); expect(Math.min(...c)).toBeGreaterThan(400); }
+    expect(stackW0('easy')).toBeGreaterThan(stackW0('hard'));
+  });
+  it('떡은 한쪽 옆에서 반대쪽 옆까지 갔다가 돌아오고, 삐져나온 만큼 잘리고, 딱 맞으면 안 잘리고, 안 겹치면 끝', () => {
+    const L = 20, w = 60, p = 1600;
+    expect(slideX(L, w, p, 0, 0)).toBeCloseTo(L - w); expect(slideX(L, w, p, p / 4, 0)).toBeCloseTo(L); expect(slideX(L, w, p, p / 2, 0)).toBeCloseTo(L + w);
+    expect(slideX(L, w, p, p, 0)).toBeCloseTo(L - w); expect(slideX(L, w, p, 0, 1)).toBeCloseTo(L + w);
+    expect(stackDrop(20, 60, 20 + stackSnap('normal'), stackSnap('normal'))).toEqual({ L: 20, w: 60, perfect: true });
+    expect(stackDrop(20, 60, 30)).toEqual({ L: 30, w: 50, perfect: false }); expect(stackDrop(20, 60, 5)).toEqual({ L: 20, w: 45, perfect: false });
+    expect(stackDrop(20, 60, 80)).toBeNull(); expect(stackDrop(20, 60, -40)).toBeNull();
+    // 커져도 첫 떡보다 커지지 않고 판 밖으로 안 나간다
+    expect(stackGrow(40, 10, 'normal').w).toBe(16); expect(stackGrow(stackL0('normal'), stackW0('normal'), 'normal').w).toBe(stackW0('normal')); expect(stackGrow(0, 10, 'easy').L).toBe(0);
+  });
+  it('연타: 어려움은 번갈아 누른 것만, 피버는 쉬움에 없다', () => {
+    expect(alternate([{ t: 0, side: 0 }, { t: 1, side: 0 }, { t: 2, side: 1 }, { t: 3, side: 0 }])).toEqual([0, 2, 3]);
+    expect(withFever(50, 15, 'easy')).toBe(50); expect(withFever(50, 15, 'normal')).toBe(65);
+  });
+  it('하는 법 글이 난이도마다 있다. 한 명씩 하는 게임은 모두 코스가 있다', () => {
+    expect([...COURSE_KINDS].sort()).toEqual([...SOLO_KINDS].sort());
+    for (const k of COURSE_KINDS) for (const lv of MINI_LEVELS) expect(howOf(k, lv).length).toBeGreaterThan(10);
   });
 });
 
 describe('미니게임 코스 · 결과 받기', () => {
-  it('너무 크거나 작은 숫자는 자른다', () => {
-    expect(clampResult('stopwatch', -5, 0)).toBe(0);
-    expect(clampResult('stopwatch', 1e9, 0)).toBe(STOP_NONE);
-    expect(clampResult('touch', 10, 0)).toBe(1000);
-    expect(clampResult('touch', 50_000, 0)).toBe(TOUCH_MS);
-    expect(clampResult('touch', TOUCH_UNFINISHED + 99, 0)).toBe(TOUCH_UNFINISHED + TOUCH_N);
-    expect(clampResult('flags', 99, 10)).toBe(10);
-    expect(clampResult('colors', 999, 0)).toBe(COLOR_N);
+  it('말이 안 되는 숫자는 자른다', () => {
+    const c = (k: CourseKind, v: number, passed?: number) => clampResult(k, v, 5, 'normal', passed);
+    expect(c('reaction', 3)).toBe(100); expect(c('reaction', 9999)).toBe(1000);
+    expect(c('mash', 9999)).toBe(325); expect(c('stopwatch', -5)).toBe(0); expect(c('stopwatch', 1e9)).toBe(STOP_NONE);
+    expect(c('touch', 10)).toBe(1000); expect(c('touch', 50_000)).toBe(touchMs('normal')); expect(c('touch', TOUCH_UNFINISHED + 99)).toBe(TOUCH_UNFINISHED + 25);
+    expect(c('touch', 20_000, 5_000)).toBe(TOUCH_UNFINISHED + 25); // 5초밖에 안 지났는데 20초 걸렸다고 할 수는 없다
+    const n = flagsOf(5, 'normal').length;
+    expect(c('flags', flagPack(99_999, 99))).toBe(flagPack(n * 15, n));
+    expect(c('colors', 999)).toBe(COLOR_N); expect(c('mathrace', -3)).toBe(0); expect(c('stack', 999)).toBe(STACK_N);
   });
-  it('순위 값: 스톱워치 · 숫자 터치는 작을수록, 청기 백기 · 색깔은 클수록 위. 못 끝낸 터치는 다 한 사람 아래', () => {
-    expect(courseValue('stopwatch', 100)).toBeGreaterThan(courseValue('stopwatch', 300));
+  it('순위 값: 반응속도 · 스톱워치 · 숫자 터치는 작을수록, 나머지는 클수록 위. 안 낸 사람은 맨 아래', () => {
+    for (const k of COURSE_KINDS) {
+      const low = COURSE[k].low;
+      expect(!!low).toBe(['reaction', 'stopwatch', 'touch'].includes(k));
+      expect(courseValue(k, 10) > courseValue(k, 20)).toBe(!!low);
+      expect(courseValue(k, undefined)).toBeLessThan(courseValue(k, STOP_NONE)); expect(courseValue(k, undefined)).toBeLessThan(courseValue(k, 0));
+    }
     expect(courseValue('touch', 29_000)).toBeGreaterThan(courseValue('touch', TOUCH_UNFINISHED + 1));
-    expect(courseValue('touch', TOUCH_UNFINISHED + 1)).toBeGreaterThan(courseValue('touch', TOUCH_UNFINISHED + 5));
-    expect(courseValue('flags', 8)).toBeGreaterThan(courseValue('flags', 7));
-    expect(courseValue('colors', undefined)).toBeLessThan(courseValue('colors', 0));
-    expect(courseDetail('touch', TOUCH_UNFINISHED + 3, 0)).toBe('22까지');
-    expect(courseDetail('stopwatch', 120, 0)).toBe('0.12초 차이');
+    expect(courseDetail('touch', TOUCH_UNFINISHED + 3, 1, 'normal')).toBe('22까지'); expect(courseDetail('stopwatch', 120, 1, 'normal')).toBe('0.12초 차이');
+    expect(courseDetail('flags', flagPack(104, 9), 1, 'normal')).toBe('104점 · 9/12'); expect(courseDetail('reaction', 312, 1, 'easy')).toBe('평균 312ms');
   });
-  it('스톱워치: 모두 같은 목표, 시작 뒤 언제든 내고 차이가 작은 사람이 1등', () => {
-    let st = go('stopwatch');
-    expect(st.target).toBeGreaterThanOrEqual(5000);
-    expect(st.endAt).toBe(st.goAt + st.target + 5000);
-    st = ok(act(st, 'a', 120, st.goAt + st.target));
-    st = ok(act(st, 'b', 40, st.goAt + st.target + 50));
-    st = ok(act(st, 'c', 900, st.goAt + st.target + 900));
-    st = minigames.tick(st, ctx(st.deadline, four))!;
-    expect(st.rank).toEqual({ b: 1, a: 2, c: 3, d: 4 });
-  });
-  it('숫자 터치: 다 누른 시간이 짧은 사람이 위, 못 끝내면 많이 누른 사람이 위', () => {
-    let st = go('touch');
-    expect(st.layout).toHaveLength(TOUCH_N);
-    st = ok(act(st, 'a', 18_000, st.goAt + 18_000));
-    st = ok(act(st, 'b', 12_000, st.goAt + 12_000));
-    st = ok(act(st, 'c', TOUCH_UNFINISHED + 2, st.endAt));
-    st = ok(act(st, 'd', TOUCH_UNFINISHED + 9, st.endAt + 100));
-    st = minigames.tick(st, ctx(st.deadline, four))!;
-    expect(st.rank).toEqual({ b: 1, a: 2, c: 3, d: 4 });
-  });
-  it('청기 백기 · 색깔 함정은 끝나기 전에 낸 결과를 안 받는다', () => {
-    for (const kind of ['flags', 'colors'] as const) {
-      let st = go(kind);
-      expect(act(st, 'a', 5, st.goAt + 3000)).toEqual({ error: '아직 끝나지 않았어요' });
-      st = ok(act(st, 'a', 5, st.endAt));
-      st = ok(act(st, 'b', 9, st.endAt + 200));
+  it('끝난 뒤에 내는 게임은 그 전 결과를 안 받고, 마감 뒤에도 안 받는다', () => {
+    for (const kind of COURSE_KINDS) {
+      const st = go(kind);
+      if (COURSE[kind].end) expect(act(st, 'a', 5, st.goAt + 1000), kind).toEqual({ error: '아직 끝나지 않았어요' });
+      else expect(isError(act(st, 'a', 5, st.goAt + 1000)), kind).toBe(false);
       expect(act(st, 'c', 3, st.endAt + GRACE_MS + 1)).toEqual({ error: '시간이 지났어요' });
-      st = minigames.tick(st, ctx(st.deadline, four))!;
-      expect(st.rank.b).toBe(1);
-      expect(st.rank.a).toBe(2);
     }
   });
-  it('문제는 화면에 보이고, NPC 결과는 숨긴다. Firebase 를 거쳐도 그대로', () => {
+  it('늦게 와도 · 순서가 바뀌어도 숫자로 순위를 매긴다', () => {
+    let st = go('touch');
+    st = ok(act(st, 'a', 18_000, st.goAt + 20_900)); // 인터넷이 느려 늦게 왔다
+    st = ok(act(st, 'c', TOUCH_UNFINISHED + 2, st.endAt));
+    st = ok(act(st, 'b', 12_000, st.endAt + 2_000));
+    expect(act(st, 'b', 11_000, st.endAt + 2_100)).toEqual({ error: '이미 냈어요' });
+    st = minigames.tick(st, ctx(st.deadline, four))!;
+    expect(st.rank).toEqual({ b: 1, a: 2, c: 3, d: 4 });
+  });
+  it('시드와 난이도는 보이고 NPC 결과는 숨긴다. Firebase 를 거쳐도 그대로', () => {
     const seats = [seat('a'), seat('n', { isNpc: true, npcLevel: 'hard' })];
-    for (const kind of COURSE_KINDS) {
-      const st = go(kind, seats);
-      const pub = minigames.publicView(st) as { res: Record<string, number>; flags: unknown[]; colors: unknown[] };
-      expect(Object.keys(pub.res)).toEqual([]);
-      if (kind === 'flags') expect(pub.flags).toHaveLength(FLAG_N);
-      if (kind === 'colors') expect(pub.colors).toHaveLength(COLOR_N);
+    for (const kind of COURSE_KINDS) for (const level of MINI_LEVELS) {
+      const st = go(kind, seats, 7, { level });
+      const pub = minigames.publicView(st) as MiniState;
+      expect(Object.keys(pub.res)).toEqual([]); expect(pub.seed).toBeGreaterThan(0); expect(pub.s.level).toBe(level);
+      expect(st.endAt - st.goAt).toBe(courseMs(kind, st.seed, level));
       expect(minigames.normalize(JSON.parse(JSON.stringify(st)))).toEqual(st);
     }
-    const back = minigames.normalize({ game: 'minigames', s: { rounds: '3' }, phase: 'go' });
-    expect(back.layout).toEqual([]);
-    expect(back.flags).toEqual([]);
   });
-  it('연속 모드에도 나온다', () => {
-    for (const k of COURSE_KINDS) expect(allowedKinds(MINI_DEFAULTS, 4)).toContain(k);
-  });
+  it('연속 모드에도 나온다', () => { for (const k of COURSE_KINDS) expect(allowedKinds(MINI_DEFAULTS, 4)).toContain(k); });
 });
 
 describe('미니게임 코스 · NPC', () => {
-  it('난이도대로 잘한다 (1000번 평균)', () => {
-    const levels: NpcLevel[] = ['easy', 'normal', 'hard'];
-    for (const kind of COURSE_KINDS) {
-      const avg = levels.map((lv) => {
+  it('어느 난이도에서도 쉬움 < 보통 < 어려움 순서로 잘한다 (600번 평균)', () => {
+    for (const kind of COURSE_KINDS) for (const lv of MINI_LEVELS) {
+      const avg = (['easy', 'normal', 'hard'] as NpcLevel[]).map((n) => {
         let rng = 123, sum = 0;
-        for (let i = 0; i < 1000; i++) {
-          const r = npcCourse(kind, lv, rng);
-          rng = r.rng;
-          sum += courseValue(kind, r.v);
+        for (let i = 0; i < 600; i++) {
+          const r = npcCourse(kind, n, rng, 77, lv);
+          rng = r.rng; sum += courseValue(kind, r.v);
+          expect(clampResult(kind, r.v, 77, lv, r.at), `${kind} ${lv} ${n}`).toBe(r.v); // NPC 도 사람과 같은 범위 안에서
         }
-        return sum / 1000;
+        return sum / 600;
       });
-      expect(avg[0]).toBeLessThan(avg[1]);
-      expect(avg[1]).toBeLessThan(avg[2]);
+      expect(avg[0], `${kind} ${lv}`).toBeLessThan(avg[1]); expect(avg[1], `${kind} ${lv}`).toBeLessThan(avg[2]);
     }
   });
   it('NPC 끼리 해도 판이 끝나고, 결과는 정한 시각에 낸다', () => {
     const seats = ['easy', 'normal', 'hard'].map((lv) => seat(lv, { isNpc: true, npcLevel: lv as NpcLevel }));
     for (const kind of COURSE_KINDS) {
       let st = go(kind, seats);
-      expect(Object.keys(st.res).every((k) => k.startsWith('~'))).toBe(true); // 아직 숨겨 둔 결과만
+      expect(Object.keys(st.res).every((k) => k.startsWith('~'))).toBe(true);
       let now = st.goAt;
       for (let i = 0; i < 200 && st.phase === 'go'; i++) { now += 500; st = minigames.tick(st, ctx(now, seats)) ?? st; }
       expect(st.phase).toBe('result');

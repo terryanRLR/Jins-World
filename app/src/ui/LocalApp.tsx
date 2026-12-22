@@ -29,9 +29,8 @@ import { TycoonGame } from './TycoonGame';
 import { SevensGame } from './SevensGame';
 import { YachtGame } from './YachtGame';
 import { MiniGame, askSensor } from './MiniGame';
-import { GO_MS } from '../engine/minigames';
-import { COURSE_KINDS, courseMs, type CourseKind } from '../engine/miniCourse';
-import { KIND_INFO, REACTION_MAX_MS, type MiniKind } from '../engine/miniMath';
+import { courseMs, type CourseKind } from '../engine/miniCourse';
+import { KIND_INFO, howOf, type MiniKind, type MiniLevel } from '../engine/miniMath';
 import { RuleBadge, RuleCardPick } from './RuleCards';
 import type { CardFields } from '../engine/ruleCards';
 import { Avatar } from './Avatar';
@@ -280,30 +279,20 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
   const again = () => { setViewer(''); setSess((s) => startLocal(s.game, s.seats, props.saved.settings[s.game] ?? {}, newSeed(), s)); };
 
   // ── 미니게임 한 명씩: 그 사람이 「시작」을 누르면 폰 안 시계로 하고 결과만 낸다 ──
-  const full = sess.full as unknown as { phase?: string; kind?: string; round?: number; target?: number; flags?: unknown[] };
+  const full = sess.full as unknown as { phase?: string; kind?: string; round?: number; seed?: number; s?: { level?: MiniLevel } };
   const soloTurn = sess.game === 'minigames' && full.phase === 'go' && !!me && pending.includes(me);
   const turnKey = `${full.round}:${me}`;
-  const [turn, setTurn] = useState<{ key: string; greenAt: number; goAt: number; endAt: number } | null>(null);
+  const [turn, setTurn] = useState<{ key: string; goAt: number; endAt: number } | null>(null);
   const turnOn = soloTurn && turn?.key === turnKey;
   const startTurn = async () => {
     unlockAudio();
     play('tap');
     if (full.kind === 'shake') await askSensor();
     const t = Date.now();
-    // 반응속도: 1.5~4초 뒤 초록 (화면에서만 쓰는 무작위라 규칙 코드의 공정성과 상관없다)
     const kind = full.kind as CourseKind;
-    const ms = COURSE_KINDS.includes(kind) ? courseMs(kind, full.target ?? 0, full.flags?.length ?? 0) : GO_MS;
-    setTurn({ key: turnKey, greenAt: t + 1500 + Math.random() * 2500, goAt: t + 3000, endAt: t + 3000 + ms });
+    setTurn({ key: turnKey, goAt: t + 3000, endAt: t + 3000 + courseMs(kind, full.seed ?? 0, full.s?.level ?? 'normal') });
   };
-  // 반응속도에서 끝까지 안 누르면 가장 느린 값으로 낸다 (폰 하나 모드는 시계가 멈춰 있어서)
-  useEffect(() => {
-    if (!turnOn || full.kind !== 'reaction' || !turn) return;
-    const id = setTimeout(() => {
-      if (pendingHumans(ref.current).includes(me)) onAction({ type: 'result', v: REACTION_MAX_MS });
-    }, Math.max(0, turn.greenAt - Date.now()) + REACTION_MAX_MS + 300);
-    return () => clearTimeout(id);
-  }, [turnOn, turn?.key]);
-  const miniState = turnOn && turn ? { ...(state as object), greenAt: turn.greenAt, goAt: turn.goAt, endAt: turn.endAt } : state;
+  const miniState = turnOn && turn ? { ...(state as object), goAt: turn.goAt, endAt: turn.endAt } : state;
   const kindInfo = full.kind ? KIND_INFO[full.kind as MiniKind] : null;
   const common = {
     players, names, away: {}, bubbles: {}, mySeat: me, hostSeat: humans[0]?.id, isHost: true, now: sess.clock,
@@ -328,7 +317,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
               <div class="mini-intro">
                 <div class="mini-emoji">{kindInfo.emoji}</div>
                 <h2>{names[me]} 차례! {kindInfo.title}</h2>
-                <p>{kindInfo.how}</p>
+                <p>{howOf(full.kind as MiniKind, full.s?.level ?? 'normal')}</p>
                 <button class="btn primary huge" onClick={() => { void startTurn(); }}>준비됐어요, 시작! ▶</button>
               </div>
             )

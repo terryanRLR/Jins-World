@@ -7,7 +7,7 @@ import { isError, type BaseState, type Chips, type Ctx, type NpcLevel, type Seat
 import { SOLO_KINDS, type MiniKind } from '../engine/miniMath';
 import { callersOf, type LiarState } from '../engine/liar';
 
-/** 폰 하나 모드로 할 수 있는 게임. 미니게임 마당은 한 명씩 해도 되는 것(반응속도 · 연타 · 흔들기)만 */
+/** 폰 하나 모드로 할 수 있는 게임. 미니게임 마당은 한 명씩 해도 되는 것만 */
 export const LOCAL_GAMES = ['dice', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'sevens', 'tycoon', 'liarfind', 'yacht', 'minigames'];
 
 export interface LocalSeat {
@@ -177,12 +177,11 @@ export function act(s0: LocalSession, seat: string, action: Record<string, unkno
 
 /**
  * 미니게임을 한 명씩 할 때: 그 사람은 폰 안에서 자기 시계로 하고 결과만 낸다.
- * 규칙 코드는 「초록 뒤 · 끝난 뒤 · 마감 전」에 낸 결과만 받으니, 세션 시계를 그 사이로 옮긴다.
+ * 규칙 코드는 「끝난 뒤 · 마감 전」에 낸 결과만 받으니, 세션 시계를 그 사이로 옮긴다.
  */
 export function soloClock(s: LocalSession): number {
-  const st = s.full as unknown as { kind?: string; greenAt?: number; endAt?: number; deadline?: number };
-  const want = st.kind === 'reaction' ? st.greenAt ?? 0 : st.endAt ?? 0;
-  return Math.min(Math.max(s.clock, want), st.deadline ?? Number.MAX_SAFE_INTEGER);
+  const st = s.full as unknown as { endAt?: number; deadline?: number };
+  return Math.min(Math.max(s.clock, st.endAt ?? 0), st.deadline ?? Number.MAX_SAFE_INTEGER);
 }
 
 /** 화면에 넘길 것 (온라인과 같은 모양) */

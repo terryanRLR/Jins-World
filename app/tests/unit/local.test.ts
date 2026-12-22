@@ -81,7 +81,7 @@ function humanMove(s: LocalSession, seat: string): Record<string, unknown> {
       return { type: 'discard', card: hand[0] };
     }
     case 'minigames':
-      return { type: 'result', v: st.kind === 'reaction' ? 260 : 45 };
+      return { type: 'result', v: st.kind === 'reaction' ? 260 : 4545 };
     case 'blackjack':
       return st.phase === 'bet' ? { type: 'bet', amount: 10 } : st.phase === 'insurance' ? { type: 'insure', yes: false } : { type: 'stand' };
     default:
@@ -182,11 +182,11 @@ describe('폰 하나 모드 미니게임 (한 명씩)', () => {
     const t = s.clock;
     for (let i = 0; i < 100; i++) s = advance(s, 250);
     expect(s.clock).toBe(t);
-    // 아빠는 폰 안 시계로 180ms, 엄마는 부정출발
+    // 아빠는 폰 안 시계로 평균 180ms, 엄마는 세 번 다 부정출발 (1초)
     s = act(s, 'L0', { type: 'result', v: 180 }) as LocalSession;
-    expect(s.clock).toBeGreaterThanOrEqual((s.full as unknown as MiniState).greenAt);
+    expect(s.clock).toBeGreaterThanOrEqual((s.full as unknown as MiniState).endAt);
     expect(pendingHumans(s)).toEqual(['L1']);
-    s = act(s, 'L1', { type: 'result', v: -1 }) as LocalSession;
+    s = act(s, 'L1', { type: 'result', v: 1000 }) as LocalSession;
     expect(pendingHumans(s)).toEqual([]);
     for (let i = 0; i < 200 && (s.full as unknown as MiniState).phase === 'go'; i++) s = advance(s, 250);
     const m = s.full as unknown as MiniState;

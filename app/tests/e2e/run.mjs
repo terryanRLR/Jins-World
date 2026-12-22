@@ -811,7 +811,7 @@ try {
         }
         continue;
       }
-      if (await click(pg.locator('.mini-flag').first(), '청기백기')) continue;
+      if (await click(pg.locator('.fl-key').first(), '청기백기')) continue;
       if (await click(pg.locator('.mini-choices .btn').first(), '고르기')) continue;
       if (await click(pg.locator('.mini-balance .btn').first(), '밸런스')) continue;
       await click(pg.getByRole('button', { name: '이 질문으로 ▶' }), '투표');
