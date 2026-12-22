@@ -74,7 +74,7 @@ const CUES: Record<Exclude<Cue, 'shout'>, (m: Partial<Moment>) => void> = {
   push: (m) => { hit({ dur: 0.24, freq: 900, to: 1700, q: 0.8, gain: 0.22, attack: 0.1 }); const k = Math.min(16, 5 + (m.n ?? 4)); for (let i = 0; i < k; i++) clack(0.14 + 0.38 * (i / k) + r() * 0.02, 1.15); knuckle(0.2, 0.6); },
   knock: () => { knuckle(0, 1); knuckle(0.12, 0.85); },
   coin: () => { clack(0, 1.1); bell(1568, 0.05, 0.22, 0.55); },
-  roll: (m) => { const k = Math.max(1, Math.min(6, (m.dice?.length ?? 2) - (m.held?.filter(Boolean).length ?? 0))); BOUNCES.forEach((b, i) => { for (let d = 0; d < k; d++) tock(Math.max(0, (b * ROLL_MS) / 1000 - 0.02 + (r() - 0.5) * 0.05 + d * 0.012), (1 - i * 0.2) * (k > 3 ? 0.7 : 0.95)); }); },
+  roll: (m) => { const k = Math.max(1, Math.min(6, (m.dice?.length ?? 2) - (m.held?.filter(Boolean).length ?? 0))); BOUNCES.forEach((b, i) => { for (let d = 0; d < k; d++) tock(Math.max(0, (b * ROLL_MS) / 1000 - 0.02 + (r() - 0.5) * 0.05 + d * 0.012), (1 - i * 0.2) * (k > 3 ? 0.62 : 0.78)); }); },
   // 컵을 쥐고 달그락달그락
   shake: () => { for (let i = 0; i < 17; i++) rattle(i * 0.045 + r() * 0.02, 0.55 + 0.45 * Math.abs(Math.sin(i * 0.8))); drum(0.84, 0.6, 170); hit({ at: 0.84, dur: 0.05, freq: 1300, q: 1, gain: 0.4 }); },
   // 부를수록 높아지는 두 음

@@ -52,7 +52,7 @@ export const starUp = (n: number) => small(() => { const f = note(784, n % 10); 
 export const near = () => small(() => { whoosh(0, 0.16, 1); tone(1400, 0.02, 0.08, 'sine', 0.1, 1900); });
 export const shieldOn = () => big(() => { [523, 784, 1047].forEach((f, i) => tone(f, i * 0.05, 0.35, 'sine', 0.15)); });
 export const shieldPop = () => big(() => { for (const f of [880, 1320, 1990]) tone(f, 0, 0.3, 'sine', 0.12, f * 0.7); hit({ dur: 0.08, freq: 2600, q: 1, gain: 0.7 }); });
-export const blast = (r: number) => big(() => { const k = Math.min(1, r / 14); hit({ dur: 0.45 + 0.3 * k, freq: 900, to: 90, q: 0.5, gain: 0.85 }); tone(110 - 30 * k, 0, 0.5, 'sine', 0.5, 38); hit({ dur: 0.06, freq: 2600, q: 0.7, gain: 0.7 }); });
+export const blast = (r: number) => big(() => { const k = Math.min(1, r / 14); hit({ dur: 0.45 + 0.3 * k, freq: 900, to: 90, q: 0.5, gain: 0.6 }); tone(110 - 30 * k, 0, 0.5, 'sine', 0.42, 38); hit({ dur: 0.06, freq: 2600, q: 0.7, gain: 0.42 }); });
 export const crumble = () => big(() => { hit({ dur: 0.5, freq: 500, to: 120, q: 0.6, gain: 0.75 }); for (let i = 0; i < 6; i++) hit({ at: 0.04 + i * 0.045, dur: 0.05, freq: j(1300, 0.4), q: 1.5, gain: 0.5 }); drum(0, 0.7, 90); });
 export const siren = () => small(() => { tone(990, 0, 0.13, 'square', 0.09, 1320); tone(990, 0.17, 0.13, 'square', 0.09, 1320); });
 export const zoom = () => small(() => { hit({ dur: 0.35, freq: 5000, to: 500, q: 1.4, gain: 0.5, attack: 0.06 }); });
