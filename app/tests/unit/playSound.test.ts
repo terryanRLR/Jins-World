@@ -1,10 +1,20 @@
 // 효과음을 숫자로 그려서 잰다: 찢어지지 않나 · 크기 차례가 맞나 · 너무 길지 않나.
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { Moment, ShoutKind } from '../../src/engine/moments';
 import { SHOUT_WORD } from '../../src/engine/moments';
 import { hears, shakeInHand, soundOf, tick } from '../../src/sound/playSound';
 import { playWin } from '../../src/sound/winSound';
+import { CEIL } from '../../src/sound/sfx';
 import { measure } from './fakeAudio';
+
+// 소리는 낼 때마다 조금씩 다르다. 시험에서는 씨앗을 정해 늘 같은 순서로 뽑고, 대신 소리마다 여러 번 뽑아 가장 센 것을 본다
+let seed = 20261222;
+const spy = vi.spyOn(Math, 'random').mockImplementation(() => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; });
+afterAll(() => spy.mockRestore());
+const DRAWS = 16;
+/** 마지막 문에 이보다 세게 들어오면 그 소리가 너무 큰 것 */
+const HOT = 0.95;
+const worst = (make: () => void, sec = 0.9) => Math.max(...Array.from({ length: DRAWS }, () => measure(make, sec).came));
 
 const m = (x: Partial<Moment>): Moment => ({ cue: 'place', loud: 1, at: 0, ...x });
 const P = ['a', 'b', 'c', 'd', 'e'];
@@ -24,12 +34,22 @@ const wins = ([1, 2, 3, 4, 5] as const).map((l) => measure(() => { playWin(l, { 
 const mean = (a: { r: { loud: number } }[]) => a.reduce((s, v) => s + v.r.loud, 0) / a.length;
 
 describe('효과음', () => {
-  it('모두 들리고, 아무것도 찢어지지 않는다', () => {
-    for (const { x, r } of [...small, ...middle, ...shouts]) {
-      expect(r.peak, JSON.stringify(x)).toBeGreaterThan(0.04);
-      expect(r.peak, JSON.stringify(x)).toBeLessThan(0.95);
-    }
-    for (const r of wins) expect(r.peak).toBeLessThan(0.95);
+  it('모두 들린다', () => {
+    for (const { x, r } of [...small, ...middle, ...shouts]) expect(r.peak, JSON.stringify(x)).toBeGreaterThan(0.04);
+  });
+
+  it('소리마다 여러 번 뽑아도 찢어질 만큼 세지 않다', () => {
+    for (const [loud, list] of [[1, SMALL], [2, MIDDLE]] as const) for (const x of list) expect(worst(() => { soundOf(m({ ...x, loud }), true); }), JSON.stringify(x)).toBeLessThan(HOT);
+    for (const k of kinds) expect(worst(() => { soundOf(m({ cue: 'shout', loud: 3, shout: k }), true); }), k).toBeLessThan(HOT);
+    for (const l of [3, 4, 5] as const) expect(Math.max(...[0, 1, 2].map(() => measure(() => { playWin(l, { main: 'mine', lose: false }); }, 3).came)), `승자 ${l}`).toBeLessThan(HOT);
+  }, 60000);
+
+  it('무엇이 겹쳐도 스피커로 나가는 값은 정한 끝을 넘지 않는다', () => {
+    for (const r of wins) expect(r.peak).toBeLessThanOrEqual(CEIL);
+    const all = measure(() => { playWin(5, { main: 'mine', lose: true }); for (const k of kinds) soundOf(m({ cue: 'shout', loud: 3, shout: k }), true); for (let i = 0; i < 6; i++) soundOf(m({ cue: 'roll', loud: 2, dice: [1, 2, 3] }), true); });
+    expect(all.peak).toBeGreaterThan(0.5);
+    expect(all.peak).toBeLessThanOrEqual(CEIL);
+    expect(CEIL).toBeLessThan(1);
   });
 
   it('가벼운 동작 < 눈에 띄는 일 < 외침 < 대박 · 잭팟', () => {
@@ -46,11 +66,6 @@ describe('효과음', () => {
     for (const { x, r } of [...middle, ...shouts]) expect(r.len, JSON.stringify(x)).toBeLessThan(1.15);
     expect(measure(() => { shakeInHand(); }).len).toBeLessThan(0.4);
     expect(measure(() => { tick(3); }).len).toBeLessThan(0.1);
-  });
-
-  it('한꺼번에 겹쳐도 찢어지지 않는다', () => {
-    const r = measure(() => { playWin(5, { main: 'mine', lose: true }); for (const k of ['kai', 'joker', 'boom'] as const) soundOf(m({ cue: 'shout', loud: 3, shout: k }), true); for (let i = 0; i < 4; i++) soundOf(m({ cue: 'roll', loud: 2, dice: [1, 2, 3] }), true); });
-    expect(r.peak).toBeLessThan(0.99);
   });
 
   it('남이 한 일은 작게, 외침은 누가 해도 같다', () => {

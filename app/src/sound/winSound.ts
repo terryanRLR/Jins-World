@@ -25,8 +25,8 @@ function clink(at: number, i: number) {
 }
 const clinks = (from: number, len: number, n: number) => { for (let i = 0; i < n; i++) clink(from + (len * i) / n, i); };
 const run = (fs: number[], at: number, gap: number, dur: number, gain = 0.15) => fs.forEach((f, i) => tone(f, at + i * gap, dur, 'triangle', gain));
-const chord = (fs: number[], at: number, dur: number, gain = 0.09) => fs.forEach((f) => { tone(f, at, dur, 'triangle', gain); tone(f * 1.003, at, dur, 'sawtooth', gain * 0.16); });
-const thump = (at: number) => { tone(130, at, 0.4, 'sine', 0.32, 46); noise(at, 0.16, 0.14, 900); };
+const chord = (fs: number[], at: number, dur: number, gain = 0.09) => fs.forEach((f, i) => { const t = at + i * 0.007; tone(f, t, dur, 'triangle', gain); tone(f * 1.003, t, dur, 'sawtooth', gain * 0.16); });
+const thump = (at: number) => { tone(130, at, 0.4, 'sine', 0.24, 46); noise(at, 0.16, 0.1, 900); };
 
 const SONG: Record<WinLevel, () => void> = {
   1: () => { run([784, 1047], 0, 0.08, 0.16, 0.13); clinks(0.12, 0.3, 3); },

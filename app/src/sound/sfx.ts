@@ -7,12 +7,23 @@ let ac: AudioContext | null = null;
 let bus: AudioNode | null = null;
 /** 지금 만드는 묶음을 이만큼(초) 뒤에 시작 */
 let later = 0;
-/** 모든 소리가 지나는 끝: 소리 크기 설정 → 여러 소리가 겹쳐도 찢어지지 않게 누르는 리미터 → 스피커 */
+/** 모든 소리가 지나는 끝: 소리 크기 설정 → 여러 소리가 겹쳐도 찢어지지 않게 누르는 리미터 →
+ *  리미터가 미처 못 누른 첫 순간까지 둥글게 막는 마지막 문(CEIL 을 절대 안 넘는다) → 스피커 */
 let master: GainNode | null = null;
 let hiss: AudioBuffer | null = null;
 
 /** ⚙ 소리 크기. 리미터가 전체를 조금 키워서(+4.5dB) 크게도 1 보다 작다 */
 export const VOLUME = { low: 0.26, mid: 0.48, high: 0.8 } as const;
+
+/** 스피커로 나가는 가장 큰 값. 찢어지는 것은 1 부터 */
+export const CEIL = 0.92;
+/** KNEE 까지는 그대로, 그 위는 둥글게 휘어서 CEIL 에서 멈춘다 */
+const KNEE = 0.76;
+export function gateCurve(n = 1025): Float32Array<ArrayBuffer> {
+  const c = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const x = (2 * i) / (n - 1) - 1; const a = Math.abs(x); const w = CEIL - KNEE; c[i] = Math.sign(x) * (a <= KNEE ? a : KNEE + w * Math.tanh((a - KNEE) / w)); }
+  return c;
+}
 
 function out(): AudioNode {
   if (bus) return bus;
@@ -21,7 +32,9 @@ function out(): AudioNode {
     master = c.createGain();
     const l = c.createDynamicsCompressor();
     l.threshold.value = -8; l.knee.value = 6; l.ratio.value = 14; l.attack.value = 0.002; l.release.value = 0.12;
-    master.connect(l).connect(c.destination);
+    const gate = c.createWaveShaper();
+    gate.curve = gateCurve();
+    master.connect(l).connect(gate).connect(c.destination);
   }
   master.gain.value = VOLUME[loadSettings().volume ?? 'high'];
   return master;
@@ -47,7 +60,7 @@ export function tone(freq: number, start: number, dur: number, type: OscillatorT
   o.type = type;
   o.frequency.setValueAtTime(freq, t);
   if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
-  g.gain.setValueAtTime(0.0001, t);
+  g.gain.value = 0.0001; g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(gain, t + 0.01);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g).connect(out());
@@ -90,7 +103,7 @@ export function hit(o: { at?: number; dur: number; freq: number; to?: number; q?
   f.Q.value = o.q ?? 1;
   f.frequency.setValueAtTime(o.freq, t);
   if (o.to) f.frequency.exponentialRampToValueAtTime(o.to, t + o.dur);
-  g.gain.setValueAtTime(0.0001, t);
+  g.gain.value = 0.0001; g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(o.gain, t + (o.attack ?? 0.003));
   g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
   src.connect(f).connect(g).connect(out());
