@@ -115,3 +115,17 @@ export const spillOver = () => big(() => { for (let i = 0; i < 6; i++) hit({ at:
 export const pressed = (n: number, clash: boolean) => (clash ? big(() => { drum(0, 0.9, 140); tone(233, 0, 0.32, 'sawtooth', 0.13, 165); tone(247, 0, 0.32, 'sawtooth', 0.13, 175); }) : small(() => { const f = note(440, n); tone(f, 0, 0.13, 'triangle', 0.26, f * 1.25); }));
 export const fuse = () => small(() => { hit({ dur: 0.09, freq: j(4600, 0.2), q: 1.6, gain: 0.26 }); tone(1480, 0, 0.03, 'square', 0.07); });
 export const toss = () => small(() => { whoosh(0, 0.2, 1.1); tone(330, 0.04, 0.16, 'sine', 0.2, 620); });
+
+// ── 물풍선 포격 대결 ──
+/** 고무줄이 늘어나는 끼익. 세게 당길수록 높다 */
+export const stretch = (p: number) => small(() => { const f = 190 + 260 * p; tone(j(f, 0.03), 0, 0.045, 'triangle', 0.17, f * 1.12); hit({ dur: 0.02, freq: 900 + 900 * p, q: 2.4, gain: 0.24 }); });
+/** 퉁! 하고 놓는 소리 */
+export const twang = () => big(() => { tone(330, 0, 0.17, 'triangle', 0.3, 120); tone(660, 0, 0.07, 'square', 0.05, 240); whoosh(0.02, 0.3, 0.85); });
+/** 철퍼덕. 클수록 낮고 길다 */
+export const splat = (r: number) => big(() => { const k = Math.min(1, r / 14); hit({ dur: 0.07, freq: 1900, q: 0.6, gain: 0.5 }); hit({ at: 0.02, dur: 0.26 + 0.28 * k, freq: 2300 - 700 * k, to: 520, q: 0.55, gain: 0.46, attack: 0.02 }); tone(170 - 50 * k, 0, 0.16 + 0.1 * k, 'sine', 0.34, 62); for (let i = 0; i < 4; i++) tone(j(980 + i * 170, 0.12), 0.14 + i * 0.05, 0.045, 'sine', 0.07, 620); });
+/** 공중에서 둘이 부딪혀 펑 */
+export const popAir = () => big(() => { hit({ dur: 0.045, freq: 2700, q: 0.6, gain: 0.7 }); tone(880, 0, 0.09, 'triangle', 0.18, 1560); hit({ at: 0.05, dur: 0.34, freq: 4200, to: 1900, q: 0.5, gain: 0.26, attack: 0.03 }); });
+export const brolly = () => small(() => { whoosh(0, 0.24, 0.8); [523, 659, 784].forEach((f, i) => tone(f, 0.05 + i * 0.06, 0.12, 'sine', 0.13)); });
+export const drizzle = () => small(() => { hit({ dur: 0.42, freq: 4800, to: 3600, q: 0.5, gain: 0.24, attack: 0.08 }); for (let i = 0; i < 5; i++) tone(j(1500, 0.25), i * 0.07, 0.03, 'sine', 0.07, 900); });
+/** 꼬르륵: 물이 차오른다 · 물에 잠겼다 */
+export const glug = () => big(() => { for (let i = 0; i < 5; i++) tone(j(210 + i * 34, 0.06), i * 0.1, 0.1, 'sine', 0.3, 390 + i * 46); hit({ dur: 0.6, freq: 700, to: 1500, q: 0.6, gain: 0.26, attack: 0.2 }); });
