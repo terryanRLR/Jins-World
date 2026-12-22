@@ -9,6 +9,8 @@ export function GamePicker(props: {
   onPick: (id: string) => void;
   /** 이 게임들만 (폰 하나 모드) */
   only?: string[];
+  /** 칸을 누르면 (이미 고른 게임이어도) 부른다: 고르는 판 닫기 */
+  onDone?: () => void;
 }) {
   const cats = catsWithGames(props.only);
   const [cat, setCat] = useState<GameCat>(catOf(props.value));
@@ -33,7 +35,7 @@ export function GamePicker(props: {
         {games.map((g) => (
           <button key={g.id} data-game={g.id} disabled={!g.ready} aria-pressed={g.id === props.value}
             class={`game-tile${g.id === props.value ? ' on' : ''}`}
-            onClick={() => { if (g.id === props.value) return; play('tap'); props.onPick(g.id); }}>
+            onClick={() => { play('tap'); if (g.id !== props.value) props.onPick(g.id); props.onDone?.(); }}>
             <span class="game-emoji">{g.emoji}</span>
             <b>{g.title}</b>
             <small>{g.ready ? g.blurb : '곧 나와요'}</small>

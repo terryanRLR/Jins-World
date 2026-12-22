@@ -655,7 +655,6 @@ button.card { border: none; padding: 0; font: inherit; cursor: pointer; }
 .mini-cake.moving { opacity: 0.92; }
 .mini-word { font-size: 32px; font-weight: 900; }
 .mini-words { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.give-host { display: inline-flex; gap: 4px; }
 
 /* ═══ 꽉 찬 판 (스크롤 없음) — 주사위 마당 · 원카드 · 텍사스 홀덤 · 세븐 포커 (ui/Table.tsx 의 FIT_GAMES) ═══
    방 화면(.screen.room.fit)이 화면 높이에 딱 맞고, 게임(.fit-game)이 남은 칸을 나눠 쓴다.
@@ -1003,3 +1002,156 @@ button.card { border: none; padding: 0; font: inherit; cursor: pointer; }
 .fan-rows .fan-2 { margin-top: calc(var(--hand-cw) * -0.6); padding-top: 0; }
 /* 이름 칸이 줄어들지 않아서 폰 하나 모드 준비 화면이 폰 폭보다 넓었다 (459) → 칸이 줄어들게 */
 .join input { min-width: 0; width: 100%; }
+
+/* ═══ 대기실 (스크롤 없는 한 화면) — Lobby.tsx · LobbyParts.tsx ═══
+   세로: 위 줄 · 자리 · 고른 게임 · 규칙 한눈에 · 시작(준비) 버튼 · 리액션 줄.
+   가로: 왼쪽 자리, 오른쪽 게임 · 규칙 · 버튼. 게임 고르기와 규칙 바꾸기는 아래에서 올라오는 판(.lb-sheet).
+   자리가 모자라면 자리 칸(.lb-stage)과 규칙 칸(.lb-facts)만 안에서 굴러가고, 버튼은 늘 보인다. */
+.screen.room.waiting {
+  position: relative; height: 100vh; height: 100dvh; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
+  padding: max(6px, env(safe-area-inset-top)) 8px max(6px, env(safe-area-inset-bottom));
+}
+.waiting > .room-head { flex: 0 0 auto; margin-bottom: 6px; min-height: 42px; }
+.waiting > .room-head .chip { min-height: 40px; }
+.waiting > .banner { flex: 0 0 auto; width: 100%; margin: 0 0 6px; }
+.chip.share { background: var(--gold); color: #222; font-weight: 700; }
+@media (max-width: 385px) {
+  .share-long { display: none; }
+  .waiting > .room-head .room-code { font-size: 15px; }
+  .waiting > .room-head .room-code b { font-size: 19px; letter-spacing: 2px; }
+}
+.waiting .room-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.lobby.lb { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.lb > .lb-stage { display: block; flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.lb > .lb-side { display: flex; flex-direction: column; flex: 1 1 0; min-height: 236px; gap: 8px; }
+
+/* 자리 */
+.lb-seats { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 6px; }
+.lb .lobby-seat { position: relative; min-width: 0; min-height: 118px; padding: 8px 4px 6px; gap: 3px; border-radius: 16px; background: rgba(0,0,0,.2); justify-content: flex-start; }
+.lb .lobby-seat.ok { box-shadow: inset 0 0 0 2px rgba(140,233,154,.4); }
+.lb .lobby-seat.wait { box-shadow: inset 0 0 0 2px rgba(255,224,102,.45); }
+.lb .lobby-seat .seat { min-width: 0; max-width: none; width: 100%; padding: 0; gap: 3px; background: none; }
+.lb .seat-name { font-size: 14px; line-height: 1.2; max-width: 100%; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.lb .seat-title { font-size: 12px; max-width: 100%; }
+.lb .score { font-size: 13px; text-align: center; }
+.lb .score span { white-space: nowrap; }
+.lb-seats.many .seat-title { display: none; }
+.lb .ready, .lb .chip.npc-level { margin-top: auto; min-height: 30px; border-radius: 999px; padding: 4px 10px; font-size: 14px; font-weight: 800; line-height: 1.4; white-space: nowrap; }
+.lb .ready { background: rgba(255,224,102,.16); color: var(--gold); }
+.lb .ready.yes { background: rgba(140,233,154,.16); color: #a9f0b4; }
+.lb .chip.npc-level { min-height: 34px; }
+/* 말풍선은 위로 나가면 잘리니까 얼굴 위에 겹쳐서 */
+.lb .bubble { bottom: auto; top: -4px; }
+.lb .has-corner .seat-avatar { margin-right: 32px; }
+.lb-corner { position: absolute; top: 4px; right: 4px; width: 34px; height: 34px; padding: 0; border: none; border-radius: 50%; background: rgba(0,0,0,.35); font-size: 15px; font-weight: 800; z-index: 3; }
+.lb-corner::after { content: ''; position: absolute; inset: -5px; }
+.lb .lobby-seat.empty { padding: 0; background: none; align-items: stretch; justify-content: stretch; }
+.lb .empty-seat, .lb .add-npc { flex: 1; width: 100%; height: auto; border-radius: 16px; font-size: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.lb .add-npc b { font-size: 30px; line-height: 1; margin-bottom: 4px; }
+.lb .watchers { margin: 6px 2px 0; font-size: 14px; }
+
+/* 고른 게임 */
+.lb-game { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; width: 100%; min-height: 76px; padding: 8px 12px; text-align: left; border: 2px solid rgba(255,224,102,.55); border-radius: 18px; background: rgba(255,224,102,.12); color: inherit; }
+.lb-game-emoji { font-size: 40px; line-height: 1; flex: 0 0 auto; }
+.lb-game-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lb-game-text b { font-size: 21px; line-height: 1.15; word-break: keep-all; }
+.lb-game-text small { font-size: 14px; line-height: 1.25; color: var(--muted); word-break: keep-all; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.lb-change { flex: 0 0 auto; border-radius: 999px; padding: 9px 12px; background: var(--gold); color: #222; font-size: 15px; font-weight: 800; white-space: nowrap; }
+button.lb-game:active { transform: scale(.98); }
+
+/* 규칙 한눈에 */
+.lb-rules { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 18px; background: var(--panel); }
+.lb-rules-head { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 16px; }
+.lb-rules-btn { font-weight: 700; min-height: 38px; }
+.lb-facts { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; }
+.lb-fact { border-radius: 10px; padding: 5px 10px; background: rgba(255,255,255,.09); font-size: 14px; color: var(--muted); }
+.lb-fact b { color: var(--ink); font-size: 15px; margin-left: 2px; }
+.lb-fact.changed { background: rgba(255,224,102,.2); color: var(--gold); }
+.lb-fact.changed b { color: var(--gold); }
+.lb-side > .notice { flex: 0 0 auto; margin: 0; }
+.lb-side > .actions { flex: 0 0 auto; margin: 0; }
+.lb-side .btn.huge { min-height: 60px; }
+.lb-side .btn:disabled { opacity: 1; background: rgba(255,255,255,.16); color: var(--ink); font-size: 19px; }
+
+/* 리액션 줄은 화면 맨 아래에 붙박이 (떠 있지 않다) */
+.waiting > .reaction-bar, .wide .waiting > .reaction-bar { position: static; transform: none; flex: 0 0 auto; margin-top: 6px; padding: 0; background: none; backdrop-filter: none; border-radius: 0; }
+.waiting > .toast { bottom: calc(136px + env(safe-area-inset-bottom)); pointer-events: none; }
+
+/* 아래에서 올라오는 판: 게임 고르기 · 규칙 바꾸기 */
+.lb-sheet { max-height: 90vh; max-height: 90dvh; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); }
+.lb-sheet .sheet-head { font-size: 19px; }
+.lb-sheet .sheet-head .chip { min-width: 44px; min-height: 44px; }
+.lb-sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-bottom: 10px; }
+.lb-sheet .game-picker { padding: 0; }
+.lb-sheet .game-tabs { position: sticky; top: 0; z-index: 2; background: #1f2b25; padding-bottom: 10px; }
+.lb-sheet .game-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.wide .lb-sheet .game-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.lb-sheet .game-tile { min-height: 108px; }
+.lb-sheet .game-tile .game-emoji { font-size: 36px; }
+.lb-sheet .game-tile b { font-size: 19px; }
+.lb-sheet .game-tile small { font-size: 14px; word-break: keep-all; }
+.lb-row { font-size: 17px; }
+.lb-row .setting-label small { font-size: 14px; }
+.lb-row.edit { display: block; }
+.lb-row.edit .chips { margin-top: 8px; }
+.lb-row.edit > b { white-space: normal; }
+.lb-row .chips.seg { justify-content: stretch; gap: 8px; }
+.lb-row .chips.seg .chip { flex: 1 1 auto; min-height: 48px; border-radius: 14px; font-size: 16px; padding: 8px 12px; }
+.lb-value { font-weight: 800; color: var(--gold); text-align: right; }
+.lb-sheet .switch { font-size: 17px; }
+.lb-sheet .switch small { font-size: 14px; }
+.lb-sheet .switch input { width: 30px; height: 30px; flex: 0 0 auto; }
+.lb-ask { font-size: 19px; word-break: keep-all; }
+.modal .npc-level-pick { gap: 10px; }
+.btn.lv-easy { box-shadow: inset 0 0 0 2px #8ce99a; }
+.btn.lv-normal { box-shadow: inset 0 0 0 2px var(--gold); }
+.btn.lv-hard { box-shadow: inset 0 0 0 2px #ff8787; }
+
+/* 대기실 가로 */
+.wide .screen.room.waiting { max-width: 1240px; padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
+.wide .waiting .room-main .lobby.lb { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); grid-template-rows: minmax(0, 1fr); column-gap: 12px; align-items: stretch; }
+.wide .lb > .lb-side { position: static; max-height: none; min-height: 0; overflow: hidden; padding: 0; }
+.wide .waiting > .room-head .room-code { text-align: left; }
+.short .lb .lobby-seat { min-height: 0; padding: 5px 4px; }
+.short .lb .avatar { width: 38px !important; height: 38px !important; font-size: 22px !important; }
+.short .lb .seat-name { display: block; white-space: nowrap; }
+.short .lb .seat-title { display: none; }
+.short .lb .lobby-seat.empty { min-height: 96px; padding: 0; }
+.short .lb-game { min-height: 62px; padding: 6px 10px; }
+.short .lb-game-emoji { font-size: 32px; }
+.short .lb-game-text b { font-size: 18px; }
+.short .lb-game-text small { font-size: 13px; -webkit-line-clamp: 1; }
+.short .lb-side .btn.huge { min-height: 52px; }
+.short .waiting > .room-head { min-height: 38px; margin-bottom: 4px; }
+.short .waiting > .room-head .chip { min-height: 36px; }
+.short .waiting .react { width: 42px; height: 42px; font-size: 22px; }
+
+/* 큰 화면(태블릿 · 컴퓨터): 자리와 글씨를 키운다 */
+@media (min-width: 700px) and (min-height: 700px) {
+  html:not(.wide) .screen.room.waiting { max-width: 780px; padding: 14px; }
+  .lb-seats { gap: 10px; }
+  .lb .lobby-seat { min-height: 168px; padding: 14px 8px 10px; }
+  .lb .lobby-seat.empty { padding: 0; }
+  .lb .has-corner .seat-avatar { margin-right: 0; }
+  .lb-corner { width: 42px; height: 42px; font-size: 19px; }
+  .lb-seats.many .seat-title { display: block; font-size: 14px; }
+  .lb .avatar { width: 72px !important; height: 72px !important; font-size: 42px !important; }
+  .lb .seat-name { font-size: 18px; }
+  .wide .lb .lobby-seat { min-height: 230px; }
+  .wide .lb .lobby-seat .avatar { width: 96px !important; height: 96px !important; font-size: 56px !important; }
+  .wide .lb .seat-name { font-size: 20px; }
+  .lb .ready, .lb .chip.npc-level { font-size: 17px; min-height: 40px; padding: 7px 16px; }
+  .lb .score { font-size: 16px; }
+  .lb .empty-seat, .lb .add-npc { font-size: 17px; }
+  .lb-game { min-height: 104px; padding: 14px 18px; gap: 16px; }
+  .lb-game-emoji { font-size: 58px; }
+  .lb-game-text b { font-size: 28px; }
+  .lb-game-text small { font-size: 17px; }
+  .lb-change { font-size: 18px; padding: 12px 18px; }
+  .lb-rules { padding: 14px 16px; }
+  .lb-rules-head { font-size: 20px; }
+  .lb-rules-btn { font-size: 17px; min-height: 44px; padding: 8px 16px; }
+  .lb-fact { font-size: 17px; padding: 8px 14px; }
+  .lb-fact b { font-size: 18px; }
+  .lb-side .btn.huge { min-height: 76px; }
+}
