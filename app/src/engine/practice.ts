@@ -67,7 +67,7 @@ function doRoll(s: PracticeState, seat: string, now: number, proxy: boolean): Pr
   const rolls = { ...s.rolls, [seat]: [a.value, b.value] as [number, number] };
   const proxied = proxy ? [...s.proxied, seat] : s.proxied;
   const log = proxy
-    ? pushLog(s.log, { at: now, kind: 'proxyRoll', seats: [seat], n: a.value + b.value })
+    ? pushLog(s.log, { at: now, kind: 'proxyRoll', seats: [seat] }) // 합은 결과 때 알린다
     : s.log;
   return { ...s, rolls, proxied, rng: b.state, log };
 }
@@ -101,7 +101,7 @@ function allRolled(s: PracticeState): boolean {
 export const practice: GameRules<PracticeState, PracticeAction, Record<string, never>> = {
   id: 'practice',
   title: '연습 주사위',
-  rulesVersion: 1,
+  rulesVersion: 2,
   defaultSettings: {},
 
   init(_settings, ctx, seed) {
@@ -151,11 +151,21 @@ export const practice: GameRules<PracticeState, PracticeAction, Record<string, n
 
   publicView(s) {
     const { rng: _rng, npcDelay: _npc, ...rest } = s;
-    return rest;
+    if (s.phase !== 'roll') return rest;
+    // 모두 굴릴 때까지 남의 눈은 숨기고, 굴렸는지만 알린다
+    return { ...rest, rolls: {}, rolled: Object.fromEntries(Object.keys(s.rolls).map((x) => [x, true])) };
   },
 
-  privateView() {
-    return null;
+  privateView(s, seat) {
+    if (s.phase !== 'roll' || !s.participants.includes(seat)) return null;
+    return { round: s.round, key: s.phaseAt, roll: s.rolls[seat] ?? null };
+  },
+
+  withMine(view, priv, seat) {
+    const v = view as PracticeState;
+    const m = priv as { key?: number; roll?: [number, number] | null } | null;
+    if (!m?.roll || v.phase !== 'roll' || m.key !== v.phaseAt) return view;
+    return { ...v, rolls: { ...v.rolls, [seat]: m.roll } };
   },
 
   normalize(raw) {

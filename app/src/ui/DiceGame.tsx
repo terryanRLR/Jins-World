@@ -222,7 +222,7 @@ export function DiceGame(props: {
   } else if (st.phase === 'play' && iPlay) {
     const mine = myPrivate?.pick ? `내 답: ${guessLabel(myPrivate.pick, nDice)} · `
       : myPrivate?.expr ? `내 식: ${myPrivate.expr.join(' ')} = ${myPrivate.value} · ` : '';
-    controls = <div class="hint">{mine}다른 사람을 기다리는 중…</div>;
+    controls = <div class="hint">{mine}{me?.dice.length ? '✋ 다 했어요. 모두 끝나면 한꺼번에 열어요 🥤' : '다른 사람을 기다리는 중…'}</div>;
   } else if (st.phase === 'play') {
     controls = <div class="hint">다음 라운드부터 같이 해요</div>;
   }
@@ -255,6 +255,8 @@ export function DiceGame(props: {
     else if (st.s.mode === 'big' || st.s.mode === 'hand' || st.s.mode === 'duel') {
       body = ps?.dice.length
         ? <><Dice dice={ps.dice} win={win} /> <b class="val">{valueLabel(st, ps.dice)}</b>{ps.done && st.phase === 'play' ? <span title="다 했어요">✋</span> : null}</>
+        : ps?.rolled && st.phase === 'play'
+          ? <><span class="cup-closed" title="굴렸어요. 눈은 모두 끝나면 함께 열어요">🥤</span>{ps.done && <span title="다 했어요">✋</span>}</>
         : <span class="hint rolling">{st.phase !== 'play' ? '…' : variant === 'pod' ? '⏳' : '🎲 굴리는 중'}</span>;
     } else if (st.s.mode === 'guess') {
       body = ps?.pick && ps.pick !== 'hidden' ? <b class="val">{guessLabel(ps.pick, nDice)}</b> : ps?.done ? <span>✔ 골랐음</span> : <span class="hint">…</span>;

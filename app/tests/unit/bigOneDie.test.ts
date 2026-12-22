@@ -76,12 +76,13 @@ describe('큰 수 대결 · 주사위 1개', () => {
     expect(applyCard('dc-three', 'dice', s).dice).toBe(3);
   });
 
-  it('NPC 1,000판: 쉬움 < 보통 < 어려움 (어려움은 먼저 끝낸 사람의 눈을 보고 다시 굴린다)', () => {
+  // 남의 주사위를 안 봐도 순서가 지켜진다. 주사위 1개는 쉬움과 보통이 거의 같아서 어려움이 앞서는지만 본다
+  it.each([[1, 4000], [3, 700]] as const)('NPC 끼리 (주사위 %i개, %i판): 어려울수록 많이 딴다', (n, games) => {
     const levels: NpcLevel[] = ['easy', 'normal', 'hard'];
     const npcs = levels.map((l) => seat(`n-${l}`, { isNpc: true, npcLevel: l }));
     const gain: Record<string, number> = {};
-    for (let g = 0; g < 1000; g++) {
-      let st = dice.init({ mode: 'big', dice: 1, rounds: 5 }, ctx(0, npcs), 3000 + g);
+    for (let g = 0; g < games; g++) {
+      let st = dice.init({ mode: 'big', dice: n, rounds: 5 }, ctx(0, npcs), 3000 + g);
       let now = 0;
       for (let i = 0; i < 400 && st.phase !== 'final'; i++) {
         now += 500;
@@ -90,9 +91,10 @@ describe('큰 수 대결 · 주사위 1개', () => {
       expect(st.phase).toBe('final');
       for (const x of Object.keys(st.bank)) gain[x] = (gain[x] ?? 0) + st.bank[x].n - st.bank[x].debt - 1000;
     }
-    expect(gain['n-easy']).toBeLessThan(gain['n-normal']);
+    if (n > 1) expect(gain['n-easy']).toBeLessThan(gain['n-normal']);
+    expect(gain['n-easy']).toBeLessThan(gain['n-hard']);
     expect(gain['n-normal']).toBeLessThan(gain['n-hard']);
-  });
+  }, 20_000);
 
   it('폰 하나 모드에서 끝까지 된다', () => {
     const human = (id: string): LocalSeat => ({ id, name: id, face: '🐻', bg: '#fff', color: '#fff', isNpc: false });

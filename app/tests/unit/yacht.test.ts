@@ -79,7 +79,7 @@ describe('요트 주사위 · 한 판', () => {
     st = withDice(st, 'a', [6, 6, 6, 6, 6]);
     st = ok(yacht.apply(st, 'a', { type: 'score', cat: 'yacht' }, ctx(1000, two)));
     expect(st.players.a.sheet.yacht).toBe(50);
-    expect(st.log.some((e) => e.kind === 'yyacht')).toBe(true);
+    expect(st.log.some((e) => e.kind === 'yyacht')).toBe(false); // 다 고르기 전에는 알리지 않는다
     expect(yacht.apply(st, 'a', { type: 'roll' }, ctx(1000, two))).toEqual({ error: '이번 차례는 칸을 골랐어요. 다른 사람을 기다려요' });
     st = withDice(st, 'b', [1, 2, 3, 4, 5]);
     st = ok(yacht.apply(st, 'b', { type: 'score', cat: 'large' }, ctx(1100, two)));
@@ -190,6 +190,7 @@ describe('요트 주사위 · 붙는 곳', () => {
     expect(back.players.b.sheet).toEqual({});
     expect(back.s.time).toBe(90);
     expect(back.s.yachtPts).toBe(100);
-    expect(yacht.privateView(st, 'a')).toBeNull();
+    expect(yacht.privateView(st, 'a')).toMatchObject({ turn: 1, dice: [], rolls: 0 });
+    expect(yacht.privateView(st, '없는 자리')).toBeNull();
   });
 });

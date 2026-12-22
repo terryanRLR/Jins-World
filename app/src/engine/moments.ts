@@ -58,6 +58,8 @@ export const MOMENT_MAX = 8;
 export const ROLL_MS = 760;
 /** 구르는 동안 바닥에 튀는 때 (0~1). 그림과 소리가 같이 쓴다 */
 export const BOUNCES = [0.42, 0.68, 0.86, 1];
+/** 가려 둔 주사위를 함께 열기 전에 두구두구 하는 시간 */
+export const OPEN_MS = 520;
 /** 외침이 떠 있는 시간 */
 export const SHOUT_MS = 1100;
 
@@ -147,6 +149,14 @@ function bets(a: Raw, b: Raw): Moment[] {
 /** 끝까지 남은 사람이 둘 이상이면 마지막에 카드를 연다 */
 const showdown = (a: Raw, b: Raw) => a.phase !== 'result' && b.phase === 'result' && seatsOf(b).filter((x) => !obj<boolean>(b.folded)[x]).length > 1;
 
+/** 두구두구 → 가려 둔 주사위를 모두 한꺼번에 연다. 다 열린 때를 돌려준다 */
+function openCups(out: Moment[], seats: string[]): number {
+  // 마지막 사람이 막 굴렸으면 그 주사위가 멈춘 다음에
+  const t = out.some((m) => m.cue === 'roll') ? ROLL_MS : OPEN_MS;
+  out.push({ cue: 'tension', loud: 1, at: 0, ms: t - 60 }, { cue: 'open', loud: 2, at: t, seats, n: 5 });
+  return t + 380;
+}
+
 const DIFF: Record<string, Diff> = {
   dice(a, b) {
     const out: Moment[] = [];
@@ -161,30 +171,46 @@ const DIFF: Record<string, Diff> = {
       for (const x of seatsOf(b)) if (pb[x]?.out === 'stop' && pa[x]?.out !== 'stop') out.push({ cue: 'coin', loud: 1, at: 0, seat: x, tag: '저금!' });
       return out;
     }
-    const pa = obj<{ dice?: number[] }>(a.players); const pb = obj<{ dice?: number[] }>(b.players);
+    const pa = obj<{ dice?: number[]; rolled?: boolean }>(a.players); const pb = obj<{ dice?: number[]; rolled?: boolean }>(b.players);
+    const cups: string[] = [];
     for (const x of seatsOf(b)) {
       const d = arr<number>(pb[x]?.dice); const o = arr<number>(pa[x]?.dice);
-      if (d.length > 0 && d.join() !== o.join()) out.push({ cue: 'roll', loud: 2, at: 0, seat: x, to: at(x), dice: d, ...(o.length ? { held: d.map((v, i) => v === o[i]) } : {}) });
+      // 남의 주사위는 굴릴 때 컵만 흔들고, 모두 끝나면 한꺼번에 연다
+      if (d.length === 0 && pb[x]?.rolled && !pa[x]?.rolled) out.push({ cue: 'shake', loud: 1, at: 0, seats: [x] });
+      else if (d.length > 0 && o.length === 0 && pa[x]?.rolled && b.phase !== 'play') cups.push(x);
+      else if (d.length > 0 && d.join() !== o.join()) out.push({ cue: 'roll', loud: 2, at: 0, seat: x, to: at(x), dice: d, ...(o.length ? { held: d.map((v, i) => v === o[i]) } : {}) });
     }
     if (arr<number>(b.shared).length > 0 && arr<number>(a.shared).join() !== arr<number>(b.shared).join()) out.push({ cue: 'roll', loud: 2, at: 0, to: 'mid', dice: arr<number>(b.shared) });
+    const wait = cups.length ? openCups(out, cups) : 0;
     // 동점: 다시 굴린다
     const ta = obj<number[]>(a.tieRolls); const tb = obj<number[]>(b.tieRolls);
-    if (b.phase === 'tiebreak' && (a.phase !== 'tiebreak' || a.tieTries !== b.tieTries)) out.push(shout('tie', undefined, out.length ? ROLL_MS : 0, { sub: '한 번 더 굴려요' }));
+    if (b.phase === 'tiebreak' && (a.phase !== 'tiebreak' || a.tieTries !== b.tieTries)) out.push(shout('tie', undefined, wait || (out.length ? ROLL_MS : 0), { sub: '한 번 더 굴려요' }));
     for (const x of Object.keys(tb)) if (arr(tb[x]).length > 0 && arr(ta[x]).join() !== arr(tb[x]).join()) out.push({ cue: 'roll', loud: 2, at: 0, seat: x, to: at(x), dice: tb[x] });
     return out;
   },
 
   yacht(a, b) {
     const out: Moment[] = [];
-    type P = { dice?: number[]; held?: boolean[]; rolls?: number; done?: boolean };
+    type P = { dice?: number[]; held?: boolean[]; rolls?: number; done?: boolean; rolled?: boolean };
     const pa = obj<P>(a.players); const pb = obj<P>(b.players);
     for (const x of seatsOf(b)) {
       const n = pb[x]; const o = pa[x];
       if (n?.dice?.length && (n.rolls ?? 0) > 0 && ((n.rolls ?? 0) !== (o?.rolls ?? 0) || a.turn !== b.turn)) {
         out.push({ cue: 'roll', loud: 2, at: 0, seat: x, to: at(x), dice: n.dice, ...((n.rolls ?? 0) > 1 ? { held: n.held } : {}) });
       } else if (n?.done && !o?.done && a.turn === b.turn) out.push({ cue: 'coin', loud: 1, at: 0, seat: x });
+      else if (n?.rolled && !o?.rolled && a.turn === b.turn && !n.dice?.length) out.push({ cue: 'shake', loud: 1, at: 0, seats: [x] });
     }
-    for (const e of newLogs(a, b)) if (e.kind === 'yyacht') out.push(shout('yacht', e.seats?.[0], 0, { sub: '다섯 개가 모두 같아요' }));
+    // 모두 골랐으면 지난 차례에 낸 것을 함께 연다
+    const wait = a.turn !== b.turn ? openCups(out, seatsOf(b)) : 0;
+    for (const e of newLogs(a, b)) if (e.kind === 'yyacht') out.push(shout('yacht', e.seats?.[0], wait, { sub: '다섯 개가 모두 같아요' }));
+    return out;
+  },
+  practice(a, b) {
+    const out: Moment[] = [];
+    const pa = obj<boolean>(a.rolled); const pb = obj<boolean>(b.rolled);
+    const mine = obj<number[]>(a.rolls);
+    if (b.phase === 'result' && a.phase === 'roll') openCups(out, seatsOf(b).filter((x) => !mine[x]));
+    else for (const x of seatsOf(b)) if (pb[x] && !pa[x]) out.push({ cue: 'shake', loud: 1, at: 0, seats: [x] });
     return out;
   },
 
@@ -415,7 +441,7 @@ export function momentsOf(prev: unknown, next: unknown, nowPrev: number, now: nu
 export function holdMs(state: unknown): number {
   const st = state as Raw | null;
   if (!st || st.phase !== 'result') return 0;
-  if (st.game === 'dice') return st.s?.mode === 'target' ? 0 : ROLL_MS + 100;
+  if (st.game === 'dice') return st.s?.mode === 'target' ? 0 : st.s?.mode === 'guess' ? ROLL_MS + 100 : ROLL_MS + 480;
   if (st.game === 'hula') return st.how === 'hula' || st.how === 'stop' ? SHOUT_MS - 100 : 0;
   if (st.game === 'liar') return (st.reveal as { at?: number } | null)?.at === st.phaseAt ? 1300 : 0;
   if (st.game === 'holdem' || st.game === 'sevenpoker' || st.game === 'indian') return seatsOf(st).filter((x) => !obj<boolean>(st.folded)[x]).length > 1 ? 700 : 0;

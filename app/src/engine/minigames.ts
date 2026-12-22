@@ -60,6 +60,9 @@ export const WORD_MAX_MS = 50_000;
 export const JUDGE_MS = 3_000;
 export const WORD_MAX = 12;
 
+/** 공개 화면에만: 하는 동안은 기록 · 심사 대신 「냈다」는 표시만 */
+export interface MiniMarks { sent?: Record<string, boolean>; judged?: Record<string, boolean> }
+
 export interface MiniState extends BaseState {
   game: 'minigames';
   s: MiniSettings;
@@ -466,7 +469,7 @@ const setOpts = (opts: SettingDef['options']) => opts;
 export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> = {
   id: 'minigames',
   title: '미니게임 마당',
-  rulesVersion: 5,
+  rulesVersion: 6,
   defaultSettings: MINI_DEFAULTS,
   settingsSchema: [
     { key: 'pick', label: '게임', help: '경쟁은 기록 내기, 배틀은 살아남기예요. 섞기는 무작위로 이어 해요', options: setOpts([
@@ -685,17 +688,29 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
 
   publicView(st) {
     const { rng: _r, explodeAt: _e, votes: _v, npcDue: _n, res, ...rest } = st;
-    // 숨겨 둔 NPC 결과(~자리)는 빼고, 연타 · 흔들기는 끝나기 전에는 남의 숫자를 안 보인다
+    // 숨겨 둔 NPC 결과(~자리)는 늘 뺀다
     const shown: Record<string, number> = {};
     for (const [k, v] of Object.entries(res)) if (!k.startsWith('~')) shown[k] = v;
-    return { ...rest, res: shown };
+    if (st.phase !== 'go') return { ...rest, res: shown };
+    // 하는 동안은 남의 기록 · 심사를 안 보이고, 냈는지만 알린다 (내 것은 privateView 로)
+    const marks = (o: Record<string, unknown>) => Object.fromEntries(Object.keys(o).map((x) => [x, true]));
+    return { ...rest, res: {}, sent: marks(shown), judge: {}, judged: marks(st.judge) };
   },
 
   privateView(st, seat) {
     // 투표 · 밸런스 · 배틀: 내가 고른 것만 나에게
-    const v = st.votes[seat];
-    if (!v || st.phase !== 'go') return null;
-    return { round: st.round, vote: v };
+    if (st.phase !== 'go' || !st.participants.includes(seat)) return null;
+    return { round: st.round, key: st.phaseAt, vote: st.votes[seat] ?? null, res: st.res[seat] ?? null, ok: st.judge[seat] ?? null };
+  },
+  withMine(view, priv, seat) {
+    const v = view as MiniState;
+    const m = priv as { round?: number; key?: number; res?: number | null; ok?: boolean | null } | null;
+    if (!m || v.phase !== 'go' || m.round !== v.round || m.key !== v.phaseAt) return view;
+    return {
+      ...v,
+      res: typeof m.res === 'number' ? { ...v.res, [seat]: m.res } : v.res,
+      judge: typeof m.ok === 'boolean' ? { ...v.judge, [seat]: m.ok } : v.judge,
+    };
   },
 
   chips(st) {

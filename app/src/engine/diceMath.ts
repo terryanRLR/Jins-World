@@ -181,28 +181,84 @@ export function npcHold(
   return { keep: bestMask, rng };
 }
 
-/**
- * 어려움 NPC: 이미 끝낸 사람의 점수(need)를 못 넘고 있으면, 평균 대신 「need 를 넘을 확률」이 가장 높게 남긴다.
- * 같으면 반만 친다 (동점이면 다시 굴려 겨루니까). 지금 그대로 두는 것보다 나을 때만 다시 굴린다.
- */
-export function npcHoldToBeat(dice: number[], score: (d: number[]) => number, need: number): boolean[] | null {
-  const n = dice.length;
-  const winP = (d: number[]) => {
-    const v = score(d);
-    return v > need ? 1 : v === need ? 0.5 : 0;
+/** 주사위 n개로 나올 수 있는 모든 눈 */
+function allRolls(n: number): number[][] {
+  let out: number[][] = [[]];
+  for (let i = 0; i < n; i++) out = out.flatMap((d) => [1, 2, 3, 4, 5, 6].map((f) => [...d, f]));
+  return out;
+}
+const sortKey = (d: number[]) => [...d].sort((a, b) => a - b).join('');
+/** 계산법마다: 다시 굴릴 기회가 k번 남았을 때 그 눈의 「값어치」(이길 확률) */
+const aimCache = new Map<string, Map<string, number>[]>();
+
+/** 보통 NPC 처럼 굴리는 상대 한 명이 끝에 내는 점수마다의 확률 */
+function rivalScores(n: number, score: (d: number[]) => number, rerolls: number): Map<number, number> {
+  let dist = new Map<string, { d: number[]; p: number }>();
+  const add = (to: typeof dist, d: number[], p: number) => {
+    const k = sortKey(d);
+    const e = to.get(k);
+    if (e) e.p += p; else to.set(k, { d, p });
   };
-  const chance = (keep: boolean[]) => expectedAfterReroll(dice, keep, winP);
-  let best: boolean[] | null = null;
-  let bestP = winP(dice);
-  for (let m = 0; m < (1 << n) - 1; m++) {
-    const keep = dice.map((_, i) => ((m >> i) & 1) === 1);
-    const p = chance(keep);
-    if (p > bestP + 1e-9) {
-      bestP = p;
-      best = keep;
+  const start = allRolls(n);
+  for (const d of start) add(dist, d, 1 / start.length);
+  for (let r = 0; r < rerolls; r++) {
+    const next: typeof dist = new Map();
+    for (const { d, p } of dist.values()) {
+      const keep = npcHold(d, score, 'normal', 1).keep;
+      if (!keep) { add(next, d, p); continue; }
+      const kept = d.filter((_, i) => keep[i]);
+      const free = allRolls(n - kept.length);
+      for (const f of free) add(next, [...kept, ...f], p / free.length);
     }
+    dist = next;
   }
-  return best;
+  const out = new Map<number, number>();
+  for (const { d, p } of dist.values()) out.set(score(d), (out.get(score(d)) ?? 0) + p);
+  return out;
+}
+
+/**
+ * 어려움 NPC: 남의 주사위를 보지 않고, 상대가 몇 명인지만 가지고 이길 확률이 가장 높게 남긴다 (null = 이대로).
+ * 상대는 보통 NPC 처럼 굴린다고 본다. 남은 기회까지 끝에서부터 거꾸로 따진다. 동점이면 다시 굴려 겨루니 나눠 친다.
+ */
+export function npcAim(dice: number[], score: (d: number[]) => number, scoreId: string, left: number, rivals: number, rerolls: number): boolean[] | null {
+  const n = dice.length;
+  const id = `${scoreId}:${n}:${rivals}:${rerolls}`;
+  let steps = aimCache.get(id);
+  if (!steps) {
+    const one = rivalScores(n, score, rerolls);
+    const zero = new Map<string, number>();
+    for (const d of allRolls(n)) {
+      const k = sortKey(d);
+      if (zero.has(k)) continue;
+      const v = score(d);
+      let less = 0;
+      for (const [s, p] of one) if (s < v) less += p;
+      const same = one.get(v) ?? 0;
+      // 상대 모두가 v 이하이고, 같은 사람 t명과는 1/(t+1) 로 나눈다: ((less+same)^(m+1) − less^(m+1)) / (same × (m+1))
+      const m = Math.max(1, rivals);
+      zero.set(k, same > 1e-12 ? ((less + same) ** (m + 1) - less ** (m + 1)) / (same * (m + 1)) : less ** m);
+    }
+    steps = [zero];
+    aimCache.set(id, steps);
+  }
+  const bestOf = (d: number[], worth: Map<string, number>): { keep: boolean[] | null; p: number } => {
+    let keep: boolean[] | null = null;
+    let p = steps![0].get(sortKey(d))!;
+    for (let m = 0; m < (1 << n) - 1; m++) {
+      const k = d.map((_, i) => ((m >> i) & 1) === 1);
+      const v = expectedAfterReroll(d, k, (x) => worth.get(sortKey(x))!);
+      if (v > p + 1e-9) { p = v; keep = k; }
+    }
+    return { keep, p };
+  };
+  while (steps.length < left) {
+    const before = steps[steps.length - 1];
+    const next = new Map<string, number>();
+    for (const d of allRolls(n)) if (!next.has(sortKey(d))) next.set(sortKey(d), bestOf(d, before).p);
+    steps.push(next);
+  }
+  return bestOf(dice, steps[Math.max(0, left - 1)]).keep;
 }
 
 /** 목표 숫자 식 고르기 */

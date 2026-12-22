@@ -7,7 +7,7 @@ import { DieFace } from './Table';
 import { OppRow } from './SeatStrip';
 
 export function PracticeGame(props: {
-  state: Omit<PracticeState, 'rng' | 'npcDelay'> | null;
+  state: (Omit<PracticeState, 'rng' | 'npcDelay'> & { rolled?: Record<string, boolean> }) | null;
   players: Record<string, Player>;
   names: Record<string, string>;
   away: Record<string, boolean>;
@@ -35,9 +35,10 @@ export function PracticeGame(props: {
     return (
       <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat} variant={variant}
         away={props.away[seat]} bubble={props.bubbles[seat]}
-        active={s.phase === 'roll' && s.participants.includes(seat) && !roll}>
+        active={s.phase === 'roll' && s.participants.includes(seat) && !roll && !s.rolled?.[seat]}>
         <div class={`dice${win ? ' win' : ''}`}>
           {roll ? <><Roll roll={roll} win={win} /> <b class="val">{roll[0] + roll[1]}</b></>
+            : s.phase === 'roll' && s.rolled?.[seat] ? <span class="cup-closed" title="굴렸어요. 모두 굴리면 함께 열어요">🥤</span>
             : <span class="hint">{s.participants.includes(seat) ? '…' : '다음 판'}</span>}
           {s.proxied.includes(seat) && <span class="proxy" title="자리를 비워서 NPC가 대신 굴렸어요">대리</span>}
         </div>
@@ -70,7 +71,7 @@ export function PracticeGame(props: {
         {iPlay && s.phase === 'roll' && !myRoll && (
           <button class="btn primary huge" onClick={props.onRoll}>🎲 굴리기</button>
         )}
-        {iPlay && myRoll && s.phase === 'roll' && <div class="hint">다른 사람을 기다리는 중…</div>}
+        {iPlay && myRoll && s.phase === 'roll' && <div class="hint">모두 굴리면 한꺼번에 열어요 🥤</div>}
         {!iPlay && s.phase === 'roll' && <div class="hint">다음 라운드부터 같이 해요</div>}
         <WinPlate />
       </div>

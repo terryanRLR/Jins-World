@@ -8,7 +8,7 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
     case 'round':
       return `${e.n}라운드 시작`;
     case 'proxyRoll':
-      return `${who} 대신 NPC가 굴림 (${e.n})`;
+      return `${who} 대신 NPC가 굴림`;
     case 'win':
       return who ? `🏆 ${who} 승리 (합 ${e.n})` : null;
     case 'proxy':

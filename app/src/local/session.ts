@@ -191,5 +191,6 @@ export function viewOf(s: LocalSession, viewer: string): { state: unknown; priv:
   const raw = JSON.parse(JSON.stringify(rules.publicView(s.full))) as object;
   const state = { ...raw, ...(rules.normalize(raw) as object) };
   const priv = viewer ? rules.privateView(s.full, viewer) : null;
-  return { state, priv: priv === null ? null : JSON.parse(JSON.stringify(priv)) };
+  const mine = priv === null ? null : JSON.parse(JSON.stringify(priv));
+  return { state: viewer && rules.withMine ? rules.withMine(state, mine, viewer) : state, priv: mine };
 }

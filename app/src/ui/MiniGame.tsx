@@ -67,10 +67,10 @@ function WordBomb(props: { st: View; me: string; names: Record<string, string>; 
   const chain = st.topic === WORD_CHAIN;
   const lastWord = st.words[st.words.length - 1] ?? '';
   const lastChar = lastWord ? lastWord[lastWord.length - 1] : '';
-  const ups = Object.values(st.judge).filter((v) => v).length;
-  const downs = Object.values(st.judge).length - ups;
+  const judges = Math.max(0, st.participants.length - 1);
+  const judged = Object.keys(st.judged ?? st.judge).length;
   const judgeLeft = Math.max(0, Math.ceil(untilServer(st.judgeEnd) / 1000));
-  const iJudge = !mine && st.participants.includes(me) && st.judge[me] === undefined;
+  const iJudge = !mine && st.participants.includes(me) && st.judge[me] === undefined && !st.judged?.[me];
   const submit = (e: Event) => {
     e.preventDefault();
     if (!text.trim()) return;
@@ -91,7 +91,7 @@ function WordBomb(props: { st: View; me: string; names: Record<string, string>; 
               <button class="btn big" onClick={() => { play('tap'); props.onAction({ type: 'judge', ok: false }); }}>👎 아니야</button>
             </div>
           ) : <div class="hint">{mine ? '가족이 심사하고 있어요…' : '심사했어요'}</div>}
-          <div class="hint">👍 {ups} · 👎 {downs} · {judgeLeft}초</div>
+          <div class="hint">심사 {judged}/{judges}명 · {judgeLeft}초</div>
         </>
       ) : mine ? (
         <form class="mini-ask" onSubmit={submit}>
@@ -249,7 +249,7 @@ function detail(st: View, x: string): string {
 
 export function MiniGame(props: {
   state: View | null;
-  priv: { round?: number; vote?: string } | null;
+  priv: { round?: number; vote?: string | null } | null;
   players: Record<string, Player>;
   names: Record<string, string>;
   away: Record<string, boolean>;
@@ -316,7 +316,7 @@ export function MiniGame(props: {
   } else if ((st.phase === 'go' || st.phase === 'ask') && !iPlay) {
     body = <div class="hint center-line">{HUMAN_ONLY.includes(kind) ? '사람들끼리 하는 게임이에요. 구경해요' : '다음 판부터 같이 해요'}</div>;
   } else if (st.phase === 'go' || st.phase === 'ask') {
-    const pv = props.priv && props.priv.round === st.round ? props.priv.vote : undefined;
+    const pv = props.priv && props.priv.round === st.round ? props.priv.vote ?? undefined : undefined;
     const One = isCourse(kind) ? COURSE_VIEW[kind] : null;
     const Fight = kind === 'ice' ? IceGame : kind === 'snow' ? SnowGame : kind === 'war' ? WarGame : null;
     body = Fight ? <Fight key={st.round} st={st} me={mySeat} players={players} names={names} myVote={pv} onAction={props.onAction} />
@@ -356,7 +356,7 @@ export function MiniGame(props: {
       else if (kind === 'nunchi' && st.presses.some((x) => x.seat === seat)) mark = '🙋';
       else if (isBattle(kind) && st.bt.step === 'show' && st.bt.fx[seat] === -1) mark = `❤️${(st.bt.hp[seat] ?? 0) + 1}`; // 펼치는 동안은 결과를 미리 말하지 않는다
       else if (isBattle(kind)) mark = isOut(st.bt, seat) ? (kind === 'ice' ? '💦' : kind === 'snow' ? '⛄' : '👻') : `❤️${st.bt.hp[seat] ?? 0}`;
-      else if (st.res[seat] !== undefined) mark = '✔';
+      else if (st.sent?.[seat] || st.res[seat] !== undefined) mark = '✔';
     }
     return (
       <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat} variant={variant}

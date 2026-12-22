@@ -44,7 +44,7 @@ import type { SevensState } from '../engine/sevens';
 import { SevensGame } from './SevensGame';
 import type { YachtState } from '../engine/yacht';
 import { YachtGame } from './YachtGame';
-import type { MiniState } from '../engine/minigames';
+import type { MiniMarks, MiniState } from '../engine/minigames';
 import { MiniGame } from './MiniGame';
 import { FIT_GAMES } from './Table';
 import { FinalExtra } from './FinalBoard';
@@ -66,7 +66,7 @@ import { BLOCK_TEXT, THROW_COOLDOWN_MS, npcReaction, throwBlock, type Throwable 
 
 /** 소리 · 요약에 쓰는 게임 상태의 공통 부분 */
 type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | ThiefView | LiarView | HulaView | SevenView | HoldemView | IndianView | LiarFindView | TycoonView | SevensView | YachtView | MiniView) & { session?: number };
-type MiniView = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue'>;
+type MiniView = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue'> & MiniMarks;
 type OnecardView = Omit<OnecardState, 'rng' | 'deck' | 'hands' | 'callNpc'>;
 type ThiefView = Omit<ThiefState, 'rng' | 'hands' | 'tag'>;
 type LiarView = Omit<LiarState, 'rng' | 'hands' | 'pile' | 'pileBy' | 'callNpc'>;
@@ -220,8 +220,10 @@ export function Room(props: {
     if (!d.state || !d.meta) return null;
     const rules = GAMES[d.meta.game];
     if (!rules || (d.state as { game?: string }).game !== d.meta.game) return null;
-    return { ...(d.state as object), ...(rules.normalize(d.state) as GameView), session: (d.state as { session?: number }).session };
-  }, [d.state, d.meta?.game]);
+    const view = { ...(d.state as object), ...(rules.normalize(d.state) as GameView), session: (d.state as { session?: number }).session };
+    // 모두 동시에 하는 게임은 남의 것이 가려져 온다. 내 것만 도로 합친다
+    return mySeat && rules.withMine ? (rules.withMine(view, d.priv, mySeat) as typeof view) : view;
+  }, [d.state, d.meta?.game, d.priv, mySeat]);
   const lastRound = useRef<string>('');
   useEffect(() => {
     if (!st || !mySeat || d.meta?.status !== 'playing') return;
