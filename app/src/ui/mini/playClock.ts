@@ -1,0 +1,35 @@
+// 놀이 시계: 폰에서 혼자 도는 미니게임(운석 · 블록 · 스톱워치 …)이 performance.now() · setTimeout 대신 쓴다.
+// 쉬는 시간(engine/pause.ts)이면 서고, 다시 시작하면 멈췄던 곳부터 간다. 새 미니게임도 꼭 이것을 쓴다.
+let gap = 0;
+let stopAt: number | null = null;
+/** 멈출 때 「놀이 시계 − 게임 시계」. 다시 시작할 때 이 차이를 지켜서 심판 시계와 어긋나지 않게 한다 */
+let lead = 0;
+/** 시계는 뒤로 안 간다 */
+let floor = -Infinity;
+
+/** 지금 놀이 시각 (ms) */
+export const playNow = (): number => stopAt ?? Math.max(floor, performance.now() - gap);
+/** requestAnimationFrame 이 준 시각을 놀이 시각으로 */
+export const toPlay = (t: number): number => stopAt ?? Math.max(floor, t - gap);
+export const isStopped = (): boolean => stopAt !== null;
+
+/** 놀이 시계를 세우거나 다시 간다. game 은 그 순간의 게임 시계 (세울 때는 서기 바로 전 값) */
+export function stopPlay(on: boolean, game: number): void {
+  if (on === isStopped()) return;
+  if (on) { const t = playNow(); lead = t - game; stopAt = t; return; }
+  floor = stopAt!; stopAt = null;
+  gap = performance.now() - (game + lead);
+}
+
+export interface Later { id: ReturnType<typeof setTimeout> | 0 }
+/** 놀이 시계로 ms 뒤에 한 번. 쉬는 동안은 기다린다 */
+export function playLater(fn: () => void, ms: number): Later {
+  const at = playNow() + Math.max(0, ms); const h: Later = { id: 0 };
+  const go = () => {
+    const left = at - playNow();
+    if (isStopped()) h.id = setTimeout(go, 100); else if (left > 4) h.id = setTimeout(go, left); else { h.id = 0; fn(); }
+  };
+  h.id = setTimeout(go, Math.max(0, ms));
+  return h;
+}
+export const stopLater = (h: Later | null | undefined): void => { if (h?.id) clearTimeout(h.id); };

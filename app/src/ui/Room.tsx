@@ -1,8 +1,8 @@
 // 방 화면: 대기실 / 게임 + 채팅 · 리액션 + 빠른 복귀 장치 (설계안 2-2, 2-5, 3장, 5장)
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useRoom } from '../net/useRoom';
 import { startPresence } from '../net/presence';
-import { Referee, type RoomView } from '../net/referee';
+import { Referee, seatInfos, type RoomView } from '../net/referee';
 import { awayMs, decideTakeover } from '../net/takeover';
 import { serverNow } from '../net/time';
 import * as R from '../net/room';
@@ -59,6 +59,9 @@ import { FireOutLayer, StreakCtx, useStreak } from './Streak';
 import { WinCtx, WinLayer, useWinShow } from './WinShow';
 import { MomentLayer, turnLeft, useMoments } from './Moments';
 import { SharePhoto } from './SharePhoto';
+import { LateModal, RestScreen, RestSheet, askText, useRestTick } from './Rest';
+import { stopPlay } from './mini/playClock';
+import { NO_PAUSE, aloneIn, fixPause, gameClock, gameTimeOf, isHidden, isResting } from '../engine/pause';
 import { gameEntry } from '../engine/record';
 import { fileName, resultCard } from '../engine/shareCard';
 import { RULE_CARDS } from '../engine/ruleCards';
@@ -185,6 +188,15 @@ export function Room(props: {
   }, [d.players, d.presence, now]);
   const bubbles = useBubbles(d.chat, now);
 
+  // ── 쉬는 시간 (engine/pause.ts): 게임은 「게임 시계」로 돈다. 쉬는 동안은 그 시계가 선다 ──
+  const pz = useMemo(() => {
+    const s = d.state as { game?: string; pause?: unknown } | null;
+    return s && d.meta?.status === 'playing' && s.game === d.meta.game ? fixPause(s.pause) : NO_PAUSE;
+  }, [d.state, d.meta?.game, d.meta?.status]);
+  const pzRef = useRef(pz); pzRef.current = pz;
+  const resting = isResting(pz);
+  const gnow = gameClock(pz, now);
+
   // ── 돌아왔을 때: 다시 연결 중 띠 · 놓친 일 요약 ──
   const [offlineSince, setOfflineSince] = useState<number | null>(null);
   useEffect(() => {
@@ -204,9 +216,9 @@ export function Room(props: {
   }, []);
   useEffect(() => {
     const since = missedSinceRef.current;
-    if (since === null || !d.state) return;
+    if (since === null || !d.state || isHidden(pzRef.current)) return;
     if (serverNow() - since < 10_000) { missedSinceRef.current = null; return; }
-    const lines = missedSince((d.state as { log?: [] }).log, since, names);
+    const lines = missedSince((d.state as { log?: [] }).log, gameTimeOf(pzRef.current, since), names);
     missedSinceRef.current = null;
     const l = loadLast();
     if (l) saveLast({ ...l, hiddenAt: undefined });
@@ -217,13 +229,26 @@ export function Room(props: {
   // Firebase 는 빈 목록을 지워서 보내므로, 규칙 코드의 normalize 로 빈칸을 채운 뒤 화면에 넘긴다.
   // 공개 화면에만 있는 값(원카드 손패 장수 · 블랙잭 남은 카드 같은 것)은 normalize 가 모르니 그대로 둔다
   const st = useMemo(() => {
-    if (!d.state || !d.meta) return null;
+    if (!d.state || !d.meta || isHidden(pz)) return null;
     const rules = GAMES[d.meta.game];
     if (!rules || (d.state as { game?: string }).game !== d.meta.game) return null;
     const view = { ...(d.state as object), ...(rules.normalize(d.state) as GameView), session: (d.state as { session?: number }).session };
     // 모두 동시에 하는 게임은 남의 것이 가려져 온다. 내 것만 도로 합친다
     return mySeat && rules.withMine ? (rules.withMine(view, d.priv, mySeat) as typeof view) : view;
-  }, [d.state, d.meta?.game, d.priv, mySeat]);
+  }, [d.state, d.meta?.game, d.priv, mySeat, pz]);
+  // 폰에서 혼자 도는 미니게임도 같이 세운다
+  // 하던 중에 멈추면 서기 바로 전 시각에 맞추고, 멈춘 뒤에 들어온 폰은 선 시계에 맞춘다
+  const ran = useRef(false);
+  useLayoutEffect(() => {
+    stopPlay(resting, resting && ran.current ? serverNow() - pz.shift : gameClock(pz, serverNow()));
+    ran.current = !resting && !!d.state;
+  }, [resting, !!d.state]);
+  useLayoutEffect(() => () => stopPlay(false, 0), []);
+  useRestTick(pz, serverNow, () => { if (mySeat) void R.sendAction(code, mySeat, uid, { type: 'restTick' }).catch(() => {}); });
+  const [restOpen, setRestOpen] = useState(false);
+  const askKey = pz.now?.stage === 'ask' ? `${pz.now.by}:${pz.now.why}` : '';
+  useEffect(() => { if (askKey && pz.now) { flash(askText(pz, names)); if (pz.now.by !== mySeat) play('pop'); } }, [askKey]);
+  useEffect(() => { if (resting) { setRestOpen(false); setReactOpen(false); } }, [resting]);
   const lastRound = useRef<string>('');
   useEffect(() => {
     if (!st || !mySeat || d.meta?.status !== 'playing') return;
@@ -270,15 +295,15 @@ export function Room(props: {
   const myTitle = useProgress().progress.title;
 
   // ── 승자 연출: 누가 · 얼마 이겼는지 크게 (ui/WinShow.tsx) ──
-  const winNow = useWinShow(d.meta?.status === 'playing' ? st : null, now, {
+  const winNow = useWinShow(d.meta?.status === 'playing' ? st : null, gnow, {
     me: mySeat ?? '', players: d.players, names, together, away, hostSeat: d.meta?.host?.seat,
   });
 
   // ── 게임 중 연출: 주사위 · 카드 · 칩 · 외침 (ui/Moments.tsx) ──
   const playing = d.meta?.status === 'playing' ? st : null;
-  const moments = useMoments(playing, now, {
+  const moments = useMoments(playing, gnow, {
     ready: !!d.meta && !!mySeat, me: mySeat ?? '', players: d.players, together, away, hostSeat: d.meta?.host?.seat, online: d.connected,
-    left: turnLeft(playing, mySeat ?? '', now),
+    left: turnLeft(playing, mySeat ?? '', gnow),
   });
 
   // ── 던지기 (설계안 5-4) ──
@@ -311,7 +336,7 @@ export function Room(props: {
   // 연승 불꽃 (설계안 7-5)
   const fireState = useStreak(code, !!mySeat);
   // 끝난 게임의 결과 (사진으로 저장용, 설계안 7-3)
-  const resultEntry = st && st.phase === 'final' ? gameEntry(st as unknown as Parameters<typeof gameEntry>[0], st.log?.[st.log.length - 1]?.at ?? serverNow()) : null;
+  const resultEntry = st && st.phase === 'final' ? gameEntry(st as unknown as Parameters<typeof gameEntry>[0], (st.log?.[st.log.length - 1]?.at ?? serverNow() - pz.shift) + pz.shift) : null;
   const [settings, setSettings] = useState(loadSettings());
   const newerVersion = Object.values(d.players).some((p) => !p.isNpc && p.appVersion && compareVersion(p.appVersion, APP_VERSION) > 0);
   const myRequest = me?.role === 'spectator' && d.myRequest;
@@ -345,6 +370,7 @@ export function Room(props: {
       {resultEntry && <button class="btn ghost share-result" onClick={() => { play('tap'); setPhotoOpen(true); }}>📸 결과 사진으로 저장</button>}
     </>
   );
+  const leave = () => { if (confirm('방에서 나갈까요?')) { void R.leaveRoom(code, mySeat, uid); saveLast(null); props.onLeave(); } };
   const brb = () => {
     const v = !me.brb;
     void R.updateMyPlayer(code, mySeat, { brb: v });
@@ -355,12 +381,14 @@ export function Room(props: {
     <StreakCtx.Provider value={fireState.streak}>
     <WinCtx.Provider value={winNow}>
     <ThrowProvider canTarget={(s) => s !== mySeat && !!d.players[s] && !d.players[s].noThrow} open={(s) => setThrowAt(s)}>
-    <div class={`screen room${fit ? ' fit' : ''}${status === 'lobby' ? ' waiting' : ''}${ended ? ' ended' : ''}`}>
+    <div class={`screen room${fit ? ' fit' : ''}${status === 'lobby' ? ' waiting' : ''}${ended ? ' ended' : ''}${resting ? ' resting' : ''}`}>
       <header class="room-head">
-        <button class="chip ghost" aria-label="나가기" onClick={() => { if (confirm('방에서 나갈까요?')) { void R.leaveRoom(code, mySeat, uid); saveLast(null); props.onLeave(); } }}>{fit ? '←' : '← 나가기'}</button>
+        <button class="chip ghost" aria-label="나가기" onClick={leave}>{fit ? '←' : '← 나가기'}</button>
         <div class="room-code">방 <b>{code}</b></div>
         {!fit && <button class="chip share" aria-label="카톡 부르기" onClick={share}>📣 <span class="share-long">카톡 </span>부르기</button>}
-        {fit && me.role === 'player' && <button class={`chip${me.brb ? ' on' : ' ghost'}`} onClick={brb} aria-label={me.brb ? '다시 참가' : '잠깐 다녀올게'}>🚽</button>}
+        {fit && me.role === 'player' && (me.brb
+          ? <button class="chip on" onClick={brb} aria-label="다시 참가">🚽</button>
+          : <button class={`chip rest-chip${askKey ? ' on' : ' ghost'}`} onClick={() => { play('tap'); setRestOpen(true); }} aria-label={askKey ? '곧 쉬어요' : '쉬는 시간'}>{askKey ? '⏸ 곧' : '⏸'}</button>)}
         {fit && me.role === 'spectator' && (
           <button class="chip" disabled={myRequest} aria-label="자리에 앉기 요청"
             onClick={() => { void R.requestSit(code, uid, mySeat, names[mySeat]); flash('방장에게 요청했어요'); }}>{myRequest ? '⏳' : '🙋 앉기'}</button>
@@ -408,7 +436,7 @@ export function Room(props: {
             {d.meta.game === 'dice' ? (
               <DiceGame
                 state={st as Omit<DiceState, 'rng'> | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
-                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
+                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={gnow}
                 onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
                 onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
                 onLobby={() => R.backToLobby(code, d.players)}
@@ -416,7 +444,7 @@ export function Room(props: {
             ) : d.meta.game === 'chuiniu' ? (
               <ChuiniuGame
                 state={st as Omit<ChuiniuState, 'rng'> | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
-                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
+                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={gnow}
                 onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
                 onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
                 onLobby={() => R.backToLobby(code, d.players)}
@@ -424,7 +452,7 @@ export function Room(props: {
             ) : d.meta.game === 'blackjack' ? (
               <BlackjackGame
                 state={st as Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | null} players={d.players} names={names} away={away} bubbles={bubbles}
-                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
+                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={gnow}
                 onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
                 onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
                 onLobby={() => R.backToLobby(code, d.players)}
@@ -432,7 +460,7 @@ export function Room(props: {
             ) : d.meta.game === 'onecard' ? (
               <OnecardGame
                 state={st as OnecardView | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
-                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
+                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={gnow}
                 onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
                 onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
                 onLobby={() => R.backToLobby(code, d.players)}
@@ -440,7 +468,7 @@ export function Room(props: {
             ) : d.meta.game === 'thief' ? (
               <ThiefGame
                 state={st as ThiefView | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
-                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
+                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={gnow}
                 onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
                 onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
                 onLobby={() => R.backToLobby(code, d.players)}
@@ -448,7 +476,7 @@ export function Room(props: {
             ) : d.meta.game === 'liar' ? (
               <LiarGame
                 state={st as LiarView | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
-                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
+                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={gnow}
                 onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
                 onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
                 onLobby={() => R.backToLobby(code, d.players)}
@@ -456,7 +484,7 @@ export function Room(props: {
             ) : d.meta.game === 'hula' ? (
               <HulaGame
                 state={st as HulaView | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
-                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
+                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={gnow}
                 onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
                 onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
                 onLobby={() => R.backToLobby(code, d.players)}
@@ -464,7 +492,7 @@ export function Room(props: {
             ) : d.meta.game === 'sevenpoker' ? (
               <SevenPokerGame
                 state={st as SevenView | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
-                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
+                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={gnow}
                 onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
                 onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
                 onLobby={() => R.backToLobby(code, d.players)}
@@ -472,7 +500,7 @@ export function Room(props: {
             ) : d.meta.game === 'holdem' ? (
               <HoldemGame
                 state={st as HoldemView | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
-                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
+                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={gnow}
                 onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
                 onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
                 onLobby={() => R.backToLobby(code, d.players)}
@@ -480,7 +508,7 @@ export function Room(props: {
             ) : d.meta.game === 'indian' ? (
               <IndianGame
                 state={st as IndianView | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
-                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
+                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={gnow}
                 onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
                 onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
                 onLobby={() => R.backToLobby(code, d.players)}
@@ -488,7 +516,7 @@ export function Room(props: {
             ) : d.meta.game === 'liarfind' ? (
               <LiarFindGame
                 state={st as LiarFindView | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
-                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
+                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={gnow}
                 onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
                 onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
                 onLobby={() => R.backToLobby(code, d.players)}
@@ -496,7 +524,7 @@ export function Room(props: {
             ) : d.meta.game === 'tycoon' ? (
               <TycoonGame
                 state={st as TycoonView | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
-                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
+                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={gnow}
                 onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
                 onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
                 onLobby={() => R.backToLobby(code, d.players)}
@@ -504,7 +532,7 @@ export function Room(props: {
             ) : d.meta.game === 'sevens' ? (
               <SevensGame
                 state={st as SevensView | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
-                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
+                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={gnow}
                 onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
                 onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
                 onLobby={() => R.backToLobby(code, d.players)}
@@ -512,15 +540,15 @@ export function Room(props: {
             ) : d.meta.game === 'yacht' ? (
               <YachtGame
                 state={st as YachtView | null} players={d.players} names={names} away={away} bubbles={bubbles}
-                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
+                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={gnow}
                 onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
                 onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
                 onLobby={() => R.backToLobby(code, d.players)}
               />
             ) : d.meta.game === 'minigames' ? (
-              <MiniGame
+              <MiniGame clock={() => gameClock(pzRef.current, serverNow())}
                 state={st as MiniView | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
-                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={now}
+                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={gnow}
                 onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
                 onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
                 onLobby={() => R.backToLobby(code, d.players)}
@@ -528,12 +556,12 @@ export function Room(props: {
             ) : (
               <PracticeGame
                 state={st as PracticeState | null} players={d.players} names={names} away={away} bubbles={bubbles}
-                mySeat={mySeat} hostSeat={d.meta.host?.seat} now={now}
+                mySeat={mySeat} hostSeat={d.meta.host?.seat} now={gnow}
                 onRoll={() => { play('dice'); buzz(15); void R.sendAction(code, mySeat, uid, { type: 'roll' }); }}
               />
             )}
             </FinalExtra.Provider>
-            {st?.phase !== 'final' && !fit && <div class="game-tools">
+            {st?.phase !== 'final' && !fit && !resting && <div class="game-tools">
               {me.role === 'player' && (
                 <button class="chip" onClick={brb}>
                   {me.brb ? '다시 참가' : '🚽 잠깐 다녀올게'}
@@ -562,8 +590,8 @@ export function Room(props: {
         onSend={(t) => { play('tap'); void R.sendChat(code, mySeat, uid, t); }}
         onClose={() => setChatOpen(false)} />
       <FxLayer fx={d.fx} onIncoming={(f) => { if (f.seat !== mySeat && !together) play('react'); }} />
-      <MomentLayer now={moments} players={d.players} names={names} me={mySeat} />
-      <WinLayer />
+      {!resting && <MomentLayer now={moments} players={d.players} names={names} me={mySeat} />}
+      {!resting && <WinLayer />}
       <FireOutLayer fire={fireState.fire} names={names} onText={(t) => { setToast(t); setTimeout(() => setToast(null), 3000); }} />
       <EntranceLayer players={d.players} names={names} mySeat={mySeat} sound={together} />
       <ThrowLayer fx={d.fx} mySeat={mySeat} together={together} onHit={(f) => {
@@ -577,7 +605,27 @@ export function Room(props: {
           onPick={doThrow} onClose={() => setThrowAt(null)} />
       )}
 
-      {me.brb && status === 'playing' && (
+      {resting && (
+        <RestScreen p={pz} now={now} me={mySeat} names={names} players={d.players} away={away}
+          onBack={() => { if (me.brb) void R.updateMyPlayer(code, mySeat, { brb: false }); void R.sendAction(code, mySeat, uid, { type: 'back' }); }}
+          tools={(
+            <>
+              <button class="chip ghost" onClick={leave}>← 나가기</button>
+              <span class="rs-gap" />
+              {isHost && <button class="chip ghost" onClick={() => { if (confirm('게임을 그만두고 모두 대기실로 갈까요?')) void R.backToLobby(code, d.players); }}>🏠 대기실로</button>}
+              <button class={`chip chat-btn${unread ? ' unread' : ''}`} aria-label="채팅" onClick={() => { play('tap'); setChatOpen(true); setUnread(false); }}>💬</button>
+            </>
+          )} />
+      )}
+      {restOpen && !resting && status === 'playing' && me.role === 'player' && (
+        <RestSheet p={pz} me={mySeat} names={names} alone={aloneIn(pz, seatInfos(viewRef.current, now), mySeat, now)}
+          onRest={(why) => { void R.sendAction(code, mySeat, uid, { type: 'rest', why }); }}
+          onCancel={() => { void R.sendAction(code, mySeat, uid, { type: 'restOff' }); }}
+          onSolo={brb} onClose={() => setRestOpen(false)} />
+      )}
+      {!resting && !me.brb && status === 'playing' && st?.phase !== 'final' && pz.late[mySeat] && <LateModal onBack={() => { void R.sendAction(code, mySeat, uid, { type: 'back' }); }} />}
+
+      {me.brb && !resting && status === 'playing' && (
         <div class="modal-backdrop">
           <div class="modal">
             <div class="big-emoji">🚽</div>

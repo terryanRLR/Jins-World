@@ -9,6 +9,7 @@ import { Particles } from './particles';
 import { Stage, type Pointer } from './Stage';
 import { Hud, useCourse, type GameProps } from './common';
 import { drawMeteor, type MeteorFx } from './meteorArt';
+import { playLater } from './playClock';
 
 const mk = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 /** 손가락에 우주선이 가려지지 않게 이만큼 위에 뜬다 */
@@ -59,7 +60,7 @@ export function MeteorRun(p: GameProps & { color?: string }) {
       for (const e of stepMeteor(run, course, goal, Math.min(t, course.ms))) paint(e);
       const v = dt > 0 ? (run.x - x0) / dt : 0; f.tilt += (Math.max(-1, Math.min(1, v * 9)) - f.tilt) * Math.min(1, dt / 90);
       if (f.ps.full && run.hp > 0 && Math.random() < 0.5) f.ps.trail(run.x, run.y + 6, '#ff922b', 1.1, 0, 26, 300);
-      while (warned.current < course.rocks.length && course.rocks[warned.current].t <= t + 900) { if (course.rocks[warned.current].k === 'comet') { S.siren(); setTimeout(S.zoom, 850); } warned.current++; }
+      while (warned.current < course.rocks.length && course.rocks[warned.current].t <= t + 900) { if (course.rocks[warned.current].k === 'comet') { S.siren(); playLater(S.zoom, 850); } warned.current++; }
       while (wave.current < course.waves.length && course.waves[wave.current].t <= t) { f.banner = { text: course.waves[wave.current].name, at: t }; S.wave(); buzz(40); wave.current++; }
       if (run.over !== null) c.send(meteorPack(meteorScore(run), run.over));
     }

@@ -29,6 +29,8 @@ export interface Ctx {
   /** 서버 시각(ms) */
   now: number;
   seats: SeatInfo[];
+  /** 행동에 서버가 찍은 시각. 심판 폰의 시계가 틀려도 쉬는 시간을 못 늘리게 (engine/pause.ts) */
+  at?: number;
   /** 방에 저장된 배틀칩 (자리별) */
   chips?: Record<string, Chips>;
 }

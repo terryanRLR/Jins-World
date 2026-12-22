@@ -13,6 +13,7 @@
 - 거는 칩 이름은 **배틀칩** (가짜 칩, 돈 아님).
 - 보안 규칙은 `firebase/build-rules.mjs` 를 고치고 `node firebase/build-rules.mjs` 로 만든다. `database.rules.json` 을 손으로 고치지 않는다. **규칙을 바꾸면 방장에게 콘솔에서 다시 게시해 달라고 꼭 알린다** (배포로는 안 올라간다). 새 경로를 쓰는 쓰기는 규칙이 게시되기 전에도 게임이 멈추지 않게 따로 쓴다 (`referee.ts` 의 배틀칩 쓰기처럼).
 - 룰 카드(설계안 7-2)는 `engine/ruleCards.ts` 가 모든 게임 규칙을 감싸서 붙인다 (`registry.ts`). 게임 상태에 `ruleCard` · `cardOffer` 가 더해진다. 새 카드는 `RULE_CARDS` 에 한 줄.
+- 쉬는 시간(⏸)은 `engine/pause.ts` 가 모든 게임을 감싸서 붙인다. 게임은 `ctx.now`(게임 시계)만 쓴다. 미니게임 화면은 `performance.now()` 대신 `ui/mini/playClock.ts` 를 쓴다.
 - 대기실 스위치는 규칙 코드의 `settingsSchema` 로 만든다. 배틀칩을 쓰는 게임은 `chips()` 를 둔다.
 - 남의 그림 · 소리(카톡 이모티콘 등)는 쓰지 않는다. 공개 라이선스 자료는 `THIRD_PARTY.md` 에 적는다. 그림 원본은 Design 저장소 `가족게임/그림/` 에서 만든다.
 - 「미니게임 천국」 등 이미 있는 게임의 이름 · 캐릭터 · 그림을 따라 하지 않는다.

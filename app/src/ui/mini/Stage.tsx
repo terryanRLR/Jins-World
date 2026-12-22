@@ -5,6 +5,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { fullFx } from '../Moments';
 import { Particles } from './particles';
+import { playNow } from './playClock';
 
 type G = CanvasRenderingContext2D;
 export interface Pointer { x: number; y: number; type: 'down' | 'move' | 'up'; touch: boolean }
@@ -33,9 +34,9 @@ export function Stage(props: {
   const now = useRef(props);
   now.current = props;
   useEffect(() => {
-    let id = 0; let last = performance.now();
+    let id = 0; let last = playNow();
     const loop = () => {
-      const t = performance.now(); const dt = Math.min(100, Math.max(0, t - last)); last = t;
+      const t = playNow(); const dt = Math.min(100, Math.max(0, t - last)); last = t;
       now.current.step(dt);
       const c = ref.current; const g = c?.getContext?.('2d');
       if (c && g) { const { w, h, k } = fit(c); if (w > 0 && h > 0) { g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); g.save(); now.current.draw(g, w, h); g.restore(); } }
@@ -75,9 +76,9 @@ export function useFx(): Fx {
   const raf = useRef(0);
   const run = () => {
     if (raf.current) return;
-    let last = performance.now();
+    let last = playNow();
     const loop = () => {
-      const t = performance.now(); ps.step(Math.min(60, t - last)); last = t;
+      const t = playNow(); ps.step(Math.min(60, t - last)); last = t;
       const c = ref.current; const g = c?.getContext?.('2d');
       if (!c || !g) { ps.clear(); raf.current = 0; return; }
       const { w, h, k } = fit(c); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); ps.draw(g);

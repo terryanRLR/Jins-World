@@ -6,6 +6,7 @@ import { buzz } from '../../sound/sfx';
 import * as S from '../../sound/miniSound';
 import { useFx } from './Stage';
 import { useCourse, type GameProps } from './common';
+import { playNow, toPlay } from './playClock';
 
 type Light = 'red' | 'yellow' | 'blue' | 'green' | 'off';
 
@@ -36,7 +37,7 @@ export function Reaction(p: GameProps) {
       if (on === 'green') {
         if (mine.current[i] === undefined) S.green();
         // 초록이 실제로 화면에 그려진 다음 장면부터 시계를 잰다
-        requestAnimationFrame(() => requestAnimationFrame((x) => { if (cur.current.i === i) paint.current = x; }));
+        requestAnimationFrame(() => requestAnimationFrame((x) => { if (cur.current.i === i) paint.current = toPlay(x); }));
       } else if (on !== 'red' && mine.current[i] === undefined) S.lamp();
     };
     id = requestAnimationFrame(loop);
@@ -47,7 +48,7 @@ export function Reaction(p: GameProps) {
     e.preventDefault();
     const i = cur.current.i;
     if (c.t() < 0 || c.sent.current || mine.current[i] !== undefined) return;
-    const now = performance.now();
+    const now = playNow();
     const v = cur.current.on === 'green' ? reactionResult(paint.current ?? now, now) : REACTION_FALSE;
     mine.current[i] = v; setTries([...mine.current]); buzz(30);
     if (v === REACTION_FALSE) { S.bad(); fx.bad(box.current); } else { S.good(v < 250 ? 10 : v < 350 ? 6 : 2); fx.ok(box.current, 0, ['#8ce99a', '#ffffff', '#ffe066']); if (v < 250) fx.say(box.current, '번개!', '#ffe066', 44); }

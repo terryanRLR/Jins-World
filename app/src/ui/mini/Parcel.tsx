@@ -15,6 +15,7 @@ import { untilServer, useTick } from './common';
 import { LOOK, drawParcel, layoutOf, newParcelFx, type ParcelFx } from './parcelArt';
 import { Particles } from './particles';
 import { Stage, type Pointer } from './Stage';
+import { isStopped, playLater, playNow, stopLater, type Later } from './playClock';
 
 /** 이만큼 넘게 멈췄던 폰은 대리가 쌓던 판(높이)을 이어받는다. 자리 비움 기준(10초)보다 조금 짧게 */
 const LOST_MS = 9_000;
@@ -30,7 +31,7 @@ export function Sky(props: { sky?: string; out?: boolean }) {
 export function DuelGame(p: BattleProps) {
   const { st, me, players, names } = p; const { bt, seed } = st; const lv = st.s.level; const P = st.participants;
   const now = useRef(p); now.current = p;
-  const t0 = useRef(performance.now() + untilServer(st.goAt)).current; const t = () => performance.now() - t0;
+  const t0 = useRef(playNow() + untilServer(st.goAt)).current; const t = () => playNow() - t0;
   const key = `${st.goAt}:${me}`;
   const run = useRef<ParcelRun>(null as never); const fx = useRef<ParcelFx>(null as never); fx.current ??= newParcelFx(new Particles(fullFx()));
   const lost = useRef(false);
@@ -57,7 +58,7 @@ export function DuelGame(p: BattleProps) {
     }
     R.got = bt.nbox;
   }, [bt.nbox]);
-  useEffect(() => { if (isOut(bt, me) && !closed) { if (R.out === null) R.out = bt.out[me]; const id = setTimeout(() => setClosed(true), 1_400); return () => clearTimeout(id); } }, [bt.out[me]]);
+  useEffect(() => { if (isOut(bt, me) && !closed) { if (R.out === null) R.out = bt.out[me]; const id = playLater(() => setClosed(true), 1_400); return () => stopLater(id); } }, [bt.out[me]]);
   useEffect(() => { play('beep'); }, []);
 
   const px = () => { const c = document.querySelector('.pk .mst canvas')?.getBoundingClientRect(); return layoutOf(c?.width || 300, c?.height || 420); };
@@ -96,7 +97,7 @@ export function DuelGame(p: BattleProps) {
   // 쉬는 중(🚽)이던 사람이 돌아오면 대리가 쌓던 판부터
   useEffect(() => { if (resting) return () => { lost.current = true; }; }, [resting]);
 
-  const can = () => R.out === null && !done && !resting && t() >= 0; const kind = () => parcelAt(seed, lv, R.i);
+  const can = () => !isStopped() && R.out === null && !done && !resting && t() >= 0; const kind = () => parcelAt(seed, lv, R.i);
   const go = (dx: number) => { if (can() && shove(R, kind(), dx)) { S.nudge(); return true; } return false; };
   const turn = () => { if (can() && spin(R, kind())) { S.turnBox(); buzz(8); } };
   const drop = () => { if (!can() || !R.on) return; paint(slam(R, seed, lv), true); saveDuel(key, R); };
@@ -104,7 +105,7 @@ export function DuelGame(p: BattleProps) {
   // 손가락: 옆으로 끌면 옮기고, 톡 치면 돌리고, 아래로 끌면 빨리 내리고, 아래로 휙 튕기면 쿵
   const finger = useRef<{ x0: number; y0: number; x: number; at: number; moved: boolean; i: number } | null>(null);
   const point = (q: Pointer, w: number, h: number) => {
-    const L = layoutOf(w, h); const F = finger.current; const T = performance.now();
+    const L = layoutOf(w, h); const F = finger.current; const T = playNow();
     if (q.type === 'down') { finger.current = { x0: q.x, y0: q.y, x: q.x, at: T, moved: false, i: R.i }; return; }
     if (!F) return;
     if (q.type === 'move') {
@@ -117,12 +118,12 @@ export function DuelGame(p: BattleProps) {
     else if (!F.moved && ms < 420 && Math.abs(down) < 20 && Math.abs(q.x - F.x0) < 16) turn();
   };
   // 단추: 누르고 있으면 이어서 움직인다
-  const rep = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rep = useRef<Later | null>(null);
   const hold = (dx: number) => ({
-    onPointerDown: (e: PointerEvent) => { e.preventDefault(); go(dx); const again = () => { go(dx); rep.current = setTimeout(again, 62); }; if (rep.current) clearTimeout(rep.current); rep.current = setTimeout(again, 210); },
+    onPointerDown: (e: PointerEvent) => { e.preventDefault(); go(dx); const again = () => { go(dx); rep.current = playLater(again, 62); }; if (rep.current) stopLater(rep.current); rep.current = playLater(again, 210); },
     onPointerUp: release, onPointerLeave: release, onPointerCancel: release, onContextMenu: (e: Event) => e.preventDefault(),
   });
-  function release() { if (rep.current) clearTimeout(rep.current); rep.current = null; }
+  function release() { if (rep.current) stopLater(rep.current); rep.current = null; }
   useEffect(() => release, []);
   const keysRef = useRef({ go, turn, drop }); keysRef.current = { go, turn, drop };
   useEffect(() => {
@@ -151,7 +152,7 @@ export function DuelGame(p: BattleProps) {
 function Closed(p: BattleProps) {
   const { st, me, players, names } = p; const { bt } = st; const P = st.participants; const live = alive(bt, P).filter((x) => x !== me);
   const [help, setHelp] = useState(false); const [last, setLast] = useState(-1e9); const [aim, setAim] = useState(''); useTick(200, true);
-  const rest = closedRest(bt, P); const wait = Math.max(0, rest - (performance.now() - last)); const done = bt.step === 'show';
+  const rest = closedRest(bt, P); const wait = Math.max(0, rest - (playNow() - last)); const done = bt.step === 'show';
   const news = boxesOf(P, bt.box).pop();
   return (
     <div class="mini-box full wr pk-out">
@@ -161,7 +162,7 @@ function Closed(p: BattleProps) {
         <button class={`btn${help ? ' on' : ''}`} aria-pressed={help} onClick={() => { play('tap'); setHelp(true); }}>💝 응원 (한 줄 막기)</button>
       </div>
       <div class={`wr-foes n${live.length}`}>{live.map((x) => (
-        <button key={x} class={`sn-card wr-foe${aim === x && wait > 0 ? ' aim' : ''}`} disabled={wait > 0 || done} onPointerDown={(e) => { e.preventDefault(); if (performance.now() - last < rest) return; setLast(performance.now()); setAim(x); if (help) S.shieldOn(); else S.hurl(); buzz(30); p.onAction({ type: 'throw', to: x, ...(help ? { help: true } : {}) }); }}>
+        <button key={x} class={`sn-card wr-foe${aim === x && wait > 0 ? ' aim' : ''}`} disabled={wait > 0 || done} onPointerDown={(e) => { e.preventDefault(); if (playNow() - last < rest) return; setLast(playNow()); setAim(x); if (help) S.shieldOn(); else S.hurl(); buzz(30); p.onAction({ type: 'throw', to: x, ...(help ? { help: true } : {}) }); }}>
           {players[x] && <Avatar avatar={players[x].avatar} size={44} ring={players[x].color} />}<b class="sn-name">{names[x]}</b><Sky sky={bt.sky[x]} /><Hearts n={bt.hp[x] ?? 0} />{aim === x && rest - wait < 1_200 && <span class="wr-fly">{help ? '💝' : '📦'}</span>}
         </button>))}</div>
       <div class="hint">{news && news.to ? `${names[news.by] ?? '?'} ${news.n < 0 ? '💝' : '📦'} ${names[news.to] ?? '?'}` : `남은 창고 ${live.length}`}</div>

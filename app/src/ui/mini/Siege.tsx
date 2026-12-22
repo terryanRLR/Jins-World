@@ -13,6 +13,7 @@ import { untilServer, useTick } from './common';
 import { Particles } from './particles';
 import { TOY_LOOK, X, Y, drawBrolly, drawCloud, drawFace, drawGift, drawLand, drawPath, drawPond, drawSky, drawSling, drawToy, drawWind, frameOf, label, lookOf, splashFx, type Frame } from './siegeArt';
 import { Stage, type Pointer } from './Stage';
+import { isStopped, playLater, stopLater, type Later } from './playClock';
 
 interface Ev { ms: number; go: () => void }
 interface Film {
@@ -152,15 +153,15 @@ export function SiegeGame(p: BattleProps) {
   };
   const nudge = (k: 'deg' | 'pow', d: number) => { if (!canAimRef.current) return; const a = aimRef.current; const v = k === 'deg' ? clampDeg(a.deg + d) : Math.max(POW_MIN, Math.min(100, a.pow + d)); if (v !== a[k]) { setAim({ [k]: v }); S.nudge(); } };
   const canAimRef = useRef(canAim); canAimRef.current = canAim;
-  const rep = useRef<ReturnType<typeof setTimeout> | null>(null); const release = () => { if (!rep.current) return; clearTimeout(rep.current); rep.current = null; againRef.current(); }; const againRef = useRef(again); againRef.current = again; useEffect(() => () => { if (rep.current) clearTimeout(rep.current); }, []);
-  const hold = (k: 'deg' | 'pow', d: number) => ({ onPointerDown: (e: PointerEvent) => { e.preventDefault(); if (rep.current) clearTimeout(rep.current); nudge(k, d); const go = () => { nudge(k, d); rep.current = setTimeout(go, 55); }; rep.current = setTimeout(go, 280); }, onPointerUp: release, onPointerLeave: release, onPointerCancel: release, onContextMenu: (e: Event) => e.preventDefault() });
+  const rep = useRef<Later | null>(null); const release = () => { if (!rep.current) return; stopLater(rep.current); rep.current = null; againRef.current(); }; const againRef = useRef(again); againRef.current = again; useEffect(() => () => { if (rep.current) stopLater(rep.current); }, []);
+  const hold = (k: 'deg' | 'pow', d: number) => ({ onPointerDown: (e: PointerEvent) => { e.preventDefault(); if (rep.current) stopLater(rep.current); nudge(k, d); const go = () => { nudge(k, d); rep.current = playLater(go, 55); }; rep.current = playLater(go, 280); }, onPointerUp: release, onPointerLeave: release, onPointerCancel: release, onContextMenu: (e: Event) => e.preventDefault() });
   const walk = (d: -1 | 1) => { if (!canAim) return; const to = aimRef.current.step === d ? 0 : d; if (to && walkTo(bt.wide, bt.on[me], to) === bt.on[me]) return; setAim({ step: to as Aim['step'] }); S.hop(); buzz(12); again(); };
   const choose = (k: Toy) => { if (!canAim || (k !== 'n' && !(bt.bag[me] ?? '').includes(k))) return; setAim({ toy: k }); S.pickUp(); buzz(12); again(); };
   const fire = () => { if (!canAim) return; send(aimText(aimRef.current)); S.shieldOn(); buzz([20, 30, 20]); };
   const keys = useRef({ nudge, walk, fire, choose, setRain }); keys.current = { nudge, walk, fire, choose, setRain };
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement | null)?.closest?.('input, textarea')) return; const k = keys.current; const b = now.current.st.bt; const d = e.shiftKey ? 5 : 1;
+      if (isStopped() || (e.target as HTMLElement | null)?.closest?.('input, textarea')) return; const k = keys.current; const b = now.current.st.bt; const d = e.shiftKey ? 5 : 1;
       if (isOut(b, me)) { if (b.step !== 'pick' || b.tired[me]) return; const x = rainRef.current ?? b.wide / 2; if (e.key === 'ArrowLeft') k.setRain(x - 3, false); else if (e.key === 'ArrowRight') k.setRain(x + 3, false); else if (e.key === ' ' || e.key === 'Enter') k.setRain(x, true); else return; e.preventDefault(); return; }
       if (e.key === 'ArrowLeft') k.nudge('deg', d); else if (e.key === 'ArrowRight') k.nudge('deg', -d); else if (e.key === 'ArrowUp') k.nudge('pow', d); else if (e.key === 'ArrowDown') k.nudge('pow', -d); else if (e.key === 'a') k.walk(-1); else if (e.key === 'd') k.walk(1); else if (/^[1-4]$/.test(e.key)) k.choose(TOYS[Number(e.key) - 1]); else if (e.key === ' ' || e.key === 'Enter') { if (!e.repeat) k.fire(); } else return; e.preventDefault();
     };

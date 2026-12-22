@@ -14,6 +14,7 @@ import { drawMeteor, type MeteorFx } from './meteorArt';
 import { paintMeteor } from './MeteorRun';
 import { Particles } from './particles';
 import { Stage, useFx, type Pointer } from './Stage';
+import { playLater, playNow, stopLater } from './playClock';
 
 export interface BattleProps extends GameProps { players: Record<string, Player>; names: Record<string, string>; myVote?: string }
 
@@ -39,12 +40,12 @@ function useMyPick(p: BattleProps) {
 }
 /** 펼치는 순간부터 ms 뒤에 할 일들 */
 function useShow(st: GameProps['st'], list: [number, () => void][]) {
-  useEffect(() => { if (st.bt.step !== 'show') return; const late = Math.max(0, -untilServer(st.phaseAt)); const ids = list.filter(([ms]) => ms >= late - 250).map(([ms, f]) => setTimeout(f, Math.max(0, ms - late))); return () => ids.forEach(clearTimeout); }, [st.bt.turn, st.bt.step]);
+  useEffect(() => { if (st.bt.step !== 'show') return; const late = Math.max(0, -untilServer(st.phaseAt)); const ids = list.filter(([ms]) => ms >= late - 250).map(([ms, f]) => playLater(f, Math.max(0, ms - late))); return () => ids.forEach(stopLater); }, [st.bt.turn, st.bt.step]);
 }
 /** 펼친 뒤 ms 가 지났나. 그 전에는 하트와 글로 결과를 미리 말하지 않는다 */
 function useReveal(st: GameProps['st'], ms: number): boolean {
   const key = `${st.round}:${st.bt.turn}:${st.bt.step}`; const [done, setDone] = useState('');
-  useEffect(() => { if (st.bt.step !== 'show') return; const id = setTimeout(() => setDone(key), Math.max(0, untilServer(st.phaseAt + ms))); return () => clearTimeout(id); }, [key]);
+  useEffect(() => { if (st.bt.step !== 'show') return; const id = playLater(() => setDone(key), Math.max(0, untilServer(st.phaseAt + ms))); return () => stopLater(id); }, [key]);
   return st.bt.step !== 'show' || done === key;
 }
 const Waiting = (props: { st: GameProps['st'] }) => { const L = alive(props.st.bt, props.st.participants); return <>{L.filter((x) => props.st.voted[x]).length}/{L.length}명 골랐어요</>; };
@@ -100,7 +101,7 @@ export function SnowGame(p: BattleProps) {
     const d = document.createElement('i'); d.className = 'sn-ball'; d.textContent = melt ? '🔥' : ''; const x0 = A.left + A.width / 2 - O.left; const y0 = A.top + A.height / 2 - O.top; const dx = B.left + B.width / 2 - O.left - x0; const dy = B.top + B.height / 2 - O.top - y0;
     d.style.left = `${x0}px`; d.style.top = `${y0}px`; box.current!.appendChild(d);
     d.animate([{ transform: 'translate(-50%,-50%) scale(.7)' }, { transform: `translate(calc(-50% + ${dx / 2}px), calc(-50% + ${dy / 2 - 46}px)) scale(1.35)`, offset: 0.5 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1)` }], { duration: 480, easing: 'linear', fill: 'forwards' });
-    setTimeout(() => d.remove(), 490);
+    playLater(() => d.remove(), 490);
   };
   const throwers = P.filter((x) => bt.moves[x]?.startsWith('hit:')); const melters = P.filter((x) => bt.moves[x]?.startsWith('melt:'));
   useShow(st, [
@@ -152,7 +153,7 @@ export function WarGame(p: BattleProps) {
   const course = useMemo(() => warCourse(st.seed, lv, WAR_MS, maxHp('war', lv)), [st.seed, lv]);
   const run = useRef(startMeteor(course)).current; const goal = useRef({ ...SHIP_START }).current; const keys = useRef(new Set<string>()).current;
   const fx = useRef<MeteorFx | null>(null); fx.current ??= { ps: new Particles(fullFx()), tilt: 0, flash: 0, banner: null, color: players[me]?.color };
-  const t0 = useRef(performance.now() + untilServer(st.goAt)).current; const t = () => performance.now() - t0;
+  const t0 = useRef(playNow() + untilServer(st.goAt)).current; const t = () => playNow() - t0;
   const used = useRef(0); const got = useRef(-1); const shown = useRef(0); const wave = useRef(0); const warned = useRef(0); const act = useRef(p.onAction); act.current = p.onAction;
   const [hud, setHud] = useState({ hp: run.hp, stars: 0, shield: false, sec: 0 }); const [ghost, setGhost] = useState(isOut(bt, me)); const [last, setLast] = useState(0); const [aim, setAim] = useState('');
   const live = alive(bt, st.participants); const foes = live.filter((x) => x !== me);
@@ -174,7 +175,7 @@ export function WarGame(p: BattleProps) {
       for (const e of stepMeteor(run, course, goal, Math.min(now, course.ms))) paintMeteor(e, run, f);
       f.tilt += (Math.max(-1, Math.min(1, dt > 0 ? ((run.x - x0) / dt) * 9 : 0)) - f.tilt) * Math.min(1, dt / 90);
       if (run.hp < hp && run.hp > 0) act.current({ type: 'hurt', v: run.hp });
-      if (run.over !== null && run.hp <= 0) { act.current({ type: 'out', v: run.over }); setTimeout(() => setGhost(true), 1_300); }
+      if (run.over !== null && run.hp <= 0) { act.current({ type: 'out', v: run.over }); playLater(() => setGhost(true), 1_300); }
       if (run.stars - used.current * WAR_STARS >= WAR_STARS && run.hp > 0) { used.current++; act.current({ type: 'throw' }); S.zap(); f.ps.text(50, 62, '거대 운석 발사!', '#ffe066', 9, 1_300); f.ps.ring(run.x, run.y, '#ffe066', 22); }
       while (warned.current < course.rocks.length && course.rocks[warned.current].t <= now + 900) { if (course.rocks[warned.current].k === 'comet') S.siren(); warned.current++; }
       while (wave.current < course.waves.length && course.waves[wave.current].t <= now) { if (now - course.waves[wave.current].t < 800) { f.banner = { text: course.waves[wave.current].name, at: now }; S.wave(); } wave.current++; }
@@ -182,14 +183,14 @@ export function WarGame(p: BattleProps) {
     if (now - shown.current > 120) { shown.current = now; setHud({ hp: run.hp, stars: Math.min(WAR_STARS, run.stars - used.current * WAR_STARS), shield: run.shield, sec: Math.ceil((WAR_MS - now) / 1000) }); }
   };
   const point = (q: Pointer, w: number, h: number) => { if (q.type === 'up') return; const k = Math.min(w / FIELD_W, h / FIELD_H); goal.x = Math.max(0, Math.min(FIELD_W, (q.x - (w - FIELD_W * k) / 2) / k)); goal.y = (q.y - (h - FIELD_H * k) / 2) / k - (q.touch ? LIFT : 0); };
-  const news = bt.shots[bt.shots.length - 1]; const wait = Math.max(0, GHOST_REST_MS - (performance.now() - last));
+  const news = bt.shots[bt.shots.length - 1]; const wait = Math.max(0, GHOST_REST_MS - (playNow() - last));
   const line = news && -untilServer(news.at) < 5_000 ? `${names[news.by] ?? '?'} ${news.p === 2 ? '🌠' : '☄️'} ${names[news.to] ?? '?'}` : `남은 사람 ${live.length}명`;
   if (ghost) return (
     <div class="mini-box full wr">
       <div class="mh"><div class="mh-row"><b class="mh-main">👻 유령이 됐어요</b><span class="mh-right">{wait > 0 ? `${Math.ceil(wait / 1000)}초` : '던져요!'}</span></div><i class="mh-bar" style={{ transform: `scaleX(${1 - wait / GHOST_REST_MS})` }} /></div>
       <div class="hint strong">혜성을 던질 사람을 눌러요!</div>
       <div class={`wr-foes n${foes.length}`}>{foes.map((x) => (
-        <button key={x} class={`sn-card wr-foe${aim === x && wait > 0 ? ' aim' : ''}`} disabled={wait > 0} onPointerDown={(e) => { e.preventDefault(); if (performance.now() - last < GHOST_REST_MS) return; setLast(performance.now()); setAim(x); S.hurl(); buzz(30); act.current({ type: 'throw', to: x }); }}>
+        <button key={x} class={`sn-card wr-foe${aim === x && wait > 0 ? ' aim' : ''}`} disabled={wait > 0} onPointerDown={(e) => { e.preventDefault(); if (playNow() - last < GHOST_REST_MS) return; setLast(playNow()); setAim(x); S.hurl(); buzz(30); act.current({ type: 'throw', to: x }); }}>
           <Face p={players[x]} size={60} /><b class="sn-name">{names[x]}</b><Hearts n={bt.hp[x] ?? 0} />{aim === x && wait > 2_400 && <span class="wr-fly">☄️</span>}
         </button>))}</div>
       <div class="hint">{line}</div>

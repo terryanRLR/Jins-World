@@ -2123,3 +2123,58 @@ html:not(.wide) .fit-game:has(> .g-ctrl > .win-plate) .bj-mine-hands { --cwb: cl
 @keyframes shout-in { from { transform: translateY(-50%) rotate(-4deg) translateX(-110%); } }
 @keyframes shout-out { to { transform: translateY(-50%) rotate(-4deg) translateX(110%); } }
 @keyframes shout-word { from { transform: scale(2.6); opacity: 0; } }
+
+/* ═══ 쉬는 시간 (ui/Rest.tsx) ═══
+   채팅 판 · 창(z 40)보다는 아래, 게임과 연출(z 32)보다는 위. */
+.rs { position: fixed; inset: 0; z-index: 35; display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 2vh, 18px); overflow-y: auto; text-align: center;
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: radial-gradient(ellipse at 50% 32%, #2c7a57 0%, var(--felt) 38%, var(--felt-dark) 88%); }
+.rs-top { align-self: stretch; display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.rs-top .rs-gap { flex: 1; }
+.rs-top .chip { min-height: 44px; min-width: 44px; }
+.rs-main { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+.rs-side { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; max-width: 480px; }
+.rs-mug { position: relative; width: clamp(130px, 26vh, 220px); }
+.rs-mug svg { display: block; width: 100%; }
+.rs-mug > span { position: absolute; left: 49%; top: 63.5%; transform: translate(-50%, -50%); font-size: clamp(24px, 4.6vh, 40px); line-height: 1; }
+.rs-steam { opacity: 0; animation: rs-steam 2.6s ease-in-out infinite; }
+.rs h2 { margin: 0; font-size: clamp(24px, 6.6vw, 34px); line-height: 1.25; word-break: keep-all; overflow-wrap: anywhere; }
+.rs-time { font-size: clamp(58px, 19vw, 104px); font-weight: 900; line-height: 1; color: var(--gold); font-variant-numeric: tabular-nums; letter-spacing: -2px; }
+.rs-time.last { color: #ff8787; }
+.rs.go .rs-time { font-size: clamp(90px, 30vw, 170px); animation: rs-count .3s cubic-bezier(.2, 1.7, .4, 1); }
+.rs-bar { display: block; width: min(320px, 80%); height: 8px; border-radius: 8px; overflow: hidden; background: rgba(0,0,0,.3); }
+.rs-bar > i { display: block; height: 100%; background: var(--gold); transform-origin: left; transition: transform .5s linear; }
+.rs-free { margin: 0; font-size: 19px; line-height: 1.5; word-break: keep-all; }
+.rs-note { margin: 0; min-height: 56px; display: flex; align-items: center; font-size: 19px; font-weight: 700; word-break: keep-all; }
+.rs .hint { margin: 0; font-size: 15px; word-break: keep-all; }
+.rs-who { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 14px; }
+.rs-who > span { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 66px; }
+.rs-who small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--muted); }
+.rs-who .ok small { color: #8ce99a; font-weight: 700; }
+.rs-sheet { display: flex; flex-direction: column; gap: 12px; }
+.rs-sheet p { margin: 0; word-break: keep-all; }
+.rs-lead { font-size: 18px; line-height: 1.45; }
+.rs-why { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rs-why .btn { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 96px; font-size: 18px; }
+.rs-emoji { font-size: 38px; line-height: 1.1; }
+.rs-only { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 60px; font-size: 17px; }
+.rs-only small { font-weight: 400; font-size: 14px; color: var(--muted); }
+.rs-booked { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; font-size: 18px; }
+.rs-booked .btn { width: 100%; }
+.rest-chip { white-space: nowrap; }
+/* 혼자 쉴 때는 게임이 뒤에 그대로 있다: 움직이던 그림도 멈춘다 */
+.resting .room-main *, .resting .fit-game * { animation-play-state: paused !important; }
+/* 눕힌 폰 · 넓은 화면: 왼쪽에 컵과 시간, 오른쪽에 사람과 단추 */
+.wide .rs { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); align-items: center; justify-items: center; }
+.wide .rs-top { grid-column: 1 / -1; justify-self: stretch; }
+.wide.short .rs { gap: 4px 16px; padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+.wide.short .rs-mug { width: clamp(84px, 30vh, 130px); }
+.wide.short .rs-mug > span { font-size: 24px; }
+.wide.short .rs h2 { font-size: 23px; }
+.wide.short .rs-main { gap: 4px; }
+.wide.short .rs-time { font-size: 54px; }
+.wide.short .rs.go .rs-time { font-size: 92px; }
+.wide.short .rs-why { grid-template-columns: repeat(4, 1fr); }
+.wide.short .rs-why .btn { min-height: 78px; font-size: 16px; padding: 8px; }
+@keyframes rs-steam { 0% { opacity: 0; transform: translateY(10px); } 45% { opacity: .75; } 100% { opacity: 0; transform: translateY(-12px); } }
+@keyframes rs-count { from { transform: scale(1.7); opacity: 0; } }

@@ -41,6 +41,9 @@ import { MiniSeat, PersonCard, shortName, SeatStrip, StripHead } from './SeatStr
 import { useWide } from './useWide';
 import { WinCtx, WinLayer, useWinShow } from './WinShow';
 import { MomentLayer, useMoments } from './Moments';
+import { RestScreen, RestSheet } from './Rest';
+import { stopPlay } from './mini/playClock';
+import { NO_PAUSE, type PauseField, type Why } from '../engine/pause';
 import { buzz, play, unlockAudio } from '../sound/sfx';
 
 const STORE = 'jw.local';
@@ -231,6 +234,9 @@ function Cover(props: { seat: LocalSeat; onOk: () => void }) {
   );
 }
 
+/** 폰 하나 모드의 쉬는 화면: 누가 멈췄는지 없이 「이어 하기」만 */
+const restView = (why: Why): PauseField => ({ ...NO_PAUSE, now: { by: '', why, stage: 'rest', due: false, from: 0, until: 0, goAt: 0, hide: false, wait: [''], ready: {} } });
+
 function Game(props: { saved: Saved; onSetup: () => void }) {
   const [sess, setSess] = useState<LocalSession>(() => startLocal(props.saved.game, props.saved.seats, props.saved.settings[props.saved.game] ?? {}, newSeed()));
   // 지금 폰을 든 사람 ('' 이면 아무도: 테이블만 보인다)
@@ -238,10 +244,20 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
   const [toast, setToast] = useState<string | null>(null);
   const ref = useRef(sess);
   ref.current = sess;
+  // ── 쉬는 시간: 폰이 하나라 숨어서 볼 사람이 없다. 바로 멈추고, 끝도 횟수도 없다 ──
+  const [rest, setRest] = useState<Why | null>(null);
+  const [restOpen, setRestOpen] = useState(false);
+  const restAt = useRef<number | null>(null); const rested = useRef(0);
+  /** 미니게임을 하는 사람의 시계. 쉬는 동안 선다 */
+  const wall = () => (restAt.current ?? Date.now()) - rested.current;
+  const stopFor = (why: Why) => { if (restAt.current === null) { stopPlay(true, wall()); restAt.current = Date.now(); } setRest(why); };
+  const goOn = () => { if (restAt.current !== null) { rested.current += Date.now() - restAt.current; restAt.current = null; stopPlay(false, wall()); } setRest(null); };
+  useEffect(() => () => stopPlay(false, 0), []);
   useEffect(() => {
+    if (rest) return;
     const id = setInterval(() => setSess((s) => advance(s, TICK_MS)), TICK_MS);
     return () => clearInterval(id);
-  }, []);
+  }, [rest]);
 
   const humans = props.saved.seats.filter((x) => !x.isNpc);
   const pending = pendingHumans(sess);
@@ -288,7 +304,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
     unlockAudio();
     play('tap');
     if (full.kind === 'shake') await askSensor();
-    const t = Date.now();
+    const t = wall();
     const kind = full.kind as CourseKind;
     setTurn({ key: turnKey, goAt: t + 3000, endAt: t + 3000 + courseMs(kind, full.seed ?? 0, full.s?.level ?? 'normal') });
   };
@@ -321,15 +337,16 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
                 <button class="btn primary huge" onClick={() => { void startTurn(); }}>준비됐어요, 시작! ▶</button>
               </div>
             )
-              : <MiniGame {...common} state={miniState as never} priv={priv as never} clock={turnOn ? () => Date.now() : () => ref.current.clock} />;
+              : <MiniGame {...common} state={miniState as never} priv={priv as never} clock={turnOn ? wall : () => ref.current.clock} />;
   const seatOf = (id: string) => props.saved.seats.find((x) => x.id === id)!;
   const fit = !cover && FIT_GAMES.has(sess.game) && st.phase !== 'final';
   const ended = !cover && st.phase === 'final';
   return (
     <WinCtx.Provider value={winNow}>
-    <div class={`screen room local${fit ? ' fit' : ''}${ended ? ' ended' : ''}`}>
+    <div class={`screen room local${fit ? ' fit' : ''}${ended ? ' ended' : ''}${rest ? ' resting' : ''}`}>
       <div class="room-head">
         <b>📱 폰 하나 모드</b>
+        {st.phase !== 'final' && <button class="chip ghost rest-chip" aria-label="쉬는 시간" onClick={() => { play('tap'); setRestOpen(true); }}>⏸ 쉬기</button>}
         <button class="chip ghost" onClick={props.onSetup}>그만하기</button>
       </div>
       {st.phase !== 'final' && <RuleBadge id={st.ruleCard} />}
@@ -343,8 +360,10 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
       )}
       {!cover && !me && st.phase !== 'final' && <p class="hint center-line">NPC 가 하는 중이에요…</p>}
       {cover && <Cover seat={seatOf(want)} onOk={() => setViewer(want)} />}
-      <MomentLayer now={moments} players={players} names={names} me={me} />
-      <WinLayer />
+      {!rest && <MomentLayer now={moments} players={players} names={names} me={me} />}
+      {!rest && <WinLayer />}
+      {restOpen && !rest && <RestSheet p={NO_PAUSE} me="" names={names} alone onRest={stopFor} onCancel={() => {}} onClose={() => setRestOpen(false)} />}
+      {rest && <RestScreen p={restView(rest)} now={0} me="" names={{}} players={{}} away={{}} onBack={goOn} />}
       {toast && <div class="toast">{toast}</div>}
     </div>
     </WinCtx.Provider>

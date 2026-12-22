@@ -11,6 +11,7 @@ import { GAMES, type AnyRules } from '../engine/registry';
 import { isError, type BaseState, type Chips, type Ctx, type SeatInfo } from '../engine/types';
 import { newSeed } from '../engine/rng';
 import { cardFits, pickedCard } from '../engine/ruleCards';
+import { isHidden, pauseOf } from '../engine/pause';
 import {
   type DayRecord, addGame, gameEntry, newLines, normalizeRecord, tally, tallyThrow,
 } from '../engine/record';
@@ -141,7 +142,8 @@ export class Referee {
     };
     for (const seat of Object.keys(this.view().players)) {
       const pv = rules.privateView(full, seat);
-      if (pv !== null) updates[`private/${seat}`] = clean(pv);
+      // 쉬는 시간에는 손패도 폰에 안 남게 지운다. 다시 시작할 때 같이 돌려준다
+      if (pv !== null || isHidden(pauseOf(full))) updates[`private/${seat}`] = clean(pv);
     }
     await update(ref(getDb(), this.base), updates);
     this.held = this.held.filter((k) => !held.includes(k));
@@ -172,7 +174,7 @@ export class Referee {
     const { seat: _s, uid: _u, at, ...action } = a;
     // 눈치게임은 서버가 찍은 시각(받은 순서가 아니라 누른 순서)으로 판정한다 (설계안 1-5)
     const withAt = action.type === 'press' && typeof at === 'number' ? { ...action, at } : action;
-    const res = rules.apply(this.full, a.seat, withAt, this.ctx());
+    const res = rules.apply(this.full, a.seat, withAt, { ...this.ctx(), ...(typeof at === 'number' ? { at } : {}) });
     if (isError(res)) return fail(res.error);
     if (rules.lazy?.(action)) {
       this.full = rules.normalize(clean(res));
@@ -215,7 +217,8 @@ export class Referee {
     if (!this.rec) return;
     const names: Record<string, string> = {};
     for (const [seat, p] of Object.entries(this.view().players)) names[seat] = p.name;
-    const lines = newLines(prev?.game === next.game ? prev.log : [], next.log);
+    // 기록 줄은 게임 시계로 적혀 있다. 쉰 시간을 더해 진짜 시각으로
+    const lines = newLines(prev?.game === next.game ? prev.log : [], next.log).map((e) => ({ ...e, at: e.at + pauseOf(next).shift }));
     // 연승 불꽃 · 명장면은 바로 보이게 곧장 쓴다 (설계안 7-5)
     if (tally(this.rec, lines, next as BaseState & Record<string, unknown>, names)) this.flushRecord();
     const phase = (next as { phase?: string }).phase;

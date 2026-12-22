@@ -16,32 +16,35 @@ import { liarfind } from './liarfind';
 import { tycoon } from './tycoon';
 import type { BaseState, GameRules } from './types';
 import { withRuleCards } from './ruleCards';
+import { withPause } from './pause';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type AnyRules = GameRules<BaseState, any, any>;
 
-// 진짜 게임은 룰 카드(설계안 7-2)로 감싼다. 연습 주사위는 확인용이라 그대로
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const wrap = (g: GameRules<any, any, any>) => withPause(withRuleCards(g)) as unknown as AnyRules;
+// 진짜 게임은 룰 카드(설계안 7-2)와 쉬는 시간(pause.ts)으로 감싼다. 연습 주사위는 확인용이라 룰 카드가 없다
 export const GAMES: Record<string, AnyRules> = {
-  dice: withRuleCards(dice) as unknown as AnyRules,
-  chuiniu: withRuleCards(chuiniu) as unknown as AnyRules,
-  blackjack: withRuleCards(blackjack) as unknown as AnyRules,
-  onecard: withRuleCards(onecard) as unknown as AnyRules,
-  minigames: withRuleCards(minigames) as unknown as AnyRules,
-  thief: withRuleCards(thief) as unknown as AnyRules,
-  liar: withRuleCards(liar) as unknown as AnyRules,
-  yacht: withRuleCards(yacht) as unknown as AnyRules,
-  hula: withRuleCards(hula) as unknown as AnyRules,
-  sevenpoker: withRuleCards(sevenpoker) as unknown as AnyRules,
-  sevens: withRuleCards(sevens) as unknown as AnyRules,
-  holdem: withRuleCards(holdem) as unknown as AnyRules,
-  indian: withRuleCards(indian) as unknown as AnyRules,
-  liarfind: withRuleCards(liarfind) as unknown as AnyRules,
-  tycoon: withRuleCards(tycoon) as unknown as AnyRules,
-  practice: practice as unknown as AnyRules,
+  dice: wrap(dice),
+  chuiniu: wrap(chuiniu),
+  blackjack: wrap(blackjack),
+  onecard: wrap(onecard),
+  minigames: wrap(minigames),
+  thief: wrap(thief),
+  liar: wrap(liar),
+  yacht: wrap(yacht),
+  hula: wrap(hula),
+  sevenpoker: wrap(sevenpoker),
+  sevens: wrap(sevens),
+  holdem: wrap(holdem),
+  indian: wrap(indian),
+  liarfind: wrap(liarfind),
+  tycoon: wrap(tycoon),
+  practice: withPause(practice) as unknown as AnyRules,
 };
 
-/** 룰 카드처럼 모든 게임에 걸친 규칙이 바뀌면 올린다 */
-const SHARED_RULES_VERSION = 1;
+/** 룰 카드 · 쉬는 시간(2)처럼 모든 게임에 걸친 규칙이 바뀌면 올린다 */
+const SHARED_RULES_VERSION = 2;
 
 /** 대기실 게임 묶음 (확장안 3-1 · 5-1): 게임이 늘어도 어르신이 찾기 쉽게 탭으로 나눈다. 게임이 없는 묶음은 안 보인다 */
 export type GameCat = 'dice' | 'card' | 'mini' | 'party' | 'board';
