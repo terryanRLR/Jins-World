@@ -64,10 +64,10 @@ export function ChatSheet(props: {
   };
   return (
     <div class="sheet-backdrop" onClick={props.onClose}>
-      <div class="sheet" onClick={(e) => e.stopPropagation()}>
+      <div class="sheet lb-sheet chat-sheet" role="dialog" aria-label="채팅" onClick={(e) => e.stopPropagation()}>
         <div class="sheet-head">
-          <b>채팅</b>
-          <button class="chip ghost" onClick={props.onClose}>닫기</button>
+          <b>💬 채팅</b>
+          <button class="chip ghost" aria-label="닫기" onClick={props.onClose}>✕</button>
         </div>
         <div class="chat-log" ref={logRef}>
           {props.chat.length === 0 && <div class="hint">아직 조용해요</div>}

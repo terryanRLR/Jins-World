@@ -7,6 +7,7 @@ import { bestMelds, canAttach, handPoints, isMeld, usesOf, type UseCard } from '
 import { type Card, cardLabel, isJoker } from '../engine/cards';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
+import { HelpSheet } from './HelpSheet';
 import { FinalBoard, chipRows } from './FinalBoard';
 import { PlayingCard } from './Card';
 import { Fan, oppGrid } from './Table';
@@ -270,15 +271,7 @@ export function HulaGame(props: {
         {iPlay && hand.length > 0 && live && <div class="hint">내 손패 {hand.length}장 · {handPoints(hand)}점</div>}
         {controls}
       </div>
-      {help && (
-        <div class="modal-backdrop" onClick={() => setHelp(false)}>
-          <div class="modal">
-            <b>🀄 훌라</b>
-            <ul class="rule-text">{rulesText(st).map((t, i) => <li key={i}>{t}</li>)}</ul>
-            <button class="btn primary" onClick={() => setHelp(false)}>알겠어</button>
-          </div>
-        </div>
-      )}
+      {help && <HelpSheet title="🀄 훌라" lines={rulesText(st)} onClose={() => setHelp(false)} />}
     </div>
   );
 }

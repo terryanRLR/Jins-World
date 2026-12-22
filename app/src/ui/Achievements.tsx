@@ -73,10 +73,10 @@ export function AchievementScreen(props: { onBack: () => void; online: boolean }
   return (
     <div class="screen ach">
       <div class="ach-head">
-        <h2>🏅 내 칭호</h2>
+        <h2>🏅 내 칭호 <small>{gotCount} / {ACHIEVEMENTS.length}</small></h2>
+        <button class="btn" onClick={() => { play('tap'); setCodeOpen(true); }}>📱 다른 폰에서</button>
         <b class="ach-now">{titleText(progress.title) || '붙인 칭호 없음'}</b>
-        <p class="hint">얻은 업적 {gotCount} / {ACHIEVEMENTS.length}. 하나를 고르면 방에서 이름 아래에 붙어요.</p>
-        <button class="btn" onClick={() => { play('tap'); setCodeOpen(true); }}>📱 다른 폰에서 이어 쓰기</button>
+        <p class="hint">하나를 고르면 방에서 이름 아래에 붙어요</p>
       </div>
 
       <div class="ach-list">
