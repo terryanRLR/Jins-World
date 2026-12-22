@@ -1543,6 +1543,28 @@ html:not(.wide) .g-opps:not(.slim) > .seat > .dice:has(.small-cards) { order: 4;
 .wide .g-opps.crowd:not(.slim) > .seat { --av: 24px; }
 .wide .g-opps.crowd:not(.slim) > .seat > .seat-name { font-size: 12px; }
 .wide .g-opps.crowd:not(.slim) > .seat > .score { flex-basis: calc(100% + var(--av) + 5px); margin-left: calc(-5px - var(--av)); display: flex; justify-content: center; gap: 2px; margin-top: 8px; }
+/* 맨 아래 줄(건 돈 · 한 말)은 얼굴 밑에서 시작한다: 오른쪽 칸이 비어도 얼굴 높이만큼은 채운다 */
+:is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat > .dice { min-height: 17px; }
+:is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat.folded > .dice:not(.sp-open) { min-height: 0; }
+.sevenpoker :is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat:not(.folded) > .score, .yacht :is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat > .score { min-height: calc(var(--av) + 1px); display: flex; align-items: center; gap: 2px; }
+:is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat:has(.small-cards) > .score { min-height: calc(var(--av) + 1px); display: flex; align-items: center; gap: 2px; }
+:is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat > .dice > .small-cards { flex: 0 0 100%; justify-content: center; }
+/* 판이 끝나 번 돈이 붙으면 두 줄로 (칸 밖으로 안 나가게) */
+:is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat > .score:has(b) { display: flex; flex-wrap: wrap; column-gap: 3px; }
+.wide .g-opps.crowd:not(.slim) > .seat > .score:has(b) { font-size: 11px; }
+/* 세븐 포커: 족보는 오른쪽 칸에, 보인 카드와 엎은 장수는 한 줄에 */
+.sevenpoker :is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat > .sp-open { order: 4; justify-content: center; }
+.sevenpoker :is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat > .seen { order: 1; flex: 0 0 100%; margin-left: 0; text-align: left; font-size: 12px; }
+.sevenpoker :is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat:has(> .seen) > .score { min-height: 0; }
+:is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat > .sp-open > .open { flex-wrap: nowrap; gap: 0; }
+/* 폴드 · 다이는 얼굴을 가리지 않게 오른쪽 칸에 */
+:is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat > .fold-tag { order: 0; flex: 0 0 100%; margin-left: 0; text-align: left; overflow: visible; }
+.wide .g-opps.crowd:not(.slim) > .seat > .fold-tag { font-size: 11px; }
+/* 건 돈 알약은 칸 안에 */
+:is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat > .bet-tag { padding: 1px 0; }
+/* 판돈 설명은 낱말 가운데서 안 끊는다 */
+.g-mid .sp-pot small { word-break: keep-all; }
+.g-mid .sp-pot small > span { display: inline-block; white-space: nowrap; margin: 0 2px; }
 /* 게임마다 조금씩 */
 .yacht .g-opps:not(.slim) > .seat > .dice { order: 4; }
 html:not(.wide) .yacht .g-opps > .seat > .dice { flex-basis: calc(100% + var(--av) + 5px); margin-left: calc(-5px - var(--av)); justify-content: center; }
@@ -1631,12 +1653,19 @@ html:not(.wide) .g-opps.crowd ~ .g-me .pk-hand { --cwb: clamp(50px, 10vh, 80px);
   .fit-game .hd-center, .wide .fit-game .hd-center { flex-direction: row; justify-content: center; gap: 12px; }
   .fit-game .hd-center .sp-pot, .wide .fit-game .hd-center .sp-pot { flex: 0 1 34%; max-width: 34%; }
   .fit-game .hd-center .sp-pot small { line-height: 1.2; font-size: 13px; }
+  .fit-game .hd-center .sp-pot .st { display: none; }
   .fit-game .hd-board, .wide .fit-game .hd-board { --cwb: clamp(30px, min(11.5cqw, 42cqh), 60px); }
 }
 
 /* 둥근 판은 귀퉁이를 못 쓴다 → 사람이 많거나 바닥 카드가 넓은 게임은 네모난 판으로 */
 .g-opps.crowd ~ .g-mid, .fit-game:is(.holdem, .thief, .bj-game) > .g-mid { border-radius: 24px; }
 .fit-game .g-mid .oc-deck small, .fit-game .g-mid .oc-pile small { white-space: nowrap; }
+/* 여섯 · 일곱이 세븐 포커를 하면 내 카드와 단추를 조금 낮춰 판돈이 보이게 (단추는 50px 아래로 안 줄인다) */
+html:not(.wide) .sevenpoker .g-opps.crowd ~ .g-me .sp-hand { --cwb: min(calc((100vw - 44px) / var(--n, 7) - 4px), clamp(44px, 8.4vh, 70px)); padding-top: 6px; }
+html:not(.wide) .g-opps.crowd ~ .g-ctrl .bet-ups .btn { min-height: 50px; padding-top: 4px; padding-bottom: 4px; }
+@container (max-height: 84px) {
+  .fit-game:is(.sevenpoker, .indian) .sp-pot { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 10px; }
+}
 @container (max-height: 110px) {
   .fit-game .bid-now { margin: 0; line-height: 1.2; }
   .fit-game .bid-now .hint { font-size: 13px; }

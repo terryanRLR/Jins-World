@@ -207,7 +207,7 @@ export function SevenPokerGame(props: {
               : shownAll
                 ? <span class="cards small-cards">{shownAll.map((c) => <PlayingCard key={c} card={c} can={st.shown[seat]?.best.includes(c) ? true : undefined} />)}</span>
                 : (
-                  <span class="cards small-cards">
+                  <span class="cards small-cards open">
                     {open.map((c) => <PlayingCard key={c} card={c} />)}
                     {backs > 0 && <span class="backn" aria-label={`엎은 카드 ${backs}장`}><i class="mini-backs" aria-hidden="true" />{backs}</span>}
                   </span>
