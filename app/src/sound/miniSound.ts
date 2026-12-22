@@ -1,0 +1,70 @@
+// 미니게임 효과음 (가족 피드백 2026-12-22): 맞힘 · 콤보 · 피버 · 운석 · 떡 · 깃발. 모두 코드로 만든 소리라 파일이 없다.
+// 재료(hit · tone)와 크기(LEVEL)는 게임 중 효과음(playSound.ts)과 같이 쓴다. 자주 나는 소리는 1, 큰일은 2.
+import { LEVEL, tick } from './playSound';
+import { hit, playGroup, tone } from './sfx';
+
+const j = (v: number, k = 0.05) => v * (1 + (Math.random() * 2 - 1) * k);
+/** 오음계: 콤보가 쌓이면 한 음씩 올라간다 */
+const STEP = [0, 2, 4, 7, 9];
+const note = (base: number, n: number) => base * 2 ** ((STEP[((n % 5) + 5) % 5] + 12 * Math.floor(n / 5)) / 12);
+const bell = (f: number, at: number, d: number, g: number) => { tone(f, at, d, 'sine', 0.2 * g); tone(f * 2.76, at, d * 0.5, 'sine', 0.05 * g); };
+const drum = (at: number, g: number, f = 120) => { tone(f, at, 0.3, 'sine', 0.55 * g, f * 0.42); hit({ at, dur: 0.06, freq: 900, q: 0.6, gain: 0.5 * g }); };
+const whoosh = (at: number, d: number, g: number, up = true) => hit({ at, dur: d, freq: up ? 500 : 3800, to: up ? 4200 : 420, q: 1.1, gain: 0.42 * g, attack: d * 0.6 });
+const small = (f: () => void) => { playGroup(LEVEL[1], f); };
+const big = (f: () => void) => { playGroup(LEVEL[2], f); };
+
+/** 5초 남음부터 똑딱 */
+export const hurry = (sec: number) => { tick(Math.min(3, sec)); };
+/** 소개 3 · 2 · 1 */
+export const count = (n: number) => small(() => { tone(n <= 1 ? 880 : 587, 0, 0.12, 'triangle', 0.24); hit({ dur: 0.03, freq: 1800, q: 1.4, gain: 0.35 }); });
+
+// ── 맞힘 · 틀림 ──
+/** 맞힐 때마다 한 음씩 높게 */
+export const good = (combo = 0) => small(() => { const f = note(523, Math.min(14, combo)); tone(f, 0, 0.11, 'triangle', 0.24); tone(f * 1.5, 0.045, 0.14, 'sine', 0.13); if (combo >= 3 && combo % 5 === 0) { bell(f * 2, 0.08, 0.3, 0.8); bell(f * 3, 0.14, 0.3, 0.6); } });
+export const bad = () => small(() => { tone(j(196), 0, 0.17, 'square', 0.13, 120); hit({ dur: 0.07, freq: 420, q: 1, gain: 0.5 }); });
+/** 다 해냈다 */
+export const clear = () => big(() => { [523, 659, 784, 1047, 1319].forEach((f, i) => { tone(f, i * 0.07, 0.26, 'triangle', 0.2); bell(f * 2, i * 0.07, 0.24, 0.4); }); });
+export const giveUp = () => big(() => { [392, 330, 262].forEach((f, i) => tone(f, i * 0.13, 0.2, 'triangle', 0.22, f * 0.94)); });
+
+// ── 신호등 ──
+export const lamp = () => small(() => { tone(740, 0, 0.09, 'square', 0.1); });
+export const green = () => big(() => { tone(1320, 0, 0.3, 'square', 0.15); tone(1980, 0, 0.18, 'sine', 0.1); });
+
+// ── 연타 · 흔들기 ──
+export const pump = (n: number) => small(() => { const f = 220 + Math.min(150, n) * 4.2; tone(j(f, 0.02), 0, 0.06, 'triangle', 0.28, f * 1.35); hit({ dur: 0.03, freq: 1500 + n * 9, q: 1, gain: 0.35 }); });
+export const fever = () => big(() => { for (let i = 0; i < 6; i++) tone(i % 2 ? 1175 : 880, i * 0.07, 0.07, 'square', 0.13); whoosh(0.1, 0.4, 0.9); });
+export const liftoff = () => big(() => { hit({ dur: 0.9, freq: 180, to: 900, q: 0.5, gain: 0.8, attack: 0.1 }); tone(110, 0, 0.8, 'sawtooth', 0.12, 440); bell(1568, 0.5, 0.4, 0.7); });
+export const slosh = () => small(() => { hit({ dur: 0.1, freq: j(700, 0.2), to: 1500, q: 1.2, gain: 0.55, attack: 0.03 }); });
+export const cork = () => big(() => { tone(260, 0, 0.09, 'sine', 0.5, 900); hit({ at: 0.03, dur: 0.05, freq: 1600, q: 0.8, gain: 1 }); hit({ at: 0.07, dur: 0.8, freq: 5200, to: 2600, q: 0.4, gain: 0.34, attack: 0.05 }); });
+
+// ── 스톱워치 ──
+export const tock = (k: number) => small(() => { tone(k % 2 ? 1175 : 988, 0, 0.035, 'square', 0.1); hit({ dur: 0.02, freq: 3000, q: 2, gain: 0.3 }); });
+export const stopped = (off: number) => big(() => { hit({ dur: 0.05, freq: 1400, q: 1, gain: 0.7 }); if (off < 150) [784, 988, 1319, 1568].forEach((f, i) => bell(f, 0.05 + i * 0.06, 0.34, 1)); else tone(off < 500 ? 660 : 392, 0.04, 0.2, 'triangle', 0.2, off < 500 ? 880 : 300); });
+
+// ── 깃발 ──
+export const flagUp = (up: boolean) => small(() => { whoosh(0, 0.12, 0.9, up); tone(up ? 440 : 330, 0.02, 0.09, 'triangle', 0.18, up ? 660 : 220); });
+export const flagBack = () => small(() => { hit({ dur: 0.12, freq: 1400, to: 700, q: 1, gain: 0.35, attack: 0.04 }); });
+/** 호루라기 */
+export const whistle = () => small(() => { tone(2100, 0, 0.13, 'square', 0.07, 2350); hit({ dur: 0.13, freq: 2300, q: 7, gain: 0.25 }); });
+
+// ── 운석 ──
+export const starUp = (n: number) => small(() => { const f = note(784, n % 10); bell(f, 0, 0.26, 1); bell(f * 1.5, 0.05, 0.3, 0.8); });
+export const near = () => small(() => { whoosh(0, 0.16, 1); tone(1400, 0.02, 0.08, 'sine', 0.1, 1900); });
+export const shieldOn = () => big(() => { [523, 784, 1047].forEach((f, i) => tone(f, i * 0.05, 0.35, 'sine', 0.15)); });
+export const shieldPop = () => big(() => { for (const f of [880, 1320, 1990]) tone(f, 0, 0.3, 'sine', 0.12, f * 0.7); hit({ dur: 0.08, freq: 2600, q: 1, gain: 0.7 }); });
+export const blast = (r: number) => big(() => { const k = Math.min(1, r / 14); hit({ dur: 0.45 + 0.3 * k, freq: 900, to: 90, q: 0.5, gain: 0.6 }); tone(110 - 30 * k, 0, 0.5, 'sine', 0.42, 38); hit({ dur: 0.06, freq: 2600, q: 0.7, gain: 0.42 }); });
+export const crumble = () => big(() => { hit({ dur: 0.5, freq: 500, to: 120, q: 0.6, gain: 0.75 }); for (let i = 0; i < 6; i++) hit({ at: 0.04 + i * 0.045, dur: 0.05, freq: j(1300, 0.4), q: 1.5, gain: 0.5 }); drum(0, 0.7, 90); });
+export const siren = () => small(() => { tone(990, 0, 0.13, 'square', 0.09, 1320); tone(990, 0.17, 0.13, 'square', 0.09, 1320); });
+export const zoom = () => small(() => { hit({ dur: 0.35, freq: 5000, to: 500, q: 1.4, gain: 0.5, attack: 0.06 }); });
+export const wave = () => big(() => { tone(196, 0, 0.3, 'sawtooth', 0.12, 294); tone(294, 0.16, 0.42, 'sawtooth', 0.12, 392); drum(0, 0.8, 110); drum(0.18, 0.8, 130); });
+
+// ── 떡 ──
+export const plop = (cut: number) => small(() => { tone(j(210), 0, 0.09, 'sine', 0.45, 130); if (cut > 0) { hit({ at: 0.02, dur: 0.05, freq: 3200, q: 1.4, gain: 0.55 }); whoosh(0.05, 0.2, 0.5, false); } });
+export const perfect = (n: number) => small(() => { const f = note(659, n); tone(210, 0, 0.09, 'sine', 0.4, 130); bell(f, 0.02, 0.34, 1.2); bell(f * 1.5, 0.07, 0.34, 0.8); });
+export const grow = () => big(() => { tone(330, 0, 0.3, 'triangle', 0.26, 990); [1047, 1319, 1568].forEach((f, i) => bell(f, 0.18 + i * 0.05, 0.3, 0.9)); });
+export const fall = () => big(() => { tone(620, 0, 0.55, 'triangle', 0.24, 110); drum(0.5, 0.9, 85); });
+
+// ── 눈치 · 폭탄 ──
+export const pressed = (n: number, clash: boolean) => (clash ? big(() => { drum(0, 0.9, 140); tone(233, 0, 0.32, 'sawtooth', 0.13, 165); tone(247, 0, 0.32, 'sawtooth', 0.13, 175); }) : small(() => { const f = note(440, n); tone(f, 0, 0.13, 'triangle', 0.26, f * 1.25); }));
+export const fuse = () => small(() => { hit({ dur: 0.09, freq: j(4600, 0.2), q: 1.6, gain: 0.26 }); tone(1480, 0, 0.03, 'square', 0.07); });
+export const toss = () => small(() => { whoosh(0, 0.2, 1.1); tone(330, 0.04, 0.16, 'sine', 0.2, 620); });

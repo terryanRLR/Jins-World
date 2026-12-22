@@ -20,7 +20,7 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'liedet', title: '거짓말 탐지기', emoji: '🕵️', how: '추이니우에서 카이 성공 5번', need: 5 },
   { id: 'bluff', title: '허풍선이', emoji: '🎈', how: '추이니우에서 내 컵에 없는 눈을 불러서 이기기', need: 1 },
   { id: 'joker', title: '조커 피해자', emoji: '🃏', how: '원카드에서 컬러 조커 공격 받기', need: 1 },
-  { id: 'flash', title: '번개손', emoji: '⚡', how: '반응속도 200ms 미만', need: 1 },
+  { id: 'flash', title: '번개손', emoji: '⚡', how: '반응속도 평균 230ms 미만', need: 1 },
   { id: 'math', title: '수학 천재', emoji: '🧮', how: '주사위 마당에서 목표 숫자를 딱 맞추기 3번', need: 3 },
   { id: 'loan', title: '가족 은행 단골', emoji: '🏦', how: '가족 대출 3번', need: 3 },
   { id: 'tomato', title: '토마토 투수', emoji: '🍅', how: '토마토 50개 던지기', need: 50 },
@@ -34,7 +34,7 @@ export function titleText(id: string | undefined): string {
   return a ? `${a.emoji} ${a.title}` : '';
 }
 
-export const FLASH_MS = 200;
+export const FLASH_MS = 230;
 const BJ_BUST_STREAK = 3;
 
 /** 방 하나를 보는 동안 기억하는 것 (어떤 기록을 이미 봤나 · 연속 버스트) */

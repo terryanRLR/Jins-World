@@ -81,7 +81,7 @@ describe('해낸 일 세기', () => {
     expect(after(st, [{ at: 9, kind: 'otake', seats: [ME], n: 7 }, { at: 12, kind: 'oatk', seats: ['s2'], n: 2 }]).ids).toEqual([]);
   });
 
-  it('번개손: 반응속도 200ms 미만, 부정출발은 아님', () => {
+  it('번개손: 반응속도 평균 230ms 미만', () => {
     const st = (ms: number) => ({ game: 'minigames', kind: 'reaction', res: { [ME]: ms }, proxy: {} });
     const line: LogEntry[] = [{ at: 9, kind: 'mres', seats: [ME], n: 1 }];
     expect(after(st(FLASH_MS - 1), line).ids).toEqual(['flash']);

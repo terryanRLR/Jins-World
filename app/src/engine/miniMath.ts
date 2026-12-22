@@ -6,6 +6,10 @@ import type { NpcLevel } from './types';
 export type MiniKind = 'reaction' | 'nunchi' | 'mash' | 'shake' | 'bomb' | 'vote' | 'balance' | 'stopwatch' | 'touch' | 'flags' | 'colors'
   | 'oddcolor' | 'mathrace' | 'meteor' | 'stack' | 'wordbomb';
 
+/** 난이도 스위치: 코스를 만드는 모든 게임이 따른다. 쉬움은 아이 · 어르신도 편하게 */
+export type MiniLevel = 'easy' | 'normal' | 'hard';
+export const MINI_LEVELS: MiniLevel[] = ['easy', 'normal', 'hard'];
+
 export const KINDS: MiniKind[] = [
   'reaction', 'nunchi', 'mash', 'shake', 'bomb', 'vote', 'balance', 'stopwatch', 'touch', 'flags', 'colors',
   'oddcolor', 'mathrace', 'meteor', 'stack', 'wordbomb',
@@ -15,24 +19,47 @@ export const HUMAN_ONLY: MiniKind[] = ['vote', 'balance', 'wordbomb'];
 /** 한 명씩 해도 되는 게임 (폰 하나 모드, 설계안 2-6: 반응속도 · 연타 · 흔들기 + 같은 시드 코스) */
 export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch', 'touch', 'flags', 'colors', 'oddcolor', 'mathrace', 'meteor', 'stack'];
 
-export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: string }> = {
-  reaction: { title: '신호등 반응속도', emoji: '🚦', how: '빨강이 초록으로 바뀌는 순간 누르세요! 초록 전에 누르면 부정출발.' },
+type How = string | Record<MiniLevel, string>;
+export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: How }> = {
+  reaction: { title: '신호등 반응속도', emoji: '🚦', how: {
+    easy: '세 번 해요! 빨강이 초록으로 바뀌는 순간 눌러요. 초록 전에 누르면 1초로 쳐요.',
+    normal: '세 번 해요! 초록일 때만 눌러요. 가끔 노랑이 속여요. 초록 전에 누르면 1초로 쳐요.',
+    hard: '세 번 해요! 초록일 때만 눌러요. 노랑도 파랑도 다 속임수! 초록 전에 누르면 1초로 쳐요.' } },
   nunchi: { title: '눈치게임', emoji: '👀', how: '1부터 차례로 숫자를 눌러요. 0.3초 안에 둘이 같이 누르면 둘 다 탈락, 끝까지 못 누른 사람도 탈락!' },
-  mash: { title: '연타왕', emoji: '👆', how: '10초 동안 버튼을 최대한 많이 누르세요!' },
-  shake: { title: '흔들기왕', emoji: '📳', how: '10초 동안 폰을 힘껏 흔드세요! (폰을 꼭 쥐고)' },
+  mash: { title: '연타왕', emoji: '🚀', how: {
+    easy: '10초 동안 버튼을 최대한 많이 눌러서 로켓을 띄워요!',
+    normal: '10초 동안 마구 눌러서 로켓을 띄워요! 마지막 3초는 피버, 한 번이 두 번!',
+    hard: '왼쪽 · 오른쪽을 번갈아 눌러야 올라가요! 마지막 3초는 피버, 한 번이 두 번!' } },
+  shake: { title: '흔들기왕', emoji: '🍾', how: {
+    easy: '10초 동안 폰을 힘껏 흔들어서 탄산병을 터뜨려요! (폰을 꼭 쥐고)',
+    normal: '10초 동안 힘껏 흔들어요! 마지막 3초는 피버, 한 번이 두 번! (폰을 꼭 쥐고)',
+    hard: '10초 동안 힘껏 흔들어요! 마지막 3초는 피버, 한 번이 두 번! (폰을 꼭 쥐고)' } },
   bomb: { title: '폭탄 돌리기', emoji: '💣', how: '폭탄을 받으면 셈 문제를 맞혀서 다음 사람에게 넘겨요. 언제 터질지 몰라요!' },
   vote: { title: '우리 가족 투표', emoji: '🗳️', how: '질문에 맞는 사람을 몰래 골라요. 가장 많이 뽑힌 사람을 고른 사람이 이겨요.' },
   balance: { title: '밸런스 게임', emoji: '⚖️', how: '둘 중 하나를 골라요. 적게 고른 쪽이 져요!' },
-  stopwatch: { title: '스톱워치 멈추기', emoji: '⏱', how: '목표 시간에 딱 맞춰 멈춰요! 3초 뒤에는 숫자가 가려져요. 마음속으로 세어요.' },
-  touch: { title: '숫자 터치', emoji: '🔢', how: '1부터 25까지 차례로 빨리 눌러요. 30초 안에!' },
-  flags: { title: '청기 백기', emoji: '🚩', how: '말하는 대로 깃발을 올리고 내려요. 「~하지 마!」는 그대로 둬요.' },
-  colors: { title: '색깔 함정', emoji: '🎨', how: '글자가 아니라 글자 「색」을 눌러요! 20초 동안 맞히면 +1, 틀리면 −1.' },
+  stopwatch: { title: '스톱워치 멈추기', emoji: '⏱', how: {
+    easy: '목표 시간에 딱 맞춰 멈춰요! 3초 뒤에는 숫자가 가려져요. 마음속으로 세어요.',
+    normal: '목표 시간에 딱 맞춰 멈춰요! 2.5초 뒤에는 숫자가 가려져요. 마음속으로 세어요.',
+    hard: '0.1초까지 정해진 목표에 멈춰요! 1.5초 뒤에는 숫자가 가려져요.' } },
+  touch: { title: '숫자 터치', emoji: '🔢', how: { easy: '1부터 16까지 차례로 빨리 눌러요!', normal: '1부터 25까지 차례로 빨리 눌러요. 30초 안에!', hard: '1부터 36까지 차례로 빨리 눌러요. 45초 안에!' } },
+  flags: { title: '청기 백기', emoji: '🚩', how: {
+    easy: '말하는 대로 깃발을 올리거나 내려요. 한 번 하면 둘 다 제자리로 돌아와요. 「마!」면 가만히!',
+    normal: '말하는 대로 올리고 내려요. 한 번 하면 둘 다 제자리로! 「~하지 마」, 「~말고」를 조심해요.',
+    hard: '아주 빨라요! 한 번 하면 둘 다 제자리로. 「올리지 말고 내려」 같은 함정이 가득해요.' } },
+  colors: { title: '색깔 함정', emoji: '🎨', how: {
+    easy: '글자가 아니라 글자 「색」을 눌러요! 20초 동안 맞히면 +1, 틀리면 −1.',
+    normal: '글자가 아니라 글자 「색」을 눌러요! 20초 동안 맞히면 +1, 틀리면 −1.',
+    hard: '위에 「색」이라고 나오면 색을, 「글자」라고 나오면 글자를 눌러요! 맞히면 +1, 틀리면 −1.' } },
   oddcolor: { title: '다른 색깔 찾기', emoji: '🔍', how: '한 칸만 색이 살짝 달라요. 찾아서 눌러요! 갈수록 칸이 많아지고 색이 비슷해져요. 20초 동안 몇 개?' },
-  mathrace: { title: '암산 레이스', emoji: '🧮', how: '셈 문제를 20초 동안 최대한 많이! 맞히면 +1, 틀리면 −1.' },
-  meteor: { title: '운석 피하기', emoji: '☄️', how: '가고 싶은 곳을 누르고 있으면 우주선이 따라가요. 떨어지는 운석을 피해 오래 버텨요!' },
-  stack: { title: '시루떡 쌓기', emoji: '🍰', how: '왔다 갔다 하는 떡을 눌러서 떨어뜨려요. 삐져나온 만큼 잘려요. 높이 쌓아요!' },
+  mathrace: { title: '암산 레이스', emoji: '🧮', how: {
+    easy: '쉬운 더하기와 빼기를 25초 동안 최대한 많이! 맞히면 +1, 틀리면 −1.',
+    normal: '25초 동안 최대한 많이! 갈수록 어려워지고 빈칸 □ 문제도 나와요. 맞히면 +1, 틀리면 −1.',
+    hard: '두 자리, 나누기, 세 수 셈까지! 25초 동안 최대한 많이. 맞히면 +1, 틀리면 −1.' } },
+  meteor: { title: '운석 피하기', emoji: '☄️', how: '화면을 누르고 움직이면 우주선이 따라와요. 운석을 피하고 별을 먹어요! 아슬아슬하게 스치면 점수를 더 줘요.' },
+  stack: { title: '시루떡 쌓기', emoji: '🍰', how: '왔다 갔다 하는 떡을 눌러서 떨어뜨려요. 삐져나온 만큼 잘려요. 세 번 이어서 딱 맞추면 떡이 다시 커져요!' },
   wordbomb: { title: '폭탄 낱말 돌리기', emoji: '🧨', how: '폭탄을 받으면 주제에 맞는 낱말을 써서 넘겨요. 가족이 👍 👎 로 심사해요. 언제 터질지 몰라요!' },
 };
+export const howOf = (k: MiniKind, lv: MiniLevel) => { const h = KIND_INFO[k].how; return typeof h === 'string' ? h : h[lv]; };
 
 // ── 순위와 점수 ──
 /**
@@ -69,9 +96,30 @@ export function reactionResult(greenPaintAt: number | null, tapAt: number): numb
   return ms < REACTION_MIN_MS ? REACTION_FALSE : Math.min(ms, REACTION_MAX_MS);
 }
 
+/** 신호등은 세 번의 평균. 초록 전에 누르거나 못 누르면 그 번은 1초로 친다 */
+export const REACTION_TRIES = 3;
+export const REACTION_MISS_MS = 1_000;
+export const reactionAvg = (tries: number[]) => Math.round(Array.from({ length: REACTION_TRIES }, (_, i) => {
+  const v = tries[i];
+  return v === undefined || v < 0 ? REACTION_MISS_MS : Math.min(REACTION_MISS_MS, v);
+}).reduce((a, b) => a + b, 0) / REACTION_TRIES);
+
 /** 연타: 1초에 25번이 넘으면 무시 → 앞 탭과 40ms 넘게 떨어진 것만 센다 */
 export const MASH_GAP_MS = 40;
-export const MASH_MAX = 250;
+/** 가장 큰 수 (10초 250번 + 피버 3초 75번 더) */
+export const MASH_MAX = 325;
+/** 마지막 3초는 피버: 한 번이 두 번 (쉬움은 없다) */
+export const FEVER_MS = 3_000;
+export const hasFever = (lv: MiniLevel) => lv !== 'easy';
+/** 센 횟수에 피버를 더한다. n = 모두, late = 피버 동안 센 것 */
+export const withFever = (n: number, late: number, lv: MiniLevel) => n + (hasFever(lv) ? late : 0);
+/** 번갈아 누르기 (어려움): 앞과 다른 쪽을 누른 것만 남긴다 */
+export function alternate(taps: { t: number; side: 0 | 1 }[]): number[] {
+  const out: number[] = [];
+  let last = -1;
+  for (const x of taps) if (x.side !== last) { out.push(x.t); last = x.side; }
+  return out;
+}
 export function countTaps(times: number[]): number {
   let n = 0;
   let last = -Infinity;
@@ -81,13 +129,13 @@ export function countTaps(times: number[]): number {
       last = t;
     }
   }
-  return Math.min(n, MASH_MAX);
+  return Math.min(n, 250);
 }
 
 /** 흔들기: 흔든 세기(중력을 뺀 가속도, m/s²)가 문턱을 넘을 때 1번. 한 번 넘으면 0.12초 쉰다 */
 export const SHAKE_THRESHOLD = 13;
 export const SHAKE_REST_MS = 120;
-export const SHAKE_MAX = 100;
+export const SHAKE_MAX = 130;
 export function countShakes(samples: { t: number; a: number }[]): number {
   let n = 0;
   let last = -Infinity;
@@ -100,7 +148,7 @@ export function countShakes(samples: { t: number; a: number }[]): number {
       armed = false;
     }
   }
-  return Math.min(n, SHAKE_MAX);
+  return Math.min(n, 100);
 }
 
 // ── 눈치게임 판정 (설계안 1-5 · 13장: 동시 판정 0.3초) ──
@@ -150,34 +198,68 @@ export function judgeNunchi(presses: Press[]): NunchiGroup[] {
 }
 
 // ── 폭탄 문제 ──
+export type QuizOp = '+' | '-' | '×' | '÷';
 export interface Quiz {
   a: number;
-  op: '+' | '-' | '×';
+  op: QuizOp;
   b: number;
+  /** 세 수 셈: a op b 다음에 op2 c */
+  op2?: '+' | '-';
+  c?: number;
+  /** 빈칸 문제: 이 자리가 □ 로 나오고 그 수를 맞힌다 */
+  hole?: 'a' | 'b';
   choices: number[];
 }
+type Sum = Omit<Quiz, 'choices'>;
 
-export const quizAnswer = (q: Pick<Quiz, 'a' | 'op' | 'b'>) => (q.op === '+' ? q.a + q.b : q.op === '-' ? q.a - q.b : q.a * q.b);
+const calc = (a: number, op: QuizOp, b: number) => (op === '+' ? a + b : op === '-' ? a - b : op === '×' ? a * b : a / b);
+/** 식을 다 셈한 값 */
+export const quizTotal = (q: Sum) => { const v = calc(q.a, q.op, q.b); return q.op2 ? calc(v, q.op2, q.c ?? 0) : v; };
+export const quizAnswer = (q: Sum) => (q.hole === 'a' ? q.a : q.hole === 'b' ? q.b : quizTotal(q));
+export const quizText = (q: Sum) => `${q.hole === 'a' ? '□' : q.a} ${q.op} ${q.hole === 'b' ? '□' : q.b}${q.op2 ? ` ${q.op2} ${q.c}` : ''} = ${q.hole ? quizTotal(q) : '?'}`;
 
-/** 아이도 어르신도 풀 수 있는 셈: 20 안쪽 더하기 · 빼기, 구구단. 보기 넷 */
-export function makeQuiz(rng0: number): { quiz: Quiz; rng: number } {
+/**
+ * 셈 문제 하나. 보기 넷.
+ * 쉬움: 10 안쪽 더하기 · 빼기, 2 · 3 · 5단. 보통: 20 안쪽, 구구단, 나누기, 빈칸. 어려움: 두 자리, 세 수, 큰 구구단, 빈칸.
+ */
+export function makeQuiz(rng0: number, lv: MiniLevel = 'normal'): { quiz: Quiz; rng: number } {
   let rng = rng0;
   const pick = (lo: number, hi: number) => {
     const r = rngInt(rng, lo, hi);
     rng = r.state;
     return r.value;
   };
-  const kind = pick(0, 2);
-  let a: number;
-  let b: number;
-  let op: Quiz['op'];
-  if (kind === 0) { a = pick(2, 15); b = pick(2, 20 - a > 2 ? 20 - a : 3); op = '+'; }
-  else if (kind === 1) { a = pick(6, 20); b = pick(1, a - 1); op = '-'; }
-  else { a = pick(2, 9); b = pick(2, 9); op = '×'; }
-  const ans = quizAnswer({ a, op, b });
+  let q: Sum;
+  if (lv === 'easy') {
+    const k = pick(0, 4);
+    if (k <= 1) { const a = pick(1, 8); q = { a, op: '+', b: pick(1, 10 - a) }; }
+    else if (k <= 3) { const a = pick(3, 10); q = { a, op: '-', b: pick(1, a - 1) }; }
+    else q = { a: [2, 3, 5][pick(0, 2)], op: '×', b: pick(1, 9) };
+  } else if (lv === 'normal') {
+    const k = pick(0, 9);
+    if (k <= 2) { const a = pick(2, 15); q = { a, op: '+', b: pick(2, Math.max(3, 20 - a)) }; }
+    else if (k <= 4) { const a = pick(6, 20); q = { a, op: '-', b: pick(1, a - 1) }; }
+    else if (k <= 6) q = { a: pick(2, 9), op: '×', b: pick(2, 9) };
+    else if (k === 7) { const b = pick(2, 9); q = { a: b * pick(2, 9), op: '÷', b }; }
+    else if (k === 8) { const a = pick(2, 9); q = { a, op: '+', b: pick(2, 9), hole: 'b' }; }
+    else q = { a: pick(2, 9), op: '×', b: pick(2, 9), hole: 'b' };
+  } else {
+    const k = pick(0, 9);
+    if (k <= 1) q = { a: pick(16, 68), op: '+', b: pick(14, 31) };
+    else if (k <= 3) { const a = pick(41, 98); q = { a, op: '-', b: pick(13, a - 12) }; }
+    else if (k === 4) q = { a: pick(6, 9), op: '×', b: pick(6, 12) };
+    else if (k <= 6) { const a = pick(2, 9); const b = pick(2, 9); q = pick(0, 1) === 0 ? { a, op: '×', b, op2: '+', c: pick(2, 19) } : { a, op: '×', b, op2: '-', c: pick(1, a * b - 1) }; }
+    else if (k === 7) { const b = pick(6, 9); q = { a: b * pick(4, 12), op: '÷', b }; }
+    else if (k === 8) { const a = pick(21, 60); q = { a, op: '+', b: pick(12, 39), hole: 'b' }; }
+    else { const b = pick(3, 9); q = { a: pick(11, 40), op: '-', b, hole: 'a' }; }
+  }
+  const ans = quizAnswer(q);
   const set = new Set<number>([ans]);
+  const wide = q.op === '×' && !q.hole ? 9 : 4;
+  // 두 자리 답이면 끝자리가 같은 보기도 섞는다 (끝자리만 보고 고르지 못하게)
+  if (ans >= 20 && lv === 'hard') set.add(ans + (pick(0, 1) === 0 ? 10 : -10));
   for (let guard = 0; set.size < 4 && guard < 50; guard++) {
-    const d = pick(1, op === '×' ? 9 : 4) * (pick(0, 1) === 0 ? -1 : 1);
+    const d = pick(1, wide) * (pick(0, 1) === 0 ? -1 : 1);
     if (ans + d >= 0) set.add(ans + d);
   }
   for (let x = ans + 5; set.size < 4; x++) set.add(x);
@@ -187,7 +269,7 @@ export function makeQuiz(rng0: number): { quiz: Quiz; rng: number } {
     const j = pick(0, i);
     [choices[i], choices[j]] = [choices[j], choices[i]];
   }
-  return { quiz: { a, op, b, choices }, rng };
+  return { quiz: { ...q, choices }, rng };
 }
 
 // ── NPC (설계안 1-5: 반응속도는 쉬움 450±120ms, 보통 330±80ms, 어려움 250±50ms) ──
@@ -211,22 +293,22 @@ export function npcReaction(level: NpcLevel, rng: number): { ms: number; rng: nu
 export function npcMash(level: NpcLevel, rng: number): { n: number; rng: number } {
   const m = level === 'easy' ? 55 : level === 'normal' ? 68 : 80;
   const r = normal(rng, m, 12);
-  return { n: Math.round(clamp(r.value, 10, MASH_MAX)), rng: r.rng };
+  return { n: Math.round(clamp(r.value, 10, 250)), rng: r.rng };
 }
 
 /** 10초 흔들기 횟수 */
 export function npcShake(level: NpcLevel, rng: number): { n: number; rng: number } {
   const m = level === 'easy' ? 20 : level === 'normal' ? 27 : 33;
   const r = normal(rng, m, 6);
-  return { n: Math.round(clamp(r.value, 3, SHAKE_MAX)), rng: r.rng };
+  return { n: Math.round(clamp(r.value, 3, 100)), rng: r.rng };
 }
 
-/** 폭탄 문제를 푸는 시간과 맞힐 확률 */
-export function npcQuiz(level: NpcLevel, rng0: number): { ms: number; right: boolean; rng: number } {
+/** 폭탄 문제를 푸는 시간과 맞힐 확률. 문제가 어려우면 오래 걸린다 */
+export function npcQuiz(level: NpcLevel, rng0: number, lv: MiniLevel = 'normal'): { ms: number; right: boolean; rng: number } {
   const [lo, hi, miss] = level === 'easy' ? [3000, 6000, 20] : level === 'normal' ? [1800, 4000, 10] : [1000, 2500, 3];
   const t = rngInt(rng0, lo, hi);
   const m = rngInt(t.state, 1, 100);
-  return { ms: t.value, right: m.value > miss, rng: m.state };
+  return { ms: Math.round(t.value * (lv === 'easy' ? 0.8 : lv === 'hard' ? 1.5 : 1)), right: m.value > miss, rng: m.state };
 }
 
 /**

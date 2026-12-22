@@ -7,14 +7,14 @@ import { playWin } from '../../src/sound/winSound';
 import { CEIL } from '../../src/sound/sfx';
 import { measure } from './fakeAudio';
 
-// 소리는 낼 때마다 조금씩 다르다. 시험에서는 씨앗을 정해 늘 같은 순서로 뽑고, 대신 소리마다 여러 번 뽑아 가장 센 것을 본다
+// 소리는 낼 때마다 조금씩 다르다. 시험에서는 씨앗을 정해 늘 같은 순서로 뽑고 (시험 도구도 사이사이 난수를 써서 순서가 밀리니, 잴 때마다 씨앗을 다시 정한다), 대신 소리마다 여러 번 뽑아 가장 센 것을 본다
 let seed = 20261222;
 const spy = vi.spyOn(Math, 'random').mockImplementation(() => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; });
 afterAll(() => spy.mockRestore());
 const DRAWS = 16;
 /** 마지막 문에 이보다 세게 들어오면 그 소리가 너무 큰 것 */
 const HOT = 0.95;
-const worst = (make: () => void, sec = 0.9) => Math.max(...Array.from({ length: DRAWS }, () => measure(make, sec).came));
+const worst = (make: () => void, sec = 0.9) => Math.max(...Array.from({ length: DRAWS }, (_, i) => { seed = 1000 + i * 77; return measure(make, sec).came; }));
 
 const m = (x: Partial<Moment>): Moment => ({ cue: 'place', loud: 1, at: 0, ...x });
 const P = ['a', 'b', 'c', 'd', 'e'];
@@ -41,7 +41,7 @@ describe('효과음', () => {
   it('소리마다 여러 번 뽑아도 찢어질 만큼 세지 않다', () => {
     for (const [loud, list] of [[1, SMALL], [2, MIDDLE]] as const) for (const x of list) expect(worst(() => { soundOf(m({ ...x, loud }), true); }), JSON.stringify(x)).toBeLessThan(HOT);
     for (const k of kinds) expect(worst(() => { soundOf(m({ cue: 'shout', loud: 3, shout: k }), true); }), k).toBeLessThan(HOT);
-    for (const l of [3, 4, 5] as const) expect(Math.max(...[0, 1, 2].map(() => measure(() => { playWin(l, { main: 'mine', lose: false }); }, 3).came)), `승자 ${l}`).toBeLessThan(HOT);
+    for (const l of [3, 4, 5] as const) expect(Math.max(...[0, 1, 2].map((i) => { seed = 500 + i; return measure(() => { playWin(l, { main: 'mine', lose: false }); }, 3).came; })), `승자 ${l}`).toBeLessThan(HOT);
   }, 60000);
 
   it('무엇이 겹쳐도 스피커로 나가는 값은 정한 끝을 넘지 않는다', () => {

@@ -4,7 +4,7 @@ import {
   type MiniSettings, type MiniState,
 } from '../../src/engine/minigames';
 import {
-  KINDS, REACTION_FALSE, countShakes, countTaps, judgeNunchi, makeQuiz, quizAnswer, rankBy, reactionResult,
+  KINDS, MASH_MAX, REACTION_FALSE, countShakes, countTaps, judgeNunchi, quizAnswer, rankBy, reactionResult,
   type MiniKind,
 } from '../../src/engine/miniMath';
 import { isError, type Ctx, type NpcLevel, type SeatInfo } from '../../src/engine/types';
@@ -58,69 +58,6 @@ describe('미니게임 · 셈', () => {
     expect(judgeNunchi([...presses].reverse())).toEqual(g);
     expect(judgeNunchi([{ seat: 'a', at: 0 }, { seat: 'b', at: 299 }, { seat: 'c', at: 598 }])[0].seats).toEqual(['a', 'b', 'c']);
   });
-  it('폭탄 문제: 보기 넷 중에 답이 있고, 음수가 없다', () => {
-    let rng = 1;
-    for (let i = 0; i < 500; i++) {
-      const q = makeQuiz(rng);
-      rng = q.rng;
-      expect(new Set(q.quiz.choices).size).toBe(4);
-      expect(q.quiz.choices).toContain(quizAnswer(q.quiz));
-      expect(Math.min(...q.quiz.choices)).toBeGreaterThanOrEqual(0);
-    }
-  });
-});
-
-describe('미니게임 · 신호등 반응속도 (설계안 11장 완료 기준: 인터넷 속도와 상관없이 공정)', () => {
-  it('결과가 늦게 와도 · 순서가 바뀌어도 잰 시간으로 순위를 매긴다. 부정출발은 꼴찌', () => {
-    const play = (delays: Record<string, number>) => {
-      let st = go('reaction');
-      const ms: Record<string, number> = { a: 310, b: 240, c: 405 };
-      expect(minigames.publicView(st)).toHaveProperty('greenAt', st.greenAt);
-      // d 는 초록 전에 눌렀다
-      st = ok(act(st, 'd', { type: 'result', v: REACTION_FALSE }, st.greenAt - 500));
-      // 도착 시각 = 초록 + 잰 시간 + 인터넷 지연. 늦게 온 순서대로 처리한다
-      const order = Object.keys(ms).sort((x, y) => (st.greenAt + ms[x] + delays[x]) - (st.greenAt + ms[y] + delays[y]));
-      for (const x of order) st = ok(act(st, x, { type: 'result', v: ms[x] }, st.greenAt + ms[x] + delays[x]));
-      st = minigames.tick(st, ctx(st.greenAt + 3_000, four))!;
-      expect(st.phase).toBe('result');
-      return st;
-    };
-    const fast = play({ a: 0, b: 0, c: 0 });
-    const slow = play({ a: 50, b: 2_500, c: 10 }); // b 는 인터넷이 2.5초 느리다
-    for (const st of [fast, slow]) {
-      expect(st.rank).toEqual({ b: 1, a: 2, c: 3, d: 4 });
-      expect(st.pts).toEqual({ b: 3, a: 2, c: 1, d: 0 });
-    }
-  });
-  it('초록 전에는 부정출발만 받고, 마감이 지나면 안 받는다. 안 누른 사람은 꼴찌', () => {
-    let st = go('reaction');
-    expect(act(st, 'a', { type: 'result', v: 250 }, st.greenAt - 100)).toEqual({ error: '아직 초록이 아니에요' });
-    expect(act(st, 'a', { type: 'result', v: 250 }, st.deadline + 1)).toEqual({ error: '시간이 지났어요' });
-    st = ok(act(st, 'a', { type: 'result', v: 40 }, st.greenAt + 300)); // 0.1초보다 빠르면 부정출발
-    expect(st.res.a).toBe(REACTION_FALSE);
-    expect(act(st, 'a', { type: 'result', v: 250 }, st.greenAt + 400)).toEqual({ error: '이미 냈어요' });
-    st = ok(act(st, 'b', { type: 'result', v: 500 }, st.greenAt + 600));
-    st = minigames.tick(st, ctx(st.deadline, four))!;
-    expect(st.rank.b).toBe(1);
-    expect(st.rank.a).toBe(2);
-    expect(st.rank.c).toBe(2); // 안 누른 사람도 부정출발과 같은 꼴찌
-  });
-  it('NPC 는 난이도대로 (쉬움 450 · 보통 330 · 어려움 250 근처), 초록 뒤 정해 둔 시각에 낸다', () => {
-    const lv: Record<string, number[]> = { easy: [], normal: [], hard: [] };
-    for (let seed = 0; seed < 300; seed++) {
-      const seats = (['easy', 'normal', 'hard'] as NpcLevel[]).map((l) => seat(l, { isNpc: true, npcLevel: l }));
-      let st = go('reaction', seats, seed);
-      expect(Object.keys((minigames.publicView(st) as MiniState).res)).toEqual([]); // 미리 정한 결과는 안 보인다
-      let now = st.phaseAt;
-      while (st.phase === 'go') { now += 100; st = minigames.tick(st, ctx(now, seats)) ?? st; }
-      for (const l of Object.keys(lv)) lv[l].push(st.res[l]);
-    }
-    const avg = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
-    expect(avg(lv.easy)).toBeGreaterThan(400);
-    expect(avg(lv.normal)).toBeGreaterThan(290);
-    expect(avg(lv.normal)).toBeLessThan(370);
-    expect(avg(lv.hard)).toBeLessThan(280);
-  });
 });
 
 describe('미니게임 · 연타왕 · 흔들기왕', () => {
@@ -129,7 +66,7 @@ describe('미니게임 · 연타왕 · 흔들기왕', () => {
     expect(act(st, 'a', { type: 'result', v: 60 }, st.goAt + 3000)).toEqual({ error: '아직 끝나지 않았어요' });
     st = ok(act(st, 'a', { type: 'result', v: 60 }, st.endAt + 100));
     st = ok(act(st, 'b', { type: 'result', v: 9999 }, st.endAt + 2500)); // 늦게 와도 3초 안이면 받는다
-    expect(st.res.b).toBe(250);
+    expect(st.res.b).toBe(MASH_MAX);
     st = ok(act(st, 'c', { type: 'result', v: 60 }, st.endAt + 200));
     expect(act(st, 'd', { type: 'result', v: 70 }, st.endAt + GRACE_MS + 1)).toEqual({ error: '시간이 지났어요' });
     st = minigames.tick(st, ctx(st.deadline, four))!;
@@ -268,6 +205,23 @@ describe('미니게임 · 연속 모드 · 대리 · 보너스', () => {
     expect([90, 100, 110, 130, 150]).toContain(sum); // 동점이면 같은 등수 보너스
     for (const x of Object.keys(st.bonus)) expect(st.bank[x].n).toBe(1000 + st.bonus[x]);
     expect(now).toBeLessThan(5 * 60_000); // 한 판 30초 ~ 2분
+  });
+  it('1판만 할 수 있다 (가족 피드백): 한 판 하고 바로 끝, 보너스도 준다', () => {
+    expect(minigames.settingsSchema!.find((d) => d.key === 'rounds')!.options.map((o) => o.value)).toEqual([1, 3, 5, 7]);
+    for (const pick of ['series', 'meteor', 'bomb'] as const) {
+      const seats = (['easy', 'normal', 'hard'] as NpcLevel[]).map((l) => seat(l, { isNpc: true, npcLevel: l }));
+      let st = minigames.init({ pick, rounds: 1 }, ctx(0, seats), 5); let now = 0;
+      for (let i = 0; i < 400 && st.phase !== 'final'; i++) { now += 500; st = minigames.tick(st, ctx(now, seats)) ?? st; }
+      expect(st.phase).toBe('final'); expect(st.kinds).toHaveLength(1); expect(Object.keys(st.bonus).length).toBeGreaterThan(0);
+    }
+  });
+  it('옛 방에 저장된 스위치(난이도 없음 · 모르는 값)는 보통으로 읽는다', () => {
+    const st = minigames.init({ pick: 'mash', level: 'wild' as never }, ctx(0, four), 1);
+    expect(st.s.level).toBe('normal'); expect(minigames.normalize({ s: { rounds: '1' } }).s).toMatchObject({ rounds: 1, level: 'normal' });
+  });
+  it('폭탄 셈 문제도 난이도를 따른다', () => {
+    const max = (level: 'easy' | 'hard') => { let m = 0; for (let s = 1; s < 60; s++) m = Math.max(m, quizAnswer(go('bomb', four, s, { level }).quiz)); return m; };
+    expect(max('easy')).toBeLessThanOrEqual(45); expect(max('hard')).toBeGreaterThan(60);
   });
   it('자리를 비운 사람은 「보통」 NPC 가 대신 한다', () => {
     const seats = [seat('a', { awayMs: 20_000 }), seat('b')];
