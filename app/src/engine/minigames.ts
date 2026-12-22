@@ -5,7 +5,7 @@
 // 투표 · 밸런스 게임에는 NPC 가 끼지 않는다.
 import { rngInt } from './rng';
 import {
-  type MiniKind, type MiniLevel, type Press, type Quiz, HUMAN_ONLY, KINDS, MINI_LEVELS, NUNCHI_SAME_MS, SOLO_KINDS, judgeNunchi, makeQuiz,
+  type MiniKind, type MiniLevel, type Press, type Quiz, HUMAN_ONLY, KINDS, KIND_INFO, KIND_SHELVES, MINI_LEVELS, NUNCHI_SAME_MS, SOLO_KINDS, groupOf, judgeNunchi, makeQuiz,
   npcNunchiDelay, npcQuiz, quizAnswer, rankBy,
 } from './miniMath';
 import { BALANCE_QUESTIONS, VOTE_QUESTIONS, WORD_TOPICS } from '../data/questions';
@@ -17,9 +17,13 @@ import {
 
 type OnOff = 'off' | 'on';
 
+export type MiniPick = 'series' | 'race' | 'battle' | MiniKind;
+/** 무작위로 이어 하는 모드들 */
+export const isSeries = (p: MiniPick) => p === 'series' || p === 'race' || p === 'battle';
+
 export interface MiniSettings {
-  /** series = 연속 모드 (무작위), 아니면 한 가지만 */
-  pick: 'series' | MiniKind;
+  /** series = 연속 모드 (무작위), race · battle = 그 갈래에서만 무작위, 아니면 한 가지만 */
+  pick: MiniPick;
   rounds: 1 | 3 | 5 | 7;
   /** 난이도: 코스 게임과 셈 문제가 따른다 */
   level: MiniLevel;
@@ -150,7 +154,7 @@ const humansOf = (seats: SeatInfo[]) => seats.filter((x) => !x.isNpc).map((x) =>
 
 /** 이번에 할 수 있는 게임 */
 export function allowedKinds(s: MiniSettings, humans: number): MiniKind[] {
-  const base = s.pick === 'series' ? KINDS.filter((k) => k !== 'shake' || s.shake === 'on') : [s.pick];
+  const base: MiniKind[] = isSeries(s.pick) ? KINDS.filter((k) => (k !== 'shake' || s.shake === 'on') && (s.pick === 'series' || groupOf(k) === s.pick)) : [s.pick as MiniKind];
   return base
     .filter((k) => !HUMAN_ONLY.includes(k) || humans >= 2)
     .filter((k) => s.solo !== 'on' || SOLO_KINDS.includes(k));
@@ -169,7 +173,7 @@ function startRound(st0: MiniState, ctx: Ctx): MiniState {
   const humans = humansOf(seats);
   const allowed = allowedKinds(st.s, humans.length);
   if (seats.length < 2 || allowed.length === 0) return { ...st, phase: 'wait', phaseAt: ctx.now, participants: seats.map((x) => x.id) };
-  // 연속 모드: 바로 앞 게임은 피해서 무작위로
+  // 섞기: 바로 앞 게임은 피해서 무작위로
   const prev = st.kinds[st.kinds.length - 1];
   const pool = allowed.length > 1 ? allowed.filter((k) => k !== prev) : allowed;
   const r = rngInt(st.rng, 0, pool.length - 1);
@@ -367,29 +371,26 @@ export function judgeWord(st: MiniState, now: number): MiniState {
 function fixSettings(raw: Partial<MiniSettings> | undefined): MiniSettings {
   const s: MiniSettings = { ...MINI_DEFAULTS, ...(raw ?? {}) };
   s.rounds = (Number(s.rounds) || MINI_DEFAULTS.rounds) as MiniSettings['rounds'];
+  if (!isSeries(s.pick) && !KINDS.includes(s.pick as MiniKind)) s.pick = 'series';
   if (!MINI_LEVELS.includes(s.level)) s.level = MINI_DEFAULTS.level;
   return s;
 }
 
-const setOpts = (opts: { value: string | number; label: string }[]) => opts;
+const setOpts = (opts: SettingDef['options']) => opts;
 
 export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> = {
   id: 'minigames',
   title: '미니게임 마당',
-  rulesVersion: 3,
+  rulesVersion: 4,
   defaultSettings: MINI_DEFAULTS,
   settingsSchema: [
-    { key: 'pick', label: '게임', help: '연속 모드는 무작위로 이어 해요', options: setOpts([
-      { value: 'series', label: '연속 모드' }, { value: 'reaction', label: '🚦 반응속도' }, { value: 'nunchi', label: '👀 눈치게임' },
-      { value: 'mash', label: '🚀 연타왕' }, { value: 'shake', label: '🍾 흔들기왕' }, { value: 'bomb', label: '💣 폭탄 돌리기' },
-      { value: 'vote', label: '🗳️ 가족 투표' }, { value: 'balance', label: '⚖️ 밸런스' },
-      { value: 'stopwatch', label: '⏱ 스톱워치' }, { value: 'touch', label: '🔢 숫자 터치' }, { value: 'flags', label: '🚩 청기 백기' },
-      { value: 'colors', label: '🎨 색깔 함정' }, { value: 'oddcolor', label: '🔍 다른 색깔 찾기' }, { value: 'mathrace', label: '🧮 암산 레이스' },
-      { value: 'meteor', label: '☄️ 운석 피하기' }, { value: 'stack', label: '🍰 시루떡 쌓기' }, { value: 'wordbomb', label: '🧨 폭탄 낱말 돌리기' },
+    { key: 'pick', label: '게임', help: '경쟁은 기록 내기, 배틀은 살아남기예요. 섞기는 무작위로 이어 해요', options: setOpts([
+      { value: 'series', label: '🎲 모두 섞기', shelf: '이어 하기' }, { value: 'race', label: '🏁 경쟁만 섞기', shelf: '이어 하기' }, { value: 'battle', label: '⚔️ 배틀만 섞기', shelf: '이어 하기' },
+      ...KIND_SHELVES.flatMap((h) => h.list.map((k) => ({ value: k, label: `${KIND_INFO[k].emoji} ${KIND_INFO[k].title}`, shelf: h.title }))),
     ]) },
     { key: 'rounds', label: '판 수', options: [1, 3, 5, 7].map((v) => ({ value: v, label: `${v}판` })) },
     { key: 'level', label: '난이도', help: '쉬움은 아이 · 어르신도 편해요', options: [{ value: 'easy', label: '🌱 쉬움' }, { value: 'normal', label: '🙂 보통' }, { value: 'hard', label: '🔥 어려움' }] },
-    { key: 'shake', label: '흔들기왕 넣기', help: '연속 모드에서. 흔들기 센서가 없는 폰이 있으면 꺼요', options: [{ value: 'on', label: '켬' }, { value: 'off', label: '끔' }], showIf: (s) => (s.pick ?? 'series') === 'series' },
+    { key: 'shake', label: '흔들기왕 넣기', help: '섞어 할 때. 흔들기 센서가 없는 폰이 있으면 꺼요', options: [{ value: 'on', label: '켬' }, { value: 'off', label: '끔' }], showIf: (s) => s.pick === undefined || s.pick === 'series' || s.pick === 'race' },
     { key: 'bonus', label: '은행 보너스', help: '총점 1 · 2 · 3등에게', options: [
       { value: 'basic', label: '50 · 30 · 10' }, { value: 'double', label: '100 · 60 · 20' }, { value: 'off', label: '없음' },
     ] },

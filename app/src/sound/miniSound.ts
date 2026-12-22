@@ -64,6 +64,22 @@ export const perfect = (n: number) => small(() => { const f = note(659, n); tone
 export const grow = () => big(() => { tone(330, 0, 0.3, 'triangle', 0.26, 990); [1047, 1319, 1568].forEach((f, i) => bell(f, 0.18 + i * 0.05, 0.3, 0.9)); });
 export const fall = () => big(() => { tone(620, 0, 0.55, 'triangle', 0.24, 110); drum(0.5, 0.9, 85); });
 
+// ── 벽돌 깨기 ──
+export const brick = (n: number) => small(() => { const f = note(392, Math.min(14, n - 1)); tone(f, 0, 0.09, 'triangle', 0.26, f * 1.2); hit({ dur: 0.05, freq: j(2100, 0.15), q: 1.1, gain: 0.55 }); });
+export const chip = () => small(() => { tone(j(300), 0, 0.06, 'triangle', 0.22, 240); hit({ dur: 0.03, freq: 1500, q: 1.4, gain: 0.45 }); });
+export const steel = () => small(() => { for (const f of [1480, 2230]) tone(j(f, 0.02), 0, 0.12, 'triangle', 0.09); });
+export const paddle = (side: number) => small(() => { const f = 240 * (1 + 0.25 * Math.min(1, Math.abs(side))); tone(j(f, 0.03), 0, 0.09, 'sine', 0.42, f * 1.5); });
+export const power = () => big(() => { [523, 659, 880, 1175].forEach((f, i) => tone(f, i * 0.045, 0.12, 'square', 0.075)); bell(1760, 0.18, 0.3, 0.8); });
+export const dropBall = () => small(() => { tone(440, 0, 0.3, 'triangle', 0.24, 130); drum(0.22, 0.5, 90); });
+
+// ── 반찬 맞추기 · 스도쿠 ──
+export const pickUp = () => small(() => { tone(j(620, 0.03), 0, 0.045, 'sine', 0.2, 760); });
+export const flick = () => small(() => { whoosh(0, 0.12, 0.7); });
+/** 냠: 이어질수록 높게, 많이 먹을수록 풍성하게 */
+export const munch = (chain: number, n: number) => small(() => { for (let i = 0; i < 2; i++) hit({ at: i * 0.07, dur: 0.05, freq: j(1300, 0.2), q: 1.3, gain: 0.55 }); const f = note(523, (chain - 1) * 2); tone(f, 0, 0.13, 'triangle', 0.22); tone(f * 1.25, 0.05, 0.14, 'triangle', 0.16); if (n > 3) tone(f * 1.5, 0.1, 0.18, 'sine', 0.16); if (n > 5) bell(f * 3, 0.14, 0.3, 0.8); });
+export const zap = () => big(() => { whoosh(0, 0.28, 1.1); [784, 1175, 1568].forEach((f, i) => bell(f, 0.06 + i * 0.05, 0.3, 0.9)); });
+export const land = () => small(() => { tone(j(170), 0, 0.06, 'sine', 0.3, 120); });
+
 // ── 눈치 · 폭탄 ──
 export const pressed = (n: number, clash: boolean) => (clash ? big(() => { drum(0, 0.9, 140); tone(233, 0, 0.32, 'sawtooth', 0.13, 165); tone(247, 0, 0.32, 'sawtooth', 0.13, 175); }) : small(() => { const f = note(440, n); tone(f, 0, 0.13, 'triangle', 0.26, f * 1.25); }));
 export const fuse = () => small(() => { hit({ dur: 0.09, freq: j(4600, 0.2), q: 1.6, gain: 0.26 }); tone(1480, 0, 0.03, 'square', 0.07); });

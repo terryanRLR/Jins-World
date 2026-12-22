@@ -1,7 +1,8 @@
 // 대기실 조각: 고른 게임 칸 · 규칙 한눈에 보기 · 아래에서 올라오는 판(게임 고르기 · 규칙 바꾸기).
 // 모양은 styles.css 의 「대기실」 (.waiting · .lb-*) 이 그린다.
-import type { ComponentChildren } from 'preact';
+import { Fragment, type ComponentChildren } from 'preact';
 import { GAME_LIST } from '../engine/registry';
+import type { SettingDef } from '../engine/types';
 import { play } from '../sound/sfx';
 import type { RuleRow } from './lobbyRules';
 
@@ -64,6 +65,13 @@ export function RulesCard(props: { rows: RuleRow[]; extra?: string[]; canEdit: b
 }
 
 /** 규칙 바꾸는 줄들 (큰 단추). onSet 이 없으면 값만 보인다 */
+/** 칸이 많은 스위치(미니게임 고르기)는 갈래마다 나눠 보인다 */
+function shelves(d: SettingDef): [string, SettingDef['options']][] {
+  const out = new Map<string, SettingDef['options']>();
+  for (const o of d.options) out.set(o.shelf ?? '', [...(out.get(o.shelf ?? '') ?? []), o]);
+  return [...out];
+}
+
 export function RuleRows(props: { rows: RuleRow[]; onSet?: (key: string, value: unknown) => void }) {
   return (
     <>
@@ -71,12 +79,17 @@ export function RuleRows(props: { rows: RuleRow[]; onSet?: (key: string, value: 
         <div key={d.key} class={`row lb-row${props.onSet ? ' edit' : ''}`}>
           {d.help ? <span class="setting-label"><b>{d.label}</b><small>{d.help}</small></span> : <b>{d.label}</b>}
           {props.onSet ? (
-            <div class="chips seg">
-              {d.options.map((o) => (
-                <button key={String(o.value)} class={`chip${value === o.value ? ' on' : ''}`} aria-pressed={value === o.value}
-                  onClick={() => { play('tap'); props.onSet!(d.key, o.value); }}>{o.label}</button>
-              ))}
-            </div>
+            shelves(d).map(([shelf, list]) => (
+              <Fragment key={shelf}>
+                {shelf && <div class="chip-shelf">{shelf}</div>}
+                <div class="chips seg">
+                  {list.map((o) => (
+                    <button key={String(o.value)} class={`chip${value === o.value ? ' on' : ''}`} aria-pressed={value === o.value}
+                      onClick={() => { play('tap'); props.onSet!(d.key, o.value); }}>{o.label}</button>
+                  ))}
+                </div>
+              </Fragment>
+            ))
           ) : <span class="lb-value">{text}</span>}
         </div>
       ))}
