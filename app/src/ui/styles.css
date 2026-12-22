@@ -1345,3 +1345,91 @@ p.fb-act { text-align: center; font-size: 17px; padding: 8px 0; }
 .practice .g-mid .dice-row.big { gap: 10px; }
 .practice .g-mid .dice-row.big .die-face { --ds: clamp(56px, 12vh, 96px); }
 .practice .g-mid .target { font-size: 40px; line-height: 1; }
+
+/* ═══ 프로필 꾸미기 · 내 칭호 ═══ 가운데만 굴러가고 내 모습 · 갈래 단추 · 저장은 늘 보인다.
+   세로: 내 모습 · 갈래 · 고르는 칸 · 버튼. 가로: 왼쪽 내 모습 · 버튼, 오른쪽 갈래 · 고르는 칸. */
+.screen.pf, .screen.ach {
+  height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; display: grid; gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+.screen.pf { grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: 'me' 'tabs' 'body' 'act'; }
+.screen.pf.quick { grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: 'me' 'body' 'act'; }
+.pf-me { grid-area: me; display: flex; align-items: center; gap: 18px; padding: 12px 14px; border-radius: 18px; background: rgba(0,0,0,.2); }
+.pf-me > .avatar { flex: 0 0 auto; }
+.pf-me-text { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.pf-me h2 { margin: 0; font-size: 17px; color: var(--muted); }
+.pf-me .preview-name { font-size: 26px; min-height: 0; line-height: 1.2; word-break: keep-all; overflow-wrap: anywhere; }
+.pf-me .hint { font-size: 15px; word-break: keep-all; }
+.pf-tabs { grid-area: tabs; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.pf-tab { min-height: 52px; padding: 0 4px; border: none; border-radius: 14px; background: rgba(255,255,255,.12); color: inherit; font-size: 18px; font-weight: 800; white-space: nowrap; }
+.pf-tab.on { background: var(--gold); color: #222; }
+.pf-body { grid-area: body; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 3px 3px 12px; }
+.pf-body > * { flex: 0 0 auto; min-width: 0; width: 100%; }
+.pf .part, .pf-sec { margin: 0; padding: 12px; border-radius: 18px; background: rgba(0,0,0,.18); }
+.pf-sec h3 { margin: 0 0 10px; font-size: 18px; }
+.pf .part-label { font-size: 18px; min-width: 60px; }
+.pf .part-input { min-height: 50px; font-size: 18px; }
+.pf .chips { gap: 8px; }
+.pf .chips .chip { min-height: 48px; padding: 8px 14px; font-size: 18px; }
+.pf .part-head .chip { min-height: 48px; font-size: 15px; }
+.pf .grid.faces { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.pf .grid.swatches { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.wide .pf .grid.faces, .wide .pf .grid.swatches { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.pf .cell { font-size: 34px; padding: 0; line-height: 1; }
+.pf .deco-preview { height: 60px; }
+.pf .deco-cell { min-height: 74px; }
+.pf .deco-cell span { font-size: 28px; }
+.pf .deco-cell small { font-size: 14px; word-break: keep-all; }
+.pf .grid.swatches { justify-items: center; }
+.pf .swatch { width: 100%; max-width: 64px; }
+.pf .text-swatch { font-size: 22px; }
+.pf-act, .ach-act { grid-area: act; display: flex; gap: 10px; }
+.pf-act .btn.huge { flex: 1 1 0; width: auto; min-width: 0; min-height: 62px; white-space: nowrap; }
+.pf-act .btn.ghost { flex: 0 0 30%; width: auto; }
+.ach-act .btn { flex: 1; }
+.wide .screen.pf, .wide .screen.ach { max-width: 1180px; grid-template-columns: minmax(230px, 34%) minmax(0, 1fr); gap: 10px 14px; }
+.wide .screen.pf { grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: 'me tabs' 'me body' 'act body'; }
+.wide .screen.pf.quick { grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: 'me body' 'act body'; }
+.wide .pf-me { flex-direction: column; justify-content: center; text-align: center; }
+.wide .pf-me-text { flex: 0 0 auto; width: 100%; }
+.short .pf-me h2 { font-size: 15px; }
+.short .ach-head h2 { font-size: 17px; }
+.short .pf-act .btn.ghost { padding: 0 14px; font-size: 17px; }
+.short .pf-me .preview-name { font-size: 21px; }
+.short .pf-tab { min-height: 44px; }
+.short .pf-act .btn.huge { min-height: 52px; font-size: 20px; }
+/* 내 칭호 */
+.screen.ach { grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: 'head' 'list' 'act'; }
+.ach-head { grid-area: head; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 18px; background: rgba(0,0,0,.2); }
+.ach-head h2, .ach-head p { margin: 0; }
+.ach-head h2 { font-size: 20px; }
+.ach-now { font-size: 24px; color: var(--gold); word-break: keep-all; }
+.ach-head .hint { font-size: 15px; word-break: keep-all; }
+.ach .ach-list { grid-area: list; min-height: 0; margin: 0; padding-bottom: 8px; overflow-y: auto; }
+.ach .ach-item { flex: 0 0 auto; min-height: 68px; border: none; border-radius: 16px; background: rgba(0,0,0,.18); box-shadow: inset 0 0 0 2px transparent; }
+.ach .ach-item.got { box-shadow: inset 0 0 0 2px rgba(255,224,102,.45); }
+.ach .ach-item.picked { background: rgba(255,224,102,.16); box-shadow: inset 0 0 0 3px var(--gold); }
+.ach .ach-emoji { font-size: 32px; width: 42px; }
+.ach .ach-body b { font-size: 18px; }
+.ach .ach-body small { font-size: 15px; word-break: keep-all; }
+.ach .ach-count { font-size: 16px; }
+.ach .ach-item.got .ach-count { color: var(--gold); font-weight: 800; }
+.ach .ach-code { border: none; padding: 0; margin: 0; }
+.ach .ach-code .hint { font-size: 16px; line-height: 1.5; word-break: keep-all; }
+.ach .ach-code .join input { font-size: 17px; letter-spacing: 0; padding: 0 8px; }
+.ach .ach-code .join .btn { flex: 0 0 auto; }
+.wide .screen.ach { grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: 'head list' 'act list'; }
+.wide .ach-head { justify-content: center; }
+/* 오늘의 기록 */
+.rec-sheet { max-height: 90vh; max-height: 90dvh; overflow: hidden; }
+.rec-sheet .hint { font-size: 15px; }
+.rec-sheet .rec-mvp { margin-top: 0; padding: 14px; border-radius: 18px; }
+.rec-sheet .rec-mvp-crown { font-size: 17px; }
+.rec-sheet .rec-mvp-name { font-size: 32px; }
+.rec-sheet .rec-list { padding: 0; list-style: none; gap: 6px; font-size: 17px; line-height: 1.4; }
+.rec-sheet .rec-list li { padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.07); word-break: keep-all; }
+.rec-sheet .rec-time { font-size: 14px; }
+.rec-sheet .rec-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.rec-sheet .rec-row.me { box-shadow: inset 0 0 0 2px var(--gold); }
+.rec-sheet .rec-net { margin-left: auto; white-space: nowrap; }

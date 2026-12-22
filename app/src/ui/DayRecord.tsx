@@ -77,8 +77,8 @@ export function DayRecordSheet(props: { code: string; names: Record<string, stri
             <h3>🪙 오늘 배틀칩</h3>
             <ul class="rec-list">
               {table.map((s) => (
-                <li key={s.seat} class={s.seat === props.mySeat ? 'me' : ''}>
-                  <b>{nameOf(s.seat)}</b> {signed(s.net)} 🪙 <span class="hint">({s.games}판 중 {s.wins}번 1등)</span>
+                <li key={s.seat} class={`rec-row${s.seat === props.mySeat ? ' me' : ''}`}>
+                  <b>{nameOf(s.seat)}</b> <span class="hint">{s.games}판 중 {s.wins}번 1등</span> <b class="rec-net">{signed(s.net)} 🪙</b>
                 </li>
               ))}
             </ul>
@@ -103,19 +103,23 @@ export function DayRecordSheet(props: { code: string; names: Record<string, stri
   }
 
   return (
-    <div class="modal-backdrop" onClick={props.onClose}>
-      <div class="modal rec-sheet" onClick={(e) => e.stopPropagation()}>
-        <b>📊 오늘의 기록</b>
-        {body}
-        {rec && !denied && (
-          <button class="btn primary" onClick={() => setPhoto(true)}>📸 사진으로 저장</button>
-        )}
-        <button class="btn" onClick={props.onClose}>닫기</button>
-        {photo && rec && (
-          <SharePhoto card={dayCard(rec, props.names, gameTitle, serverNow())} fileName={fileName('day', serverNow())}
-            onClose={() => setPhoto(false)} />
-        )}
+    <>
+      <div class="sheet-backdrop" onClick={props.onClose}>
+        <div class="sheet lb-sheet rec-sheet" role="dialog" aria-label="오늘의 기록" onClick={(e) => e.stopPropagation()}>
+          <div class="sheet-head">
+            <b>📊 오늘의 기록</b>
+            <button class="chip ghost" aria-label="닫기" onClick={props.onClose}>✕</button>
+          </div>
+          <div class="lb-sheet-body">{body}</div>
+          {rec && !denied && (
+            <button class="btn primary big" onClick={() => setPhoto(true)}>📸 사진으로 저장</button>
+          )}
+        </div>
       </div>
-    </div>
+      {photo && rec && (
+        <SharePhoto card={dayCard(rec, props.names, gameTitle, serverNow())} fileName={fileName('day', serverNow())}
+          onClose={() => setPhoto(false)} />
+      )}
+    </>
   );
 }
