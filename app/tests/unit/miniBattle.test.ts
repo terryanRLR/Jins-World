@@ -64,7 +64,7 @@ describe('배틀 · 심판', () => {
   it('고른 것은 펼치기 전까지 나만 알고, 모두 고르면 바로 펼친다', () => {
     let st = start('snow'); const now = INTRO_MS + 1_000;
     st = act(st, 'a', { type: 'move', v: 'hit:b' }, now); st = act(st, 'a', { type: 'move', v: 'block' }, now); // 바꿀 수 있다
-    expect(JSON.stringify(minigames.publicView(st))).not.toContain('block'); expect(minigames.publicView(st)).toMatchObject({ voted: { a: true } }); expect(minigames.privateView(st, 'a')).toMatchObject({ vote: 'block' }); expect(minigames.privateView(st, 'b')).toBeNull();
+    expect(JSON.stringify(minigames.publicView(st))).not.toContain('block'); expect(minigames.publicView(st)).toMatchObject({ voted: { a: true } }); expect(minigames.privateView(st, 'a')).toMatchObject({ vote: 'block' }); expect(minigames.privateView(st, 'b')).toMatchObject({ vote: null });
     st = act(st, 'b', { type: 'move', v: 'hit:a' }, now); expect(minigames.tick(st, { now, seats: people })).toBeNull();
     st = act(st, 'c', { type: 'move', v: 'hit:a' }, now); st = wash(minigames.tick(st, { now: now + 100, seats: people })!);
     expect(st.bt.step).toBe('show'); expect(st.bt.moves).toEqual({ a: 'block', b: 'hit:a', c: 'hit:a' }); expect(st.votes).toEqual({}); expect(st.deadline).toBe(now + 100 + showMs('snow'));

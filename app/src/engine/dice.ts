@@ -5,7 +5,7 @@
 // 배틀칩: 라운드마다 모두 같은 만큼 걸고(바닐라 10), 이긴 사람이 다 가진다 (설계안 7-6).
 import { rngInt, rollDie } from './rng';
 import {
-  type Op, opValue, handOf, compareHands, handScore, evalExpr, validExpr, npcHold, npcHoldToBeat, npcExpr, npcGreed, type Tok,
+  type Op, opValue, handOf, compareHands, handScore, evalExpr, validExpr, npcHold, npcAim, npcExpr, npcGreed, type Tok,
 } from './diceMath';
 import {
   type BaseState, type Chips, type Ctx, type GameRules, type LogEntry, type NpcLevel, type SettingDef,
@@ -41,12 +41,12 @@ export const DICE_DEFAULTS: DiceSettings = {
 };
 
 export const MODE_INFO: Record<Mode, { title: string; emoji: string; help: string }> = {
-  big: { title: '큰 수 대결', emoji: '🔥', help: '라운드마다 룰렛이 계산법(합 · 곱 …)을 정해요. 굴리고, 마음에 안 들면 골라서 다시 굴려요. 결과가 가장 큰 사람이 걸린 배틀칩을 다 가져가요. 주사위 1개면 룰렛 없이 눈이 큰 사람이 이겨요.' },
+  big: { title: '큰 수 대결', emoji: '🔥', help: '라운드마다 룰렛이 계산법(합 · 곱 …)을 정해요. 굴리고, 마음에 안 들면 골라서 다시 굴려요. 결과가 가장 큰 사람이 걸린 배틀칩을 다 가져가요. 주사위 1개면 룰렛 없이 눈이 큰 사람이 이겨요. 남의 주사위는 모두 끝난 뒤 함께 열려요.' },
   duel: { title: '한 방 대결', emoji: '⚡', help: '주사위 하나씩, 딱 한 번 굴려요. 라운드마다 룰렛이 「큰 수가 이김」 또는 「작은 수가 이김」을 정해요. 이긴 사람이 걸린 배틀칩을 다 가져가요.' },
   greed: { title: '다 같이 욕심 주사위', emoji: '🐷', help: '심판이 주사위 하나를 계속 굴려요. 나온 눈은 아직 안 멈춘 모두의 이번 라운드 점수에 더해져요. 꽝(1)이 나오면 안 멈춘 사람은 이번 라운드 0점! 아무 때나 「✋ 멈춤」을 눌러 저금해요. 먼저 목표 점수에 닿으면 끝나고, 처음에 건 배틀칩을 순위대로 나눠요.' },
   target: { title: '목표 숫자 만들기', emoji: '🎯', help: '목표 숫자와 주사위가 나와요. 주사위를 모두 한 번씩 써서 + − × 로 목표에 가장 가까운 식을 만들어요. 같으면 먼저 낸 사람이 이겨요.' },
   guess: { title: '맞히기', emoji: '🔮', help: '굴리기 전에 답을 골라요: 홀/짝, 큼/작음. 주사위 1개면 구간(1·2 / 3·4 / 5·6)과 눈 하나(1~6)도 나와요. 맞힌 사람끼리 배틀칩을 나눠요. 어려운 질문일수록 맞힌 사람이 적어서 많이 가져가요. 아무도 못 맞히면 다음 라운드로 넘어가요(이월).' },
-  hand: { title: '족보 대결', emoji: '👑', help: '주사위 3개. 세 개가 같음 > 연속(4-5-6이 최고) > 한 쌍 > 나머지 합. 골라서 다시 굴릴 수 있어요.' },
+  hand: { title: '족보 대결', emoji: '👑', help: '주사위 3개. 세 개가 같음 > 연속(4-5-6이 최고) > 한 쌍 > 나머지 합. 골라서 다시 굴릴 수 있어요. 남의 주사위는 모두 끝난 뒤 함께 열려요.' },
 };
 
 const OPS_BY: Record<DiceSettings['ops'], Op[]> = {
@@ -116,6 +116,8 @@ export interface DicePlayer {
   run?: number;
   /** 욕심 주사위: 멈춤(저금) · 꽝 */
   out?: 'stop' | 'bust';
+  /** 공개 화면에만: 굴리기는 했다 (눈은 결과 때 모두 함께 연다) */
+  rolled?: boolean;
 }
 
 export interface DiceState extends BaseState {
@@ -503,13 +505,9 @@ function npcStep(st: DiceState, seat: string, level: NpcLevel, now: number, prox
       const score = scoreFn(st);
       const h = npcHold(p.dice, score, level, st.rng);
       let keep = h.keep;
-      // 어려움: 벌써 끝낸 사람보다 낮거나 같으면 그 사람을 넘을 확률로 다시 정한다 (보이는 주사위만 쓴다)
+      // 어려움: 남의 주사위는 못 본다. 「몇 명과 겨루나」만 알고 이길 확률이 가장 높게 남긴다
       if (level === 'hard' && st.s.mode !== 'duel') {
-        const done = st.participants.filter((x) => x !== seat && st.players[x]?.done && (st.players[x]?.dice.length ?? 0) > 0);
-        if (done.length > 0) {
-          const need = Math.max(...done.map((x) => score(st.players[x].dice)));
-          if (score(p.dice) <= need) keep = npcHoldToBeat(p.dice, score, need);
-        }
+        keep = npcAim(p.dice, score, `${st.s.mode}:${st.op}`, p.left, st.participants.length - 1, st.s.rerolls);
       }
       next = { ...st, rng: h.rng };
       next = keep ? doReroll(next, seat, keep) : setPlayer(next, seat, { done: true });
@@ -560,7 +558,7 @@ function greedBank(st: DiceState, seat: string): DiceState {
 export const dice: GameRules<DiceState, DiceAction, Partial<DiceSettings>> = {
   id: 'dice',
   title: '주사위 마당',
-  rulesVersion: 4,
+  rulesVersion: 5,
   defaultSettings: DICE_DEFAULTS,
   settingsSchema: [
     { key: 'mode', label: '모드', options: (Object.keys(MODE_INFO) as Mode[]).map((m) => ({ value: m, label: `${MODE_INFO[m].emoji} ${MODE_INFO[m].title}` })) },
@@ -725,19 +723,31 @@ export const dice: GameRules<DiceState, DiceAction, Partial<DiceSettings>> = {
   publicView(st) {
     const { rng: _rng, ...rest } = st;
     if (st.phase !== 'play') return rest;
-    // 고른 답 · 낸 식은 결과 전까지 숨긴다 (내 것은 privateView 로)
+    // 고른 답 · 낸 식 · 각자 굴린 주사위는 결과 전까지 숨긴다 (내 것은 privateView 로).
+    // 먼저 굴린 사람의 눈을 보고 다시 굴릴지 정하면 나중 사람만 이득이라서, 굴렸는지 · 끝냈는지만 알린다
+    const hide = rolls(st.s.mode);
     const players: Record<string, DicePlayer> = {};
     for (const [seat, p] of Object.entries(st.players)) {
       const { pick, expr: _e, value: _v, at: _a, npcAt: _n, ...pub } = p;
-      players[seat] = pick ? { ...pub, pick: 'hidden' } : pub;
+      const seen: DicePlayer = pick ? { ...pub, pick: 'hidden' } : pub;
+      players[seat] = hide ? { ...seen, dice: [], left: 0, rolled: p.dice.length > 0 } : seen;
     }
     return { ...rest, players };
   },
 
   privateView(st, seat) {
     const p = st.players[seat];
-    if (st.phase !== 'play' || !p || (!p.pick && !p.expr)) return null;
-    return { round: st.round, pick: p.pick ?? null, expr: p.expr ?? null, value: p.value ?? null };
+    if (st.phase !== 'play' || !p || st.s.mode === 'greed') return null;
+    return { round: st.round, key: st.phaseAt, dice: p.dice, left: p.left, pick: p.pick ?? null, expr: p.expr ?? null, value: p.value ?? null };
+  },
+
+  withMine(view, priv, seat) {
+    const v = view as DiceState;
+    const m = priv as { round?: number; key?: number; dice?: number[]; left?: number } | null;
+    const p = v.players?.[seat];
+    // 지난 라운드 · 지난 게임의 것이 남아 있을 수 있어서 시작 시각까지 맞춰 본다
+    if (!m || !p || v.phase !== 'play' || m.round !== v.round || m.key !== v.phaseAt || !rolls(v.s.mode)) return view;
+    return { ...v, players: { ...v.players, [seat]: { ...p, dice: m.dice ?? [], left: m.left ?? 0 } } };
   },
 
   chips(st) {

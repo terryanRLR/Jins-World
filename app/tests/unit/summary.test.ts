@@ -10,7 +10,7 @@ describe('놓친 일 요약', () => {
     { at: 400, kind: 'round', n: 2 },
   ];
   it('비운 뒤의 일만 사람 말로', () => {
-    expect(missedSince(log, 150, names)).toEqual(['아빠 대신 NPC가 굴림 (7)', '🏆 엄마 승리 (합 11)', '2라운드 시작']);
+    expect(missedSince(log, 150, names)).toEqual(['아빠 대신 NPC가 굴림', '🏆 엄마 승리 (합 11)', '2라운드 시작']);
   });
   it('최대 개수만 남기고, 기록이 없으면 빈 목록', () => {
     expect(missedSince(log, 0, names, 2)).toHaveLength(2);

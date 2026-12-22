@@ -79,16 +79,17 @@ describe('NPC 는 어려울수록 잘한다', () => {
   });
 });
 
-describe('어려움 NPC: 끝낸 사람 넘기', async () => {
-  const { npcHoldToBeat, opValue } = await import('../../src/engine/diceMath');
+describe('어려움 NPC: 남의 주사위를 안 보고 이길 확률로', async () => {
+  const { npcAim, opValue } = await import('../../src/engine/diceMath');
   const sum = (d: number[]) => opValue('sum', d);
-  it('주사위 하나: 이미 넘었으면 그대로, 못 넘으면 다시, 4 동점이면 그대로 · 3 동점이면 다시', () => {
-    expect(npcHoldToBeat([4], sum, 5)).toEqual([false]);
-    expect(npcHoldToBeat([4], sum, 4)).toBeNull();
-    expect(npcHoldToBeat([3], sum, 3)).toEqual([false]);
-    expect(npcHoldToBeat([6], sum, 6)).toBeNull();
+  it('주사위 하나: 상대가 많을수록 더 큰 눈을 노린다', () => {
+    expect(npcAim([3], sum, 'big:sum', 1, 1, 1)).toEqual([false]);
+    expect(npcAim([5], sum, 'big:sum', 1, 1, 1)).toBeNull();
+    expect(npcAim([4], sum, 'big:sum', 1, 4, 1)).toEqual([false]);
+    expect(npcAim([6], sum, 'big:sum', 1, 7, 1)).toBeNull();
   });
-  it('주사위 둘: 넘을 확률이 가장 높게 남긴다 (6 을 남기고 다른 하나만)', () => {
-    expect(npcHoldToBeat([6, 1], sum, 10)).toEqual([true, false]);
+  it('주사위 둘: 6 은 남기고 작은 것만 다시', () => {
+    expect(npcAim([6, 1], sum, 'big:sum', 1, 3, 1)).toEqual([true, false]);
+    expect(npcAim([1, 6], sum, 'big:sum', 2, 3, 2)).toEqual([false, true]);
   });
 });

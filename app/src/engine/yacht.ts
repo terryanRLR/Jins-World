@@ -2,7 +2,8 @@
 // 각자 자기 점수표를 채우니 모두 동시에 한다 (한 차례 = 모두 한 칸씩). 12차례가 끝나면 합계 순위.
 // 바닐라 = 차례마다 60초, 위쪽(1~6) 합 63 이상이면 보너스 35, 요트 50, 판 처음에 배틀칩 50씩 걸고 끝에 순위대로 나눈다
 //          (욕심 주사위와 같은 몫: n명이면 n−1 : … : 0).
-// 숨은 정보는 없다: 모두 남의 주사위와 점수표를 볼 수 있다.
+// 이번 차례의 주사위 · 고른 칸은 모두 고를 때까지 숨긴다 (먼저 한 사람 것을 보고 정하면 나중 사람만 이득이라서).
+// 모두 고르면 함께 공개한다 (shown). 지난 차례까지의 점수표는 늘 보인다.
 import { rngInt, rollDie } from './rng';
 import { greedShares } from './dice';
 import { CATS, type Cat, type Sheet, npcHold, openCats, pickCat, scoreOf, totalOf } from './yachtMath';
@@ -36,7 +37,12 @@ export interface YPlayer {
   sheet: Sheet;
   /** 이번 차례에 고른 칸 (화면용) */
   last: string;
+  /** 공개 화면에만: 이번 차례에 굴리기는 했다 */
+  rolled?: boolean;
 }
+
+/** 모두 고른 뒤 함께 공개하는 지난 차례의 결과 */
+export interface YShown { dice: number[]; cat: string; pts: number }
 
 export interface YachtState extends BaseState {
   game: 'yacht';
@@ -50,6 +56,8 @@ export interface YachtState extends BaseState {
   deadline: number;
   participants: string[];
   players: Record<string, YPlayer>;
+  /** 지난 차례에 저마다 낸 것 */
+  shown: Record<string, YShown>;
   pot: number;
   totals: Record<string, number>;
   payout: Record<string, number>;
@@ -125,6 +133,16 @@ function start(st0: YachtState, ctx: Ctx): YachtState {
 function nextTurn(st0: YachtState, ctx: Ctx): YachtState {
   let st = st0;
   const now = ctx.now;
+  // 모두 골랐으니 이번 차례를 함께 공개한다. 요트 기록도 이때 남긴다 (먼저 알리면 결과가 새니까)
+  const shown: Record<string, YShown> = {};
+  let log = st.log;
+  for (const x of st.participants) {
+    const p = st.players[x];
+    const pts = p.sheet[p.last as Cat] ?? 0;
+    shown[x] = { dice: p.dice, cat: p.last, pts };
+    if (p.last === 'yacht' && pts > 0) log = pushLog(log, { at: now, kind: 'yyacht', seats: [x], n: pts });
+  }
+  st = { ...st, shown, log };
   if (st.turn >= TURNS) return finish(st, now);
   const players: Record<string, YPlayer> = {};
   for (const x of st.participants) players[x] = { ...st.players[x], dice: [], held: [false, false, false, false, false], rolls: 0, done: false, last: '' };
@@ -171,9 +189,7 @@ function doScore(st0: YachtState, seat: string, cat: Cat, ctx: Ctx): YachtState 
   const p = st0.players[seat];
   let pts = scoreOf(cat, p.dice);
   if (cat === 'yacht' && pts > 0) pts = st0.s.yachtPts;
-  let log = st0.log;
-  if (cat === 'yacht' && pts > 0) log = pushLog(log, { at: ctx.now, kind: 'yyacht', seats: [seat], n: pts });
-  const st: YachtState = { ...st0, log, players: { ...st0.players, [seat]: { ...p, done: true, last: cat, sheet: { ...p.sheet, [cat]: pts } } } };
+  const st: YachtState = { ...st0, players: { ...st0.players, [seat]: { ...p, done: true, last: cat, sheet: { ...p.sheet, [cat]: pts } } } };
   if (st.participants.every((x) => st.players[x].done)) return nextTurn(st, ctx);
   return st;
 }
@@ -202,7 +218,7 @@ const onOff = [{ value: 'off', label: '끔' }, { value: 'on', label: '켬' }];
 export const yacht: GameRules<YachtState, YachtAction, Partial<YachtSettings>> = {
   id: 'yacht',
   title: '요트 주사위',
-  rulesVersion: 1,
+  rulesVersion: 2,
   defaultSettings: YACHT_DEFAULTS,
   settingsSchema: [
     { key: 'time', label: '제한시간', help: '차례마다 (모두 같이 해요)', options: [30, 60, 90].map((v) => ({ value: v, label: `${v}초` })) },
@@ -220,7 +236,7 @@ export const yacht: GameRules<YachtState, YachtAction, Partial<YachtSettings>> =
       startNet[seat] = c.n - (c.debt ?? 0);
     }
     const st: YachtState = {
-      game: 'yacht', s, round: 0, turn: 0, phase: 'wait', phaseAt: ctx.now, deadline: 0, participants: [], players: {}, pot: 0,
+      game: 'yacht', s, round: 0, turn: 0, phase: 'wait', phaseAt: ctx.now, deadline: 0, participants: [], players: {}, shown: {}, pot: 0,
       totals: {}, payout: {}, ranking: [], winners: [], proxy: {}, npcAt: {}, bank, startNet, rng: seed >>> 0, log: [],
     };
     return start(st, ctx);
@@ -281,11 +297,30 @@ export const yacht: GameRules<YachtState, YachtAction, Partial<YachtSettings>> =
 
   publicView(st) {
     const { rng: _rng, npcAt: _n, ...rest } = st;
-    return rest;
+    if (st.phase !== 'play') return rest;
+    const players: Record<string, YPlayer> = {};
+    for (const [x, p] of Object.entries(st.players)) {
+      const sheet = { ...p.sheet };
+      if (p.done) delete sheet[p.last as Cat];
+      players[x] = { ...emptyPlayer(), done: p.done, sheet, ...(p.rolls > 0 ? { rolled: true } : {}) };
+    }
+    return { ...rest, players };
   },
 
-  privateView() {
-    return null;
+  privateView(st, seat) {
+    const p = st.players[seat];
+    if (st.phase !== 'play' || !p) return null;
+    return { round: st.round, key: st.phaseAt, turn: st.turn, dice: p.dice, held: p.held, rolls: p.rolls, last: p.last, pts: p.done ? p.sheet[p.last as Cat] ?? 0 : null };
+  },
+
+  withMine(view, priv, seat) {
+    const v = view as YachtState;
+    const m = priv as { key?: number; turn?: number; dice?: number[]; held?: boolean[]; rolls?: number; last?: string; pts?: number | null } | null;
+    const p = v.players?.[seat];
+    if (!m || !p || v.phase !== 'play' || m.key !== v.phaseAt || m.turn !== v.turn) return view;
+    const held = m.held ?? [];
+    const sheet = p.done && m.last ? { ...p.sheet, [m.last]: m.pts ?? 0 } : p.sheet;
+    return { ...v, players: { ...v.players, [seat]: { ...p, dice: m.dice ?? [], held: [0, 1, 2, 3, 4].map((i) => !!held[i]), rolls: m.rolls ?? 0, last: m.last ?? '', sheet } } };
   },
 
   chips(st) {
@@ -311,13 +346,16 @@ export const yacht: GameRules<YachtState, YachtAction, Partial<YachtSettings>> =
         done: !!p.done,
         sheet: { ...(p.sheet ?? {}) },
         last: p.last ?? '',
+        ...(p.rolled ? { rolled: true } : {}),
       };
     }
+    const shown: Record<string, YShown> = {};
+    for (const [x, v] of Object.entries(r.shown ?? {})) shown[x] = { dice: [...(v?.dice ?? [])], cat: v?.cat ?? '', pts: v?.pts ?? 0 };
     const bank: Record<string, Chips> = {};
     for (const [seat, c] of Object.entries(r.bank ?? {})) bank[seat] = { n: c?.n ?? 0, debt: c?.debt ?? 0 };
     return {
       game: 'yacht', s, round: r.round ?? 0, turn: r.turn ?? 0, phase: r.phase ?? 'wait', phaseAt: r.phaseAt ?? 0, deadline: r.deadline ?? 0,
-      participants, players, pot: r.pot ?? 0, totals: r.totals ?? {}, payout: r.payout ?? {}, ranking: r.ranking ?? [],
+      participants, players, shown, pot: r.pot ?? 0, totals: r.totals ?? {}, payout: r.payout ?? {}, ranking: r.ranking ?? [],
       winners: r.winners ?? [], proxy: r.proxy ?? {}, npcAt: r.npcAt ?? {}, bank, startNet: r.startNet ?? {},
       rng: r.rng ?? 1, log: r.log ?? [],
     };

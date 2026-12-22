@@ -170,7 +170,7 @@ describe('미니게임 · 우리 가족 투표 · 밸런스 게임', () => {
     st = ok(act(st, 'b', { type: 'vote', to: 'c' }, st.phaseAt + 200, mixed));
     const pub = JSON.stringify(minigames.publicView(st));
     expect(pub).not.toContain('"votes"');
-    expect(minigames.privateView(st, 'a')).toEqual({ round: 1, vote: 'c' });
+    expect(minigames.privateView(st, 'a')).toMatchObject({ round: 1, vote: 'c' });
     st = ok(act(st, 'c', { type: 'vote', to: 'a' }, st.phaseAt + 300, mixed));
     st = minigames.tick(st, ctx(st.phaseAt + 400, mixed))!;
     expect(st.phase).toBe('result');

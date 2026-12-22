@@ -1,6 +1,6 @@
 // 요트 주사위 화면 (확장안 2-3)
 // 모두 동시에: 내 주사위 다섯 개를 굴리고, 남길 주사위를 눌러 고정하고, 세 번 안에 점수표 칸을 고른다.
-// 숨은 정보가 없어서 남의 주사위 · 점수표도 보인다.
+// 이번 차례의 남의 주사위와 칸은 모두 고를 때까지 가려져 오고, 다 고르면 「지난번」 줄로 함께 열린다.
 import { useEffect, useState } from 'preact/hooks';
 import type { YachtAction, YachtState } from '../engine/yacht';
 import { MAX_ROLLS, TURNS, totalWith } from '../engine/yacht';
@@ -20,6 +20,7 @@ export function rulesText(st: Pick<View, 's'>): string[] {
   const s = st.s;
   return [
     `모두 동시에 해요. 차례마다 주사위 5개를 굴리고, 남길 주사위를 눌러 두고 다시 굴려요 (세 번까지).`,
+    '이번 차례의 남의 주사위와 칸은 모두 고른 뒤에 함께 열려요.',
     `굴린 뒤 점수표 칸 하나를 골라 점수를 적어요. 한 번 쓴 칸은 다시 못 써요. 12칸을 다 채우면 끝.`,
     '1~6: 그 눈의 합 · 초이스: 다섯 개 합 · 포카드: 같은 눈 4개 이상이면 합 · 풀하우스: 3개 + 2개면 합',
     `작은 줄(4개 이어짐) 15 · 큰 줄(5개 이어짐) 30 · 요트(5개 모두 같음) ${s.yachtPts}`,
@@ -44,7 +45,7 @@ function SheetTable(props: { st: View; names: Record<string, string>; mySeat: st
             <th>{CAT_LABEL[c]}</th>
             {P.map((x) => {
               const v = st.players[x]?.sheet[c];
-              return <td key={x} class={st.players[x]?.last === c ? 'last' : ''}>{v === undefined ? '' : v}</td>;
+              return <td key={x} class={(st.players[x]?.last || st.shown[x]?.cat) === c ? 'last' : ''}>{v === undefined ? '' : v}</td>;
             })}
           </tr>
         ))}
@@ -141,7 +142,7 @@ export function YachtGame(props: {
         )}
         {!me.done && me.rolls > 0 && me.rolls < MAX_ROLLS && <div class="hint">남길 주사위를 누르고 다시 굴려요. 아니면 바로 칸을 골라요</div>}
         {me.done ? (
-          <div class="hint">{CAT_LABEL[me.last as Cat] ?? ''}에 적었어요. 다른 사람을 기다려요…</div>
+          <div class="hint">{CAT_LABEL[me.last as Cat] ?? ''}에 적었어요. 모두 고르면 함께 열어요 🥤</div>
         ) : me.rolls > 0 && (
           <div class="yc-cats">
             {CATS.map((c) => {
@@ -167,17 +168,24 @@ export function YachtGame(props: {
   const seatView = (seat: string, p: Player, variant: 'pod' | 'bar') => {
     const ps = st.players[seat];
     const inGame = st.participants.includes(seat);
+    // 이번 차례 주사위는 나만 보인다. 남의 칸에는 지난 차례에 낸 것을 둔다
+    const past = ps && ps.dice.length === 0 ? st.shown[seat] : undefined;
+    const mark = !ps || st.phase !== 'play' ? null
+      : ps.done ? <span title="칸을 골랐어요">✋</span>
+        : ps.rolled && ps.dice.length === 0 ? <span class="cup-closed" title="굴리고 있어요. 모두 고르면 함께 열어요">🥤</span> : null;
     return (
       <Seat key={seat} variant={variant} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat}
         away={props.away[seat]} bubble={props.bubbles[seat]} active={st.phase === 'play' && !!ps && !ps.done}>
         <div class="dice">
           {!inGame || !ps ? <span class="hint">다음 판</span>
+            : past ? <span class="dice-row past">{past.dice.map((d, i) => <DieFace key={i} n={d} />)}</span>
             : ps.dice.length === 0 ? <span class="hint">…</span>
               : <span class="dice-row">{ps.dice.map((d, i) => <span key={i} class={`die-wrap${ps.held[i] ? ' hit' : ''}`}><DieFace n={d} /></span>)}</span>}
           {st.proxy[seat] && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
         </div>
-        {ps?.done && ps.last && <div class="said">{CAT_LABEL[ps.last as Cat]} {ps.sheet[ps.last as Cat]}</div>}
-        <div class="score">{ps ? `${totalWith(ps.sheet, st.s)}점` : ''}</div>
+        {ps?.done && ps.last ? <div class="said">{CAT_LABEL[ps.last as Cat]} {ps.sheet[ps.last as Cat]}</div>
+          : past?.cat ? <div class="said">지난번 {CAT_LABEL[past.cat as Cat]} {past.pts}</div> : null}
+        <div class="score">{ps ? `${totalWith(ps.sheet, st.s)}점` : ''}{mark && <> {mark}</>}</div>
       </Seat>
     );
   };

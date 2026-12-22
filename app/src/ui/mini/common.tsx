@@ -1,13 +1,13 @@
 // 미니게임 화면들이 같이 쓰는 것: 시계 · 시작과 끝 · 한 번만 내기 · 위쪽 점수줄.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { MiniAction, MiniState } from '../../engine/minigames';
+import type { MiniAction, MiniMarks, MiniState } from '../../engine/minigames';
 import type { MiniLevel } from '../../engine/miniMath';
 import { serverNow } from '../../net/time';
 import { play } from '../../sound/sfx';
 import { hurry } from '../../sound/miniSound';
 
-export type View = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue'>;
+export type View = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue'> & MiniMarks;
 export type Act = (a: MiniAction) => void;
 export interface GameProps { st: View; me: string; onAction: Act }
 

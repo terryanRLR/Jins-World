@@ -132,6 +132,17 @@ function paint(st: Stage, m: Moment, me: string, color: (seat: string) => string
       (m.seats ?? []).forEach((x, i) => st.move(document.querySelector(`${seatId(x)} .cup-closed`), [0, -13, 12, -14, 11, -12, 10, -6, 0].map((d, k) => ({ transform: `rotate(${d}deg) translateY(${k % 2 ? -4 : 0}px)` })), 860, m.at + i * 20, 'linear'));
       break;
     case 'open': {
+      if (m.seats) { // 가려 둔 주사위를 모두 한꺼번에
+        const late = (e: Element | null, d: number) => st.move(e, [{ opacity: 0 }, { opacity: 0, offset: 0.9 }, { opacity: 1 }], d, 0, 'linear');
+        m.seats.forEach((x) => {
+          const dice = all(`${seatId(x)} .dice .die-face`);
+          dice.forEach((e, i) => st.move(e, [{ opacity: 0, transform: 'translateY(10px) scale(.3) rotate(-160deg)' }, { opacity: 1, transform: 'translateY(-5px) scale(1.3) rotate(12deg)', offset: 0.6 }, { opacity: 1, transform: 'none' }], 380, m.at + i * 26));
+          if (dice[0]) { const p = mid(boxOf(dice[Math.floor((dice.length - 1) / 2)])); st.add(ring(p, color(x), m.at + 60, 42)); st.add(burst(p, [color(x), '#ffe066', '#fff'], 10, m.at + 60, 52)); }
+          all(`${seatId(x)} .dice .val, ${seatId(x)} .said`).forEach((e) => late(e, m.at + 330));
+        });
+        all('.seat > .crown, .crown, .result-line').forEach((e) => late(e, m.at + 420));
+        break;
+      }
       const c = m.seat ? document.querySelector(`${seatId(m.seat)} .cup-open`) : null;
       st.move(c, [{ opacity: 0, transform: 'translateY(6px) scale(.5)' }, { opacity: 1, transform: 'scale(1.18)', offset: 0.6 }, { opacity: 1, transform: 'none' }], 300, m.at);
       if (c) { const p = mid(boxOf(c)); st.add(ring(p, '#ffe066', m.at + 40, 34)); st.add(burst(p, ['#ffe066', '#fff'], 8, m.at + 40, 44)); }
