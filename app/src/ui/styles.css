@@ -1043,7 +1043,7 @@ button.card { border: none; padding: 0; font: inherit; cursor: pointer; }
 .lb-game-emoji { font-size: 40px; line-height: 1; flex: 0 0 auto; }
 .lb-game-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .lb-game-text b { font-size: 21px; line-height: 1.15; word-break: keep-all; }
-.lb-game-text small { font-size: 14px; line-height: 1.25; color: var(--muted); word-break: keep-all; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.lb-game-text small { font-size: 14px; line-height: 1.25; color: var(--muted); word-break: keep-all; }
 .lb-change { flex: 0 0 auto; border-radius: 999px; padding: 9px 12px; background: var(--gold); color: #222; font-size: 15px; font-weight: 800; white-space: nowrap; }
 button.lb-game:active { transform: scale(.98); }
 
@@ -1475,9 +1475,11 @@ p.fb-act { text-align: center; font-size: 17px; padding: 8px 0; }
 /* 줄어든 자리만큼 아래를 키운다 */
 @media (max-width: 699px) {
   html:not(.wide) .lb-game { min-height: 88px; }
-  html:not(.wide) .lb-game-emoji { font-size: 46px; }
+  html:not(.wide) .lb-game-emoji { font-size: 42px; }
   html:not(.wide) .lb-game-text b { font-size: 23px; }
   html:not(.wide) .lb-game-text small { font-size: 15px; }
+  html:not(.wide) .lb-game { gap: 8px; padding: 8px 10px; }
+  html:not(.wide) .lb-change { padding: 9px 10px; }
   html:not(.wide) .lb-fact { font-size: 16px; padding: 7px 12px; }
   html:not(.wide) .lb-fact b { font-size: 17px; }
   html:not(.wide) .lb-rules-head { font-size: 18px; }
