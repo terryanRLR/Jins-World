@@ -5,6 +5,7 @@ import { MODE_INFO, diceCount, guessChoices, guessLine } from '../engine/dice';
 import { OP_LABEL, OPS, evalExpr, handOf, opValue, type Op, type Tok } from '../engine/diceMath';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
+import { FinalBoard, chipRows } from './FinalBoard';
 import { DieFace, oppGrid } from './Table';
 import { play } from '../sound/sfx';
 
@@ -238,29 +239,9 @@ export function DiceGame(props: {
 
   // ── 끝 ──
   if (st.phase === 'final') {
-    const rows = Object.keys(st.bank)
-      .filter((x) => players[x])
-      .map((x) => ({ seat: x, gain: st.bank[x].n - st.bank[x].debt - (st.startNet[x] ?? st.bank[x].n), n: st.bank[x].n, debt: st.bank[x].debt }))
-      .sort((a, b) => b.gain - a.gain);
     return (
-      <div class="dice-game final">
-        <h2>🏁 {info.emoji} {info.title} 끝!</h2>
-        <ol class="ranking">
-          {rows.map((r, i) => (
-            <li key={r.seat} class={r.seat === mySeat ? 'mine' : ''}>
-              <span>{['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`} {names[r.seat]}</span>
-              <span class={r.gain >= 0 ? 'plus' : 'minus'}>{r.gain >= 0 ? '+' : ''}{r.gain}</span>
-              <small>{greed ? `🐷 ${st.gTotal[r.seat] ?? 0}점 · ` : ''}🪙 {r.n}{r.debt > 0 ? ` (빚 ${r.debt})` : ''}</small>
-            </li>
-          ))}
-        </ol>
-        {props.isHost ? (
-          <div class="actions">
-            <button class="btn primary big" onClick={props.onAgain}>🔁 한 판 더</button>
-            <button class="btn ghost" onClick={props.onLobby}>대기실로</button>
-          </div>
-        ) : <p class="hint">방장이 다음 판을 고르고 있어요</p>}
-      </div>
+      <FinalBoard title={`${info.emoji} ${info.title}`} rows={chipRows(st, players, (x) => ({ before: greed ? `🐷 ${st.gTotal[x] ?? 0}점 · ` : '' }))} players={players} names={names} mySeat={mySeat}
+        isHost={props.isHost} onAgain={props.onAgain} onLobby={props.onLobby} />
     );
   }
 

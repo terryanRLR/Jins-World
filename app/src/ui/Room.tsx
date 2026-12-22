@@ -47,6 +47,7 @@ import { YachtGame } from './YachtGame';
 import type { MiniState } from '../engine/minigames';
 import { MiniGame } from './MiniGame';
 import { FIT_GAMES } from './Table';
+import { FinalExtra } from './FinalBoard';
 import { RuleBadge, RuleCardPick } from './RuleCards';
 import type { CardOffer } from '../engine/ruleCards';
 import { freshText, useAchievementTracker } from './Achievements';
@@ -319,6 +320,15 @@ export function Room(props: {
   const status = d.meta.status;
   // 꽉 찬 판: 게임 중(끝 화면 말고)에는 스크롤 없이 화면 높이에 맞춘다. 아래 도구들은 위 줄로 접는다.
   const fit = status === 'playing' && FIT_GAMES.has(d.meta.game) && !!st && st.phase !== 'final';
+  // 끝난 화면: 순위 · 룰 카드 · 버튼을 한 화면에 (FinalBoard)
+  const ended = status === 'playing' && !!st && st.phase === 'final';
+  const finalExtra = (
+    <>
+      <RuleCardPick offer={(st as { cardOffer?: CardOffer | null } | null)?.cardOffer} names={names} mySeat={mySeat}
+        onPick={(id) => { void R.sendAction(code, mySeat, uid, { type: 'card', id }); }} />
+      {resultEntry && <button class="btn ghost share-result" onClick={() => { play('tap'); setPhotoOpen(true); }}>📸 결과 사진으로 저장</button>}
+    </>
+  );
   const brb = () => {
     const v = !me.brb;
     void R.updateMyPlayer(code, mySeat, { brb: v });
@@ -328,7 +338,7 @@ export function Room(props: {
   return (
     <StreakCtx.Provider value={fireState.streak}>
     <ThrowProvider canTarget={(s) => s !== mySeat && !!d.players[s] && !d.players[s].noThrow} open={(s) => setThrowAt(s)}>
-    <div class={`screen room${fit ? ' fit' : ''}${status === 'lobby' ? ' waiting' : ''}`}>
+    <div class={`screen room${fit ? ' fit' : ''}${status === 'lobby' ? ' waiting' : ''}${ended ? ' ended' : ''}`}>
       <header class="room-head">
         <button class="chip ghost" aria-label="나가기" onClick={() => { if (confirm('방에서 나갈까요?')) { void R.leaveRoom(code, mySeat, uid); saveLast(null); props.onLeave(); } }}>{fit ? '←' : '← 나가기'}</button>
         <div class="room-code">방 <b>{code}</b></div>
@@ -377,6 +387,7 @@ export function Room(props: {
         ) : (
           <>
             {st?.phase !== 'final' && <RuleBadge id={(st as { ruleCard?: string } | null)?.ruleCard} />}
+            <FinalExtra.Provider value={ended ? finalExtra : null}>
             {d.meta.game === 'dice' ? (
               <DiceGame
                 state={st as Omit<DiceState, 'rng'> | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
@@ -504,13 +515,7 @@ export function Room(props: {
                 onRoll={() => { play('dice'); buzz(15); void R.sendAction(code, mySeat, uid, { type: 'roll' }); }}
               />
             )}
-            {st?.phase === 'final' && resultEntry && (
-              <button class="btn ghost share-result" onClick={() => { play('tap'); setPhotoOpen(true); }}>📸 결과 사진으로 저장</button>
-            )}
-            {st?.phase === 'final' && (
-              <RuleCardPick offer={(st as { cardOffer?: CardOffer | null }).cardOffer} names={names} mySeat={mySeat}
-                onPick={(id) => { void R.sendAction(code, mySeat, uid, { type: 'card', id }); }} />
-            )}
+            </FinalExtra.Provider>
             {st?.phase !== 'final' && !fit && <div class="game-tools">
               {me.role === 'player' && (
                 <button class="chip" onClick={brb}>

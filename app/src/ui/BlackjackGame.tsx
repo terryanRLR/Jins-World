@@ -6,6 +6,7 @@ import { isNatural, moveOptions } from '../engine/blackjack';
 import { BETS, MIN_BET, handValue, type Card } from '../engine/blackjackMath';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
+import { FinalBoard, chipRows } from './FinalBoard';
 import { oppGrid } from './Table';
 import { PlayingCard } from './Card';
 import { buzz, play } from '../sound/sfx';
@@ -104,29 +105,9 @@ export function BlackjackGame(props: {
 
   // ── 끝 ──
   if (st.phase === 'final') {
-    const rows = Object.keys(st.bank)
-      .filter((x) => players[x])
-      .map((x) => ({ seat: x, gain: st.bank[x].n - st.bank[x].debt - (st.startNet[x] ?? st.bank[x].n), n: st.bank[x].n, debt: st.bank[x].debt }))
-      .sort((a, b) => b.gain - a.gain);
     return (
-      <div class="dice-game final">
-        <h2>🏁 🂡 블랙잭 끝!</h2>
-        <ol class="ranking">
-          {rows.map((r, i) => (
-            <li key={r.seat} class={r.seat === mySeat ? 'mine' : ''}>
-              <span>{['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`} {names[r.seat]}</span>
-              <span class={r.gain >= 0 ? 'plus' : 'minus'}>{r.gain >= 0 ? '+' : ''}{r.gain}</span>
-              <small>🪙 {r.n}{r.debt > 0 ? <b class="minus"> (빚 {r.debt})</b> : ''}</small>
-            </li>
-          ))}
-        </ol>
-        {props.isHost ? (
-          <div class="actions">
-            <button class="btn primary big" onClick={props.onAgain}>🔁 한 판 더</button>
-            <button class="btn ghost" onClick={props.onLobby}>대기실로</button>
-          </div>
-        ) : <p class="hint">방장이 다음 판을 고르고 있어요</p>}
-      </div>
+      <FinalBoard title="🂡 블랙잭" rows={chipRows(st, players)} players={players} names={names} mySeat={mySeat}
+        isHost={props.isHost} onAgain={props.onAgain} onLobby={props.onLobby} />
     );
   }
 

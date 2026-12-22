@@ -201,7 +201,6 @@ h3 { font-size: 15px; color: var(--muted); margin-top: 18px; }
 .ranking li.mine { outline: 2px solid var(--gold); }
 .ranking small { color: var(--muted); grid-column: 1 / -1; }
 .rule-text { text-align: left; line-height: 1.6; }
-.final h2 { text-align: center; }
 @keyframes spinIn { from { transform: rotateX(90deg); opacity: 0; } }
 
 .room-head .chip { white-space: nowrap; }
@@ -610,7 +609,6 @@ button.card { border: none; padding: 0; font: inherit; cursor: pointer; }
 .wide .side { grid-column: 2; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; padding: 2px 2px 12px; }
 .wide .side > .actions:first-child, .wide .side > .panel:first-child { margin-top: 0; }
 .wide .stage > .table { padding: 26px 14px; gap: 18px 14px; }
-.wide .dice-game.final { max-width: 640px; margin: 0 auto; }
 .wide .reaction-bar { left: 50%; right: auto; transform: translateX(-50%); border-radius: 16px 16px 0 0; padding-left: 16px; padding-right: 16px; }
 .wide .toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
 .wide .sheet { max-width: 640px; }
@@ -1211,3 +1209,74 @@ button.lb-game:active { transform: scale(.98); }
 .reclaim .seat.pick.small { box-shadow: none; }
 .reclaim .seat-name { font-size: 16px; }
 .reclaim .hint { font-size: 16px; line-height: 1.5; word-break: keep-all; }
+
+/* ═══ 결과 (FinalBoard.tsx) ═══ 세로: 순위 → 룰 카드 → 사진 (넘치면 이 부분만 굴러감), 「한 판 더」는 늘 아래에.
+   가로: 왼쪽 순위, 오른쪽 룰 카드 · 사진 · 버튼. 방 화면에는 .ended 가 붙는다. */
+.screen.room.ended { height: 100vh; height: 100dvh; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: max(6px, env(safe-area-inset-top)) 8px max(6px, env(safe-area-inset-bottom)); }
+.ended > .room-head { flex: 0 0 auto; margin-bottom: 4px; }
+.ended > .banner { flex: 0 0 auto; width: 100%; margin: 0 0 6px; }
+.ended .room-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.fb { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.fb-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.fb-left, .fb-right { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+.fb-title { text-align: center; font-size: 24px; margin: 4px 0 0; }
+.fb .ranking { width: 100%; margin: 0; gap: 6px; }
+.fb .ranking li { display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 10px; border-radius: 16px; background: rgba(0,0,0,.2); }
+.fb .ranking li.mine { outline: none; box-shadow: inset 0 0 0 2px var(--gold); }
+.fb .ranking li.first { padding: 14px 16px 14px 10px; background: rgba(255,224,102,.16); }
+.fb-medal { flex: 0 0 34px; text-align: center; font-size: 24px; font-weight: 800; }
+.first .fb-medal { font-size: 34px; flex-basis: 40px; }
+.fb-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fb-name b { font-size: 18px; line-height: 1.2; word-break: keep-all; }
+.first .fb-name b { font-size: 23px; }
+.fb .ranking .fb-name small { font-size: 14px; }
+.fb .ranking .fb-name small b { font-size: inherit; }
+.fb .me-tag { font-size: 12px; padding: 1px 5px; }
+.fb-main { flex: 0 0 auto; font-size: 23px; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.first .fb-main { font-size: 32px; }
+.fb .yc-table { font-size: 15px; }
+.ended .rule-pick { width: 100%; margin: 0; padding: 10px; background: rgba(0,0,0,.2); }
+.ended .rule-card { min-height: 128px; }
+.rule-card b { font-size: 16px; }
+.rule-card small { font-size: 13px; line-height: 1.3; }
+.ended .share-result { margin: 0; }
+.fb-act { flex: 0 0 auto; margin: 0; }
+.actions.fb-act { flex-wrap: nowrap; }
+.fb-act .btn.huge { flex: 1; min-height: 60px; }
+.fb-act .btn.ghost { min-height: 60px; font-size: 17px; }
+p.fb-act { text-align: center; font-size: 17px; padding: 8px 0; }
+.ended > .reaction-bar, .wide .ended > .reaction-bar { position: static; transform: none; flex: 0 0 auto; margin-top: 6px; padding: 0; background: none; backdrop-filter: none; border-radius: 0; }
+.ended > .toast { bottom: calc(136px + env(safe-area-inset-bottom)); pointer-events: none; }
+.wide .screen.room.ended { max-width: 1240px; padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
+.wide .fb { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr); grid-template-rows: minmax(0, 1fr) auto; column-gap: 14px; }
+.wide .fb-scroll { display: contents; }
+.wide .fb-left { grid-column: 1; grid-row: 1 / span 2; min-height: 0; overflow-y: auto; }
+.wide .fb-right { grid-column: 2; grid-row: 1; min-height: 0; overflow-y: auto; }
+.wide .fb-act { grid-column: 2; grid-row: 2; }
+.wide .fb-title { margin: 0; }
+.short .fb { row-gap: 5px; }
+.short .fb-right { gap: 5px; }
+.short .fb-title { font-size: 18px; }
+.short .fb .ranking { gap: 4px; }
+.short .fb .ranking li { padding: 3px 12px 3px 6px; }
+.short .fb .ranking li.first { padding: 6px 12px 6px 6px; }
+.short .ended .rule-pick { padding: 6px; gap: 4px; }
+.short .ended .rule-pick .hint { font-size: 12px; }
+.short .ended .rule-card { min-height: 84px; padding: 4px; gap: 2px; }
+.short .ended .rule-emoji { font-size: 20px; }
+.short .ended .rule-card b { font-size: 14px; }
+.short .ended .rule-card small { font-size: 12px; }
+.short .ended .share-result { min-height: 38px; padding: 4px 14px; font-size: 14px; }
+.short .fb-act .btn.huge, .short .fb-act .btn.ghost { min-height: 48px; }
+.short .ended .react { width: 40px; height: 40px; font-size: 21px; }
+@media (min-width: 700px) and (min-height: 700px) {
+  html:not(.wide) .screen.room.ended { max-width: 720px; padding: 14px; }
+  .fb-title { font-size: 32px; }
+  .fb .ranking { gap: 10px; }
+  .fb .ranking li { padding: 12px 18px 12px 12px; }
+  .fb-name b { font-size: 22px; }
+  .first .fb-name b { font-size: 30px; }
+  .fb .ranking .fb-name small { font-size: 16px; }
+  .fb-main { font-size: 28px; }
+  .first .fb-main { font-size: 42px; }
+}

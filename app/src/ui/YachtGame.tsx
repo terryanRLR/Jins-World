@@ -7,6 +7,7 @@ import { MAX_ROLLS, TURNS, totalWith } from '../engine/yacht';
 import { BONUS, BONUS_AT, CATS, CAT_HELP, CAT_LABEL, type Cat, openCats, scoreOf, upperSum } from '../engine/yachtMath';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
+import { ChipText, FinalBoard } from './FinalBoard';
 import { DieFace, oppGrid } from './Table';
 import { buzz, play } from '../sound/sfx';
 
@@ -87,27 +88,16 @@ export function YachtGame(props: {
 
   // ── 끝 ──
   if (st.phase === 'final') {
+    const rows = st.ranking.filter((x) => players[x]).map((x) => ({
+      seat: x, main: `${st.totals[x] ?? 0}점`,
+      sub: <>{(st.payout[x] ?? 0) >= 0 ? '+' : ''}{st.payout[x] ?? 0} · <ChipText chips={st.bank[x]} /></>,
+    }));
     return (
-      <div class="dice-game final">
-        <h2>🏁 ⛵ 요트 주사위 끝!</h2>
-        <ol class="ranking">
-          {st.ranking.filter((x) => players[x]).map((x, i) => (
-            <li key={x} class={x === mySeat ? 'mine' : ''}>
-              <span>{['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`} {names[x]} · {st.totals[x] ?? 0}점</span>
-              <span class={(st.payout[x] ?? 0) < 0 ? 'minus' : 'plus'}>{(st.payout[x] ?? 0) >= 0 ? '+' : ''}{st.payout[x] ?? 0}</span>
-              <small>🪙 {st.bank[x]?.n ?? 0}{(st.bank[x]?.debt ?? 0) > 0 ? <b class="minus"> (빚 {st.bank[x].debt})</b> : ''}</small>
-            </li>
-          ))}
-        </ol>
+      <FinalBoard title="⛵ 요트 주사위" rows={rows} players={players} names={names} mySeat={mySeat}
+        isHost={props.isHost} onAgain={props.onAgain} onLobby={props.onLobby}>
         <button class="btn ghost" onClick={() => setTable(!table)}>📋 점수표 {table ? '닫기' : '보기'}</button>
         {table && <SheetTable st={st} names={names} mySeat={mySeat} />}
-        {props.isHost ? (
-          <div class="actions">
-            <button class="btn primary big" onClick={props.onAgain}>🔁 한 판 더</button>
-            <button class="btn ghost" onClick={props.onLobby}>대기실로</button>
-          </div>
-        ) : <p class="hint">방장이 다음 판을 고르고 있어요</p>}
-      </div>
+      </FinalBoard>
     );
   }
 

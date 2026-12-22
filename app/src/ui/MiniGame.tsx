@@ -16,6 +16,7 @@ import { WORD_MAX } from '../engine/minigames';
 import type { ChatMsg, Player } from '../net/room';
 import { serverNow } from '../net/time';
 import { Seat } from './Seat';
+import { FinalBoard } from './FinalBoard';
 import { buzz, play } from '../sound/sfx';
 
 type View = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue'>;
@@ -791,27 +792,16 @@ export function MiniGame(props: {
 
   // ── 끝 ──
   if (st.phase === 'final') {
-    const rows = Object.keys(st.total).filter((x) => players[x]).sort((a, b) => (st.total[b] ?? 0) - (st.total[a] ?? 0));
+    const rows = Object.keys(st.total).filter((x) => players[x]).sort((a, b) => (st.total[b] ?? 0) - (st.total[a] ?? 0))
+      .map((x) => ({
+        seat: x, main: `${st.total[x] ?? 0}점`, place: st.rank[x],
+        sub: `${st.bonus[x] ? `은행 보너스 🪙 +${st.bonus[x]} · ` : ''}🪙 ${st.bank[x]?.n ?? '—'}`,
+      }));
     return (
-      <div class="dice-game final">
-        <h2>🏁 ⚡ 미니게임 마당 끝!</h2>
-        <ol class="ranking">
-          {rows.map((x) => (
-            <li key={x} class={x === mySeat ? 'mine' : ''}>
-              <span>{['🥇', '🥈', '🥉'][(st.rank[x] ?? 9) - 1] ?? `${st.rank[x]}.`} {names[x]}</span>
-              <span class="plus">{st.total[x] ?? 0}점</span>
-              <small>{st.bonus[x] ? `은행 보너스 🪙 +${st.bonus[x]} · ` : ''}🪙 {st.bank[x]?.n ?? '—'}</small>
-            </li>
-          ))}
-        </ol>
+      <FinalBoard title="⚡ 미니게임 마당" rows={rows} players={players} names={names} mySeat={mySeat}
+        isHost={props.isHost} onAgain={props.onAgain} onLobby={props.onLobby}>
         <p class="hint">한 게임: {st.kinds.map((k) => KIND_INFO[k].emoji).join(' ')}</p>
-        {props.isHost ? (
-          <div class="actions">
-            <button class="btn primary big" onClick={props.onAgain}>🔁 한 판 더</button>
-            <button class="btn ghost" onClick={props.onLobby}>대기실로</button>
-          </div>
-        ) : <p class="hint">방장이 다음 판을 고르고 있어요</p>}
-      </div>
+      </FinalBoard>
     );
   }
 

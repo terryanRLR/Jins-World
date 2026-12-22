@@ -1,5 +1,5 @@
 // 룰 카드 화면 (설계안 7-2): 끝난 화면 밑에 꼴찌가 고를 카드 3장, 게임 중에는 붙은 카드 띠
-import { useEffect } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import { cardById, type CardOffer } from '../engine/ruleCards';
 import { buzz, play } from '../sound/sfx';
 
@@ -17,12 +17,18 @@ export function RuleCardPick(props: {
 }) {
   const o = props.offer;
   const mine = !!o && o.picker === props.mySeat && !o.pick;
-  useEffect(() => { if (mine) { play('ding'); buzz([30, 50, 30]); } }, [mine]);
+  const box = useRef<HTMLDivElement>(null);
+  // 내가 고를 차례면 소리 · 떨림과 함께 이 칸이 보이게 굴린다 (사람이 많으면 순위에 밀려 아래에 있다)
+  useEffect(() => {
+    if (!mine) return;
+    play('ding'); buzz([30, 50, 30]);
+    box.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  }, [mine]);
   if (!o) return null;
   const who = props.names[o.picker] ?? '?';
   const picked = cardById(o.pick);
   return (
-    <div class="rule-pick">
+    <div class="rule-pick" ref={box}>
       <b>🃏 룰 카드</b>
       <div class="hint">
         {picked ? `${who} 이(가) 골랐어요. 한 판 더 하면 붙어요 (게임을 바꾸면 공통 카드만)`

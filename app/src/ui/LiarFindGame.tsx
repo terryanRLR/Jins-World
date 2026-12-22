@@ -5,6 +5,7 @@ import type { LiarFindAction, LiarFindState } from '../engine/liarfind';
 import { CITIZEN_WIN, LIAR_WIN, MIN_PLAYERS, speakerOf, topicOf } from '../engine/liarfind';
 import type { ChatMsg, Player } from '../net/room';
 import { Seat } from './Seat';
+import { FinalBoard } from './FinalBoard';
 import { buzz, play } from '../sound/sfx';
 
 type View = Omit<LiarFindState, 'rng' | 'word' | 'liarWord'>;
@@ -61,25 +62,11 @@ export function LiarFindGame(props: {
 
   // ── 끝 ──
   if (st.phase === 'final') {
-    const rows = Object.keys(st.points).filter((x) => players[x]).sort((a, b) => (st.points[b] ?? 0) - (st.points[a] ?? 0));
+    const rows = Object.keys(st.points).filter((x) => players[x]).sort((a, b) => (st.points[b] ?? 0) - (st.points[a] ?? 0))
+      .map((x) => ({ seat: x, main: `${st.points[x] ?? 0}점` }));
     return (
-      <div class="dice-game final">
-        <h2>🏁 🕵️ 라이어 찾기 끝!</h2>
-        <ol class="ranking">
-          {rows.map((x, i) => (
-            <li key={x} class={x === mySeat ? 'mine' : ''}>
-              <span>{['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`} {names[x]}</span>
-              <span class="plus">{st.points[x] ?? 0}점</span>
-            </li>
-          ))}
-        </ol>
-        {props.isHost ? (
-          <div class="actions">
-            <button class="btn primary big" onClick={props.onAgain}>🔁 한 판 더</button>
-            <button class="btn ghost" onClick={props.onLobby}>대기실로</button>
-          </div>
-        ) : <p class="hint">방장이 다음 판을 고르고 있어요</p>}
-      </div>
+      <FinalBoard title="🕵️ 라이어 찾기" rows={rows} players={players} names={names} mySeat={mySeat}
+        isHost={props.isHost} onAgain={props.onAgain} onLobby={props.onLobby} />
     );
   }
 
