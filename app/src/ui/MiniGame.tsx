@@ -30,6 +30,7 @@ import { Reaction } from './mini/Reaction';
 import { Rush, SensorButton, askSensor, sensorNow } from './mini/Rush';
 import { Stack } from './mini/Stack';
 import { useFx } from './mini/Stage';
+import { SkyGame } from './mini/Sky';
 import { SudokuGame } from './mini/Sudoku';
 
 export { askSensor };
@@ -38,7 +39,7 @@ export { askSensor };
 const COURSE_VIEW: Record<CourseKind, ComponentType<GameProps & { color?: string }>> = {
   reaction: Reaction, mash: (p) => <Rush {...p} kind="mash" />, shake: (p) => <Rush {...p} kind="shake" />, stopwatch: Stopwatch, touch: Touch,
   flags: Flags, colors: Colors, oddcolor: OddColor, mathrace: MathRace, meteor: MeteorRun, stack: Stack,
-  bricks: Bricks, dishes: Dishes, sudoku: SudokuGame,
+  bricks: Bricks, dishes: Dishes, sudoku: SudokuGame, sky: SkyGame,
 };
 const LEVEL_NAME = { easy: '🌱 쉬움', normal: '🙂 보통', hard: '🔥 어려움' } as const;
 

@@ -2178,3 +2178,11 @@ html:not(.wide) .fit-game:has(> .g-ctrl > .win-plate) .bj-mine-hands { --cwb: cl
 .wide.short .rs-why .btn { min-height: 78px; font-size: 16px; padding: 8px; }
 @keyframes rs-steam { 0% { opacity: 0; transform: translateY(10px); } 45% { opacity: .75; } 100% { opacity: 0; transform: translateY(-12px); } }
 @keyframes rs-count { from { transform: scale(1.7); opacity: 0; } }
+
+/* ── 🛩️ 종이비행기 대작전 (0.54.0) ── 폭죽 단추는 판 위 오른쪽 아래. 비행기를 모는 손가락과 다른 손으로 누른다 */
+.mst.sky { background: #1864ab; }
+.sy-boom { position: absolute; right: 10px; bottom: 10px; width: 66px; height: 66px; border: 3px solid #fff; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #cc5de8, #862e9c); font-size: 30px; line-height: 1; box-shadow: 0 4px 0 rgba(0,0,0,.35); touch-action: none; }
+.sy-boom b { position: absolute; right: -4px; top: -6px; min-width: 26px; height: 26px; padding: 0 5px; border-radius: 13px; background: #ffd43b; color: #1b1b1b; font-size: 18px; line-height: 26px; }
+.sy-boom:disabled { filter: grayscale(1); opacity: .5; }
+.sy-boom:not(:disabled):active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.35); }
+.wide .sy-boom { width: 78px; height: 78px; right: 14px; bottom: 50%; transform: translateY(50%); }

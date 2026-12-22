@@ -6,6 +6,7 @@ import { type FlagCmd, flagsMs, makeFlags } from './mini/flags';
 import { BR_MS, bricksMax } from './mini/bricks';
 import { SD_MS, sideMax } from './mini/sidedish';
 import { type Sudoku, SK_MS, sudokuMax, sudokuSet } from './mini/sudoku';
+import { SKY_MS, skyCourse, skyMax } from './mini/sky';
 import { meteorCourse, meteorMax, meteorPlan } from './mini/meteor';
 import {
   type MiniKind, type MiniLevel, type Quiz, MASH_MAX, REACTION_MISS_MS, REACTION_MIN_MS, REACTION_TRIES, SHAKE_MAX, hasFever, makeQuiz, normal,
@@ -300,6 +301,15 @@ export const COURSE: Record<CourseKind, Def> = {
   sudoku: {
     ms: (_s, lv) => SK_MS[lv], end: true, clamp: (v, s, lv) => clamp(v, 0, sudokuMax(sudokuOf(s, lv))),
     npc: (n, lv, p) => Math.round(table({ easy: [170, 290, 430], normal: [150, 270, 410], hard: [120, 220, 350] }, 40, 20, 900)(n, lv, p) / 5) * 5, detail: (v) => `${v}점`,
+  },
+  sky: {
+    // 결과 숫자 = 점수 × 2 + 대장을 이겼나 (skyPack)
+    ms: () => SKY_MS, end: true, clamp: (v, s, lv, passed) => clamp(v, 0, skyMax(skyCourse(s, lv), lv, Math.min(SKY_MS, passed + 1_500))),
+    npc: (n, lv, p) => {
+      const boss = p.chance([[0.85, 0.97, 1], [0.45, 0.8, 0.97], [0.15, 0.5, 0.88]][by(lv, 0, 1, 2)][nth(n)]);
+      return table({ easy: [1_900, 2_500, 3_100], normal: [1_600, 2_500, 3_400], hard: [1_300, 2_100, 3_200] }, 300, 300, 5_500)(n, lv, p) * 2 + (boss ? 1 : 0);
+    },
+    detail: (v) => `${Math.floor(v / 2)}점${v % 2 ? ' · 👑 대장 물리침' : ''}`,
   },
 };
 
