@@ -105,7 +105,7 @@ export function drawPatch(g: G, w: number, h: number, v: PatchView, ps: Particle
   round(g, l.wide ? tx - 2 : 6, ty - 3, l.wide ? tw + 4 : w - 12, th + 6, 16); g.fillStyle = 'rgba(92,48,14,.32)'; g.fill(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2; g.setLineDash([8, 7]); g.stroke(); g.setLineDash([]);
   // 덮을 모양: 하얀 무명 위에 파인 자리
   const p = Math.min(1, Math.max(0, now - v.newAt) / 320); const { u } = l;
-  g.save(); g.translate(l.bx + (q.w * u) / 2, l.by + (q.h * u) / 2); g.scale(0.7 + 0.3 * back(p), 0.7 + 0.3 * back(p)); g.globalAlpha = p; g.translate(-(q.w * u) / 2, -(q.h * u) / 2);
+  g.save(); g.translate(l.bx + (q.w * u) / 2, l.by + (q.h * u) / 2); g.scale(0.7 + 0.3 * back(p), 0.7 + 0.3 * back(p)); g.globalAlpha = p > 0 ? 1 : 0; g.translate(-(q.w * u) / 2, -(q.h * u) / 2);
   g.save(); g.shadowColor = 'rgba(60,25,0,.35)'; g.shadowBlur = 14; g.shadowOffsetY = 5; g.lineJoin = 'round'; shape(g, q.goal, u); g.strokeStyle = '#fffaf0'; g.lineWidth = u * 0.3; g.stroke(); g.restore();
   shape(g, q.goal, u); g.fillStyle = '#2b2350'; g.fill(); g.strokeStyle = '#2b2350'; g.lineWidth = 1; g.stroke();
   g.fillStyle = 'rgba(255,255,255,.2)'; for (const [x, y, k] of q.goal) if (k === 0) { g.beginPath(); g.arc((x + 0.5) * u, (y + 0.5) * u, 1.8, 0, TAU); g.fill(); }
