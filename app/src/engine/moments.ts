@@ -20,7 +20,7 @@ export type Cue =
   | 'strike' | 'block' | 'bust' | 'out' | 'last' | 'good' | 'tension' | 'shout';
 export type ShoutKind =
   | 'kai' | 'pi' | 'fanpi' | 'onecard' | 'catch' | 'joker' | 'liar' | 'hula' | 'thanks' | 'stop' | 'rev'
-  | 'blackjack' | 'bust' | 'allin' | 'yacht' | 'tie' | 'boom' | 'yut' | 'mo' | 'bingo';
+  | 'blackjack' | 'bust' | 'allin' | 'yacht' | 'tie' | 'boom' | 'yut' | 'mo' | 'bingo' | 'go';
 
 /** 화면의 자리: 사람 자리는 @자리id, 판의 카드 한 칸은 #카드 번호 */
 export type Spot = `@${string}` | `#${number}` | 'deck' | 'pile' | 'pot' | 'mid' | 'dealer';
@@ -68,7 +68,7 @@ export const SHOUT_MS = 1100;
 
 export const SHOUT_WORD: Record<ShoutKind, string> = {
   kai: '카이!', pi: '피!', fanpi: '판피!', onecard: '원카드!', catch: '잡았다!', joker: '조커 공격!', liar: '거짓말!',
-  hula: '훌라!', thanks: '땡큐!', stop: '스톱!', rev: '혁명!', blackjack: '블랙잭!', bust: '파산!', allin: '올인!', yacht: '요트!', tie: '동점!', boom: '꽝!', yut: '윷!', mo: '모!', bingo: '빙고!',
+  hula: '훌라!', thanks: '땡큐!', stop: '스톱!', rev: '혁명!', blackjack: '블랙잭!', bust: '파산!', allin: '올인!', yacht: '요트!', tie: '동점!', boom: '꽝!', yut: '윷!', mo: '모!', bingo: '빙고!', go: '고!',
 };
 
 // ═══ 읽기 ═══
@@ -105,7 +105,7 @@ const broke = (a: Raw, b: Raw, x: string) => (obj<Chips>(a.bank)[x]?.n ?? 0) > 0
 
 // ═══ 새 판 ═══
 
-const CARD_GAMES = new Set(['onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'indian', 'tycoon', 'sevens', 'seotda']);
+const CARD_GAMES = new Set(['onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'indian', 'tycoon', 'sevens', 'seotda', 'gostop']);
 
 function roundStart(st: Raw): Moment[] {
   const P = seatsOf(st);
@@ -483,6 +483,20 @@ const DIFF: Record<string, Diff> = {
     const n = arr(l.boxes).length; return n ? [{ cue: 'good', loud: 2, at: 120, seat: l.seat, tag: n > 1 ? '한 번에 두 칸!' : '내 땅!' }] : [{ cue: 'place', loud: 1, at: 0, seat: l.seat }];
   },
 
+  gostop(a, b) {
+    type L = { seat: string; at: number; played: number[]; took: number[]; stole: number[]; words: string[] } | null; const l = b.last as L; const p = a.last as L; const out: Moment[] = [];
+    // 고!
+    for (const x of seatsOf(b)) { const n = obj<number>(b.go)[x] ?? 0; if (n > (obj<number>(a.go)[x] ?? 0)) out.push(shout('go', x, 0, { word: `${n}고!`, sub: n >= 3 ? '두 배씩 커져요' : '' })); }
+    if (!l || (l.at === p?.at && l.seat === p?.seat)) return out;
+    // 뒤집은 장으로 무엇을 가져갈지 고른 다음이면 손패를 내는 소리는 이미 났다
+    const picked = a.phase === 'pick'; if (!picked) { out.push({ cue: 'place', loud: 1, at: 0, seat: l.seat, from: at(l.seat), to: 'mid', n: Math.max(1, l.played.length) }); out.push({ cue: 'flip', loud: 1, at: 260, to: 'mid' }); }
+    const big = b.phase === 'pick' ? [] : l.words; const t = picked ? 0 : 480;
+    if (big.includes('뻑')) out.push({ cue: 'bust', loud: 2, at: t, seat: l.seat, to: at(l.seat), tag: '뻑!' });
+    else if (big.length) out.push({ cue: 'good', loud: 2, at: t, seat: l.seat, tag: `${big[big.length - 1]}!` });
+    else if (l.took.length && b.phase !== 'pick') out.push({ cue: 'good', loud: 1, at: t, seat: l.seat });
+    return out;
+  },
+
   relay(a, b) {
     const out: Moment[] = [];
     if (a.phase === 'work' && b.phase === 'work') { if (a.step !== b.step) return [{ cue: 'sweep', loud: 1, at: 0, to: 'mid' }]; for (const x of Object.keys(obj(b.done))) if (!obj<boolean>(a.done)[x]) out.push({ cue: 'knock', loud: 1, at: 0, seat: x, from: at(x) }); return out; }
@@ -526,6 +540,7 @@ export function holdMs(state: unknown): number {
   if (st.game === 'bingo') return SHOUT_MS + 100;
   if (st.game === 'seotda') return seatsOf(st).filter((x) => !obj<boolean>(st.folded)[x]).length < 2 ? 0 : st.by || Object.values(obj<{ rank: number }>(st.shown)).some((h) => h.rank >= SEOTDA_RANK.jang) ? 1_300 : 700;
   if (st.game === 'dots') return 500;
+  if (st.game === 'gostop') return 700;
   if (st.game === 'hula') return st.how === 'hula' || st.how === 'stop' ? SHOUT_MS - 100 : 0;
   if (st.game === 'liar') return (st.reveal as { at?: number } | null)?.at === st.phaseAt ? 1300 : 0;
   if (st.game === 'holdem' || st.game === 'sevenpoker' || st.game === 'indian') return seatsOf(st).filter((x) => !obj<boolean>(st.folded)[x]).length > 1 ? 700 : 0;

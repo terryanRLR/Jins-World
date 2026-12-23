@@ -23,7 +23,7 @@ export const RULE_CARDS: RuleCard[] = [
   // ── 공통 ──
   { id: 'emoji', emoji: '😶', title: '이모지로만 말하기', text: '이번 판은 채팅에 이모지만 쓸 수 있어요', games: 'all', apply: (s) => s },
   {
-    id: 'halftime', emoji: '⏩', title: '제한시간 절반', text: '생각할 시간이 반으로 줄어요', games: ['chuiniu', 'onecard', 'thief', 'liar', 'yacht', 'hula', 'sevenpoker', 'sevens', 'holdem', 'indian', 'tycoon', 'yut', 'chosung', 'bingo', 'seotda', 'relay', 'dots'],
+    id: 'halftime', emoji: '⏩', title: '제한시간 절반', text: '생각할 시간이 반으로 줄어요', games: ['chuiniu', 'onecard', 'thief', 'liar', 'yacht', 'hula', 'sevenpoker', 'sevens', 'holdem', 'indian', 'tycoon', 'yut', 'chosung', 'bingo', 'seotda', 'relay', 'dots', 'gostop'],
     apply: (s) => (typeof s.time === 'number' ? { ...s, time: Math.max(5, Math.round(s.time / 2)) } : null),
   },
   // ── 블랙잭 ──
@@ -68,6 +68,8 @@ export const RULE_CARDS: RuleCard[] = [
   { id: 'bg-nodiag', emoji: '📐', title: '대각선 없음', text: '이번 판은 가로와 세로 줄만 세요', games: ['bingo'], apply: set({ diag: 'off' }) },
   { id: 'sd-one', emoji: '🎴', title: '한 장씩 쪼기', text: '이번 게임은 한 장 받고 걸고, 또 한 장 받고 걸어요', games: ['seotda'], apply: set({ deal: 'one' }) },
   { id: 'sd-plain', emoji: '🚫', title: '특수패 없음', text: '땡잡이도 암행어사도 구사도 없어요', games: ['seotda'], apply: set({ special: 'off' }) },
+  { id: 'gs-double', emoji: '💰', title: '1점에 두 배', text: '이번 게임은 1점에 받는 배틀칩이 두 배예요', games: ['gostop'], apply: (s) => ({ ...s, per: Number(s.per ?? 10) >= 50 ? 50 : Number(s.per ?? 10) >= 20 ? 50 : Number(s.per ?? 10) * 2 }) },
+  { id: 'gs-plain', emoji: '🙅', title: '박 없음', text: '피박도 광박도 고박도 없어요', games: ['gostop'], apply: set({ bak: 'off' }) },
   { id: 'rl-hard', emoji: '🔥', title: '어려운 낱말', text: '이번 게임은 그리기 어려운 낱말이 나와요', games: ['relay'], apply: set({ level: 'hard' }) },
   { id: 'dt-star', emoji: '⭐', title: '별 땅', text: '별이 있는 땅은 2점이에요', games: ['dots'], apply: set({ star: 'on' }) },
   { id: 'yc-nobonus', emoji: '🚫', title: '위쪽 보너스 없음', text: '1~6 칸 합이 63 넘어도 보너스가 없어요', games: ['yacht'], apply: set({ bonus: 'off' }) },

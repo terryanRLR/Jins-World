@@ -1,6 +1,7 @@
 // 🎴 화투 그림: 달마다 정해진 꽃과 풀을 우리 식으로 새로 그린다 (둥글고 납작한 모양, 크림색 바탕, 왼쪽 위에 큰 숫자).
-// 파는 화투의 그림을 옮기지 않는다. 카드 한 장은 60 × 94 칸의 SVG 글자이고, 카드 번호는 engine/seotdaMath.ts 와 같다.
+// 파는 화투의 그림을 옮기지 않는다. 카드 한 장은 60 × 94 칸의 SVG 글자이고, 카드 번호는 섯다는 engine/seotdaMath.ts, 고스톱은 engine/gostopMath.ts 와 같다.
 import { kindOf, monthOf, type Hwatu } from '../engine/seotdaMath';
+import { GODORI, danOf, kindOf as goKind, monthOf as goMonth, piOf, type Hwa } from '../engine/gostopMath';
 
 type N = number;
 const c = (x: N, y: N, r: N, f: string, more = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${more}/>`;
@@ -34,6 +35,10 @@ const PLANT: Record<number, string> = {
   8: p('M0 94 V72 C12 58 26 54 40 62 C48 66 55 70 60 70 V94 Z', '#39424e') + [8, 15, 23, 31, 39, 47, 54].map((x, i) => l(`M${x} 90 C${x} 80 ${x + 2} 74 ${x + 5} ${68 + (i % 3) * 3}`, '#c9d1da', 1.5)).join(''),
   9: l('M18 92 C20 78 18 70 17 62 M40 92 C40 82 42 74 43 68', DARK, 2.4) + e(26, 84, 7, 3.4, LEAF, 24) + e(50, 86, 7, 3.4, LEAF, -24) + g(18, 58, 1.12, mum('#f6c945')) + g(43, 66, 1.18, mum('#ffdf6b')) + g(29, 78, 0.8, mum('#f6a53b')),
   10: [[14, 56, -18], [33, 52, 12], [49, 60, 30], [22, 74, 8], [43, 77, -14], [11, 84, 20]].map(([x, y, t], i) => g(x, y, 0.94, maple(['#e2502e', '#f08a2c', '#c93a26'][i % 3]), t)).join(''),
+  // 오동: 넓은 잎 셋과 위로 선 꽃대
+  11: [[14, 78, 1, -16], [46, 78, 1, 16], [30, 70, 1.12, 0]].map(([x, y, k, t], i) => g(x, y, k, p('M0 12 C-15 12 -17 -2 -9 -6 C-7 -14 7 -14 9 -6 C17 -2 15 12 0 12 Z', i === 2 ? '#4a5560' : '#39424e') + l('M0 11 V-8 M0 6 L-9 0 M0 6 L9 0', '#aab4bf', 1), t)).join('') + [[17, 60], [30, 50], [43, 60]].map(([x, y]) => l(`M${x} ${y + 8} V${y - 12}`, '#6b4a86', 1.5) + [-10, -4, 2].map((d) => c(x - 2.6, y + d, 2.4, '#a274c9') + c(x + 2.6, y + d + 1.4, 2.4, '#bb93dc')).join('') + c(x, y - 13, 2.2, '#a274c9')).join(''),
+  // 버들: 위에서 늘어진 가지
+  12: [[8, 58], [17, 74], [27, 62], [37, 78], [47, 64], [55, 74]].map(([x, h], i) => l(`M${x} 0 C${x - 3} ${h * 0.3} ${x + 4} ${h * 0.6} ${x} ${h}`, i % 2 ? '#5f8f3e' : '#477a37', 1.3) + Array.from({ length: Math.floor(h / 9) }, (_, k) => e(x + (k % 2 ? 2.6 : -2.6), 14 + k * 8.4, 1.7, 4.2, i % 2 ? '#7fb055' : '#5f9445', k % 2 ? -24 : 24)).join('')).join(''),
 };
 /** 띠: 물결치는 리본에 별 하나 */
 const ribbon = (f: string, edge: string) => p('M32 26 C40 34 26 44 34 54 S30 74 36 86 L48 83 C42 72 52 62 46 51 S52 33 44 22 Z', f, `stroke="${edge}" stroke-width="1.2"`) + p('M40 45 l1.6 3.4 3.7.4 -2.7 2.6 .7 3.7 -3.3-1.8 -3.3 1.8 .7-3.7 -2.7-2.6 3.7-.4 Z', '#fff3c4');
@@ -58,22 +63,50 @@ const STAR: Record<number, string> = {
   // 술잔
   9: p('M20 22 H50 C49 34 43 39 35 39 S21 34 20 22 Z', RED) + e(35, 22, 15, 3.6, '#8e1f17') + e(35, 22.6, 12.4, 2.4, '#ffd98a') + p('M31 38 h8 l2 6 h-12 Z', '#b52b21') + p('M35 27 l1.5 3 3.3.4 -2.4 2.3 .6 3.3 -3-1.6 -3 1.6 .6-3.3 -2.4-2.3 3.3-.4 Z', GOLD),
   // 사슴
+  // 봉황: 긴 꽁지 셋
+  11: g(31, 28, 1, p('M-4 4 C-18 6 -22 16 -20 26 C-15 18 -9 12 0 9 Z', '#2f8f83') + p('M-2 5 C-12 12 -13 24 -8 31 C-7 20 -3 14 4 9 Z', GOLD) + p('M2 5 C-3 14 0 26 6 31 C4 20 6 14 9 8 Z', RED) + c(-19, 24, 2, GOLD) + c(-8.4, 29, 2, RED) + c(5.4, 29.4, 2, GOLD) + e(3, 1, 11, 6.6, '#e2694d', -18) + p('M0 -1 C-10 -15 -19 -13 -23 -8 C-15 -4 -8 3 2 4 Z', '#f08a2c') + p('M2 -2 C-2 -12 -9 -15 -13 -14 C-9 -7 -5 0 3 2 Z', GOLD) + c(13, -7, 4.6, '#e2694d') + p('M17 -8 l6 1.4 -6 2 Z', GOLD) + c(14.4, -8, 1, INK) + l('M12 -11 C11 -15 13 -17 15 -18 M14 -11 C15 -15 17 -16 19 -16', RED, 1.4)),
+  // 우산 쓴 나그네
+  12: p('M4 90 C14 82 24 86 34 82 S52 84 56 80 V94 H4 Z', '#5b9bd0') + g(33, 50, 1, p('M-22 -4 C-20 -22 20 -22 22 -4 C16 -8 12 -8 7 -4 C3 -8 -3 -8 -7 -4 C-12 -8 -16 -8 -22 -4 Z', RED) + l('M0 -18 V-22 M0 -5 V14', '#6b4a2a', 1.8) + c(-5, 5, 5, '#f3cfa8') + p('M-10.4 4 C-11 -2 1 -2 0.4 4 C-3 2 -7 2 -10.4 4 Z', INK) + p('M-13 30 C-13 14 -10 10 -5 10 S4 14 4 30 Z', '#3a6ea5') + p('M-6 10 L-5 20 L-3 10 Z', '#fff') + l('M-1 15 L1 11', '#3a6ea5', 3.6) + c(1, 10.4, 1.9, '#f3cfa8') + e(-9, 31.4, 3.6, 2, INK) + e(0, 31.4, 3.6, 2, INK)),
   10: g(29, 34, 1.02, e(0, 4, 13, 7.4, '#c98a4b') + l('M10 1 L15 -9', '#c98a4b', 6) + e(17.4, -11, 6, 4.3, '#d89b5b', 18) + c(18, -12, 0.95, INK) + c(23, -9, 1.1, INK) + l('M14 -14 C11 -18 12 -22 9 -24 M12.6 -18.6 L7.6 -19 M16.4 -14.6 C17 -19 20 -20 20 -25 M17.4 -19 L22 -20', '#8a5a2c', 1.7) + [-9, -4, 5, 9].map((x) => l(`M${x} 9 L${x - 0.6} 17`, '#a86f38', 2.4)).join('') + [[-6, 2], [-1, 5], [4, 1.4], [-9, 6]].map(([x, y]) => c(x, y, 1.2, '#fff3dc')).join('') + e(-13, 1, 2.6, 2, '#fff3dc')),
 };
 /** 8월 뒷장: 기러기 셋 */
 const GEESE = [[40, 24, 1], [26, 34, 0.86], [43, 43, 0.78]].map(([x, y, k]) => g(x, y, k, e(0, 0, 7, 3.2, '#5b6573', -12) + p('M-1 -1 C-3 -9 -9 -11 -13 -10 C-10 -5 -6 0 -1 2 Z', '#39424e') + p('M1 -1 C3 -8 9 -10 13 -8 C9 -4 5 0 1 2 Z', '#39424e') + l('M6 -2 L11 -4', '#5b6573', 2.2) + p('M11.6 -5 l3.4 .3 -3 1.7 Z', GOLD))).join('');
 
-/** 카드 한 장의 앞면. small 은 상대 칸에 놓는 작은 카드 */
+/** 12월 열끗: 제비 */
+const SWALLOW = g(32, 40, 1.15, p('M-12 9 L-21 17 L-13 13 L-15 21 L-6 11 Z', '#23324d') + e(-2, 5, 11, 5.4, '#23324d', -28) + e(1, 7.4, 7.4, 3.2, '#fff', -28) + p('M-3 2 C-8 -12 -17 -17 -24 -16 C-20 -9 -13 0 -5 6 Z', '#34486d') + p('M1 2 C6 -10 4 -18 1 -22 C-4 -16 -5 -6 -3 3 Z', '#23324d') + c(8.6, -1.6, 4.4, '#23324d') + e(10, 1, 2.4, 2, '#c8402f') + c(9.8, -2.8, 0.9, '#fff') + p('M12.4 -2.4 l5.4 .4 -5 1.8 Z', GOLD));
+/** 12월 쌍피: 먹구름과 번개 */
+const STORM = '<rect x="3" y="3" width="54" height="88" fill="#8d2f27"/>' + [[14, 24, 11], [30, 18, 13], [47, 25, 11], [24, 30, 10], [38, 31, 10]].map(([x, y, k]) => c(x, y, k, '#39424e')).join('') + p('M34 34 L20 60 H31 L24 86 L46 52 H34 L42 34 Z', GOLD, 'stroke="#fff3c4" stroke-width="1.4"');
+/** 11월 쌍피: 땅을 금빛으로 */
+const GLOW = p('M3 66 C18 58 42 58 57 66 V91 H3 Z', GOLD) + [[12, 20], [30, 14], [48, 20]].map(([x, y]) => g(x, y, 0.62, five('#bb93dc', GOLD))).join('');
+type Mark = [text: string, fill: string, ink: string];
+const mark = ([t, f, ink]: Mark, big = false) => (big ? c(48, 82, 9.4, f, 'stroke="#fff" stroke-width="1.6"') + `<text x="48" y="86.4" font-size="12" font-weight="900" text-anchor="middle" fill="${ink}">${t}</text>` : c(49, 83, 7.6, f, `stroke="${ink}" stroke-width="1.2"`) + `<text x="49" y="86.8" font-size="10.4" font-weight="900" text-anchor="middle" fill="${ink}">${t}</text>`);
+
+/** 고스톱 카드 한 장의 앞면: 광 · 열끗(고도리는 새) · 띠(홍 · 초 · 청) · 피(쌍피는 「쌍」) */
+export function goFace(card: Hwa, small = false): string {
+  const m = goMonth(card); const kind = goKind(card); const ssang = piOf(card) === 2; const dan = danOf(card);
+  const extra = kind === 'gwang' ? STAR[m] : kind === 'yeol' ? (m === 8 ? GEESE : m === 12 ? SWALLOW : STAR[m]) : kind === 'tti' ? (dan === '청단' ? ribbon(BLUE, '#1d4282') : ribbon(RED, '#96231b')) : '';
+  const over = kind !== 'gwang' && kind !== 'yeol' ? true : [5, 7, 9, 11, 12].includes(m); const night = m === 8 && kind === 'gwang';
+  const plant = kind === 'pi' && card % 4 === 3 && !ssang ? `<g transform="translate(60 0) scale(-1 1)">${PLANT[m]}</g>` : PLANT[m];
+  const body = ssang ? (m === 12 ? STORM : GLOW + plant) : over ? plant + extra : extra + plant;
+  const tag = kind === 'gwang' ? mark(['광', GOLD, '#7a2a12'], true) : kind === 'yeol' ? mark(GODORI.includes(card) ? ['새', '#d3f0c4', '#22602f'] : ['열', '#fff', INK]) : kind === 'tti' ? mark(dan === '홍단' ? ['홍', '#ffd9d5', '#a5281e'] : dan === '청단' ? ['청', '#d6e6ff', '#1d4282'] : dan === '초단' ? ['초', '#fff', '#22602f'] : ['띠', '#fff', INK]) : ssang ? mark(['쌍', '#ffe9a3', '#7a2a12']) : '';
+  return frame(m, small, night ? '#f3e3d0' : m === 1 && kind === 'gwang' ? '#cfe2ef' : PAPER, `${night ? '<rect x="3" y="3" width="54" height="88" fill="#b8402f"/>' : ''}${body}`, tag);
+}
+/** 바탕 · 그림 · 테두리 · 달 숫자 */
+function frame(m: number, small: boolean, sky: string, body: string, tag: string): string {
+  // 작은 카드는 숫자를 더 크게 (상대 칸에서는 손톱만 하다)
+  const w = small ? (m >= 10 ? 40 : 28) : m >= 10 ? 27 : 21; const h = small ? 31 : 21; const size = small ? 27 : 16;
+  return `<rect x="1.5" y="1.5" width="57" height="91" rx="7" fill="${sky}"/><svg x="3" y="3" width="54" height="88" viewBox="3 3 54 88">${body}</svg>`
+    + `<rect x="2.4" y="2.4" width="55.2" height="89.2" rx="6.4" fill="none" stroke="#a5281e" stroke-width="3.4"/><path d="M3 3 H${w} V${h - 7} Q${w} ${h} ${w - 7} ${h} H3 Z" fill="#a5281e"/><text x="${w / 2 + 1.2}" y="${small ? 25 : 17}" font-size="${size}" font-weight="900" text-anchor="middle" fill="#fff">${m}</text>${tag}`;
+}
+
+/** 섯다 카드 한 장의 앞면. small 은 상대 칸에 놓는 작은 카드 */
 export function hwatuFace(card: Hwatu, small = false): string {
   const m = monthOf(card); const kind = kindOf(card); const front = card % 2 === 0; const night = m === 8;
   const extra = front ? STAR[m] : m === 8 ? GEESE : ribbon(m === 6 || m === 9 || m === 10 ? BLUE : RED, m === 6 || m === 9 || m === 10 ? '#1d4282' : '#96231b');
   // 멧돼지 · 널다리는 풀 앞에, 나머지는 풀 뒤에
   const over = !front || m === 5 || m === 7 || m === 9; const body = over ? PLANT[m] + extra : extra + PLANT[m];
   const badge = kind === 'gwang' ? c(48, 82, 9.4, GOLD, 'stroke="#fff" stroke-width="1.6"') + '<text x="48" y="86.4" font-size="12" font-weight="900" text-anchor="middle" fill="#7a2a12">광</text>' : kind === 'yeol' ? c(50, 84, 6.6, '#fff', `stroke="${INK}" stroke-width="1.2"`) + `<text x="50" y="87.3" font-size="9" font-weight="900" text-anchor="middle" fill="${INK}">열</text>` : '';
-  // 작은 카드는 숫자를 더 크게 (상대 칸에서는 손톱만 하다)
-  const w = small ? (m === 10 ? 40 : 28) : m === 10 ? 27 : 21; const h = small ? 31 : 21; const size = small ? 27 : 16;
-  return `<rect x="1.5" y="1.5" width="57" height="91" rx="7" fill="${night ? '#f3e3d0' : m === 1 && front ? '#cfe2ef' : PAPER}"/><svg x="3" y="3" width="54" height="88" viewBox="3 3 54 88">${night && front ? '<rect x="3" y="3" width="54" height="88" fill="#b8402f"/>' : ''}${body}</svg>`
-    + `<rect x="2.4" y="2.4" width="55.2" height="89.2" rx="6.4" fill="none" stroke="#a5281e" stroke-width="3.4"/><path d="M3 3 H${w} V${h - 7} Q${w} ${h} ${w - 7} ${h} H3 Z" fill="#a5281e"/><text x="${w / 2 + 1.2}" y="${small ? 25 : 17}" font-size="${size}" font-weight="900" text-anchor="middle" fill="#fff">${m}</text>${badge}`;
+  return frame(m, small, night ? '#f3e3d0' : m === 1 && front ? '#cfe2ef' : PAPER, `${night && front ? '<rect x="3" y="3" width="54" height="88" fill="#b8402f"/>' : ''}${body}`, badge);
 }
 /** 뒷면 */
 export const HWATU_BACK = `<rect x="1.5" y="1.5" width="57" height="91" rx="7" fill="#b5281e"/><rect x="5.5" y="5.5" width="49" height="83" rx="4.6" fill="none" stroke="#f0a59d" stroke-width="1.2"/>`

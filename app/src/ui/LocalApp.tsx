@@ -32,6 +32,7 @@ import { ChosungGame } from './ChosungGame';
 import { BingoGame } from './BingoGame';
 import { SeotdaGame } from './SeotdaGame';
 import { RelayGame } from './RelayGame';
+import { GostopGame } from './GostopGame';
 import { DotsGame } from './DotsGame';
 import { YachtGame } from './YachtGame';
 import { MiniGame, askSensor } from './MiniGame';
@@ -349,6 +350,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
           : sess.game === 'chosung' ? <ChosungGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'bingo' ? <BingoGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'seotda' ? <SeotdaGame {...common} state={state as never} priv={priv as never} />
+          : sess.game === 'gostop' ? <GostopGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'relay' ? <RelayGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'dots' ? <DotsGame {...common} state={state as never} />
           : sess.game === 'yacht' ? <YachtGame {...common} state={state as never} />

@@ -4,6 +4,7 @@ import { RULE_CARDS } from '../engine/ruleCards';
 
 export function describe(e: LogEntry, names: Record<string, string>): string | null {
   const who = (e.seats ?? []).map((s) => names[s] ?? '나간 사람').join(', ');
+  if (e.kind.startsWith('gs:')) return `🎴 ${who} ${e.kind.slice(3)}!`; // 고스톱의 쪽 · 뻑 · 폭탄 …
   switch (e.kind) {
     case 'round':
       return `${e.n}라운드 시작`;
@@ -122,6 +123,12 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return `🖍️ ${who} 통했다!`;
     case 'rlwin':
       return who ? `🏆 ${who} 이어 그리기 1등 (${e.n}점)` : null;
+    case 'gswin':
+      return `🎴 ${who} 고스톱 승리 +${e.n} 🪙`;
+    case 'gsgo':
+      return `🔥 ${who} ${e.n}고!`;
+    case 'gsnone':
+      return '🎴 나가리! 아무도 못 이겼어요';
     case 'dtwin':
       return `🏆 ${who} 땅따먹기 승리${e.n ? ` +${e.n} 🪙` : ''}`;
     case 'ulost':

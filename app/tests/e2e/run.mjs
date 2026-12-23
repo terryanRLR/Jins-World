@@ -50,7 +50,7 @@ async function newPhone(name) {
 }
 
 /** 게임 고르기: 묶음 탭을 누르고 게임 칸을 누른다 (registry 의 GAME_LIST cat 과 같게) */
-const GAME_CAT = { dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', tycoon: 'card', liarfind: 'party', sevens: 'card', yut: 'board', chosung: 'party', bingo: 'board', seotda: 'card', relay: 'party', dots: 'board', minigames: 'mini' };
+const GAME_CAT = { dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', tycoon: 'card', liarfind: 'party', sevens: 'card', yut: 'board', chosung: 'party', bingo: 'board', seotda: 'card', gostop: 'card', relay: 'party', dots: 'board', minigames: 'mini' };
 async function pickGame(page, id) {
   // 게임 고르기는 큰 판에서 (0.37.0). 고르면 판이 저절로 닫힌다
   const open = page.locator('button.lb-game');
@@ -840,6 +840,35 @@ try {
   await E.page.locator('.ranking').waitFor({ timeout: 10000 });
   assert.ok(sdBets > 0);
   log(`섯다: 족보 · 걸기 · 끝 OK (사람이 건 것 ${sdBets}번)`);
+
+  // ── 고스톱 (사람 둘 + NPC 둘, 3판: 셋씩 돌아가며 친다) ──
+  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await pickGame(E.page, 'gostop');
+  await setRule(E.page, ['판 수', '3판']);
+  await fact(F.page, '판 수', '3판').waitFor();
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  await E.page.locator('.gs-floor, .gs-sum').first().waitFor({ timeout: 8000 });
+  await E.page.getByRole('button', { name: '📜 점수' }).click();
+  await E.page.locator('.hw-ranks').first().waitFor();
+  await E.page.getByRole('button', { name: '알겠어' }).click();
+  let gsPlays = 0;
+  const gsUntil = Date.now() + 300_000;
+  while (Date.now() < gsUntil) {
+    if (await E.page.locator('.ranking').isVisible()) break;
+    for (const p of [E, F]) {
+      const stop = p.page.getByRole('button', { name: '✋ 스톱' });
+      if (await stop.isVisible()) { await p.page.screenshot({ path: `${SHOTS}/22hk-고스톱-고스톱.png` }); await stop.click({ timeout: 1000 }).catch(() => {}); continue; }
+      const card = p.page.locator('.gs-hand button:not([disabled])').first();
+      if (await card.isVisible()) await card.click({ timeout: 1000 }).catch(() => {});
+      const go = p.page.locator('.gs-two .btn:not([disabled]), .gs-go .btn.primary:not([disabled])').first();
+      if (await go.isVisible()) { await go.click({ timeout: 1000 }).catch(() => {}); if (++gsPlays === 3) await p.page.screenshot({ path: `${SHOTS}/22hl-고스톱-치기.png` }); }
+    }
+    await sleep(300);
+  }
+  await E.page.locator('.ranking').waitFor({ timeout: 10000 });
+  assert.ok(gsPlays > 0);
+  log(`고스톱: 점수표 · 치기 · 끝 OK (사람이 친 것 ${gsPlays}번)`);
 
   // ── 땅따먹기 (사람 둘 + NPC 둘, 4 × 4) ──
   await E.page.getByRole('button', { name: '대기실로' }).click();

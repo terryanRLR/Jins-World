@@ -53,6 +53,10 @@ function humanMove(s: LocalSession, seat: string): Record<string, unknown> {
       return { type: 'bet', kind: (st.curBet as number) > ((st.bets as Record<string, number>)[seat] ?? 0) ? 'call' : 'check' };
     case 'dots':
       return { type: 'line', e: Array.from({ length: 60 }, (_, i) => i).find((e) => !(st.lines as number[]).includes(e)) };
+    case 'gostop': {
+      const h = (st.hands as Record<string, number[]>)[seat] ?? []; const on = (st.floor as number[]).filter((f) => h.length > 0 && Math.floor(f / 4) === Math.floor(h[0] / 4));
+      return st.phase === 'go' ? { type: 'stop' } : st.phase === 'pick' ? { type: 'take', card: (st.choice as number[])[0] } : h.length ? { type: 'play', card: h[0], ...(on.length === 2 ? { pick: on[0] } : {}) } : { type: 'flip' };
+    }
     case 'relay':
       return (st.step as number) % 2 === 0 ? { type: 'draw', step: st.step, ink: ['0050509090'] } : { type: 'guess', step: st.step, text: '사과' };
     case 'yut': {

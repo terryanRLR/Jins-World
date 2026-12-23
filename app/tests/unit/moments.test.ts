@@ -31,7 +31,7 @@ const CASES: [string, Any][] = [
   ['dice', { mode: 'big', dice: 3 }], ['dice', { mode: 'greed' }], ['dice', { mode: 'duel' }], ['dice', { mode: 'guess' }], ['dice', { mode: 'target' }], ['yacht', {}],
   ['chuiniu', { pi: 'on' }], ['chuiniu', { lose: 'dice' }], ['blackjack', { split: 3, surrender: 'on', insurance: 'on' }], ['onecard', { call: 'on' }], ['onecard', { multi: 'on', call: 'off' }],
   ['thief', {}], ['liar', {}], ['hula', { stop: 'on' }], ['sevenpoker', {}], ['holdem', {}], ['indian', {}], ['tycoon', { eight: 'on' }], ['sevens', {}],
-  ['yut', {}], ['yut', { mode: 'team', nak: 'on', again: 'off' }], ['chosung', {}], ['chosung', { win: 'first', hint: 'off' }], ['bingo', {}], ['bingo', { size: 3, lines: 2, rounds: 3 }], ['seotda', {}], ['seotda', { deal: 'one' }], ['relay', {}], ['dots', { star: 'on' }],
+  ['yut', {}], ['yut', { mode: 'team', nak: 'on', again: 'off' }], ['chosung', {}], ['chosung', { win: 'first', hint: 'off' }], ['bingo', {}], ['bingo', { size: 3, lines: 2, rounds: 3 }], ['seotda', {}], ['seotda', { deal: 'one' }], ['relay', {}], ['dots', { star: 'on' }], ['gostop', {}], ['gostop', { seats: 2, bak: 'off' }],
 ];
 /** 규칙이 숨기는 것을 아무거나로 바꾼다 (장수는 그대로) */
 const scramble = (f: Any): Any => {
@@ -98,7 +98,7 @@ describe('게임 중 순간', () => {
     const seen = new Set<string>();
     const look = (game: string, set: Any, seeds: number, o = {}) => { for (let s = 1; s <= seeds; s++) run(game, set, s, (_a, _b, list) => list.forEach((m) => m.shout && seen.add(m.shout)), o); };
     look('chuiniu', { pi: 'on' }, 8); look('onecard', { call: 'on', atk: 'double', bust: 15 }, 12, { human: 0 }); look('onecard', { call: 'on' }, 6);
-    look('liar', {}, 2); look('hula', { stop: 'on' }, 10); look('hula', {}, 30); look('tycoon', {}, 8, { n: 4 }); look('blackjack', {}, 2); look('yacht', {}, 4); look('yut', { pieces: 2 }, 3); look('bingo', { size: 3 }, 1);
+    look('liar', {}, 2); look('hula', { stop: 'on' }, 10); look('gostop', {}, 6, { n: 3 }); look('hula', {}, 30); look('tycoon', {}, 8, { n: 4 }); look('blackjack', {}, 2); look('yacht', {}, 4); look('yut', { pieces: 2 }, 3); look('bingo', { size: 3 }, 1);
     look('dice', { mode: 'duel' }, 4); look('dice', { mode: 'greed' }, 2); look('holdem', { cap: 0 }, 20, { chips: 220 });
     expect(Object.keys(SHOUT_WORD).filter((k) => !seen.has(k))).toEqual([]);
   }, 30000);

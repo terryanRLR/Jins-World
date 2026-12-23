@@ -23,6 +23,7 @@ import { RESULT_MS as CQ_MS } from './chosung';
 import { RESULT_MS as BG_MS } from './bingo';
 import { RESULT_MS as SD_MS } from './seotda';
 import { RESULT_MS as DT_MS } from './dots';
+import { RESULT_MS as GS_MS, type GostopState } from './gostop';
 import { R as SEOTDA_RANK, SPECIAL_NAME, type Special } from './seotdaMath';
 import type { BaseState, Chips } from './types';
 
@@ -111,7 +112,7 @@ export function lossText(lost: number): string {
 
 const RESULT: Record<string, number> = {
   dice: DICE_MS, chuiniu: REVEAL_STEP_MS + REVEAL_END_MS + CH_MS, blackjack: BJ_MS, onecard: OC_MS, thief: TH_MS, liar: LC_MS,
-  hula: HL_MS, sevenpoker: SP_MS, holdem: HD_MS, indian: IN_MS, liarfind: LF_MS, tycoon: DF_MS, sevens: SV_MS, yut: YU_MS, chosung: CQ_MS, bingo: BG_MS, seotda: SD_MS, dots: DT_MS,
+  hula: HL_MS, sevenpoker: SP_MS, holdem: HD_MS, indian: IN_MS, liarfind: LF_MS, tycoon: DF_MS, sevens: SV_MS, yut: YU_MS, chosung: CQ_MS, bingo: BG_MS, seotda: SD_MS, dots: DT_MS, gostop: GS_MS,
   minigames: MG_MS, practice: PR_MS,
 };
 
@@ -273,6 +274,10 @@ function roundOf(st: Raw, now: number): Part | null {
       const h = obj<{ name: string; rank: number }>(st.shown)[winners[0]]; const by = st.by as Special | '';
       const why = by ? `${SPECIAL_NAME[by]}${by === 'spy' ? '가 광땡을' : '가 땡을'} 잡았다!` : h?.name ?? '모두 다이해서';
       return { kind: winOrSplit(winners, pay), stars: winners, winners, delta: pay, unit: 'chip', why, special: !!by || (h?.rank ?? 0) >= SEOTDA_RANK.jang };
+    }
+    case 'gostop': {
+      const w = st.win as GostopState['win']; if (!w) return nobody(Number(st.carried ?? 0) > 0 ? '나가리! 다음 판은 두 배' : '나가리! 아무도 못 이겼어요', pay);
+      const best = [...w.parts].sort((x, y) => y.n - x.n)[0]?.name ?? ''; return { ...takeAll(st, w.seat, `${w.go ? `${w.go}고 ` : ''}${best} · ${w.points}점`), special: st.why !== 'stop' || w.go >= 3 || w.parts.some((p) => p.name === '오광' || p.name === '고도리') };
     }
     case 'dots':
       return winners.length ? { kind: winOrSplit(winners, pay), stars: winners, winners, delta: pay, unit: 'chip', why: `땅 ${obj<number>(st.score)[winners[0]] ?? 0}${st.s?.star === 'on' ? '점' : '칸'}!` } : null;
