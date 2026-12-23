@@ -91,7 +91,6 @@ describe('NPC 자동 대전', () => {
       const seats = lv.map((_, i) => npc(`n${i}`, lv[(i + g) % 3])); const t = new Table(seats, {}, g * 13 + 1); const t0 = t.now; while (t.st.phase !== 'result') t.run(500); long = Math.max(long, t.now - t0); calls += t.st.called.length;
       for (const x of seats) if (t.st.winners.includes(x.id)) win[x.npcLevel!]++;
     }
-    console.log('빙고 NPC', win, '평균 부른 수', calls / G, '가장 긴 판', long);
     expect(win.easy).toBeLessThan(win.normal); expect(win.normal).toBeLessThan(win.hard); expect(long).toBeLessThan(300_000);
   });
 });

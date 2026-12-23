@@ -129,7 +129,7 @@ describe('NPC 자동 대전', () => {
       const seats = lv.map((_, i) => npc(`n${i}`, lv[(i + g) % 3])); const q = new Quiz(seats, {}, g * 7 + 1); const t0 = q.now; while (q.st.phase !== 'final') q.run(500); long = Math.max(long, q.now - t0);
       const best = Math.max(...Object.values(q.st.points)); for (const x of seats) if (q.st.points[x.id] === best) win[x.npcLevel!]++;
     }
-    console.log('초성 NPC', win, long); expect(win.easy).toBeLessThan(win.normal * 0.8); expect(win.normal).toBeLessThan(win.hard * 0.8); expect(win.easy).toBeGreaterThan(5); expect(long).toBeLessThan(300_000);
+    expect(win.easy).toBeLessThan(win.normal * 0.8); expect(win.normal).toBeLessThan(win.hard * 0.8); expect(win.easy).toBeGreaterThan(5); expect(long).toBeLessThan(300_000);
   });
   it('대기실 규칙으로 감싸도 끝까지 간다', () => { expect(GAMES.chosung.settingsSchema!.length).toBeGreaterThan(4); });
 });

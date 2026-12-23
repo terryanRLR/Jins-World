@@ -50,7 +50,7 @@ async function newPhone(name) {
 }
 
 /** 게임 고르기: 묶음 탭을 누르고 게임 칸을 누른다 (registry 의 GAME_LIST cat 과 같게) */
-const GAME_CAT = { dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', tycoon: 'card', liarfind: 'party', sevens: 'card', yut: 'board', minigames: 'mini' };
+const GAME_CAT = { dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', tycoon: 'card', liarfind: 'party', sevens: 'card', yut: 'board', chosung: 'party', bingo: 'board', minigames: 'mini' };
 async function pickGame(page, id) {
   // 게임 고르기는 큰 판에서 (0.37.0). 고르면 판이 저절로 닫힌다
   const open = page.locator('button.lb-game');
@@ -768,6 +768,52 @@ try {
   assert.ok(yuThrows > 0);
   await E.page.screenshot({ path: `${SHOTS}/22hb-윷놀이-끝.png` });
   log(`윷놀이: 던지기 · 말 옮기기 · 두 편 · 끝 OK (사람이 던진 것 ${yuThrows}번, 옮긴 것 ${yuMoves}번)`);
+
+  // ── 초성 퀴즈 (사람 둘 + NPC 둘, 5문제). 답은 몰라도 된다: 틀린 답 하나를 보내고 끝까지 간다 ──
+  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await pickGame(E.page, 'chosung');
+  await setRule(E.page, ['문제 수', '5문제'], ['제한시간', '15초']);
+  await fact(F.page, '문제 수', '5문제').waitFor();
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  const cqInput = E.page.getByLabel('답 쓰기');
+  await E.page.locator('.cq-mid.play').waitFor({ timeout: 15000 });
+  await cqInput.fill('가'.repeat(await E.page.locator('.cq-tiles > span').count() + 1));
+  await cqInput.press('Enter');
+  await E.page.locator('.cq-note', { hasText: '글자로 써 주세요' }).waitFor({ timeout: 3000 });
+  await E.page.screenshot({ path: `${SHOTS}/22hc-초성-문제.png` });
+  await E.page.locator('.cq-mid.result').waitFor({ timeout: 25000 });
+  await F.page.screenshot({ path: `${SHOTS}/22hd-초성-정답.png` });
+  await E.page.locator('.ranking').waitFor({ timeout: 150_000 });
+  log('초성 퀴즈: 글자 수 알림 · 정답 보기 · 순위 OK');
+
+  // ── 빙고 (사람 둘 + NPC 둘, 3 × 3, 한 줄) ──
+  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await pickGame(E.page, 'bingo');
+  await setRule(E.page, ['작을수록 빨리', '3 × 3 (빠른 판)'], ['몇 줄', '1줄']);
+  await fact(F.page, '몇 줄', '1줄').waitFor();
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  await E.page.locator('.bg-board').waitFor({ timeout: 8000 });
+  const bgFirst = await E.page.locator('.bg-cell').first().textContent();
+  await E.page.locator('.bg-cell').first().click();
+  await E.page.locator('.bg-cell').nth(4).click();
+  assert.equal(await E.page.locator('.bg-cell').nth(4).textContent(), bgFirst, '두 칸을 누르면 자리가 바뀐다');
+  for (const p of [E, F]) await p.page.getByRole('button', { name: '✅ 이대로 할게요' }).click();
+  const bgUntil = Date.now() + 120_000;
+  while (Date.now() < bgUntil) {
+    if (await E.page.locator('.win-plate').isVisible() || await E.page.locator('.ranking').isVisible()) break;
+    for (const p of [E, F]) {
+      const cell = p.page.locator('.bg-board.tap .bg-cell:not([disabled])').first();
+      if (!(await cell.isVisible())) continue;
+      await cell.click({ timeout: 1000 }).catch(() => {});
+      await p.page.getByRole('button', { name: /부르기$/ }).click({ timeout: 1000 }).catch(() => {});
+    }
+    await sleep(300);
+  }
+  await E.page.locator('.win-plate, .ranking').first().waitFor({ timeout: 10000 });
+  await E.page.screenshot({ path: `${SHOTS}/22he-빙고-끝.png` });
+  log('빙고: 판 꾸미기 · 부르기 · 끝 OK');
 
   // ── 확장안: 요트 주사위 (사람 둘 + NPC 둘, 12차례) ──
   await E.page.getByRole('button', { name: '대기실로' }).click();
