@@ -324,8 +324,8 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
     const kind = full.kind as CourseKind;
     setTurn({ key: turnKey, goAt: t + 3000, endAt: t + 3000 + courseMs(kind, full.seed ?? 0, full.s?.level ?? 'normal') });
   };
-  // 같은 그림 찾기는 앞사람이 하는 것을 보면 자리를 다 안다: 한 명마다 다른 판을 편다 (점수 규칙은 같다)
-  const seedAt = full.kind === 'pairs' ? { seed: (full.seed ?? 0) + humans.findIndex((x) => x.id === me) * 104_729 } : {};
+  // 같은 그림 찾기와 화투 사천성은 앞사람이 하는 것을 보면 자리를 다 안다: 한 명마다 다른 판을 편다 (점수 규칙은 같다)
+  const seedAt = full.kind === 'pairs' || full.kind === 'sachun' ? { seed: (full.seed ?? 0) + humans.findIndex((x) => x.id === me) * 104_729 } : {};
   const miniState = turnOn && turn ? { ...(state as object), goAt: turn.goAt, endAt: turn.endAt, ...seedAt } : state;
   const kindInfo = full.kind ? KIND_INFO[full.kind as MiniKind] : null;
   const common = {

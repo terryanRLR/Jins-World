@@ -1,5 +1,6 @@
 // 📦 택배 블록 대결 화면. 판의 셈은 engine/mini/parcel.ts, 그림은 parcelArt.ts, 누가 누구에게 보냈나는 심판(minigames.ts).
 // 내 판은 이 폰에서만 돌고, 「보냈다 · 창고 높이 · 하트를 잃었다 · 문을 닫았다」만 보낸다. 반품은 보낸 뒤 몇 초 있다가 올라오니 인터넷이 조금 늦어도 된다.
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { DUEL_MS, alive, boxesOf, closedRest, isOut, maxHp } from '../../engine/mini/battle';
 import {
@@ -148,24 +149,27 @@ export function DuelGame(p: BattleProps) {
   );
 }
 
+/** 떨어진 사람이 끼어드는 화면의 말과 그림. 동물 톡톡 대결도 같이 쓴다 */
+interface ClosedLook { head: string; bad: string; good: string; icon: string; left: string; gauge: (seat: string) => ComponentChildren }
 /** 문을 닫은 사람: 남은 창고에 반품이나 응원을 보내는 배달 기사 */
-function Closed(p: BattleProps) {
+export function Closed(p: BattleProps & { look?: ClosedLook }) {
+  const look = p.look ?? { head: '🛵 이제 배달 기사!', bad: '📦 반품 한 줄', good: '💝 응원 (한 줄 막기)', icon: '📦', left: '남은 창고', gauge: (x: string) => <Sky sky={p.st.bt.sky[x]} /> };
   const { st, me, players, names } = p; const { bt } = st; const P = st.participants; const live = alive(bt, P).filter((x) => x !== me);
   const [help, setHelp] = useState(false); const [last, setLast] = useState(-1e9); const [aim, setAim] = useState(''); useTick(200, true);
   const rest = closedRest(bt, P); const wait = Math.max(0, rest - (playNow() - last)); const done = bt.step === 'show';
   const news = boxesOf(P, bt.box).pop();
   return (
     <div class="mini-box full wr pk-out">
-      <div class="mh"><div class="mh-row"><b class="mh-main">🛵 이제 배달 기사!</b><span class="mh-right">{done ? '끝!' : wait > 0 ? `${Math.ceil(wait / 1000)}초` : '보내요!'}</span></div><i class="mh-bar" style={{ transform: `scaleX(${1 - wait / rest})` }} /></div>
+      <div class="mh"><div class="mh-row"><b class="mh-main">{look.head}</b><span class="mh-right">{done ? '끝!' : wait > 0 ? `${Math.ceil(wait / 1000)}초` : '보내요!'}</span></div><i class="mh-bar" style={{ transform: `scaleX(${1 - wait / rest})` }} /></div>
       <div class="pk-pick" role="group" aria-label="보낼 것">
-        <button class={`btn${help ? '' : ' on'}`} aria-pressed={!help} onClick={() => { play('tap'); setHelp(false); }}>📦 반품 한 줄</button>
-        <button class={`btn${help ? ' on' : ''}`} aria-pressed={help} onClick={() => { play('tap'); setHelp(true); }}>💝 응원 (한 줄 막기)</button>
+        <button class={`btn${help ? '' : ' on'}`} aria-pressed={!help} onClick={() => { play('tap'); setHelp(false); }}>{look.bad}</button>
+        <button class={`btn${help ? ' on' : ''}`} aria-pressed={help} onClick={() => { play('tap'); setHelp(true); }}>{look.good}</button>
       </div>
       <div class={`wr-foes n${live.length}`}>{live.map((x) => (
         <button key={x} class={`sn-card wr-foe${aim === x && wait > 0 ? ' aim' : ''}`} disabled={wait > 0 || done} onPointerDown={(e) => { e.preventDefault(); if (playNow() - last < rest) return; setLast(playNow()); setAim(x); if (help) S.shieldOn(); else S.hurl(); buzz(30); p.onAction({ type: 'throw', to: x, ...(help ? { help: true } : {}) }); }}>
-          {players[x] && <Avatar avatar={players[x].avatar} size={44} ring={players[x].color} />}<b class="sn-name">{names[x]}</b><Sky sky={bt.sky[x]} /><Hearts n={bt.hp[x] ?? 0} />{aim === x && rest - wait < 1_200 && <span class="wr-fly">{help ? '💝' : '📦'}</span>}
+          {players[x] && <Avatar avatar={players[x].avatar} size={44} ring={players[x].color} />}<b class="sn-name">{names[x]}</b>{look.gauge(x)}<Hearts n={bt.hp[x] ?? 0} />{aim === x && rest - wait < 1_200 && <span class="wr-fly">{help ? '💝' : look.icon}</span>}
         </button>))}</div>
-      <div class="hint">{news && news.to ? `${names[news.by] ?? '?'} ${news.n < 0 ? '💝' : '📦'} ${names[news.to] ?? '?'}` : `남은 창고 ${live.length}`}</div>
+      <div class="hint">{news && news.to ? `${names[news.by] ?? '?'} ${news.n < 0 ? '💝' : look.icon} ${names[news.to] ?? '?'}` : `${look.left} ${live.length}`}</div>
     </div>
   );
 }
