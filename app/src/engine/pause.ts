@@ -150,6 +150,9 @@ export function spotOf(st: Any): Spot {
     case 'sevenpoker': return at(phase === 'bet' || phase === 'pick', turn, st.street, phase === 'bet' ? turn : '');
     case 'tycoon': return at(phase === 'play' || phase === 'trade', turn, phase === 'play' ? turn : '');
     case 'yut': return at(phase === 'throw' && st.acts === 0, turn, st.turnNo);
+    // 초성 퀴즈는 문제가 나오기 전에, 빙고는 판을 막 받았거나 막 부른 다음에
+    case 'chosung': return at(phase === 'ready');
+    case 'bingo': return at(phase === 'set' || phase === 'play', phase === 'play' ? turn : '', phase === 'play' ? ((st.called ?? []) as unknown[]).length : 's');
     case 'liarfind': return at(phase === 'talk' || phase === 'word', phase === 'talk' ? String(((st.order ?? []) as string[])[Number(st.speaker ?? 0) % Math.max(1, ((st.order ?? []) as string[]).length)] ?? '') : '', phase === 'talk' ? st.speaker : phase === 'word' ? 'w' : 'v');
     // 모두 같이
     case 'yacht': return at(phase === 'play', '', st.turn);

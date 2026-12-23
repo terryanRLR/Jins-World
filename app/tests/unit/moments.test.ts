@@ -31,17 +31,19 @@ const CASES: [string, Any][] = [
   ['dice', { mode: 'big', dice: 3 }], ['dice', { mode: 'greed' }], ['dice', { mode: 'duel' }], ['dice', { mode: 'guess' }], ['dice', { mode: 'target' }], ['yacht', {}],
   ['chuiniu', { pi: 'on' }], ['chuiniu', { lose: 'dice' }], ['blackjack', { split: 3, surrender: 'on', insurance: 'on' }], ['onecard', { call: 'on' }], ['onecard', { multi: 'on', call: 'off' }],
   ['thief', {}], ['liar', {}], ['hula', { stop: 'on' }], ['sevenpoker', {}], ['holdem', {}], ['indian', {}], ['tycoon', { eight: 'on' }], ['sevens', {}],
-  ['yut', {}], ['yut', { mode: 'team', nak: 'on', again: 'off' }],
+  ['yut', {}], ['yut', { mode: 'team', nak: 'on', again: 'off' }], ['chosung', {}], ['chosung', { win: 'first', hint: 'off' }], ['bingo', {}], ['bingo', { size: 3, lines: 2, rounds: 3 }],
 ];
 /** 규칙이 숨기는 것을 아무거나로 바꾼다 (장수는 그대로) */
 const scramble = (f: Any): Any => {
-  const g = copy(f); const zero = (x: number[]) => x.map((_, i) => (i * 7) % 52);
+  const g = copy(f); const zero = (x: number[]) => (!Array.isArray(x) ? x : x.map((_, i) => (i * 7) % 52));
   for (const k of ['hands', 'dropped', 'got']) if (g[k] && !Array.isArray(g[k])) for (const x of Object.keys(g[k])) g[k][x] = zero(g[k][x]);
   for (const k of ['deck', 'shoe']) if (g[k]) g[k] = zero(g[k]);
   if (g.game === 'liar') g.pile = zero(g.pile);
   if (g.game === 'chuiniu') for (const x of Object.keys(g.players)) g.players[x].dice = g.players[x].dice.map(() => 6);
   if (g.game === 'indian') for (const x of Object.keys(g.cards)) g.cards[x] = 0;
   if (g.game === 'blackjack' && !g.holeShown && g.dealer.length > 1) g.dealer[1] = 9;
+  if (g.game === 'chosung') { g.word = '바꿈'; g.npcDue = {}; g.open = [0]; g.used = ['바꿈']; }
+  if (g.game === 'bingo') for (const x of Object.keys(g.boards)) g.boards[x] = [...g.boards[x]].reverse();
   for (const k of ['callNpc', 'thanksNpc']) if (g[k]) g[k] = {};
   g.rng = 1;
   return g;
@@ -94,7 +96,7 @@ describe('게임 중 순간', () => {
     const seen = new Set<string>();
     const look = (game: string, set: Any, seeds: number, o = {}) => { for (let s = 1; s <= seeds; s++) run(game, set, s, (_a, _b, list) => list.forEach((m) => m.shout && seen.add(m.shout)), o); };
     look('chuiniu', { pi: 'on' }, 8); look('onecard', { call: 'on', atk: 'double', bust: 15 }, 12, { human: 0 }); look('onecard', { call: 'on' }, 6);
-    look('liar', {}, 2); look('hula', { stop: 'on' }, 10); look('hula', {}, 30); look('tycoon', {}, 8, { n: 4 }); look('blackjack', {}, 2); look('yacht', {}, 4); look('yut', { pieces: 2 }, 3);
+    look('liar', {}, 2); look('hula', { stop: 'on' }, 10); look('hula', {}, 30); look('tycoon', {}, 8, { n: 4 }); look('blackjack', {}, 2); look('yacht', {}, 4); look('yut', { pieces: 2 }, 3); look('bingo', { size: 3 }, 1);
     look('dice', { mode: 'duel' }, 4); look('dice', { mode: 'greed' }, 2); look('holdem', { cap: 0 }, 20, { chips: 220 });
     expect(Object.keys(SHOUT_WORD).filter((k) => !seen.has(k))).toEqual([]);
   }, 30000);

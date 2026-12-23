@@ -6,6 +6,7 @@ import { COLORS, COLOR_NAMES, INK_MAX, LINES_MAX, LINE_MAX, inkPoints, ptsText, 
 import { buzz, play } from '../../sound/sfx';
 import * as S from '../../sound/miniSound';
 import { Avatar } from '../Avatar';
+import { useKeyboardRoom } from '../keyboardRoom';
 import { untilServer, useTick, type View } from './common';
 import type { TableProps } from './Bell';
 import { boxOf, drawLines, paper, type Box } from './drawArt';
@@ -15,20 +16,6 @@ import { Stage, fit, useFx, type Pointer } from './Stage';
 export interface PicPriv { turn: number; words?: string[]; word?: string; near?: string }
 /** 이번 판에 본 그림들 (이 폰에만). 결과 화면에서 다시 보여 준다 */
 let album: { key: number; list: { seat: string; word: string; ink: string[] }[] } = { key: 0, list: [] };
-
-/** 자판이 올라오면 화면을 남은 높이에 맞춘다: 그림과 답 쓰는 칸이 자판 위에 다 보이게 */
-function useKeyboardRoom() {
-  useEffect(() => {
-    const v = window.visualViewport; const root = document.documentElement; if (!v) return; let full = Math.max(window.innerHeight, v.height); let wide = window.innerWidth;
-    const fitIn = () => {
-      if (window.innerWidth !== wide) { wide = window.innerWidth; full = 0; } full = Math.max(full, v.height);
-      const typing = !!document.activeElement?.matches?.('.dw-ask input') && v.height < full - 110; root.classList.toggle('typing', typing);
-      if (typing) { root.style.setProperty('--vvh', `${Math.round(v.height)}px`); root.style.setProperty('--vvt', `${Math.round(v.offsetTop)}px`); }
-    };
-    fitIn(); v.addEventListener('resize', fitIn); v.addEventListener('scroll', fitIn); document.addEventListener('focusin', fitIn); document.addEventListener('focusout', fitIn);
-    return () => { v.removeEventListener('resize', fitIn); v.removeEventListener('scroll', fitIn); document.removeEventListener('focusin', fitIn); document.removeEventListener('focusout', fitIn); root.classList.remove('typing'); };
-  }, []);
-}
 
 interface Mine extends Line { /** 보낸 점 수 (덜어 낸 뒤) */ sent: number; /** 아직 안 보낸 점 */ raw: P[] }
 const COUNT = (l: Line[]) => l.reduce((n, x) => n + x.pts.length, 0);
@@ -87,7 +74,7 @@ export function DrawGame(p: TableProps & { priv?: PicPriv | null }) {
         {pic.step === 'pick' ? <div class="hint strong">{iDraw ? '무엇을 그릴까요?' : '낱말을 고르고 있어요…'}</div>
           : word ? <div class="dw-word know" aria-label={`낱말 ${word}`}>{word}</div>
             : <div class="dw-word" aria-label={`${[...pic.hint].filter((c) => c !== ' ').length}글자, 힌트 ${pic.hint}`}>{[...pic.hint].map((c, i) => <span key={i} class={c === '○' ? '' : 'on'}>{c === '○' ? '' : c}</span>)}</div>}
-        {canGuess && <form class="mini-ask dw-ask" onSubmit={submit}><input ref={input} maxLength={GUESS_MAX} placeholder="무엇일까요?" aria-label="답 쓰기" autocomplete="off" autocapitalize="off" spellcheck={false} enterkeyhint="send" /><button class="btn primary" type="submit" onPointerDown={(e) => e.preventDefault()}>맞히기</button></form>}
+        {canGuess && <form class="mini-ask kb-ask dw-ask" onSubmit={submit}><input ref={input} maxLength={GUESS_MAX} placeholder="무엇일까요?" aria-label="답 쓰기" autocomplete="off" autocapitalize="off" spellcheck={false} enterkeyhint="send" /><button class="btn primary" type="submit" onPointerDown={(e) => e.preventDefault()}>맞히기</button></form>}
         {canGuess && pv?.near && <div class="hint dw-near">「{pv.near}」 아까워요, 거의 맞았어요!</div>}
         {iDraw && pic.step === 'draw' && <div class="hint">{pic.auto ? '자리를 비워서 대신 그리고 있어요' : '글자와 숫자는 쓰지 않기!'}</div>}
       </div>

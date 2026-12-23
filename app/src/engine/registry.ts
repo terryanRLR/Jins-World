@@ -15,6 +15,8 @@ import { indian } from './indian';
 import { liarfind } from './liarfind';
 import { tycoon } from './tycoon';
 import { yut } from './yut';
+import { chosung } from './chosung';
+import { bingo } from './bingo';
 import type { BaseState, GameRules } from './types';
 import { withRuleCards } from './ruleCards';
 import { withPause } from './pause';
@@ -42,6 +44,8 @@ export const GAMES: Record<string, AnyRules> = {
   liarfind: wrap(liarfind),
   tycoon: wrap(tycoon),
   yut: wrap(yut),
+  chosung: wrap(chosung),
+  bingo: wrap(bingo),
   practice: withPause(practice) as unknown as AnyRules,
 };
 
@@ -76,6 +80,8 @@ export const GAME_LIST: { id: string; title: string; emoji: string; ready: boole
   { id: 'liarfind', title: '라이어 찾기', emoji: '🕵️', ready: true, cat: 'party', blurb: '한 명만 낱말을 몰라요. 설명 듣고 투표로 찾기 (3명부터)' },
   { id: 'sevens', title: '세븐', emoji: '7️⃣', ready: true, cat: 'card', blurb: '7부터 이어 내기, 패스는 세 번까지' },
   { id: 'yut', title: '윷놀이', emoji: '🐴', ready: true, cat: 'board', blurb: '업고 잡고 지름길로! 편을 나눠도 돼요' },
+  { id: 'chosung', title: '초성 퀴즈', emoji: '💡', ready: true, cat: 'party', blurb: 'ㄱㅂ이 뭘까? 빨리 맞힐수록 점수가 커요' },
+  { id: 'bingo', title: '빙고', emoji: '🎱', ready: true, cat: 'board', blurb: '돌아가며 부르고 지워서 세 줄 먼저!' },
   { id: 'minigames', title: '미니게임 마당', emoji: '⚡', ready: true, cat: 'mini', blurb: '비행기 슈팅 · 퍼즐 · 순발력 · 배틀 서른한 가지' },
 ];
 

@@ -19,6 +19,8 @@ import { RESULT_MS as SV_MS } from './sevens';
 import { RESULT_MS as TH_MS } from './thief';
 import { RESULT_MS as DF_MS } from './tycoon';
 import { RESULT_MS as YU_MS } from './yut';
+import { RESULT_MS as CQ_MS } from './chosung';
+import { RESULT_MS as BG_MS } from './bingo';
 import type { BaseState, Chips } from './types';
 
 // ═══ 고치는 곳은 여기 한 군데 ═══
@@ -106,7 +108,7 @@ export function lossText(lost: number): string {
 
 const RESULT: Record<string, number> = {
   dice: DICE_MS, chuiniu: REVEAL_STEP_MS + REVEAL_END_MS + CH_MS, blackjack: BJ_MS, onecard: OC_MS, thief: TH_MS, liar: LC_MS,
-  hula: HL_MS, sevenpoker: SP_MS, holdem: HD_MS, indian: IN_MS, liarfind: LF_MS, tycoon: DF_MS, sevens: SV_MS, yut: YU_MS,
+  hula: HL_MS, sevenpoker: SP_MS, holdem: HD_MS, indian: IN_MS, liarfind: LF_MS, tycoon: DF_MS, sevens: SV_MS, yut: YU_MS, chosung: CQ_MS, bingo: BG_MS,
   minigames: MG_MS, practice: PR_MS,
 };
 
@@ -256,6 +258,13 @@ function roundOf(st: Raw, now: number): Part | null {
     }
     case 'yut':
       return winners.length ? { kind: 'win', stars: winners, winners, delta: pay, unit: 'chip', why: '말이 모두 났다!' } : null;
+    case 'chosung': {
+      const got = obj<number>(st.got); const gain = obj<number>(st.gain); const w = Object.keys(got).sort((a, b) => got[a] - got[b])[0];
+      if (!w) return { ...nobody(`정답은 「${String(st.answer ?? '')}」`), unit: 'point' };
+      return { kind: 'win', stars: [w], winners: [w], delta: gain, unit: 'point', why: `「${String(st.answer ?? '')}」 가장 먼저!`, level: 1 };
+    }
+    case 'bingo':
+      return winners.length ? { kind: winOrSplit(winners, pay), stars: winners, winners, delta: pay, unit: 'chip', why: `${Math.max(...winners.map((x) => obj<number>(st.count)[x] ?? 0))}줄 빙고!` } : null;
     case 'liarfind': {
       const r = st.reveal as { liar: string } | null;
       if (!r) return null;
@@ -303,7 +312,7 @@ function finalOf(st: Raw): Part | null {
   };
   if (st.game === 'yacht') return make(arr<string>(st.winners), obj<number>(st.payout), 'chip');
   if (st.game === 'minigames') return make(top(obj<number>(st.total)), obj<number>(st.total), 'point', FINAL_MIN);
-  if (st.game === 'liarfind') return make(top(obj<number>(st.points)), obj<number>(st.points), 'point', FINAL_MIN);
+  if (st.game === 'liarfind' || st.game === 'chosung') return make(top(obj<number>(st.points)), obj<number>(st.points), 'point', FINAL_MIN);
   if (st.game === 'chuiniu' && st.s?.lose === 'dice') return make(top(obj<number>(st.alive)), {}, 'none', FINAL_MIN);
   const bank = obj<Chips>(st.bank);
   const start = obj<number>(st.startNet);
