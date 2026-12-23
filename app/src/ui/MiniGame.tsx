@@ -24,11 +24,14 @@ import { Bricks } from './mini/Bricks';
 import { DrawAlbum, DrawGame, type PicPriv } from './mini/Draw';
 import { Dishes } from './mini/Dishes';
 import { Flags } from './mini/Flags';
+import { FlickGame } from './mini/Flick';
+import { GolfGame } from './mini/Golf';
 import { MeteorRun } from './mini/MeteorRun';
 import { DuelGame, Sky } from './mini/Parcel';
 import { SiegeGame } from './mini/Siege';
 import { Colors, MathRace, OddColor, Stopwatch, Touch } from './mini/Quick';
 import { PatchGame } from './mini/Patch';
+import { PairsGame } from './mini/Pairs';
 import { Reaction } from './mini/Reaction';
 import { Rush, SensorButton, askSensor, sensorNow } from './mini/Rush';
 import { Stack } from './mini/Stack';
@@ -42,7 +45,7 @@ export { askSensor };
 const COURSE_VIEW: Record<CourseKind, ComponentType<GameProps & { color?: string }>> = {
   reaction: Reaction, mash: (p) => <Rush {...p} kind="mash" />, shake: (p) => <Rush {...p} kind="shake" />, stopwatch: Stopwatch, touch: Touch,
   flags: Flags, colors: Colors, oddcolor: OddColor, mathrace: MathRace, meteor: MeteorRun, stack: Stack,
-  bricks: Bricks, dishes: Dishes, sudoku: SudokuGame, sky: SkyGame, patch: PatchGame,
+  bricks: Bricks, dishes: Dishes, sudoku: SudokuGame, sky: SkyGame, patch: PatchGame, golf: GolfGame, pairs: PairsGame,
 };
 const LEVEL_NAME = { easy: '🌱 쉬움', normal: '🙂 보통', hard: '🔥 어려움' } as const;
 
@@ -238,6 +241,7 @@ function Vote(props: { st: View; me: string; names: Record<string, string>; myVo
 
 function detail(st: View, x: string): string {
   if (isCourse(st.kind)) return courseDetail(st.kind, st.res[x], st.seed, st.s.level);
+  if (st.kind === 'flick') { const n = st.bt.soak[x] ?? 0; return `${isOut(st.bt, x) ? `${st.bt.out[x]}번째에 훈수꾼` : `알 ${st.bt.hp[x] ?? 0}개 남음`}${n ? ` · ${n}개 떨어뜨림` : ''}`; }
   if (isBattle(st.kind)) return !isOut(st.bt, x) ? `살아남음 ${'❤️'.repeat(Math.max(1, st.bt.hp[x] ?? 1))}` : st.kind === 'war' || st.kind === 'duel' ? `${(st.bt.out[x] / 1000).toFixed(1)}초 버팀` : `${st.bt.out[x]}번째에 ${st.kind === 'ice' ? '풍덩' : st.kind === 'siege' ? '먹구름' : '눈사람'}`;
   switch (st.kind) {
     case 'nunchi': {
@@ -329,7 +333,7 @@ export function MiniGame(props: {
   } else if (st.phase === 'go' || st.phase === 'ask') {
     const pv = props.priv && props.priv.round === st.round ? props.priv.vote ?? undefined : undefined;
     const One = isCourse(kind) ? COURSE_VIEW[kind] : null;
-    const Fight = kind === 'ice' ? IceGame : kind === 'snow' ? SnowGame : kind === 'war' ? WarGame : kind === 'duel' ? DuelGame : kind === 'siege' ? SiegeGame : null;
+    const Fight = kind === 'ice' ? IceGame : kind === 'snow' ? SnowGame : kind === 'war' ? WarGame : kind === 'duel' ? DuelGame : kind === 'siege' ? SiegeGame : kind === 'flick' ? FlickGame : null;
     body = Fight ? <Fight key={st.round} st={st} me={mySeat} players={players} names={names} myVote={pv} onAction={props.onAction} />
       : One ? <One key={st.round} st={st} me={mySeat} onAction={props.onAction} color={players[mySeat]?.color} />
         : kind === 'wordbomb' ? <WordBomb key={st.round} st={st} me={mySeat} names={names} onAction={props.onAction} />
@@ -370,6 +374,7 @@ export function MiniGame(props: {
       else if (kind === 'nunchi' && st.presses.some((x) => x.seat === seat)) mark = '🙋';
       else if (kind === 'bell') mark = `🔔${st.bell.score[seat] ?? 0}${(st.bell.rest[seat] ?? 0) > st.bell.n && st.bell.step === 'flip' ? ' 🙈' : ''}`;
       else if (kind === 'draw') mark = st.holder === seat ? '🖍️' : st.pic.got[seat] !== undefined ? '✅' : '';
+      else if (kind === 'flick') mark = isOut(st.bt, seat) && !(st.bt.step === 'show' && st.bt.out[seat] === st.bt.turn) ? '👆' : `⚫${(st.bt.hp[seat] ?? 0) - (st.bt.step === 'show' ? st.bt.fx[seat] ?? 0 : 0)}${st.bt.step === 'pick' && st.voted[seat] ? ' ✔' : ''}`; // 펼치는 동안은 결과를 미리 말하지 않는다
       else if (isBattle(kind) && st.bt.step === 'show' && (st.bt.fx[seat] === -1 || (kind === 'siege' && st.bt.fx[seat]))) mark = `❤️${(st.bt.hp[seat] ?? 0) - st.bt.fx[seat]}`; // 펼치는 동안은 결과를 미리 말하지 않는다
       else if (isBattle(kind)) mark = isOut(st.bt, seat) ? (kind === 'ice' ? '💦' : kind === 'snow' ? '⛄' : kind === 'siege' ? '☁️' : kind === 'duel' ? '🚪' : '👻') : `❤️${st.bt.hp[seat] ?? 0}`;
       else if (st.sent?.[seat] || st.res[seat] !== undefined) mark = '✔';

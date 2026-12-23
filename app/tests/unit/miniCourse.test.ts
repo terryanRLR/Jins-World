@@ -129,10 +129,10 @@ describe('미니게임 코스 · 결과 받기', () => {
     expect(c('flags', flagPack(99_999, 99))).toBe(flagPack(n * 15, n));
     expect(c('colors', 999)).toBe(COLOR_N); expect(c('mathrace', -3)).toBe(0); expect(c('stack', 999)).toBe(STACK_N);
   });
-  it('순위 값: 반응속도 · 스톱워치 · 숫자 터치는 작을수록, 나머지는 클수록 위. 안 낸 사람은 맨 아래', () => {
+  it('순위 값: 반응속도 · 스톱워치 · 숫자 터치 · 미니 골프는 작을수록, 나머지는 클수록 위. 안 낸 사람은 맨 아래', () => {
     for (const k of COURSE_KINDS) {
       const low = COURSE[k].low;
-      expect(!!low).toBe(['reaction', 'stopwatch', 'touch'].includes(k));
+      expect(!!low).toBe(['reaction', 'stopwatch', 'touch', 'golf'].includes(k));
       expect(courseValue(k, 10) > courseValue(k, 20)).toBe(!!low);
       expect(courseValue(k, undefined)).toBeLessThan(courseValue(k, STOP_NONE)); expect(courseValue(k, undefined)).toBeLessThan(courseValue(k, 0));
     }
@@ -191,7 +191,7 @@ describe('미니게임 코스 · NPC', () => {
       let st = go(kind, seats);
       expect(Object.keys(st.res).every((k) => k.startsWith('~'))).toBe(true);
       let now = st.goAt;
-      for (let i = 0; i < 200 && st.phase === 'go'; i++) { now += 500; st = minigames.tick(st, ctx(now, seats)) ?? st; }
+      for (let i = 0; i < 280 && st.phase === 'go'; i++) { now += 500; st = minigames.tick(st, ctx(now, seats)) ?? st; } // 제일 긴 미니 골프가 120초
       expect(st.phase).toBe('result');
       expect(Object.keys(st.res).filter((k) => !k.startsWith('~')).sort()).toEqual(['easy', 'hard', 'normal']);
     }

@@ -5,7 +5,7 @@ import type { NpcLevel } from './types';
 
 export type MiniKind = 'reaction' | 'nunchi' | 'mash' | 'shake' | 'bomb' | 'vote' | 'balance' | 'stopwatch' | 'touch' | 'flags' | 'colors'
   | 'oddcolor' | 'mathrace' | 'meteor' | 'stack' | 'wordbomb' | 'bricks' | 'dishes' | 'sudoku' | 'sky' | 'patch'
-  | 'ice' | 'snow' | 'siege' | 'war' | 'duel' | 'bell' | 'draw';
+  | 'golf' | 'pairs' | 'ice' | 'snow' | 'siege' | 'flick' | 'war' | 'duel' | 'bell' | 'draw';
 
 /** 난이도 스위치: 코스를 만드는 모든 게임이 따른다. 쉬움은 아이 · 어르신도 편하게 */
 export type MiniLevel = 'easy' | 'normal' | 'hard';
@@ -13,13 +13,13 @@ export const MINI_LEVELS: MiniLevel[] = ['easy', 'normal', 'hard'];
 
 export const KINDS: MiniKind[] = [
   'reaction', 'nunchi', 'mash', 'shake', 'bomb', 'vote', 'balance', 'stopwatch', 'touch', 'flags', 'colors',
-  'oddcolor', 'mathrace', 'meteor', 'stack', 'wordbomb', 'bricks', 'dishes', 'sudoku', 'sky', 'patch',
-  'ice', 'snow', 'siege', 'war', 'duel', 'bell', 'draw',
+  'oddcolor', 'mathrace', 'meteor', 'stack', 'wordbomb', 'bricks', 'dishes', 'sudoku', 'sky', 'patch', 'golf', 'pairs',
+  'ice', 'snow', 'siege', 'flick', 'war', 'duel', 'bell', 'draw',
 ];
 /** NPC 가 끼지 않는 게임 (가족 이야기 · 낱말을 가족이 심사해서, 설계안 1-5) */
 export const HUMAN_ONLY: MiniKind[] = ['vote', 'balance', 'wordbomb'];
 /** 한 명씩 해도 되는 게임 (폰 하나 모드, 설계안 2-6: 반응속도 · 연타 · 흔들기 + 같은 시드 코스) */
-export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch', 'touch', 'flags', 'colors', 'oddcolor', 'mathrace', 'meteor', 'stack', 'bricks', 'dishes', 'sudoku', 'sky', 'patch'];
+export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch', 'touch', 'flags', 'colors', 'oddcolor', 'mathrace', 'meteor', 'stack', 'bricks', 'dishes', 'sudoku', 'sky', 'patch', 'golf', 'pairs'];
 
 /**
  * 갈래 (오빠 요청 2026-12-22): 경쟁 = 각자 해서 기록을 겨룬다 (가장 빠르게 · 오래 · 많이), 배틀 = 서로 맞붙어서 살아남는다, 이야기 = 가족 생각을 고른다.
@@ -27,10 +27,10 @@ export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch',
  */
 export type MiniGroup = 'race' | 'battle' | 'talk';
 export const KIND_SHELVES: { group: MiniGroup; title: string; list: MiniKind[] }[] = [
-  { group: 'race', title: '🏁 경쟁: 오락실', list: ['sky', 'meteor', 'bricks', 'stack'] },
-  { group: 'race', title: '🏁 경쟁: 머리 쓰기', list: ['patch', 'dishes', 'sudoku', 'mathrace', 'touch', 'oddcolor', 'colors'] },
+  { group: 'race', title: '🏁 경쟁: 오락실', list: ['golf', 'sky', 'meteor', 'bricks', 'stack'] },
+  { group: 'race', title: '🏁 경쟁: 머리 쓰기', list: ['pairs', 'patch', 'dishes', 'sudoku', 'mathrace', 'touch', 'oddcolor', 'colors'] },
   { group: 'race', title: '🏁 경쟁: 순발력', list: ['reaction', 'flags', 'stopwatch', 'mash', 'shake'] },
-  { group: 'battle', title: '⚔️ 배틀: 끝까지 살아남기', list: ['bell', 'siege', 'duel', 'ice', 'snow', 'war', 'nunchi', 'bomb', 'wordbomb'] },
+  { group: 'battle', title: '⚔️ 배틀: 끝까지 살아남기', list: ['flick', 'bell', 'siege', 'duel', 'ice', 'snow', 'war', 'nunchi', 'bomb', 'wordbomb'] },
   { group: 'talk', title: '💬 가족 이야기', list: ['draw', 'vote', 'balance'] },
 ];
 export const groupOf = (k: MiniKind): MiniGroup => KIND_SHELVES.find((s) => s.list.includes(k))!.group;
@@ -93,6 +93,14 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: Ho
     easy: '천 조각을 끌어다 빈 모양을 빈틈없이 덮어요! 가까이 가면 착 붙어요. 90초 동안 많이 만들어요. 막히면 💡 도와줘!',
     normal: '천 조각을 끌어다 빈 모양을 빈틈없이 덮어요! 톡 누르면 조각이 돌아가요. 90초 동안 많이 만들어요. 막히면 💡 도와줘!',
     hard: '조각을 돌리고 뒤집어서 빈 모양을 덮어요! 조각은 다섯에서 여덟 개. 90초 동안 많이 만들어요. 점수가 같으면 먼저 끝낸 사람이 위!' } },
+  golf: { title: '미니 골프', emoji: '⛳', how: {
+    easy: '아무 데나 누르고 뒤로 당겼다 놓으면 공이 굴러가요. 벽에 튕겨서 구멍에 넣어요! 네 홀을 적게 치고 넣은 사람이 이겨요.',
+    normal: '뒤로 당겼다 놓아서 공을 굴려요. 벽에 튕기고, 풍차를 피하고, 연못을 조심해요! 다섯 홀을 적게 치고 넣은 사람이 이겨요.',
+    hard: '움직이는 문, 비탈, 방울 숲! 너무 세면 구멍을 지나쳐요. 다섯 홀을 적게 치고 넣은 사람이 이겨요. 같으면 빨리 끝낸 사람이 위!' } },
+  pairs: { title: '같은 그림 찾기', emoji: '🃏', how: {
+    easy: '처음에 잠깐 다 보여 줘요. 잘 외워 두었다가 카드 둘을 뒤집어 같은 그림을 찾아요! 틀려도 점수는 안 깎여요.',
+    normal: '처음에 잠깐만 보여 줘요. 카드 둘을 뒤집어 같은 그림을 찾아요! 이어서 맞히면 점수가 더 커져요.',
+    hard: '같은 그림이라도 색이 다르면 짝이 아니에요! 하나를 찾을 때마다 다른 카드 두 장이 슬쩍 자리를 바꿔요. 눈으로 따라가요.' } },
   ice: { title: '살얼음판', emoji: '🧊', how: {
     easy: '어느 얼음에 설지 몰래 골라요! 금 간 얼음은 잘 깨지고, 둘이 같은 칸에 서면 꼭 깨져요. 하트 셋, 마지막까지 버텨요.',
     normal: '어느 얼음에 설지 몰래 골라요! 금 간 얼음은 잘 깨지고, 둘이 같은 칸에 서면 꼭 깨져요. 물고기를 먹으면 하트 하나 더!',
@@ -105,6 +113,10 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: Ho
     easy: '언덕 위에서 몰래 조준해요! 당겼다 놓고 「준비 완료」를 누르면, 모두의 물풍선이 한꺼번에 날아가요. 하트 다섯. 연못이 차오르면 높은 곳으로!',
     normal: '몰래 조준하고 한꺼번에 쏴요! 한 걸음 옮겨서 피할 수도 있어요. 땅은 파이고, 5번째부터 연못이 차올라요. 바람을 꼭 봐요.',
     hard: '하트는 셋, 바람은 세고 미리 보이는 길은 짧아요! 몰래 조준하고 한꺼번에 쏴요. 4번째부터 연못이 차올라요. 높은 곳을 지켜요.' } },
+  flick: { title: '알까기', emoji: '⚫', how: {
+    easy: '내 알을 골라 뒤로 당겨 겨누고 「준비 완료」! 모두의 알이 한꺼번에 튕겨요. 남의 알을 판 밖으로 밀어내고 내 알을 지켜요.',
+    normal: '몰래 겨누고 한꺼번에 튕겨요! 남의 알을 밀어내요. 4번째부터 판이 깎이니 가장자리를 조심해요. 무거운 무쇠알은 한 번만!',
+    hard: '알은 적고 미리 보이는 길은 짧아요! 몰래 겨누고 한꺼번에 튕겨요. 3번째부터 판이 깎여요. 무거운 무쇠알은 한 번만!' } },
   war: { title: '운석 전쟁', emoji: '🌠', how: '운석을 피해 끝까지 살아남아요! 별 셋을 먹으면 다른 사람에게 거대 운석이 날아가요. 떨어져도 끝이 아니에요. 유령이 되어 혜성을 던져요!' },
   duel: { title: '택배 블록 대결', emoji: '📦', how: {
     easy: '내려오는 상자를 돌리고 옮겨서 가로 한 줄을 꽉 채워요! 채운 줄은 발송되고, 상대 창고에 「반품」 줄이 올라가요. 하트는 둘, 창고가 넘치지 않게 버텨요.',

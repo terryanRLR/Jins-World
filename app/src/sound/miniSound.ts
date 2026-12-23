@@ -156,3 +156,22 @@ export const card = () => small(() => { hit({ dur: 0.035, freq: j(2300, 0.12), t
 export const roll = () => small(() => { for (let i = 0; i < 7; i++) hit({ at: i * 0.055, dur: 0.04, freq: j(300, 0.08), q: 1.1, gain: 0.34 + i * 0.03 }); });
 /** 남이 정답을 맞혔다 */
 export const gotIt = () => small(() => { tone(784, 0, 0.09, 'triangle', 0.2); tone(1175, 0.07, 0.16, 'triangle', 0.18); });
+
+// ── 알까기 · 미니 골프 ──
+/** 바둑알끼리 딱! 셀수록 크고 높다 */
+export const clack = (v: number) => small(() => { const k = Math.min(1, v / 90); hit({ dur: 0.018 + 0.02 * k, freq: j(3300 + 900 * k, 0.08), q: 1.5, gain: 0.35 + 0.4 * k }); tone(j(1750 + 500 * k, 0.05), 0, 0.045, 'triangle', 0.08 + 0.13 * k, 1100); tone(j(420), 0, 0.05, 'sine', 0.12 + 0.12 * k, 260); });
+/** 손톱으로 튕긴다 */
+export const flickOff = () => big(() => { hit({ dur: 0.03, freq: 2400, q: 1, gain: 0.7 }); tone(520, 0, 0.07, 'triangle', 0.22, 240); whoosh(0.02, 0.22, 0.6); });
+/** 판에서 떨어져 바닥에 또르르 */
+export const tumble = () => small(() => { for (let i = 0; i < 4; i++) { hit({ at: 0.12 + i * (0.1 - i * 0.014), dur: 0.03, freq: j(1500, 0.15), q: 1.3, gain: 0.5 - i * 0.1 }); tone(j(330), 0.12 + i * (0.1 - i * 0.014), 0.05, 'sine', 0.22 - i * 0.045, 200); } });
+/** 판 가장자리가 깎여 나간다 */
+export const chop = () => big(() => { drum(0, 0.7, 110); for (let i = 0; i < 5; i++) hit({ at: 0.03 + i * 0.05, dur: 0.05, freq: j(900, 0.3), q: 0.9, gain: 0.45 }); });
+/** 훈수꾼이 판을 톡톡 */
+export const knock = () => small(() => { for (const at of [0, 0.11]) { tone(210, at, 0.07, 'sine', 0.4, 130); hit({ at, dur: 0.03, freq: 700, q: 0.9, gain: 0.55 }); } });
+/** 공을 톡 친다 */
+export const putt = (p: number) => small(() => { hit({ dur: 0.022, freq: 1900 + 900 * p, q: 1.2, gain: 0.45 + 0.35 * p }); tone(j(620), 0, 0.05, 'triangle', 0.2, 380); });
+export const cushion = (v: number) => small(() => { const k = Math.min(1, v / 90); tone(j(240), 0, 0.07, 'sine', 0.16 + 0.2 * k, 160); hit({ dur: 0.03, freq: j(1100, 0.1), q: 1, gain: 0.25 + 0.3 * k }); });
+export const boing = () => small(() => { tone(j(330, 0.08), 0, 0.17, 'triangle', 0.28, 820); tone(660, 0.02, 0.1, 'sine', 0.1, 1200); });
+export const sandy = () => small(() => { hit({ dur: 0.2, freq: 3000, to: 1500, q: 0.6, gain: 0.32, attack: 0.04 }); });
+/** 구멍에 달그락 쏙 */
+export const cupIn = () => big(() => { for (let i = 0; i < 3; i++) hit({ at: i * 0.05, dur: 0.025, freq: 1500 - i * 260, q: 1.4, gain: 0.6 }); tone(300, 0.1, 0.12, 'sine', 0.36, 170); [659, 880, 1319].forEach((f, i) => bell(f, 0.2 + i * 0.07, 0.34, 0.9)); });
