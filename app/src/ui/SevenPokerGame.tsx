@@ -12,6 +12,7 @@ import { HelpSheet } from './HelpSheet';
 import { FinalBoard, chipRows } from './FinalBoard';
 import { PlayingCard } from './Card';
 import { oppGrid } from './Table';
+import { NO_PICK, tapCard } from './sevenPick';
 import { buzz, play } from '../sound/sfx';
 
 type View = Omit<SevenState, 'rng' | 'hands' | 'deck' | 'dropped'> & {
@@ -77,13 +78,13 @@ export function SevenPokerGame(props: {
 }) {
   const { state: st, players, names, mySeat, now } = props;
   const [help, setHelp] = useState(false);
-  const [drop, setDrop] = useState<Card | null>(null);
-  const [show, setShow] = useState<Card | null>(null);
+  const [choice, setChoice] = useState(NO_PICK);
+  const { drop, show } = choice;
   const myTurn = !!st && st.phase === 'bet' && st.turn === mySeat;
   useEffect(() => {
     if (myTurn) { play('ding'); buzz([30, 50, 30]); }
   }, [myTurn, st?.street, st?.last?.at]);
-  useEffect(() => { setDrop(null); setShow(null); }, [st?.round]);
+  useEffect(() => { setChoice(NO_PICK); }, [st?.round]);
 
   if (!st || st.game !== 'sevenpoker') return <div class="center hint">게임을 준비하고 있어요…</div>;
   const iPlay = st.participants.includes(mySeat);
@@ -133,12 +134,15 @@ export function SevenPokerGame(props: {
     const step = four && drop === null ? 'drop' : 'show';
     controls = (
       <div class="oc-controls">
-        <div class="hint strong">{step === 'drop' ? '1) 버릴 카드를 골라요' : `${four ? '2) ' : ''}모두에게 보일 카드를 골라요`}</div>
+        <div class="hint strong">
+          {step === 'drop' ? '1) 버릴 카드를 골라요' : `${four ? '2) ' : ''}모두에게 보일 카드를 골라요`}
+          {four && step === 'show' && <small class="sp-undo">버린 카드를 다시 누르면 되돌려요</small>}
+        </div>
         <button class="btn primary big" disabled={show === null || (four && drop === null)}
           onClick={() => show !== null && send(drop === null ? { type: 'pick', open: show } : { type: 'pick', discard: drop, open: show })}>
           ✅ 정했어요
         </button>
-        {four && drop !== null && <button class="btn ghost" onClick={() => { setDrop(null); setShow(null); }}>다시 고르기</button>}
+        {four && drop !== null && <button class="btn ghost" onClick={() => setChoice(NO_PICK)}>다시 고르기</button>}
       </div>
     );
   } else if (st.phase === 'pick' && iPlay) {
@@ -175,9 +179,7 @@ export function SevenPokerGame(props: {
   const tapPick = (c: Card) => {
     if (st.phase !== 'pick' || pickedMe) return;
     play('tap');
-    if (st.s.four === 'on' && drop === null) { setDrop(c); return; }
-    if (c === drop) return;
-    setShow(show === c ? null : c);
+    setChoice(tapCard(choice, c, st.s.four === 'on'));
   };
 
   const opts = optsOf(st.s);
@@ -235,7 +237,7 @@ export function SevenPokerGame(props: {
           can={!picking && mine && mine.cat > 0 && mine.best.includes(c) ? true : undefined}
           extra={!opened && !picking ? 'hid' : undefined}
           onClick={picking ? () => tapPick(c) : undefined} />
-        {picking && <small>{c === drop ? '버림' : opened ? '보임' : '숨김'}</small>}
+        {picking && <small>{c === drop ? '↩ 버림' : opened ? '보임' : '숨김'}</small>}
       </span>
     );
   };

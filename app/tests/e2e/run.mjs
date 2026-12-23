@@ -595,6 +595,12 @@ try {
   // 고르기: 첫 카드 버리고 둘째 카드 보이기
   for (const p of [E, F]) {
     const cards = p.page.locator('.oc-hand button.card');
+    // 버린 카드를 다시 누르면 되돌아온다 (0.56.1)
+    await cards.nth(2).click({ position: CORNER });
+    await p.page.locator('.sp-card.drop').waitFor();
+    await cards.nth(2).click({ position: CORNER });
+    await p.page.getByText('1) 버릴 카드를 골라요').waitFor();
+    assert.equal(await p.page.locator('.sp-card.drop').count(), 0);
     await cards.nth(0).click({ position: CORNER });
     await cards.nth(1).click({ position: CORNER });
     await p.page.getByRole('button', { name: /정했어요/ }).click();
