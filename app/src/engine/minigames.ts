@@ -8,6 +8,7 @@ import {
   type MiniKind, type MiniLevel, type Press, type Quiz, HUMAN_ONLY, KINDS, KIND_INFO, KIND_SHELVES, MINI_LEVELS, NUNCHI_SAME_MS, SOLO_KINDS, groupOf, judgeNunchi, makeQuiz,
   npcNunchiDelay, npcQuiz, quizAnswer, rankBy,
 } from './miniMath';
+import { MINI_ABOUT } from '../data/gameAbout';
 import { BALANCE_QUESTIONS, VOTE_QUESTIONS, WORD_TOPICS } from '../data/questions';
 import {
   type Battle, type BattleKind, type TurnKind, DUEL_MS, EMPTY_BATTLE, SEND_MAX, WAR_MS, addBox, alive, battleOver, battleValue, boxesOf, closedRest, duelStart, fixBattle, flickNpc, flickOk, flickShow, flickStart, flickTurn, iceNpc, iceOk, iceShow, iceStart, iceTurn, isBattle, isOut, isTurn, pickMs, showMs, siegeNpc, siegeOk, siegeShow, siegeStart, siegeTurn,
@@ -653,8 +654,8 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
   defaultSettings: MINI_DEFAULTS,
   settingsSchema: [
     { key: 'pick', label: '게임', help: '경쟁은 기록 내기, 배틀은 살아남기예요. 섞기는 무작위로 이어 해요', options: setOpts([
-      { value: 'series', label: '🎲 모두 섞기', shelf: '이어 하기' }, { value: 'race', label: '🏁 경쟁만 섞기', shelf: '이어 하기' }, { value: 'battle', label: '⚔️ 배틀만 섞기', shelf: '이어 하기' },
-      ...KIND_SHELVES.flatMap((h) => h.list.map((k) => ({ value: k, label: `${KIND_INFO[k].emoji} ${KIND_INFO[k].title}`, shelf: h.title }))),
+      { value: 'series', label: '🎲 모두 섞기', shelf: '이어 하기', about: MINI_ABOUT.series }, { value: 'race', label: '🏁 경쟁만 섞기', shelf: '이어 하기', about: MINI_ABOUT.race }, { value: 'battle', label: '⚔️ 배틀만 섞기', shelf: '이어 하기', about: MINI_ABOUT.battle },
+      ...KIND_SHELVES.flatMap((h) => h.list.map((k) => ({ value: k, label: `${KIND_INFO[k].emoji} ${KIND_INFO[k].title}`, shelf: h.title, about: MINI_ABOUT[k] }))),
     ]) },
     { key: 'rounds', label: '판 수', options: [1, 3, 5, 7].map((v) => ({ value: v, label: `${v}판` })) },
     { key: 'level', label: '난이도', help: '쉬움은 아이 · 어르신도 편해요', options: [{ value: 'easy', label: '🌱 쉬움' }, { value: 'normal', label: '🙂 보통' }, { value: 'hard', label: '🔥 어려움' }] },

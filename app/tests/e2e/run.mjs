@@ -267,7 +267,7 @@ try {
 
   // 목표 숫자 만들기
   await E.page.getByRole('button', { name: '대기실로' }).click();
-  await setRule(E.page, ['모드', /목표 숫자 만들기/]);
+  await setRule(E.page, ['모드', '🎯 목표 숫자 만들기']);
   await F.page.getByRole('button', { name: '준비 완료' }).click();
   await E.page.getByRole('button', { name: '▶ 시작' }).click();
   for (const p of [E, F]) {
@@ -293,7 +293,7 @@ try {
 
   // 한 방 대결
   await E.page.getByRole('button', { name: '대기실로' }).click();
-  await setRule(E.page, ['모드', /한 방 대결/]);
+  await setRule(E.page, ['모드', '⚡ 한 방 대결']);
   await F.page.getByRole('button', { name: '준비 완료' }).click();
   await E.page.getByRole('button', { name: '▶ 시작' }).click();
   for (const p of [E, F]) await p.page.getByRole('button', { name: '🎲 굴리기' }).click({ timeout: 15000 });
@@ -957,7 +957,24 @@ try {
 
   // ── 5단계: 미니게임 마당 (사람 둘 + NPC 둘, 연속 모드 3판) ──
   await E.page.getByRole('button', { name: '대기실로' }).click();
+  // 게임 설명 (0.60.0): 마우스를 올리면 바뀌고, ❔ 는 설명만 보이고 게임은 안 바꾼다
+  await E.page.locator('button.lb-game').click();
+  await E.page.locator('.game-tab[data-cat="board"]').click();
+  const about = E.page.locator('.ab-head b');
+  await E.page.locator('.game-tile[data-game="yut"]').hover();
+  await about.getByText('윷놀이', { exact: true }).waitFor({ timeout: 3000 });
+  await E.page.getByRole('button', { name: '땅따먹기 설명 보기' }).click();
+  await about.getByText('땅따먹기', { exact: true }).waitFor({ timeout: 3000 });
+  assert.equal(await E.page.locator('.lb-game b').first().textContent(), '요트 주사위');
+  await E.page.screenshot({ path: `${SHOTS}/22j-게임-설명.png` });
+  await E.page.locator('.sheet-head').getByRole('button', { name: '닫기' }).click();
   await pickGame(E.page, 'minigames');
+  await E.page.locator('.lb-rules-btn').click();
+  await E.page.getByRole('button', { name: '미니 골프 설명 보기' }).click();
+  await about.getByText('미니 골프', { exact: true }).waitFor({ timeout: 3000 });
+  assert.equal(await E.page.locator('.ab-row.on').getAttribute('data-pick'), 'series');
+  await E.page.screenshot({ path: `${SHOTS}/22k-미니게임-설명.png` });
+  await E.page.getByRole('button', { name: '다 됐어요' }).click();
   await setRule(E.page, ['판 수', '3판']);
   await fact(F.page, '판 수', '3판').waitFor();
   await F.page.getByRole('button', { name: '준비 완료' }).click();

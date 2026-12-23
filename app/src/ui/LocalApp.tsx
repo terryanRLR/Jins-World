@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { gameTitleOf } from '../engine/registry';
 import { GamePicker } from './GamePicker';
 import { GameCard, LobbySheet, RuleRows, RulesCard } from './LobbyParts';
-import { localRuleRows } from './lobbyRules';
+import { localRuleRows, picksGame } from './lobbyRules';
 import type { NpcLevel } from '../engine/types';
 import { LEVELS, LEVEL_EMOJI, LEVEL_LABEL, NPCS, nextLevel, pickNpc } from '../data/npcs';
 import { TITLES } from '../data/names';
@@ -219,12 +219,12 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
         </LobbySheet>
       )}
       {sheet === 'game' && (
-        <LobbySheet title="무슨 게임 할까요?" onClose={close}>
+        <LobbySheet title="무슨 게임 할까요?" tall onClose={close}>
           <GamePicker value={game} onPick={setGame} only={LOCAL_GAMES} onDone={close} />
         </LobbySheet>
       )}
       {sheet === 'rules' && (
-        <LobbySheet title={`${gameTitleOf(game)} 규칙`} onClose={close}>
+        <LobbySheet title={`${gameTitleOf(game)} 규칙`} tall={rows.some((r) => picksGame(r.def))} onClose={close}>
           <RuleRows rows={rows} onSet={(key, value) => setSettings({ ...settings, [game]: { ...(settings[game] ?? {}), [key]: value } })} />
           <p class="hint">폰 하나로는 사람 차례에 시간이 멈춰요.</p>
           <LayoutPicker />

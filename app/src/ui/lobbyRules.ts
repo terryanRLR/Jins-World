@@ -13,6 +13,9 @@ export interface RuleRow {
   changed: boolean;
 }
 
+/** 게임을 고르는 스위치인가 (미니게임 · 주사위 마당의 모드): 칸마다 설명이 있다 */
+export const picksGame = (d: SettingDef): boolean => d.options.length > 0 && d.options.every((o) => !!o.about);
+
 /** 폰 하나 모드에서 뜻이 없는 스위치 (사람이 동시에 누르는 것들). local/session.ts 가 값을 알아서 정한다 */
 const LOCAL_HIDE: Record<string, string> = { onecard: 'call', thief: 'peek', liar: 'callers', hula: 'thanks', chosung: 'win', relay: 'cheer' };
 

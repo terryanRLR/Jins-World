@@ -10,7 +10,7 @@ import { LEVELS, LEVEL_EMOJI, LEVEL_LABEL, nextLevel } from '../data/npcs';
 import type { NpcLevel } from '../engine/types';
 import { GamePicker } from './GamePicker';
 import { GameCard, LobbySheet, RuleRows, RulesCard } from './LobbyParts';
-import { ruleRows } from './lobbyRules';
+import { picksGame, ruleRows } from './lobbyRules';
 import { oppCols } from './Table';
 import { useState } from 'preact/hooks';
 import { Avatar } from './Avatar';
@@ -191,12 +191,12 @@ export function Lobby(props: {
         );
       })()}
       {sheet === 'game' && isHost && (
-        <LobbySheet title="무슨 게임 할까요?" onClose={() => setSheet(null)}>
+        <LobbySheet title="무슨 게임 할까요?" tall onClose={() => setSheet(null)}>
           <GamePicker value={meta.game} onPick={props.onPickGame} onDone={() => setSheet(null)} />
         </LobbySheet>
       )}
       {sheet === 'rules' && (
-        <LobbySheet title={`${game.emoji} ${game.title} 규칙`} onClose={() => setSheet(null)}>
+        <LobbySheet title={`${game.emoji} ${game.title} 규칙`} tall={isHost && rows.some((r) => picksGame(r.def))} onClose={() => setSheet(null)}>
           <RuleRows rows={rows} onSet={isHost ? props.onGameSetting : undefined} />
           {isHost && (
             <>
