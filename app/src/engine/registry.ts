@@ -76,7 +76,7 @@ export const GAME_LIST: { id: string; title: string; emoji: string; ready: boole
   { id: 'liarfind', title: '라이어 찾기', emoji: '🕵️', ready: true, cat: 'party', blurb: '한 명만 낱말을 몰라요. 설명 듣고 투표로 찾기 (3명부터)' },
   { id: 'sevens', title: '세븐', emoji: '7️⃣', ready: true, cat: 'card', blurb: '7부터 이어 내기, 패스는 세 번까지' },
   { id: 'yut', title: '윷놀이', emoji: '🐴', ready: true, cat: 'board', blurb: '업고 잡고 지름길로! 편을 나눠도 돼요' },
-  { id: 'minigames', title: '미니게임 마당', emoji: '⚡', ready: true, cat: 'mini', blurb: '비행기 슈팅 · 퍼즐 · 순발력 · 배틀 스물여섯 가지' },
+  { id: 'minigames', title: '미니게임 마당', emoji: '⚡', ready: true, cat: 'mini', blurb: '비행기 슈팅 · 퍼즐 · 순발력 · 배틀 스물여덟 가지' },
 ];
 
 /** 게임이 들어 있는 묶음 */

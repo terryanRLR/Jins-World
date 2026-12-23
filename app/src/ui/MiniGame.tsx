@@ -19,7 +19,9 @@ import * as S from '../sound/miniSound';
 import { clockNow, setClock, untilServer, useTick, type Act, type GameProps, type View } from './mini/common';
 import { isBattle, isOut } from '../engine/mini/battle';
 import { IceGame, SnowGame, WarGame } from './mini/Battle';
+import { BellGame } from './mini/Bell';
 import { Bricks } from './mini/Bricks';
+import { DrawAlbum, DrawGame, type PicPriv } from './mini/Draw';
 import { Dishes } from './mini/Dishes';
 import { Flags } from './mini/Flags';
 import { MeteorRun } from './mini/MeteorRun';
@@ -247,6 +249,10 @@ function detail(st: View, x: string): string {
       return st.loser === x ? '💥 펑!' : '살았다';
     case 'vote':
       return `${st.tally[x] ?? 0}표`;
+    case 'bell':
+      return `${st.bell.score[x] ?? 0}점 · 🔔 ${st.bell.hit[x] ?? 0}번`;
+    case 'draw':
+      return `${st.pic.score[x] ?? 0}점`;
     default:
       return '';
   }
@@ -254,7 +260,7 @@ function detail(st: View, x: string): string {
 
 export function MiniGame(props: {
   state: View | null;
-  priv: { round?: number; vote?: string | null } | null;
+  priv: { round?: number; vote?: string | null; pic?: PicPriv } | null;
   players: Record<string, Player>;
   names: Record<string, string>;
   away: Record<string, boolean>;
@@ -327,6 +333,8 @@ export function MiniGame(props: {
     body = Fight ? <Fight key={st.round} st={st} me={mySeat} players={players} names={names} myVote={pv} onAction={props.onAction} />
       : One ? <One key={st.round} st={st} me={mySeat} onAction={props.onAction} color={players[mySeat]?.color} />
         : kind === 'wordbomb' ? <WordBomb key={st.round} st={st} me={mySeat} names={names} onAction={props.onAction} />
+        : kind === 'bell' ? <BellGame key={st.round} st={st} me={mySeat} players={players} names={names} onAction={props.onAction} />
+        : kind === 'draw' ? <DrawGame key={st.round} st={st} me={mySeat} players={players} names={names} priv={props.priv?.round === st.round ? props.priv.pic : null} onAction={props.onAction} />
         : kind === 'nunchi' ? <Nunchi st={st} me={mySeat} names={names} onAction={props.onAction} />
           : kind === 'bomb' ? <Bomb st={st} me={mySeat} names={names} onAction={props.onAction} />
             : <Vote key={st.round} st={st} me={mySeat} names={names} myVote={pv} onAction={props.onAction} />;
@@ -335,6 +343,7 @@ export function MiniGame(props: {
     body = (
       <div class="mini-box">
         <WinPlate small />
+        {kind === 'draw' && <DrawAlbum st={st} names={names} me={mySeat} />}
         {kind === 'balance' && <div class="mini-question">{st.optA} {st.tally.a ?? 0} : {st.tally.b ?? 0} {st.optB}</div>}
         {kind === 'vote' && <div class="mini-question">「{st.question}」</div>}
         {kind === 'wordbomb' && <div class="hint">{st.topic} · 나온 낱말 {st.words.length ? st.words.join(', ') : '없음'}</div>}
@@ -359,13 +368,15 @@ export function MiniGame(props: {
       if ((kind === 'bomb' || kind === 'wordbomb') && st.holder === seat) mark = kind === 'bomb' ? '💣' : '🧨';
       else if ((kind === 'vote' || kind === 'balance') && st.voted[seat]) mark = '✔';
       else if (kind === 'nunchi' && st.presses.some((x) => x.seat === seat)) mark = '🙋';
+      else if (kind === 'bell') mark = `🔔${st.bell.score[seat] ?? 0}${(st.bell.rest[seat] ?? 0) > st.bell.n && st.bell.step === 'flip' ? ' 🙈' : ''}`;
+      else if (kind === 'draw') mark = st.holder === seat ? '🖍️' : st.pic.got[seat] !== undefined ? '✅' : '';
       else if (isBattle(kind) && st.bt.step === 'show' && (st.bt.fx[seat] === -1 || (kind === 'siege' && st.bt.fx[seat]))) mark = `❤️${(st.bt.hp[seat] ?? 0) - st.bt.fx[seat]}`; // 펼치는 동안은 결과를 미리 말하지 않는다
       else if (isBattle(kind)) mark = isOut(st.bt, seat) ? (kind === 'ice' ? '💦' : kind === 'snow' ? '⛄' : kind === 'siege' ? '☁️' : kind === 'duel' ? '🚪' : '👻') : `❤️${st.bt.hp[seat] ?? 0}`;
       else if (st.sent?.[seat] || st.res[seat] !== undefined) mark = '✔';
     }
     return (
       <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat} variant={variant}
-        away={props.away[seat]} bubble={props.bubbles[seat]} active={(kind === 'bomb' || kind === 'wordbomb') && st.phase === 'go' && st.holder === seat}>
+        away={props.away[seat]} bubble={props.bubbles[seat]} active={(kind === 'bomb' || kind === 'wordbomb' || kind === 'draw') && st.phase === 'go' && st.holder === seat}>
         <div class="score">⭐ {st.total[seat] ?? 0}{st.phase === 'result' && st.pts[seat] ? <b class="plus"> +{st.pts[seat]}</b> : ''}{mark && <b class="mini-mark"> {mark}</b>}</div>
         {kind === 'duel' && st.phase === 'go' && inRound && variant === 'pod' && <Sky sky={st.bt.sky[seat]} out={isOut(st.bt, seat)} />}
         {(!inRound || st.proxy[seat]) && (
@@ -387,13 +398,13 @@ export function MiniGame(props: {
       <div class="round-head g-head">
         <b>{st.round}/{st.s.rounds}판 · {info ? `${info.emoji} ${info.title}` : '⚡ 미니게임 마당'}</b>
         <span class="head-right">
-          {(st.phase === 'go' || st.phase === 'ask') && st.deadline > 0 && !isCourse(kind) && !isBattle(kind) && kind !== 'bomb' && kind !== 'wordbomb' && (
+          {(st.phase === 'go' || st.phase === 'ask') && st.deadline > 0 && !isCourse(kind) && !isBattle(kind) && kind !== 'bomb' && kind !== 'wordbomb' && kind !== 'bell' && kind !== 'draw' && (
             <span class="timer">⏱ {Math.max(0, Math.ceil((st.deadline - now) / 1000))}</span>
           )}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>
         </span>
       </div>
-      <OppRow n={opps.length} focus={(kind === 'bomb' || kind === 'wordbomb') && st.phase === 'go' ? st.holder : undefined} says={{ seats: opps.map(([seat]) => seat), bubbles: props.bubbles, names, players }}>
+      <OppRow n={opps.length} focus={(kind === 'bomb' || kind === 'wordbomb' || kind === 'draw') && st.phase === 'go' ? st.holder : undefined} says={{ seats: opps.map(([seat]) => seat), bubbles: props.bubbles, names, players }}>
         {opps.map(([seat, p]) => seatView(seat, p, 'pod'))}
       </OppRow>
       <div class="mg-body">{body}</div>

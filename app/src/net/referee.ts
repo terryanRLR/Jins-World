@@ -26,6 +26,9 @@ export interface RoomView {
   chips: Record<string, Chips>;
 }
 
+/** 서버가 찍은 시각을 규칙 코드에 넘기는 행동 */
+const TIMED = ['press', 'ring', 'guess'];
+
 /** Firebase 는 undefined 를 못 쓴다. JSON 으로 한 번 걸러서 쓴다. */
 const clean = <T,>(v: T): T => JSON.parse(JSON.stringify(v ?? null));
 
@@ -173,10 +176,11 @@ export class Referee {
     }
     const { seat: _s, uid: _u, at, ...action } = a;
     // 눈치게임은 서버가 찍은 시각(받은 순서가 아니라 누른 순서)으로 판정한다 (설계안 1-5)
-    const withAt = action.type === 'press' && typeof at === 'number' ? { ...action, at } : action;
+    // 열 만들기 종은 이 시각을 넘는 거짓 시각을 거르는 데, 그림 맞히기는 맞힌 때를 재는 데 쓴다
+    const withAt = TIMED.includes(action.type) && typeof at === 'number' ? { ...action, at } : action;
     const res = rules.apply(this.full, a.seat, withAt, { ...this.ctx(), ...(typeof at === 'number' ? { at } : {}) });
     if (isError(res)) return fail(res.error);
-    if (rules.lazy?.(action)) {
+    if (rules.lazy?.(action, this.full, res)) {
       this.full = rules.normalize(clean(res));
       this.held = [...this.held, key];
       return;
