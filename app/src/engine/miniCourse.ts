@@ -7,6 +7,8 @@ import { BR_MS, bricksMax } from './mini/bricks';
 import { SD_MS, sideMax } from './mini/sidedish';
 import { type Sudoku, SK_MS, sudokuMax, sudokuSet } from './mini/sudoku';
 import { PT_MS, PT_POINT, type Puzzle, patchMax, patchPack, patchSet } from './mini/patch';
+import { SHOT_MAX, golfNpc, golfPack, golfPlan, golfSet, golfShots, type Hole } from './mini/golf';
+import { PR_MS, pairMax, pairPack, pairSet, pairsNpc, type PairBoard } from './mini/pairs';
 import { SKY_MS, skyCourse, skyMax } from './mini/sky';
 import { meteorCourse, meteorMax, meteorPlan } from './mini/meteor';
 import {
@@ -15,7 +17,7 @@ import {
 } from './miniMath';
 import type { NpcLevel } from './types';
 
-export type CourseKind = Exclude<MiniKind, 'nunchi' | 'bomb' | 'vote' | 'balance' | 'wordbomb' | 'ice' | 'snow' | 'siege' | 'war' | 'duel' | 'bell' | 'draw'>;
+export type CourseKind = Exclude<MiniKind, 'nunchi' | 'bomb' | 'vote' | 'balance' | 'wordbomb' | 'ice' | 'snow' | 'siege' | 'flick' | 'war' | 'duel' | 'bell' | 'draw'>;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const by = <T>(lv: MiniLevel, easy: T, mid: T, hard: T) => (lv === 'easy' ? easy : lv === 'hard' ? hard : mid);
@@ -201,6 +203,9 @@ export const meteorPack = (score: number, ms: number) => score * 100 + Math.min(
 export const sudokuOf: (seed: number, lv: MiniLevel) => Sudoku[] = memo(sudokuSet);
 // ── 🧵 조각보 맞추기 ──
 export const patchOf: (seed: number, lv: MiniLevel) => Puzzle[] = memo(patchSet);
+// ── ⛳ 미니 골프 · 🃏 같은 그림 찾기 ──
+export const golfOf: (seed: number, lv: MiniLevel) => Hole[] = memo(golfSet);
+export const pairsOf: (seed: number, lv: MiniLevel) => PairBoard[] = memo(pairSet);
 
 // ═══ 게임마다: 길이 · 받는 범위 · 순위 · NPC · 결과 한 줄 ═══
 interface Def {
@@ -316,6 +321,21 @@ export const COURSE: Record<CourseKind, Def> = {
     },
     npcAt: () => PT_MS + 300,
     detail: (v) => (v < 1000 ? '0점' : `${Math.floor(v / 1000)}점`),
+  },
+  golf: {
+    // 결과 숫자 = 친 수 × 10000 + 걸린 시간 (golfPack). 작을수록 위
+    ms: (_s, lv) => golfPlan(lv).ms, end: false, low: true,
+    clamp: (v, _s, lv, passed) => { const { n, ms } = golfPlan(lv); const shots = clamp(golfShots(v), n, n * SHOT_MAX); return golfPack(shots, clamp((v % 10_000) * 100, 0, Math.min(ms, passed + 1_500))); },
+    npc: (n, lv, p, s) => golfNpc(n, lv, golfOf(s, lv), p),
+    npcAt: (v) => (v % 10_000) * 100 + 400,
+    detail: (v, s, lv) => { const d = golfShots(v) - golfOf(s, lv).reduce((a, h) => a + h.par, 0); return `${golfShots(v)}타 (${d === 0 ? '파' : d > 0 ? `+${d}` : `−${-d}`})`; },
+  },
+  pairs: {
+    // 결과 숫자 = 점수 × 1000 + 마지막 짝을 찾고 남은 시간 (pairPack)
+    ms: () => PR_MS, end: false, clamp: (v, s, lv, passed) => clamp(v, 0, pairMax(pairsOf(s, lv), passed + 1_500) * 1000 + 999),
+    npc: (n, lv, p, s) => { const r = pairsNpc(pairsOf(s, lv), n, p); return pairPack(r.score, r.last); },
+    npcAt: () => PR_MS + 300,
+    detail: (v) => `${Math.floor(v / 1000)}점`,
   },
   sky: {
     // 결과 숫자 = 점수 × 2 + 대장을 이겼나 (skyPack)

@@ -10,7 +10,7 @@ import {
 } from './miniMath';
 import { BALANCE_QUESTIONS, VOTE_QUESTIONS, WORD_TOPICS } from '../data/questions';
 import {
-  type Battle, type BattleKind, type TurnKind, DUEL_MS, EMPTY_BATTLE, SEND_MAX, WAR_MS, addBox, alive, battleOver, battleValue, boxesOf, closedRest, duelStart, fixBattle, iceNpc, iceOk, iceShow, iceStart, iceTurn, isBattle, isOut, isTurn, pickMs, showMs, siegeNpc, siegeOk, siegeShow, siegeStart, siegeTurn,
+  type Battle, type BattleKind, type TurnKind, DUEL_MS, EMPTY_BATTLE, SEND_MAX, WAR_MS, addBox, alive, battleOver, battleValue, boxesOf, closedRest, duelStart, fixBattle, flickNpc, flickOk, flickShow, flickStart, flickTurn, iceNpc, iceOk, iceShow, iceStart, iceTurn, isBattle, isOut, isTurn, pickMs, showMs, siegeNpc, siegeOk, siegeShow, siegeStart, siegeTurn,
   snowNpc, snowOk, snowShow, snowStart, snowTurn, warNpcHurt, warNpcOut, warNpcThrow, warStart, warThrow,
 } from './mini/battle';
 import { type ParcelRun, botMs, botPlace, fixParcel, rebuild, receive, rushAt, skyOf, skyOk, startParcel, TIDY_MS } from './mini/parcel';
@@ -112,7 +112,7 @@ export interface MiniState extends BaseState {
   optA: string;
   optB: string;
   custom: boolean;
-  /** 배틀 게임 셋의 판 (공개) */
+  /** 배틀 게임의 판 (공개) */
   bt: Battle;
   /** 택배 대결: NPC 와 대리가 쌓는 판 (숨은 정보. 남에게는 높이만 보인다) */
   bots: Record<string, ParcelRun>;
@@ -150,7 +150,7 @@ export type MiniAction =
   | { type: 'ready' }
   | { type: 'vote'; to: string }
   | { type: 'pick'; v: 'a' | 'b' }
-  /** 배틀: 몰래 고른 것 (얼음 칸 번호 · 눈싸움 행동 · 물풍선 조준) */
+  /** 배틀: 몰래 고른 것 (얼음 칸 번호 · 눈싸움 행동 · 물풍선 조준 · 알 튕기기) */
   | { type: 'move'; v: string }
   /** 운석 전쟁: 던짐 · 다침(남은 하트) · 떨어짐(버틴 ms) */
   | { type: 'throw'; to?: string; help?: boolean }
@@ -315,13 +315,13 @@ function startBattle(st: MiniState, kind: BattleKind, ctx: Ctx): MiniState {
     for (const x of P) if (autoOf(ctx, x).auto) { bots[x] = startParcel(lv); npcDue[x] = ctx.now + botMs(autoOf(ctx, x).level, p); }
     return { ...st, seed, bt: duelStart(P, lv), bots, npcDue, endAt: ctx.now + DUEL_MS, deadline: ctx.now + DUEL_MS + GRACE_MS, rng: p.state() };
   }
-  const bt = kind === 'ice' ? iceStart(P, lv, p) : kind === 'siege' ? siegeStart(P, lv, p) : snowStart(P, lv);
+  const bt = kind === 'ice' ? iceStart(P, lv, p) : kind === 'siege' ? siegeStart(P, lv, p) : kind === 'flick' ? flickStart(P, lv, p) : snowStart(P, lv);
   return openTurn({ ...st, bt, rng: p.state() }, ctx);
 }
 /** 몰래 고르는 시간을 연다. NPC 와 자리 비운 사람은 조금 있다가 고른다 */
 function openTurn(st0: MiniState, ctx: Ctx): MiniState {
-  const p = picker(st0.rng); const npcDue: Record<string, number> = {}; let st = st0; const siege = st.kind === 'siege';
-  for (const x of st.participants) { const a = autoOf(ctx, x); if (!a.auto) continue; npcDue[x] = ctx.now + (siege ? p.int(2_200, 5_600) : p.int(1_200, 3_600)); if (!a.npc) st = markProxy(st, x, ctx.now); }
+  const p = picker(st0.rng); const npcDue: Record<string, number> = {}; let st = st0; const slow = st.kind === 'siege' || st.kind === 'flick';
+  for (const x of st.participants) { const a = autoOf(ctx, x); if (!a.auto) continue; npcDue[x] = ctx.now + (slow ? p.int(2_200, 5_600) : p.int(1_200, 3_600)); if (!a.npc) st = markProxy(st, x, ctx.now); }
   return { ...st, rng: p.state(), votes: {}, voted: {}, npcDue, phaseAt: ctx.now, deadline: ctx.now + pickMs(st.s.level, st.kind as TurnKind) };
 }
 function tickTurn(st0: MiniState, ctx: Ctx): MiniState | null {
@@ -329,19 +329,19 @@ function tickTurn(st0: MiniState, ctx: Ctx): MiniState | null {
   if (st.bt.step === 'show') {
     if (now < st.deadline) return null;
     if (battleOver(kind, st.bt, P)) return endRound(st, now);
-    const p = picker(st.rng); const bt = kind === 'ice' ? iceTurn(st.bt, lv, p) : kind === 'siege' ? siegeTurn(st.bt, P, lv, p) : snowTurn(st.bt, P);
+    const p = picker(st.rng); const bt = kind === 'ice' ? iceTurn(st.bt, lv, p) : kind === 'siege' ? siegeTurn(st.bt, P, lv, p) : kind === 'flick' ? flickTurn(st.bt, lv) : snowTurn(st.bt, P);
     return openTurn({ ...st, bt, rng: p.state() }, ctx);
   }
   for (const [x, t] of Object.entries(st.npcDue)) {
     if (t > now || st.votes[x] !== undefined) continue;
-    const p = picker(st.rng); const n = autoOf(ctx, x).level; const v = kind === 'ice' ? iceNpc(st.bt, x, n, lv, p) : kind === 'siege' ? siegeNpc(st.bt, P, x, n, p) : snowNpc(st.bt, P, x, n, p);
+    const p = picker(st.rng); const n = autoOf(ctx, x).level; const v = kind === 'ice' ? iceNpc(st.bt, x, n, lv, p) : kind === 'siege' ? siegeNpc(st.bt, P, x, n, p) : kind === 'flick' ? flickNpc(st.bt, P, x, n, p) : snowNpc(st.bt, P, x, n, p);
     st = { ...st, rng: p.state(), votes: { ...st.votes, [x]: v }, voted: { ...st.voted, [x]: true } };
   }
   // 막 자리를 비운 사람도 대신 골라 준다
   for (const x of P) if (st.npcDue[x] === undefined && st.votes[x] === undefined && autoOf(ctx, x).auto) st = markProxy({ ...st, npcDue: { ...st.npcDue, [x]: now + 800 } }, x, now);
   // 산 사람이 모두 고르면 바로 펼친다 (탈락한 사람은 기다리지 않는다)
   if (alive(st.bt, P).every((x) => st.voted[x]) || now >= st.deadline) {
-    const p = picker(st.rng); const bt = kind === 'ice' ? iceShow(st.bt, P, st.votes, lv, p) : kind === 'siege' ? siegeShow(st.bt, P, st.votes, lv, p) : snowShow(st.bt, P, st.votes);
+    const p = picker(st.rng); const bt = kind === 'ice' ? iceShow(st.bt, P, st.votes, lv, p) : kind === 'siege' ? siegeShow(st.bt, P, st.votes, lv, p) : kind === 'flick' ? flickShow(st.bt, P, st.votes, p) : snowShow(st.bt, P, st.votes);
     return { ...st, bt, rng: p.state(), votes: {}, voted: {}, npcDue: {}, phaseAt: now, deadline: now + showMs(kind, bt) };
   }
   return st === st0 ? null : st;
@@ -649,7 +649,7 @@ const setOpts = (opts: SettingDef['options']) => opts;
 export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> = {
   id: 'minigames',
   title: '미니게임 마당',
-  rulesVersion: 10,
+  rulesVersion: 11,
   defaultSettings: MINI_DEFAULTS,
   settingsSchema: [
     { key: 'pick', label: '게임', help: '경쟁은 기록 내기, 배틀은 살아남기예요. 섞기는 무작위로 이어 해요', options: setOpts([
@@ -714,7 +714,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
         if (st.phase !== 'go' || !isTurn(st.kind) || st.bt.step !== 'pick') return { error: '지금은 고를 수 없어요' };
         if (now > st.deadline) return late();
         const v = String(a.v);
-        const bad = st.kind === 'ice' ? (iceOk(st.bt, v) ? null : '깨진 얼음이에요') : st.kind === 'siege' ? siegeOk(st.bt, seat, v) : snowOk(st.bt, st.participants, seat, v);
+        const bad = st.kind === 'ice' ? (iceOk(st.bt, v) ? null : '깨진 얼음이에요') : st.kind === 'siege' ? siegeOk(st.bt, seat, v) : st.kind === 'flick' ? flickOk(st.bt, st.participants, seat, v) : snowOk(st.bt, st.participants, seat, v);
         if (bad) return { error: bad };
         // 펼치기 전에는 바꿀 수 있다
         return { ...st, votes: { ...st.votes, [seat]: v }, voted: { ...st.voted, [seat]: true } };
