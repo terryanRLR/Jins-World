@@ -1783,8 +1783,9 @@ html:not(.wide) .bj-game .g-opps .bj-hand .card + .card { margin-left: -7px; }
 /* 가로에서 상대가 다섯 이상: 얼굴을 겹쳐 놓지 않고 줄 안에 세운다. 배틀칩은 얼굴 옆에 자리가 있으면 옆에, 없으면 아래 줄로
    저절로 내려가서 몇 명이든 · 숫자가 길어도 얼굴에 안 가린다 (0.56.1: 세븐 포커는 칩 숫자가 통째로, 홀덤 같은 다른 게임은 윗부분이 얼굴 밑에 깔렸다) */
 html.wide .dice-game.fit-game .g-opps.crowd:not(.slim) > .seat { padding: 3px 4px 5px; gap: 1px 4px; }
-html.wide .dice-game.fit-game .g-opps.crowd:not(.slim) > .seat > .seat-avatar { position: relative; left: auto; top: auto; display: flex; flex: 0 0 auto; margin: 0 9px 3px 0; }
+html.wide .dice-game.fit-game .g-opps.crowd:not(.slim) > .seat > .seat-avatar { position: relative; left: auto; top: auto; display: flex; flex: 0 0 auto; margin: 0 9px 6px 0; }
 html.wide .dice-game.fit-game .g-opps.crowd:not(.slim) > .seat > :is(.seat-name, .said, .hd-role, .seen, .sp-open) { flex: 0 0 100%; margin-left: 0; }
+html.wide .dice-game.fit-game .g-opps.crowd:not(.slim) > .seat > .seat-name { order: -1; }
 html.wide .dice-game.fit-game .g-opps.crowd:not(.slim) > .seat > :is(.dice, .bj-seat):not(.sp-open) { flex: 1 1 calc(100% - var(--av) - 14px); }
 /* 보일 것이 없는 칸은 자리도 안 차지한다 (홀덤: 엎은 카드 그림은 좁은 칸에서 숨긴다) → 배틀칩이 얼굴 옆으로 온다 */
 html.wide .dice-game.fit-game .g-opps.crowd:not(.slim) > .seat > .dice:not(:has(> :not(.mini-backs))) { display: none; }
