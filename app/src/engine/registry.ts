@@ -17,6 +17,9 @@ import { tycoon } from './tycoon';
 import { yut } from './yut';
 import { chosung } from './chosung';
 import { bingo } from './bingo';
+import { seotda } from './seotda';
+import { relay } from './relay';
+import { dots } from './dots';
 import type { BaseState, GameRules } from './types';
 import { withRuleCards } from './ruleCards';
 import { withPause } from './pause';
@@ -46,6 +49,9 @@ export const GAMES: Record<string, AnyRules> = {
   yut: wrap(yut),
   chosung: wrap(chosung),
   bingo: wrap(bingo),
+  seotda: wrap(seotda),
+  relay: wrap(relay),
+  dots: wrap(dots),
   practice: withPause(practice) as unknown as AnyRules,
 };
 
@@ -82,6 +88,9 @@ export const GAME_LIST: { id: string; title: string; emoji: string; ready: boole
   { id: 'yut', title: '윷놀이', emoji: '🐴', ready: true, cat: 'board', blurb: '업고 잡고 지름길로! 편을 나눠도 돼요' },
   { id: 'chosung', title: '초성 퀴즈', emoji: '💡', ready: true, cat: 'party', blurb: 'ㄱㅂ이 뭘까? 빨리 맞힐수록 점수가 커요' },
   { id: 'bingo', title: '빙고', emoji: '🎱', ready: true, cat: 'board', blurb: '돌아가며 부르고 지워서 세 줄 먼저!' },
+  { id: 'seotda', title: '섯다', emoji: '🎴', ready: true, cat: 'card', blurb: '화투 두 장으로 족보 겨루기, 한 판이 짧아요' },
+  { id: 'relay', title: '이어 그리기', emoji: '🖍️', ready: true, cat: 'party', blurb: '낱말을 그림으로, 그림을 낱말로! 어디서 엉뚱해질까 (3명부터)' },
+  { id: 'dots', title: '땅따먹기', emoji: '🏡', ready: true, cat: 'board', blurb: '선을 하나씩 그어서 네모를 닫으면 내 땅' },
   { id: 'minigames', title: '미니게임 마당', emoji: '⚡', ready: true, cat: 'mini', blurb: '비행기 슈팅 · 퍼즐 · 순발력 · 배틀 서른한 가지' },
 ];
 

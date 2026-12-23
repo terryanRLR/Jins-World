@@ -23,7 +23,7 @@ export const RULE_CARDS: RuleCard[] = [
   // ── 공통 ──
   { id: 'emoji', emoji: '😶', title: '이모지로만 말하기', text: '이번 판은 채팅에 이모지만 쓸 수 있어요', games: 'all', apply: (s) => s },
   {
-    id: 'halftime', emoji: '⏩', title: '제한시간 절반', text: '생각할 시간이 반으로 줄어요', games: ['chuiniu', 'onecard', 'thief', 'liar', 'yacht', 'hula', 'sevenpoker', 'sevens', 'holdem', 'indian', 'tycoon', 'yut', 'chosung', 'bingo'],
+    id: 'halftime', emoji: '⏩', title: '제한시간 절반', text: '생각할 시간이 반으로 줄어요', games: ['chuiniu', 'onecard', 'thief', 'liar', 'yacht', 'hula', 'sevenpoker', 'sevens', 'holdem', 'indian', 'tycoon', 'yut', 'chosung', 'bingo', 'seotda', 'relay', 'dots'],
     apply: (s) => (typeof s.time === 'number' ? { ...s, time: Math.max(5, Math.round(s.time / 2)) } : null),
   },
   // ── 블랙잭 ──
@@ -66,6 +66,10 @@ export const RULE_CARDS: RuleCard[] = [
   { id: 'cq-hard', emoji: '🔥', title: '어려운 낱말', text: '이번 판은 길고 어려운 낱말이 나와요', games: ['chosung'], apply: set({ level: 'hard' }) },
   { id: 'bg-one', emoji: '☝️', title: '한 줄 빙고', text: '이번 판은 한 줄만 먼저 만들면 이겨요', games: ['bingo'], apply: set({ lines: 1 }) },
   { id: 'bg-nodiag', emoji: '📐', title: '대각선 없음', text: '이번 판은 가로와 세로 줄만 세요', games: ['bingo'], apply: set({ diag: 'off' }) },
+  { id: 'sd-one', emoji: '🎴', title: '한 장씩 쪼기', text: '이번 게임은 한 장 받고 걸고, 또 한 장 받고 걸어요', games: ['seotda'], apply: set({ deal: 'one' }) },
+  { id: 'sd-plain', emoji: '🚫', title: '특수패 없음', text: '땡잡이도 암행어사도 구사도 없어요', games: ['seotda'], apply: set({ special: 'off' }) },
+  { id: 'rl-hard', emoji: '🔥', title: '어려운 낱말', text: '이번 게임은 그리기 어려운 낱말이 나와요', games: ['relay'], apply: set({ level: 'hard' }) },
+  { id: 'dt-star', emoji: '⭐', title: '별 땅', text: '별이 있는 땅은 2점이에요', games: ['dots'], apply: set({ star: 'on' }) },
   { id: 'yc-nobonus', emoji: '🚫', title: '위쪽 보너스 없음', text: '1~6 칸 합이 63 넘어도 보너스가 없어요', games: ['yacht'], apply: set({ bonus: 'off' }) },
   // ── 주사위 마당 ──
   { id: 'dc-prod', emoji: '✖️', title: '곱하기만', text: '큰 수 대결 룰렛이 곱하기만 나와요', games: ['dice'], apply: set({ ops: 'prod' }) },
@@ -127,7 +131,7 @@ export function standings(st: Any): Record<string, number> {
     for (const [x, v] of Object.entries((st.total ?? {}) as Record<string, number>)) out[x] = v;
     return out;
   }
-  if (st.game === 'liarfind' || st.game === 'chosung') {
+  if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay') {
     for (const [x, v] of Object.entries((st.points ?? {}) as Record<string, number>)) out[x] = v;
     return out;
   }

@@ -112,6 +112,18 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return `🔥 ${who} 빙고까지 한 칸!`;
     case 'bgwin':
       return `🏆 ${who} 빙고!${e.n ? ` +${e.n} 🪙` : ''}`;
+    case 'gbig':
+      return `🎴 ${who} ${e.n === 50 ? '삼팔광땡' : e.n === 40 ? '광땡' : '장땡'}!`;
+    case 'gagain':
+      return e.n ? `🎴 구사! ${who} 다시` : `🎴 비겨서 ${who} 다시`;
+    case 'rlpass':
+      return null;
+    case 'rlhit':
+      return `🖍️ ${who} 통했다!`;
+    case 'rlwin':
+      return who ? `🏆 ${who} 이어 그리기 1등 (${e.n}점)` : null;
+    case 'dtwin':
+      return `🏆 ${who} 땅따먹기 승리${e.n ? ` +${e.n} 🪙` : ''}`;
     case 'ulost':
       return null;
     case 'fwin':

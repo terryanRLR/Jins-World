@@ -109,6 +109,7 @@ function scoreOf(e: LogEntry, st: { game?: string; caller?: string }): number {
     case 'yyacht': return 4;
     case 'hhula': return 4;
     case 'pbig': return (e.n ?? 0) >= 7 ? 5 : 3;
+    case 'gbig': return (e.n ?? 0) >= 40 ? 5 : 3; // 섯다 광땡 · 장땡
     case 'ltake': return (e.n ?? 0) >= 12 ? 3 : 0;
     case 'dwin': return (e.n ?? 0) >= 200 ? 2 : 0;
     default: return 0;
