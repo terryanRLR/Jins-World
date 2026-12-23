@@ -28,6 +28,12 @@ import { LiarFindGame } from './LiarFindGame';
 import { TycoonGame } from './TycoonGame';
 import { SevensGame } from './SevensGame';
 import { YutGame } from './YutGame';
+import { ChosungGame } from './ChosungGame';
+import { BingoGame } from './BingoGame';
+import { SeotdaGame } from './SeotdaGame';
+import { RelayGame } from './RelayGame';
+import { GostopGame } from './GostopGame';
+import { DotsGame } from './DotsGame';
 import { YachtGame } from './YachtGame';
 import { MiniGame, askSensor } from './MiniGame';
 import { courseMs, type CourseKind } from '../engine/miniCourse';
@@ -101,7 +107,9 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
   const humans = seats.filter((x) => !x.isNpc).length;
   // 라이어 찾기는 사람끼리 이야기하는 게임이라 사람이 셋 있어야 한다 (NPC 는 쉰다)
   const needHumans = game === 'liarfind' ? 3 : 1;
-  const can = seats.length >= 2 && humans >= needHumans;
+  // 이어 그리기는 넘길 사람이 있어야 해서 NPC 까지 셋
+  const needSeats = game === 'relay' ? 3 : 2;
+  const can = seats.length >= needSeats && humans >= needHumans;
   const full = seats.length >= 8;
   const empties = full ? 0 : Math.max(1, 4 - seats.length);
   const slots = seats.length + empties;
@@ -169,10 +177,13 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
             <RulesCard rows={rows} canEdit onOpen={() => setSheet('rules')} />
             <p class="hint lb-note">{game === 'minigames'
               ? '한 명씩 할 수 있는 게임만 나와요. 차례가 오면 「시작」을 눌러요.'
+              : game === 'chosung' ? '폰을 가운데 놓고, 아는 사람이 먼저 외쳐요!'
+              : game === 'relay' ? '한 명씩 몰래 그리거나 쓰고 다음 사람에게 건네요. 펼쳐 볼 때는 다 같이!'
+              : game === 'dots' ? '폰을 가운데 놓고, 차례인 사람이 선을 그어요.'
               : '차례가 오면 「○○ 차례예요」가 나와요. 그 사람에게 폰을 건네주세요.'}</p>
             <div class="actions">
               <button class="btn primary huge" disabled={!can} onClick={() => { unlockAudio(); play('join'); const s = { seats, game, settings }; save(s); props.onStart(s); }}>
-                ▶ 시작 {can ? '' : needHumans > 1 ? '(사람 셋 이상)' : '(두 명 이상)'}
+                ▶ 시작 {can ? '' : needHumans > 1 ? '(사람 셋 이상)' : needSeats > 2 ? '(세 명 이상)' : '(두 명 이상)'}
               </button>
             </div>
           </div>
@@ -266,7 +277,8 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
   const want = pending[0] ?? '';
   // 욕심 주사위는 숨길 것이 없다: 가림 화면 없이 차례인 사람 버튼만 바로 (확장안 2-2 폰 하나 모드)
   // 윷놀이도 모두 보이는 판이라 폰을 가운데 놓고 한다. 사람 차례가 아닐 때도 마지막 사람 자리를 그대로 둬서 판이 안 흔들리게
-  const board = sess.game === 'yut'; const held = useRef('');
+  // 초성 퀴즈는 폰을 가운데 놓고 다 같이 외친다. 땅따먹기도 숨길 것이 없다. 이어 그리기는 그림책을 펼쳐 볼 때만 다 같이 본다
+  const board = sess.game === 'yut' || sess.game === 'chosung' || sess.game === 'dots' || (sess.game === 'relay' && ['show', 'final'].includes((sess.full as unknown as { phase: string }).phase)); const held = useRef('');
   if (want) held.current = want;
   const open = board || sess.game === 'dice' && (sess.full as unknown as { s?: { mode?: string } }).s?.mode === 'greed';
   const cover = !open && want !== '' && want !== viewer && humans.length > 1;
@@ -335,6 +347,12 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
           : sess.game === 'holdem' ? <HoldemGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'sevens' ? <SevensGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'yut' ? <YutGame {...common} state={state as never} />
+          : sess.game === 'chosung' ? <ChosungGame {...common} state={state as never} priv={priv as never} />
+          : sess.game === 'bingo' ? <BingoGame {...common} state={state as never} priv={priv as never} />
+          : sess.game === 'seotda' ? <SeotdaGame {...common} state={state as never} priv={priv as never} />
+          : sess.game === 'gostop' ? <GostopGame {...common} state={state as never} priv={priv as never} />
+          : sess.game === 'relay' ? <RelayGame {...common} state={state as never} priv={priv as never} />
+          : sess.game === 'dots' ? <DotsGame {...common} state={state as never} />
           : sess.game === 'yacht' ? <YachtGame {...common} state={state as never} />
             : soloTurn && !turnOn && kindInfo ? (
               <div class="mini-intro">

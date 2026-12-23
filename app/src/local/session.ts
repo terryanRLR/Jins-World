@@ -8,7 +8,7 @@ import { SOLO_KINDS, type MiniKind } from '../engine/miniMath';
 import { callersOf, type LiarState } from '../engine/liar';
 
 /** 폰 하나 모드로 할 수 있는 게임. 미니게임 마당은 한 명씩 해도 되는 것만 */
-export const LOCAL_GAMES = ['dice', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'sevens', 'tycoon', 'liarfind', 'yacht', 'minigames', 'yut'];
+export const LOCAL_GAMES = ['dice', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'sevens', 'tycoon', 'liarfind', 'yacht', 'minigames', 'yut', 'chosung', 'bingo', 'seotda', 'relay', 'dots', 'gostop'];
 
 export interface LocalSeat {
   id: string;
@@ -34,12 +34,16 @@ export interface LocalSession {
  * 도둑잡기 손가락 올리기도 끈다 (들고 있는 사람이 화면을 못 봐서).
  * 거짓말 카드는 다음 사람만 외친다 (폰을 받은 다음 사람이 외치거나 넘긴다)
  * 훌라는 땡큐를 끈다 (남 차례에 폰을 돌릴 수 없어서)
+ * 이어 그리기는 한 명씩 그리고 다음 사람에게 넘긴다. 펼쳐 볼 때는 다 같이 보니 👏 는 뺀다
+ * 초성 퀴즈는 폰을 가운데 놓고 입으로 외친다. 맞힌 사람 얼굴을 누르니 점수는 한 명만
  */
 export function localSettings(game: string, settings: Record<string, unknown>): Record<string, unknown> {
   if (game === 'onecard') return { ...settings, call: 'off' };
   if (game === 'thief') return { ...settings, peek: 'off' };
   if (game === 'liar') return { ...settings, callers: 'next' };
   if (game === 'hula') return { ...settings, thanks: 'off' };
+  if (game === 'chosung') return { ...settings, one: 'on', win: 'first' };
+  if (game === 'relay') return { ...settings, one: 'on', cheer: 'off' };
   if (game === 'minigames') {
     const pick = settings.pick as MiniKind | 'series' | undefined;
     return { ...settings, solo: 'on', pick: pick && pick !== 'series' && SOLO_KINDS.includes(pick) ? pick : 'series' };
@@ -104,6 +108,24 @@ export function pendingSeats(full: BaseState, clock?: number): string[] {
       return phase === 'play' ? [st.turn as string] : [];
     case 'yut':
       return (phase === 'throw' || phase === 'move') && (clock === undefined || clock >= Number(st.readyAt ?? 0)) ? [st.turn as string] : [];
+    case 'chosung': {
+      // 폰 하나 모드에서는 문제를 보는 동안 시계가 흐르고, 맞았는지 정할 때만 선다
+      if ((st.s as Any | undefined)?.one === 'on') return phase === 'judge' ? [st.buzzer as string] : [];
+      const got = (st.got ?? {}) as Record<string, number>; return phase === 'play' ? P.filter((x) => got[x] === undefined) : [];
+    }
+    case 'bingo': {
+      if (phase === 'set') { const ready = (st.ready ?? {}) as Record<string, boolean>; return P.filter((x) => !ready[x]); }
+      return phase === 'play' && (clock === undefined || clock >= Number(st.readyAt ?? 0)) ? [st.turn as string] : [];
+    }
+    case 'seotda':
+      return phase === 'bet' ? [st.turn as string] : [];
+    case 'dots':
+      return phase === 'play' && (clock === undefined || clock >= Number(st.readyAt ?? 0)) ? [st.turn as string] : [];
+    case 'gostop':
+      return (phase === 'play' || phase === 'pick' || phase === 'go') && (clock === undefined || clock >= Number(st.readyAt ?? 0)) ? [st.turn as string] : [];
+    case 'relay': {
+      const done = (st.done ?? {}) as Record<string, boolean>; return phase === 'work' ? ((st.order ?? []) as string[]).filter((x) => !done[x]) : [];
+    }
     case 'hula':
       return phase === 'draw' || phase === 'meld' ? [st.turn as string] : [];
     case 'holdem':

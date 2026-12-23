@@ -47,6 +47,18 @@ function humanMove(s: LocalSession, seat: string): Record<string, unknown> {
       const hand = (st.hands as Record<string, number[]>)[seat] ?? [];
       return { type: 'play', cards: hand.slice(0, 1) };
     }
+    case 'bingo':
+      return st.phase === 'set' ? { type: 'ready' } : { type: 'call', item: (st.items as number[]).find((v) => !(st.called as number[]).includes(v)) };
+    case 'seotda':
+      return { type: 'bet', kind: (st.curBet as number) > ((st.bets as Record<string, number>)[seat] ?? 0) ? 'call' : 'check' };
+    case 'dots':
+      return { type: 'line', e: Array.from({ length: 60 }, (_, i) => i).find((e) => !(st.lines as number[]).includes(e)) };
+    case 'gostop': {
+      const h = (st.hands as Record<string, number[]>)[seat] ?? []; const on = (st.floor as number[]).filter((f) => h.length > 0 && Math.floor(f / 4) === Math.floor(h[0] / 4));
+      return st.phase === 'go' ? { type: 'stop' } : st.phase === 'pick' ? { type: 'take', card: (st.choice as number[])[0] } : h.length ? { type: 'play', card: h[0], ...(on.length === 2 ? { pick: on[0] } : {}) } : { type: 'flip' };
+    }
+    case 'relay':
+      return (st.step as number) % 2 === 0 ? { type: 'draw', step: st.step, ink: ['0050509090'] } : { type: 'guess', step: st.step, text: '사과' };
     case 'yut': {
       const o = optionsOf(s.full as never)[0];
       return st.phase === 'throw' ? { type: 'throw' } : { type: 'move', i: o.i, m: o.men[0] };
@@ -105,8 +117,8 @@ function tryMove(s: LocalSession, seat: string): LocalSession {
 
 describe('폰 하나 모드 (설계안 2-6)', () => {
   it('인터넷 없이 모든 게임이 끝까지 된다 (사람 둘 + NPC 하나)', () => {
-    // 라이어 찾기는 사람이 셋 있어야 해서 liarfind.test.ts 에서 따로 본다
-    for (const game of LOCAL_GAMES.filter((g) => g !== 'liarfind')) {
+    // 라이어 찾기는 사람이 셋 있어야 해서, 초성 퀴즈는 입으로 외치는 게임이라 저마다의 시험에서 따로 본다
+    for (const game of LOCAL_GAMES.filter((g) => g !== 'liarfind' && g !== 'chosung')) {
       let s = startLocal(game, seats, {}, 11);
       let humanTurns = 0;
       for (let i = 0; i < 20_000 && (s.full as unknown as { phase: string }).phase !== 'final'; i++) {

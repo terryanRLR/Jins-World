@@ -4,6 +4,7 @@ import { RULE_CARDS } from '../engine/ruleCards';
 
 export function describe(e: LogEntry, names: Record<string, string>): string | null {
   const who = (e.seats ?? []).map((s) => names[s] ?? '나간 사람').join(', ');
+  if (e.kind.startsWith('gs:')) return `🎴 ${who} ${e.kind.slice(3)}!`; // 고스톱의 쪽 · 뻑 · 폭탄 …
   switch (e.kind) {
     case 'round':
       return `${e.n}라운드 시작`;
@@ -102,6 +103,34 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return `🏁 ${who} 말 ${e.n}개 났다`;
     case 'unak':
       return `🌀 ${who} 낙!`;
+    case 'cqround':
+      return null;
+    case 'cq':
+      return who ? `💡 ${e.n}번 문제: ${who}이(가) 먼저 맞힘` : `💡 ${e.n}번 문제: 아무도 못 맞힘`;
+    case 'cqwin':
+      return who ? `🏆 ${who} 초성 퀴즈 1등 (${e.n}점)` : null;
+    case 'bgnear':
+      return `🔥 ${who} 빙고까지 한 칸!`;
+    case 'bgwin':
+      return `🏆 ${who} 빙고!${e.n ? ` +${e.n} 🪙` : ''}`;
+    case 'gbig':
+      return `🎴 ${who} ${e.n === 50 ? '삼팔광땡' : e.n === 40 ? '광땡' : '장땡'}!`;
+    case 'gagain':
+      return e.n ? `🎴 구사! ${who} 다시` : `🎴 비겨서 ${who} 다시`;
+    case 'rlpass':
+      return null;
+    case 'rlhit':
+      return `🖍️ ${who} 통했다!`;
+    case 'rlwin':
+      return who ? `🏆 ${who} 이어 그리기 1등 (${e.n}점)` : null;
+    case 'gswin':
+      return `🎴 ${who} 고스톱 승리 +${e.n} 🪙`;
+    case 'gsgo':
+      return `🔥 ${who} ${e.n}고!`;
+    case 'gsnone':
+      return '🎴 나가리! 아무도 못 이겼어요';
+    case 'dtwin':
+      return `🏆 ${who} 땅따먹기 승리${e.n ? ` +${e.n} 🪙` : ''}`;
     case 'ulost':
       return null;
     case 'fwin':

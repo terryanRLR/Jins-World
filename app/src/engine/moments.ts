@@ -5,6 +5,7 @@ import { handValue } from './blackjackMath';
 import { isJoker, rankOf, suitOf, SUIT_LABEL, type Card } from './cards';
 import { REVEAL_STEP_MS } from './chuiniu';
 import type { BaseState, Chips, LogEntry } from './types';
+import { R as SEOTDA_RANK, SPECIAL_NAME, type Special } from './seotdaMath';
 import { STEP_MS, THROW_MS } from './yut';
 
 // ═══ 순간의 종류 ═══
@@ -19,7 +20,7 @@ export type Cue =
   | 'strike' | 'block' | 'bust' | 'out' | 'last' | 'good' | 'tension' | 'shout';
 export type ShoutKind =
   | 'kai' | 'pi' | 'fanpi' | 'onecard' | 'catch' | 'joker' | 'liar' | 'hula' | 'thanks' | 'stop' | 'rev'
-  | 'blackjack' | 'bust' | 'allin' | 'yacht' | 'tie' | 'boom' | 'yut' | 'mo';
+  | 'blackjack' | 'bust' | 'allin' | 'yacht' | 'tie' | 'boom' | 'yut' | 'mo' | 'bingo' | 'go';
 
 /** 화면의 자리: 사람 자리는 @자리id, 판의 카드 한 칸은 #카드 번호 */
 export type Spot = `@${string}` | `#${number}` | 'deck' | 'pile' | 'pot' | 'mid' | 'dealer';
@@ -67,7 +68,7 @@ export const SHOUT_MS = 1100;
 
 export const SHOUT_WORD: Record<ShoutKind, string> = {
   kai: '카이!', pi: '피!', fanpi: '판피!', onecard: '원카드!', catch: '잡았다!', joker: '조커 공격!', liar: '거짓말!',
-  hula: '훌라!', thanks: '땡큐!', stop: '스톱!', rev: '혁명!', blackjack: '블랙잭!', bust: '파산!', allin: '올인!', yacht: '요트!', tie: '동점!', boom: '꽝!', yut: '윷!', mo: '모!',
+  hula: '훌라!', thanks: '땡큐!', stop: '스톱!', rev: '혁명!', blackjack: '블랙잭!', bust: '파산!', allin: '올인!', yacht: '요트!', tie: '동점!', boom: '꽝!', yut: '윷!', mo: '모!', bingo: '빙고!', go: '고!',
 };
 
 // ═══ 읽기 ═══
@@ -104,7 +105,7 @@ const broke = (a: Raw, b: Raw, x: string) => (obj<Chips>(a.bank)[x]?.n ?? 0) > 0
 
 // ═══ 새 판 ═══
 
-const CARD_GAMES = new Set(['onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'indian', 'tycoon', 'sevens']);
+const CARD_GAMES = new Set(['onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'indian', 'tycoon', 'sevens', 'seotda', 'gostop']);
 
 function roundStart(st: Raw): Moment[] {
   const P = seatsOf(st);
@@ -115,7 +116,7 @@ function roundStart(st: Raw): Moment[] {
       { cue: 'deal', loud: 1, at: 520, from: 'mid', seats: P, n: Math.min(n, 7) },
     ];
     const paid = P.filter((x) => (obj<number>(st.bets)[x] ?? 0) + (obj<number>(st.inPot)[x] ?? 0) > 0);
-    const ante = paid.length > 0 ? paid : (st.game === 'indian' || st.game === 'sevenpoker') && Number(st.pot ?? 0) > 0 ? P : [];
+    const ante = paid.length > 0 ? paid : (st.game === 'indian' || st.game === 'sevenpoker' || st.game === 'seotda') && Number(st.pot ?? 0) > 0 ? P : [];
     if (ante.length > 0) out.push({ cue: 'chips', loud: 1, at: 1000, seats: ante, to: 'pot', n: 1 });
     return out;
   }
@@ -125,6 +126,9 @@ function roundStart(st: Raw): Moment[] {
     return st.op || st.dir || st.question ? [{ cue: 'spin', loud: 1, at: 0, to: 'mid' }] : [];
   }
   if (st.game === 'liarfind') return [{ cue: 'flip', loud: 1, at: 0, to: 'mid' }];
+  if (st.game === 'chosung') return [{ cue: 'spin', loud: 1, at: 0, to: 'mid' }];
+  if (st.game === 'bingo') return [{ cue: 'shuffle', loud: 1, at: 0, to: 'mid' }];
+  if (st.game === 'relay') return [{ cue: 'flip', loud: 1, at: 0, to: 'mid' }];
   return [];
 }
 
@@ -436,6 +440,73 @@ const DIFF: Record<string, Diff> = {
     return out;
   },
 
+  chosung(a, b) {
+    const out: Moment[] = []; const ga = obj<number>(a.got); const gb = obj<number>(b.got);
+    if (a.phase === 'ready' && b.phase === 'play') out.push({ cue: 'flip', loud: 1, at: 0, to: 'mid' });
+    if (a.phase !== 'judge') for (const x of Object.keys(gb).filter((y) => ga[y] === undefined).sort((x, y) => gb[x] - gb[y])) {
+      const n = Object.values(gb).filter((v) => v < gb[x]).length + 1; out.push({ cue: n === 1 ? 'out' : 'good', loud: n === 1 ? 2 : 1, at: 0, seat: x, tag: n === 1 ? '정답!' : `${n}등!` });
+    }
+    // 힌트 글자가 열렸다
+    if (a.phase === 'play' && b.phase === 'play' && a.hint !== b.hint) out.push({ cue: 'aim', loud: 1, at: 0 });
+    return out;
+  },
+
+  bingo(a, b) {
+    const out: Moment[] = []; type L = { seat: string; item: number; at: number } | null; const l = b.last as L;
+    if (a.phase === 'set' && b.phase === 'set') for (const x of Object.keys(obj(b.ready))) if (!obj<boolean>(a.ready)[x]) out.push({ cue: 'knock', loud: 1, at: 0, seat: x, from: at(x) });
+    if (!l || l.at === (a.last as L)?.at) return out;
+    out.push({ cue: 'bid', loud: 1, at: 0, seat: l.seat, n: arr(b.called).length });
+    if (b.phase === 'result') return [...out, shout('bingo', arr<string>(b.winners)[0], 260, { sub: arr<string>(b.winners).length > 1 ? '함께 이겼어요!' : `${obj<number>(b.count)[arr<string>(b.winners)[0]] ?? ''}줄 완성` })];
+    for (const x of seatsOf(b)) {
+      const n = obj<number>(b.count)[x] ?? 0;
+      if (obj<boolean>(b.near)[x] && !obj<boolean>(a.near)[x]) out.push({ cue: 'last', loud: 2, at: 260, seat: x, tag: '한 칸 남음!' });
+      else if (n > (obj<number>(a.count)[x] ?? 0)) out.push({ cue: 'good', loud: 1, at: 200, seat: x, tag: `${n}줄!` });
+    }
+    return out;
+  },
+
+  seotda(a, b) {
+    const out = bets(a, b); const wait = out.length ? 340 : 0; const live = seatsOf(b).filter((x) => !obj<boolean>(b.folded)[x]); const shown = obj<{ name: string; rank: number }>(b.shown);
+    // 다시: 새로 섞어서 남은 사람에게
+    if (b.redo !== a.redo) return [{ cue: 'shuffle', loud: 2, at: 0, to: 'mid' }, { cue: 'deal', loud: 1, at: 420, from: 'mid', seats: live, n: Number(b.street) }];
+    if (b.phase === 'bet' && Number(b.street) > Number(a.street)) out.push({ cue: 'deal', loud: 1, at: wait, from: 'mid', seats: live, n: 1 });
+    if (a.phase === 'bet' && b.phase !== 'bet' && live.length > 1) {
+      out.push({ cue: 'flip', loud: 2, at: wait, n: 2, seats: live });
+      if (b.phase === 'again') out.push(shout('tie', undefined, wait + 520, { word: b.again === 'tie' ? '비겼다!' : `${SPECIAL_NAME[b.again as Special]}!`, sub: '판돈은 두고 다시' }));
+      else { const w = arr<string>(b.winners)[0]; const by = b.by as Special | ''; if (w && (by || (shown[w]?.rank ?? 0) >= SEOTDA_RANK.jang)) out.push(shout('blackjack', w, wait + 420, { word: `${by ? SPECIAL_NAME[by] : shown[w].name}!` })); }
+    }
+    return out;
+  },
+
+  dots(a, b) {
+    type L = { seat: string; boxes?: number[]; at: number } | null; const l = b.last as L; if (!l || l.at === (a.last as L)?.at) return [];
+    const n = arr(l.boxes).length; return n ? [{ cue: 'good', loud: 2, at: 120, seat: l.seat, tag: n > 1 ? '한 번에 두 칸!' : '내 땅!' }] : [{ cue: 'place', loud: 1, at: 0, seat: l.seat }];
+  },
+
+  gostop(a, b) {
+    type L = { seat: string; at: number; played: number[]; took: number[]; stole: number[]; words: string[] } | null; const l = b.last as L; const p = a.last as L; const out: Moment[] = [];
+    // 고!
+    for (const x of seatsOf(b)) { const n = obj<number>(b.go)[x] ?? 0; if (n > (obj<number>(a.go)[x] ?? 0)) out.push(shout('go', x, 0, { word: `${n}고!`, sub: n >= 3 ? '두 배씩 커져요' : '' })); }
+    if (!l || (l.at === p?.at && l.seat === p?.seat)) return out;
+    // 뒤집은 장으로 무엇을 가져갈지 고른 다음이면 손패를 내는 소리는 이미 났다
+    const picked = a.phase === 'pick'; if (!picked) { out.push({ cue: 'place', loud: 1, at: 0, seat: l.seat, from: at(l.seat), to: 'mid', n: Math.max(1, l.played.length) }); out.push({ cue: 'flip', loud: 1, at: 260, to: 'mid' }); }
+    const big = b.phase === 'pick' ? [] : l.words; const t = picked ? 0 : 480;
+    if (big.includes('뻑')) out.push({ cue: 'bust', loud: 2, at: t, seat: l.seat, to: at(l.seat), tag: '뻑!' });
+    else if (big.length) out.push({ cue: 'good', loud: 2, at: t, seat: l.seat, tag: `${big[big.length - 1]}!` });
+    else if (l.took.length && b.phase !== 'pick') out.push({ cue: 'good', loud: 1, at: t, seat: l.seat });
+    return out;
+  },
+
+  relay(a, b) {
+    const out: Moment[] = [];
+    if (a.phase === 'work' && b.phase === 'work') { if (a.step !== b.step) return [{ cue: 'sweep', loud: 1, at: 0, to: 'mid' }]; for (const x of Object.keys(obj(b.done))) if (!obj<boolean>(a.done)[x]) out.push({ cue: 'knock', loud: 1, at: 0, seat: x, from: at(x) }); return out; }
+    if (b.phase === 'show' && (a.phase !== 'show' || a.book !== b.book || a.open !== b.open)) out.push({ cue: 'flip', loud: 1, at: 0, to: 'mid' });
+    // 펼친 장이 앞 낱말과 통했다
+    const hits = obj<number>(b.hits); const was = obj<number>(a.hits); for (const x of seatsOf(b)) if ((hits[x] ?? 0) > (was[x] ?? 0)) out.push({ cue: 'good', loud: 2, at: 260, seat: x, tag: '통했다!' });
+    const got = obj<number>(b.got); const had = obj<number>(a.got); for (const x of seatsOf(b)) { const n = (got[x] ?? 0) - (had[x] ?? 0); if (n > 0) out.push({ cue: 'good', loud: 1, at: 0, seat: x, tag: `👏 ${n}` }); }
+    return out;
+  },
+
   liarfind(a, b) {
     const out: Moment[] = [];
     const va = Object.keys(obj(a.votes)); 
@@ -466,6 +537,10 @@ export function holdMs(state: unknown): number {
   if (!st || st.phase !== 'result') return 0;
   if (st.game === 'dice') return st.s?.mode === 'target' ? 0 : st.s?.mode === 'guess' ? ROLL_MS + 100 : ROLL_MS + 480;
   if (st.game === 'yut') return arr((st.moved as { path?: number[] } | null)?.path).length * STEP_MS + 450;
+  if (st.game === 'bingo') return SHOUT_MS + 100;
+  if (st.game === 'seotda') return seatsOf(st).filter((x) => !obj<boolean>(st.folded)[x]).length < 2 ? 0 : st.by || Object.values(obj<{ rank: number }>(st.shown)).some((h) => h.rank >= SEOTDA_RANK.jang) ? 1_300 : 700;
+  if (st.game === 'dots') return 500;
+  if (st.game === 'gostop') return 700;
   if (st.game === 'hula') return st.how === 'hula' || st.how === 'stop' ? SHOUT_MS - 100 : 0;
   if (st.game === 'liar') return (st.reveal as { at?: number } | null)?.at === st.phaseAt ? 1300 : 0;
   if (st.game === 'holdem' || st.game === 'sevenpoker' || st.game === 'indian') return seatsOf(st).filter((x) => !obj<boolean>(st.folded)[x]).length > 1 ? 700 : 0;

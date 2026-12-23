@@ -19,6 +19,12 @@ import { RESULT_MS as SV_MS } from './sevens';
 import { RESULT_MS as TH_MS } from './thief';
 import { RESULT_MS as DF_MS } from './tycoon';
 import { RESULT_MS as YU_MS } from './yut';
+import { RESULT_MS as CQ_MS } from './chosung';
+import { RESULT_MS as BG_MS } from './bingo';
+import { RESULT_MS as SD_MS } from './seotda';
+import { RESULT_MS as DT_MS } from './dots';
+import { RESULT_MS as GS_MS, type GostopState } from './gostop';
+import { R as SEOTDA_RANK, SPECIAL_NAME, type Special } from './seotdaMath';
 import type { BaseState, Chips } from './types';
 
 // ═══ 고치는 곳은 여기 한 군데 ═══
@@ -106,7 +112,7 @@ export function lossText(lost: number): string {
 
 const RESULT: Record<string, number> = {
   dice: DICE_MS, chuiniu: REVEAL_STEP_MS + REVEAL_END_MS + CH_MS, blackjack: BJ_MS, onecard: OC_MS, thief: TH_MS, liar: LC_MS,
-  hula: HL_MS, sevenpoker: SP_MS, holdem: HD_MS, indian: IN_MS, liarfind: LF_MS, tycoon: DF_MS, sevens: SV_MS, yut: YU_MS,
+  hula: HL_MS, sevenpoker: SP_MS, holdem: HD_MS, indian: IN_MS, liarfind: LF_MS, tycoon: DF_MS, sevens: SV_MS, yut: YU_MS, chosung: CQ_MS, bingo: BG_MS, seotda: SD_MS, dots: DT_MS, gostop: GS_MS,
   minigames: MG_MS, practice: PR_MS,
 };
 
@@ -256,6 +262,25 @@ function roundOf(st: Raw, now: number): Part | null {
     }
     case 'yut':
       return winners.length ? { kind: 'win', stars: winners, winners, delta: pay, unit: 'chip', why: '말이 모두 났다!' } : null;
+    case 'chosung': {
+      const got = obj<number>(st.got); const gain = obj<number>(st.gain); const w = Object.keys(got).sort((a, b) => got[a] - got[b])[0];
+      if (!w) return { ...nobody(`정답은 「${String(st.answer ?? '')}」`), unit: 'point' };
+      return { kind: 'win', stars: [w], winners: [w], delta: gain, unit: 'point', why: `「${String(st.answer ?? '')}」 가장 먼저!`, level: 1 };
+    }
+    case 'bingo':
+      return winners.length ? { kind: winOrSplit(winners, pay), stars: winners, winners, delta: pay, unit: 'chip', why: `${Math.max(...winners.map((x) => obj<number>(st.count)[x] ?? 0))}줄 빙고!` } : null;
+    case 'seotda': {
+      if (!winners.length) return null;
+      const h = obj<{ name: string; rank: number }>(st.shown)[winners[0]]; const by = st.by as Special | '';
+      const why = by ? `${SPECIAL_NAME[by]}${by === 'spy' ? '가 광땡을' : '가 땡을'} 잡았다!` : h?.name ?? '모두 다이해서';
+      return { kind: winOrSplit(winners, pay), stars: winners, winners, delta: pay, unit: 'chip', why, special: !!by || (h?.rank ?? 0) >= SEOTDA_RANK.jang };
+    }
+    case 'gostop': {
+      const w = st.win as GostopState['win']; if (!w) return nobody(Number(st.carried ?? 0) > 0 ? '나가리! 다음 판은 두 배' : '나가리! 아무도 못 이겼어요', pay);
+      const best = [...w.parts].sort((x, y) => y.n - x.n)[0]?.name ?? ''; return { ...takeAll(st, w.seat, `${w.go ? `${w.go}고 ` : ''}${best} · ${w.points}점`), special: st.why !== 'stop' || w.go >= 3 || w.parts.some((p) => p.name === '오광' || p.name === '고도리') };
+    }
+    case 'dots':
+      return winners.length ? { kind: winOrSplit(winners, pay), stars: winners, winners, delta: pay, unit: 'chip', why: `땅 ${obj<number>(st.score)[winners[0]] ?? 0}${st.s?.star === 'on' ? '점' : '칸'}!` } : null;
     case 'liarfind': {
       const r = st.reveal as { liar: string } | null;
       if (!r) return null;
@@ -303,7 +328,7 @@ function finalOf(st: Raw): Part | null {
   };
   if (st.game === 'yacht') return make(arr<string>(st.winners), obj<number>(st.payout), 'chip');
   if (st.game === 'minigames') return make(top(obj<number>(st.total)), obj<number>(st.total), 'point', FINAL_MIN);
-  if (st.game === 'liarfind') return make(top(obj<number>(st.points)), obj<number>(st.points), 'point', FINAL_MIN);
+  if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay') return make(top(obj<number>(st.points)), obj<number>(st.points), 'point', FINAL_MIN);
   if (st.game === 'chuiniu' && st.s?.lose === 'dice') return make(top(obj<number>(st.alive)), {}, 'none', FINAL_MIN);
   const bank = obj<Chips>(st.bank);
   const start = obj<number>(st.startNet);
