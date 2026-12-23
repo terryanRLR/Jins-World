@@ -16,11 +16,11 @@ const OFTEN: Record<string, () => void> = {
   count: () => S.count(2), good: () => S.good(1), good9: () => S.good(9), bad: S.bad, lamp: S.lamp, pump: () => S.pump(80), slosh: S.slosh, tock: () => S.tock(1), flagUp: () => S.flagUp(true), flagDown: () => S.flagUp(false),
   flagBack: S.flagBack, whistle: S.whistle, star: () => S.starUp(3), near: S.near, siren: S.siren, zoom: S.zoom, plop: () => S.plop(3), perfect: () => S.perfect(4), pressed: () => S.pressed(3, false), fuse: S.fuse, toss: S.toss,
   brick: () => S.brick(1), brick9: () => S.brick(9), chip: S.chip, steel: S.steel, paddle: () => S.paddle(0.5), dropBall: S.dropBall, pickUp: S.pickUp, flick: S.flick, munch: () => S.munch(1, 3), munch4: () => S.munch(4, 7), land: S.land,
-  hop: S.hop, yum: S.yum, pack: S.pack, hurl: S.hurl, thud: S.thud, nudge: S.nudge, turnBox: S.turnBox, putBox: () => S.putBox(false), putHard: () => S.putBox(true), blocked: S.blocked, stretch: () => S.stretch(0.4), stretchMax: () => S.stretch(1), brolly: S.brolly, drizzle: S.drizzle,
+  hop: S.hop, yum: S.yum, pack: S.pack, hurl: S.hurl, thud: S.thud, nudge: S.nudge, turnBox: S.turnBox, putBox: () => S.putBox(false), putHard: () => S.putBox(true), blocked: S.blocked, stretch: () => S.stretch(0.4), stretchMax: () => S.stretch(1), brolly: S.brolly, drizzle: S.drizzle, card: S.card, roll: S.roll, gotIt: S.gotIt,
 };
 const BIG: Record<string, () => void> = {
   clear: S.clear, giveUp: S.giveUp, green: S.green, fever: S.fever, liftoff: S.liftoff, cork: S.cork, stopGood: () => S.stopped(40), stopBad: () => S.stopped(900), shieldOn: S.shieldOn, shieldPop: S.shieldPop, blast: () => S.blast(6), blastBig: () => S.blast(18),
-  crumble: S.crumble, wave: S.wave, grow: S.grow, fall: S.fall, clash: () => S.pressed(3, true), power: S.power, zap: S.zap, iceBreak: S.iceBreak, plunge: S.plunge, poof: S.poof, incoming: S.incoming, twang: S.twang, splat: () => S.splat(9), splatBig: () => S.splat(14), popAir: S.popAir, glug: S.glug, ship1: () => S.shipOut(1, 1), ship4: () => S.shipOut(4, 6), comeBack: () => S.comeBack(4), rushBell: S.rushBell, spillOver: S.spillOver,
+  crumble: S.crumble, wave: S.wave, grow: S.grow, fall: S.fall, clash: () => S.pressed(3, true), power: S.power, zap: S.zap, iceBreak: S.iceBreak, plunge: S.plunge, poof: S.poof, incoming: S.incoming, twang: S.twang, splat: () => S.splat(9), splatBig: () => S.splat(14), popAir: S.popAir, glug: S.glug, ship1: () => S.shipOut(1, 1), ship4: () => S.shipOut(4, 6), comeBack: () => S.comeBack(4), rushBell: S.rushBell, spillOver: S.spillOver, ding: S.ding,
 };
 const run = (o: Record<string, () => void>) => Object.entries(o).map(([k, f]) => ({ k, r: measure(f) }));
 const often = run(OFTEN); const big = run(BIG);

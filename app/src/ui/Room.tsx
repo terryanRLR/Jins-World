@@ -71,7 +71,7 @@ import { BLOCK_TEXT, THROW_COOLDOWN_MS, npcReaction, throwBlock, type Throwable 
 
 /** 소리 · 요약에 쓰는 게임 상태의 공통 부분 */
 type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | ThiefView | LiarView | HulaView | SevenView | HoldemView | IndianView | LiarFindView | TycoonView | SevensView | YachtView | YutView | MiniView) & { session?: number };
-type MiniView = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue'> & MiniMarks;
+type MiniView = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue' | 'bots' | 'bellX' | 'picX'> & MiniMarks;
 type OnecardView = Omit<OnecardState, 'rng' | 'deck' | 'hands' | 'callNpc'>;
 type ThiefView = Omit<ThiefState, 'rng' | 'hands' | 'tag'>;
 type LiarView = Omit<LiarState, 'rng' | 'hands' | 'pile' | 'pileBy' | 'callNpc'>;

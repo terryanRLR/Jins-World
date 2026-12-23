@@ -15,6 +15,10 @@ import {
 } from './mini/battle';
 import { type ParcelRun, botMs, botPlace, fixParcel, rebuild, receive, rushAt, skyOf, skyOk, startParcel, TIDY_MS } from './mini/parcel';
 import { type Pick, picker } from './mini/pick';
+import { type Bell, type BellX, AHEAD_MS, BELLS, BELL_MS, EMPTY_BELL, EMPTY_BELLX, HOLD_MS, RESUME_MS, SHOW_BAD_MS, SHOW_OK_MS, addRing, bellStart, bellValue, deal, fairTime, fixBell, fixBellX, judge, npcHand, resume } from './mini/bell';
+import { type Pic, type PicX, CHOOSE_MS, EMPTY_PIC, EMPTY_PICX, GUESS_MAX, REVEAL_MS, WRAP_MS, addSaid, canDoodle, drawMs, fixPic, fixPicX, gains, hintOf, isNear, isRight, masked, npcGuess, npcPlan, npcSayMs, orderOf, planAt, wordsFor } from './mini/draw';
+import { addInk, cutInk } from './mini/ink';
+import { readWord } from '../data/drawWords';
 import { COURSE, clampResult, courseMs, courseValue, isCourse, npcCourse } from './miniCourse';
 import {
   type BaseState, type Chips, type Ctx, type GameRules, type LogEntry, type NpcLevel, type SeatInfo, type SettingDef,
@@ -112,6 +116,12 @@ export interface MiniState extends BaseState {
   bt: Battle;
   /** 택배 대결: NPC 와 대리가 쌓는 판 (숨은 정보. 남에게는 높이만 보인다) */
   bots: Record<string, ParcelRun>;
+  /** 열 만들기 종: 판 (공개) · 다음 카드와 누가 언제 쳤나 (숨은 정보) */
+  bell: Bell;
+  bellX: BellX;
+  /** 그림 맞히기: 그림과 힌트 (공개) · 낱말 (숨은 정보: 그리는 사람과 맞힌 사람에게만) */
+  pic: Pic;
+  picX: PicX;
   /** 누가 무엇을 골랐나 (숨은 정보: 익명 · 배틀에서는 펼치기 전까지) */
   votes: Record<string, string>;
   /** 골랐는지만 (공개) */
@@ -150,6 +160,14 @@ export type MiniAction =
   | { type: 'hurt'; v: number }
   | { type: 'out'; v: number }
   | { type: 'word'; text: string }
+  /** 열 만들기 종: 쳤다 (보던 카드 n · 그 폰에서 잰 때 t) · 안 쳤다 (h 번째로 멈춘 종) */
+  | { type: 'ring'; n: number; t: number; at?: number }
+  | { type: 'seen'; h: number }
+  /** 그림 맞히기: 낱말 고르기 · 새로 그은 만큼 · i 번째 선부터 지우기 · 답 */
+  | { type: 'choose'; i: number }
+  | { type: 'ink'; i: number; from: number; h: string; p: string }
+  | { type: 'cut'; i: number }
+  | { type: 'guess'; text: string; at?: number }
   | { type: 'judge'; ok: boolean };
 
 const EMPTY_QUIZ: Quiz = { a: 0, op: '+', b: 0, choices: [] };
@@ -212,7 +230,7 @@ function startRound(st0: MiniState, ctx: Ctx): MiniState {
   return {
     ...st, rng: r.state, round, kind, kinds: [...st.kinds, kind], phase: 'intro', phaseAt: ctx.now, deadline: 0,
     participants, res: {}, proxy: {}, goAt: 0, endAt: 0, seed: 0, presses: [], holder: '', quiz: EMPTY_QUIZ, passes: 0,
-    explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {}, bt: EMPTY_BATTLE, bots: {},
+    explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {}, bt: EMPTY_BATTLE, bots: {}, bell: EMPTY_BELL, bellX: EMPTY_BELLX, pic: EMPTY_PIC, picX: EMPTY_PICX,
     rank: {}, pts: {}, total,
     log: pushLog(st.log, { at: ctx.now, kind: 'mround', n: round }),
   };
@@ -243,6 +261,11 @@ function startGo(st0: MiniState, ctx: Ctx): MiniState {
     return { ...st, rng, seed: sd.value, endAt, deadline: endAt + GRACE_MS, npcDue, res };
   }
   if (isBattle(st.kind)) return startBattle({ ...st, rng }, st.kind, ctx);
+  if (st.kind === 'bell') return dealCards({ ...st, rng, ...asBell(bellStart(st.participants, st.s.level)), endAt: now + BELL_MS, deadline: now + BELL_MS }, ctx);
+  if (st.kind === 'draw') {
+    const p = picker(rng); const real = st.participants.filter((x) => !autoOf(ctx, x).auto); const order = orderOf(real, st.participants.filter((x) => !real.includes(x)), p);
+    return openPic({ ...st, rng: p.state(), pic: { ...EMPTY_PIC, order, score: Object.fromEntries(st.participants.map((x) => [x, 0])) }, picX: EMPTY_PICX }, ctx);
+  }
   switch (st.kind) {
     case 'nunchi': {
       for (const x of autoSeats) {
@@ -412,6 +435,88 @@ function tickDuel(st0: MiniState, ctx: Ctx): MiniState | null {
   return over() ? close() : st;
 }
 
+// ── 🔔 열 만들기 종 (engine/mini/bell.ts) ──
+const asBell = (r: { bell: Bell; x: BellX }) => ({ bell: r.bell, bellX: r.x });
+/** 종이 울린 뒤: 모두 대답했거나 시간이 다 됐으면 판정한다. 아직이면 null */
+function closeBell(st: MiniState, ctx: Ctx): MiniState | null {
+  if (st.bell.step !== 'hold') return null; const wait = st.participants.filter((x) => !autoOf(ctx, x).auto && !st.bell.rang[x] && !st.bellX.seen[x]);
+  if (wait.length && ctx.now < st.deadline) return null;
+  // 종이 울리기 전에 치려던 NPC 도 같이 겨룬다 (심판은 0.5초마다 돌아서 조금 늦게 안다)
+  let r = { bell: st.bell, x: st.bellX }; for (const [seat, v] of Object.entries(r.x.plan)) if (v.t <= r.bell.stop) { const n = npcHand(r.bell, r.x, v); if (n !== null) r = addRing(r.bell, r.x, { seat, n, t: v.t }, r.bell.stop) ?? r; }
+  const j = judge(r.bell, r.x); return { ...st, ...asBell(j), deadline: ctx.now + (j.bell.last?.ok ? SHOW_OK_MS : SHOW_BAD_MS) };
+}
+/** 곧 뒤집힐 카드를 미리 보낸다 */
+function dealCards(st0: MiniState, ctx: Ctx): MiniState {
+  let st = st0; const t = ctx.now - st.goAt; if (st.bellX.nextAt - t > AHEAD_MS) return st;
+  // 심판 폰이 잠깐 멈췄다 왔으면 밀린 카드를 몰아서 뒤집지 않는다
+  if (st.bellX.nextAt < t + 300) st = { ...st, bellX: { ...st.bellX, nextAt: t + RESUME_MS } };
+  const npcs = st.participants.flatMap((y): [string, NpcLevel][] => { const a = autoOf(ctx, y); return a.auto ? [[y, a.level]] : []; }); const p = picker(st.rng);
+  while (st.bellX.nextAt - t <= AHEAD_MS) st = { ...st, ...asBell(deal(st.bell, st.bellX, st.s.level, npcs, t, p)) };
+  return { ...st, rng: p.state() };
+}
+function tickBell(st0: MiniState, ctx: Ctx): MiniState | null {
+  const now = ctx.now; const t = now - st0.goAt; let st = st0;
+  for (const x of st.participants) { const a = autoOf(ctx, x); if (a.auto && !a.npc) st = markProxy(st, x, now); }
+  const same = () => (st === st0 ? null : st);
+  if (st.bell.step === 'hold') return closeBell(st, ctx) ?? same();
+  if (st.bell.step === 'show') { if (now < st.deadline) return same(); return st.bell.bells >= BELLS || now >= st.endAt ? endRound(st, now) : dealCards({ ...st, ...asBell(resume(st.bell, st.bellX, t)), deadline: st.endAt }, ctx); }
+  // NPC 의 손: 가장 먼저 치는 하나만. 나머지는 판정할 때 같이 본다
+  for (const [seat, v] of Object.entries(st.bellX.plan).filter(([, v]) => v.t <= t).sort((a, b) => a[1].t - b[1].t)) {
+    const n = npcHand(st.bell, st.bellX, v); const r = n === null ? null : addRing(st.bell, st.bellX, { seat, n, t: v.t }, t);
+    const { [seat]: _v, ...plan } = st.bellX.plan; st = { ...st, bellX: { ...st.bellX, plan } }; if (!r) continue;
+    st = { ...st, bell: r.bell, bellX: { ...r.x, plan }, deadline: now + HOLD_MS }; return closeBell(st, ctx) ?? st;
+  }
+  if (now >= st.endAt) return endRound(st, now);
+  st = dealCards(st, ctx); return same();
+}
+
+// ── 🖍️ 그림 맞히기 (engine/mini/draw.ts) ──
+/** 다음 사람이 낱말을 고른다. 다 그렸으면 판을 끝낸다 */
+function openPic(st: MiniState, ctx: Ctx): MiniState {
+  const turn = st.pic.turn + 1; if (turn > st.pic.order.length) return endRound({ ...st, holder: '' }, ctx.now);
+  const who = st.pic.order[turn - 1]; const p = picker(st.rng); const auto = autoOf(ctx, who).auto; const people = st.participants.some((x) => x !== who && !autoOf(ctx, x).auto);
+  const words = wordsFor(st.s.level, auto || !people, st.picX.used, p);
+  return { ...st, rng: p.state(), holder: who, phaseAt: ctx.now, deadline: ctx.now + (auto ? 1_400 : CHOOSE_MS), pic: { ...st.pic, step: 'pick', turn, ink: [], auto: false, hint: '', got: {}, said: [], nsaid: 0, word: '', gain: {} }, picX: { ...EMPTY_PICX, used: st.picX.used, words } };
+}
+function startPic(st0: MiniState, i: number, ctx: Ctx): MiniState {
+  let st = st0; const now = ctx.now; const p = picker(st.rng); const a = autoOf(ctx, st.holder); if (a.auto && !a.npc) st = markProxy(st, st.holder, now);
+  // 고르다가 자리를 비웠으면 대신 그릴 수 있는 낱말로
+  const words = a.auto && !st.picX.words.every(canDoodle) ? wordsFor(st.s.level, true, st.picX.used, p) : st.picX.words; const word = words[i] ?? words[0] ?? '사과'; const ms = drawMs(st.s.level, st.pic.order.length); const say: Record<string, number> = {};
+  for (const x of st.participants) { const b = autoOf(ctx, x); if (x !== st.holder && b.auto) { say[x] = now + npcSayMs(b.level, true, p); if (!b.npc) st = markProxy(st, x, now); } }
+  return { ...st, phaseAt: now, deadline: now + ms, pic: { ...st.pic, step: 'draw', auto: a.auto, hint: hintOf(word, st.s.level, 0) }, picX: { ...st.picX, words: [], word, used: [...st.picX.used, readWord(word).name], plan: a.auto ? npcPlan(word, p) : [], from: now, inkAt: now, say }, rng: p.state() };
+}
+function showPic(st: MiniState, now: number): MiniState {
+  const G = st.participants.filter((x) => x !== st.holder); const gain = gains(st.pic.got, G, st.holder, drawMs(st.s.level, st.pic.order.length)); const score = { ...st.pic.score }; for (const [x, v] of Object.entries(gain)) score[x] = (score[x] ?? 0) + v;
+  return { ...st, phaseAt: now, deadline: now + REVEAL_MS, pic: { ...st.pic, step: 'show', word: readWord(st.picX.word).name, gain, score }, picX: { ...st.picX, plan: [], say: {}, near: {}, wrap: 0 } };
+}
+/** 끝낼 때가 됐나: 모두 맞혔거나, 시간이 다 됐거나, 사람은 다 맞히고 NPC 만 남아 조금 기다렸거나 */
+function settlePic(st: MiniState, ctx: Ctx): MiniState {
+  const G = st.participants.filter((x) => x !== st.holder); const people = G.filter((x) => !autoOf(ctx, x).auto); const got = (x: string) => st.pic.got[x] !== undefined;
+  if (G.every(got) || ctx.now >= st.deadline || (st.picX.wrap > 0 && ctx.now >= st.picX.wrap)) return showPic(st, ctx.now);
+  return people.length && people.every(got) && !st.picX.wrap ? { ...st, picX: { ...st.picX, wrap: ctx.now + WRAP_MS } } : st;
+}
+function tickPic(st0: MiniState, ctx: Ctx): MiniState | null {
+  const now = ctx.now; let st = st0; const { step } = st.pic;
+  if (step !== 'draw') return now < st.deadline ? null : step === 'pick' ? startPic(st, 0, ctx) : openPic(st, ctx);
+  const ms = drawMs(st.s.level, st.pic.order.length); const start = st.deadline - ms; const word = st.picX.word; const p = picker(st.rng); const a = autoOf(ctx, st.holder);
+  if (a.auto && !st.picX.plan.length && !st.pic.auto) {
+    // 그리다가 자리를 비웠다: 아는 그림이면 처음부터 대신 그리고, 모르는 낱말이면 곧 넘어간다
+    st = markProxy(st, st.holder, now); const plan = npcPlan(word, p);
+    st = plan.length ? { ...st, pic: { ...st.pic, auto: true, ink: [] }, picX: { ...st.picX, plan, from: now, inkAt: now } } : { ...st, pic: { ...st.pic, auto: true }, picX: { ...st.picX, wrap: st.picX.wrap || now + WRAP_MS } };
+  } else if (!a.auto && st.pic.auto) st = { ...st, pic: { ...st.pic, auto: false }, picX: { ...st.picX, plan: [] } }; // 돌아왔다: 이어서 그린다
+  if (st.picX.plan.length && now - st.picX.inkAt >= 900) { const ink = planAt(st.picX.plan, (now - st.picX.from) / ms); st = { ...st, pic: ink.join() === st.pic.ink.join() ? st.pic : { ...st.pic, ink }, picX: { ...st.picX, inkAt: now } }; }
+  const hint = hintOf(word, st.s.level, (now - start) / ms); if (hint !== st.pic.hint) st = { ...st, pic: { ...st.pic, hint } };
+  for (const x of st.participants) {
+    const b = autoOf(ctx, x); if (x === st.holder || !b.auto || st.pic.got[x] !== undefined) continue; const at = st.picX.say[x];
+    if (at !== undefined && at > now) continue; const say = { ...st.picX.say, [x]: now + npcSayMs(b.level, at === undefined, p) };
+    if (at === undefined && !b.npc) st = markProxy(st, x, now);
+    const g = at === undefined ? null : npcGuess(st.pic, b.level, p); st = { ...st, picX: { ...st.picX, say } };
+    if (g) st = { ...st, pic: isRight(word, g) ? { ...st.pic, got: { ...st.pic.got, [x]: now - start } } : addSaid(st.pic, x, g) };
+  }
+  if (st !== st0) st = { ...st, rng: p.state() };
+  st = settlePic(st, ctx); return st === st0 ? null : st;
+}
+
 /** 폭탄을 든 사람이 NPC 거나 자리를 비웠으면 답할 시각을 정한다 */
 function scheduleBomb(st: MiniState, ctx: Ctx): MiniState {
   const a = autoOf(ctx, st.holder);
@@ -464,6 +569,8 @@ function endRound(st: MiniState, now: number): MiniState {
       }
       break;
     }
+    case 'bell': for (const x of P) values[x] = bellValue(st.bell, x); break;
+    case 'draw': for (const x of P) values[x] = st.pic.score[x] ?? 0; break;
     default:
       break;
   }
@@ -542,7 +649,7 @@ const setOpts = (opts: SettingDef['options']) => opts;
 export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> = {
   id: 'minigames',
   title: '미니게임 마당',
-  rulesVersion: 9,
+  rulesVersion: 10,
   defaultSettings: MINI_DEFAULTS,
   settingsSchema: [
     { key: 'pick', label: '게임', help: '경쟁은 기록 내기, 배틀은 살아남기예요. 섞기는 무작위로 이어 해요', options: setOpts([
@@ -568,7 +675,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
     const st: MiniState = {
       game: 'minigames', s, round: 0, kinds: [], kind: '', phase: 'wait', phaseAt: ctx.now, deadline: 0,
       participants: [], res: {}, proxy: {}, goAt: 0, endAt: 0, seed: 0, presses: [], holder: '', quiz: EMPTY_QUIZ, passes: 0,
-      explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {}, bt: EMPTY_BATTLE, bots: {},
+      explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {}, bt: EMPTY_BATTLE, bots: {}, bell: EMPTY_BELL, bellX: EMPTY_BELLX, pic: EMPTY_PIC, picX: EMPTY_PICX,
       rank: {}, pts: {}, total: {}, bonus: {}, bank, startNet, rng: seed >>> 0, log: [],
     };
     return startRound(st, ctx);
@@ -651,6 +758,39 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
         // 심사하는 동안은 폭탄 시계가 멈춘다
         return { ...st, word: text, judge: {}, judgeEnd: now + JUDGE_MS, explodeAt: st.explodeAt + JUDGE_MS };
       }
+      case 'ring': {
+        if (st.phase !== 'go' || st.kind !== 'bell') return { error: '지금은 할 수 없어요' };
+        const n = Math.round(Number(a.n)); const t = Number(a.t); if (!Number.isFinite(n) || !Number.isFinite(t)) return { error: '모르는 행동이에요' };
+        const was = st.bell.step; const r = addRing(st.bell, st.bellX, { seat, n, t: fairTime(t, (Number(a.at) || now) - st.goAt) }, now - st.goAt);
+        if (!r) return st; // 판정이 끝난 뒤에 닿았거나 쉬는 중: 조용히 넘긴다
+        const next = { ...st, ...asBell(r), deadline: was === 'flip' ? now + HOLD_MS : st.deadline }; return closeBell(next, ctx) ?? next;
+      }
+      case 'seen': {
+        if (st.phase !== 'go' || st.kind !== 'bell') return { error: '지금은 할 수 없어요' };
+        if (st.bell.step !== 'hold' || Number(a.h) !== st.bell.holds || st.bell.rang[seat]) return st;
+        const next = { ...st, bellX: { ...st.bellX, seen: { ...st.bellX.seen, [seat]: true } } }; return closeBell(next, ctx) ?? next;
+      }
+      case 'choose': {
+        if (st.phase !== 'go' || st.kind !== 'draw' || st.pic.step !== 'pick') return { error: '지금은 고를 수 없어요' };
+        if (seat !== st.holder) return { error: '그릴 사람만 골라요' };
+        return startPic(st, Math.max(0, Math.min(st.picX.words.length - 1, Math.floor(Number(a.i)) || 0)), ctx);
+      }
+      case 'ink':
+      case 'cut': {
+        if (st.phase !== 'go' || st.kind !== 'draw') return { error: '지금은 할 수 없어요' };
+        // 끝나는 순간에 엇갈려 온 선은 조용히 버린다. 대리가 그리는 중이면 그 그림이 맞다
+        if (st.pic.step !== 'draw' || seat !== st.holder || st.pic.auto) return st;
+        const ink = a.type === 'ink' ? addInk(st.pic.ink, a) : cutInk(st.pic.ink, a.i); return ink === st.pic.ink ? st : { ...st, pic: { ...st.pic, ink } };
+      }
+      case 'guess': {
+        if (st.phase !== 'go' || st.kind !== 'draw' || st.pic.step !== 'draw') return { error: '지금은 맞힐 수 없어요' };
+        if (seat === st.holder) return { error: '그리는 사람은 맞힐 수 없어요' };
+        if (st.pic.got[seat] !== undefined) return { error: '벌써 맞혔어요' };
+        const text = String(a.text ?? '').normalize('NFC').replace(/\s+/g, ' ').trim().slice(0, GUESS_MAX); if (!text) return { error: '낱말을 써 주세요' };
+        const { word } = st.picX; const start = st.deadline - drawMs(st.s.level, st.pic.order.length); const { [seat]: _n, ...near } = st.picX.near;
+        if (isRight(word, text)) return settlePic({ ...st, pic: { ...st.pic, got: { ...st.pic.got, [seat]: Math.max(0, Math.min(now, Number(a.at) || now) - start) } }, picX: { ...st.picX, near } }, ctx);
+        const show = masked(word, text); return { ...st, pic: addSaid(st.pic, seat, show), picX: { ...st.picX, near: isNear(word, text) || show !== text ? { ...near, [seat]: text } : near } };
+      }
       case 'judge': {
         if (st.phase !== 'go' || st.kind !== 'wordbomb' || !st.word) return { error: '지금은 심사할 게 없어요' };
         if (seat === st.holder) return { error: '자기 낱말은 심사하지 않아요' };
@@ -720,6 +860,8 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
     if (isTurn(st.kind)) return tickTurn(st, ctx);
     if (st.kind === 'war') return tickWar(st, ctx);
     if (st.kind === 'duel') return tickDuel(st, ctx);
+    if (st.kind === 'bell') return tickBell(st, ctx);
+    if (st.kind === 'draw') return tickPic(st, ctx);
     switch (st.kind) {
       case 'nunchi': {
         // NPC: 정해 둔 시각에 누른다. 보통 · 어려움은 남이 막 누른 순간이면 조금 미룬다
@@ -774,7 +916,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
   },
 
   publicView(st) {
-    const { rng: _r, explodeAt: _e, votes: _v, npcDue: _n, bots: _b, res, ...rest } = st;
+    const { rng: _r, explodeAt: _e, votes: _v, npcDue: _n, bots: _b, bellX: _x, picX: _p, res, ...rest } = st;
     // 숨겨 둔 NPC 결과(~자리)는 늘 뺀다
     const shown: Record<string, number> = {};
     for (const [k, v] of Object.entries(res)) if (!k.startsWith('~')) shown[k] = v;
@@ -787,7 +929,11 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
   privateView(st, seat) {
     // 투표 · 밸런스 · 배틀: 내가 고른 것만 나에게
     if (st.phase !== 'go' || !st.participants.includes(seat)) return null;
-    return { round: st.round, key: st.phaseAt, vote: st.votes[seat] ?? null, res: st.res[seat] ?? null, ok: st.judge[seat] ?? null };
+    const mine = { round: st.round, key: st.phaseAt, vote: st.votes[seat] ?? null, res: st.res[seat] ?? null, ok: st.judge[seat] ?? null };
+    if (st.kind !== 'draw') return mine;
+    // 그림 맞히기: 낱말은 그리는 사람과 이미 맞힌 사람에게만
+    const { pic, picX } = st; const knows = seat === st.holder || pic.got[seat] !== undefined;
+    return { ...mine, pic: { turn: pic.turn, words: seat === st.holder && pic.step === 'pick' ? picX.words.map((w) => readWord(w).name) : [], word: knows && pic.step === 'draw' ? readWord(picX.word).name : '', near: picX.near[seat] ?? '' } };
   },
   withMine(view, priv, seat) {
     const v = view as MiniState;
@@ -800,7 +946,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
     };
   },
 
-  lazy: (a) => a?.type === 'send' || a?.type === 'beat',
+  lazy: (a) => a?.type === 'send' || a?.type === 'beat' || a?.type === 'ink' || a?.type === 'cut',
 
   chips(st) {
     return st.bank;
@@ -846,6 +992,10 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
       custom: !!r.custom,
       bt: fixBattle(r.bt),
       bots: Object.fromEntries(Object.entries(r.bots ?? {}).map(([x, v]) => [x, fixParcel(v)])),
+      bell: fixBell(r.bell),
+      bellX: fixBellX(r.bellX),
+      pic: fixPic(r.pic),
+      picX: fixPicX(r.picX),
       votes: r.votes ?? {},
       voted: r.voted ?? {},
       tally: r.tally ?? {},

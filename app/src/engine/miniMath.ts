@@ -5,7 +5,7 @@ import type { NpcLevel } from './types';
 
 export type MiniKind = 'reaction' | 'nunchi' | 'mash' | 'shake' | 'bomb' | 'vote' | 'balance' | 'stopwatch' | 'touch' | 'flags' | 'colors'
   | 'oddcolor' | 'mathrace' | 'meteor' | 'stack' | 'wordbomb' | 'bricks' | 'dishes' | 'sudoku' | 'sky' | 'patch'
-  | 'ice' | 'snow' | 'siege' | 'war' | 'duel';
+  | 'ice' | 'snow' | 'siege' | 'war' | 'duel' | 'bell' | 'draw';
 
 /** 난이도 스위치: 코스를 만드는 모든 게임이 따른다. 쉬움은 아이 · 어르신도 편하게 */
 export type MiniLevel = 'easy' | 'normal' | 'hard';
@@ -14,7 +14,7 @@ export const MINI_LEVELS: MiniLevel[] = ['easy', 'normal', 'hard'];
 export const KINDS: MiniKind[] = [
   'reaction', 'nunchi', 'mash', 'shake', 'bomb', 'vote', 'balance', 'stopwatch', 'touch', 'flags', 'colors',
   'oddcolor', 'mathrace', 'meteor', 'stack', 'wordbomb', 'bricks', 'dishes', 'sudoku', 'sky', 'patch',
-  'ice', 'snow', 'siege', 'war', 'duel',
+  'ice', 'snow', 'siege', 'war', 'duel', 'bell', 'draw',
 ];
 /** NPC 가 끼지 않는 게임 (가족 이야기 · 낱말을 가족이 심사해서, 설계안 1-5) */
 export const HUMAN_ONLY: MiniKind[] = ['vote', 'balance', 'wordbomb'];
@@ -30,8 +30,8 @@ export const KIND_SHELVES: { group: MiniGroup; title: string; list: MiniKind[] }
   { group: 'race', title: '🏁 경쟁: 오락실', list: ['sky', 'meteor', 'bricks', 'stack'] },
   { group: 'race', title: '🏁 경쟁: 머리 쓰기', list: ['patch', 'dishes', 'sudoku', 'mathrace', 'touch', 'oddcolor', 'colors'] },
   { group: 'race', title: '🏁 경쟁: 순발력', list: ['reaction', 'flags', 'stopwatch', 'mash', 'shake'] },
-  { group: 'battle', title: '⚔️ 배틀: 끝까지 살아남기', list: ['siege', 'duel', 'ice', 'snow', 'war', 'nunchi', 'bomb', 'wordbomb'] },
-  { group: 'talk', title: '💬 가족 이야기', list: ['vote', 'balance'] },
+  { group: 'battle', title: '⚔️ 배틀: 끝까지 살아남기', list: ['bell', 'siege', 'duel', 'ice', 'snow', 'war', 'nunchi', 'bomb', 'wordbomb'] },
+  { group: 'talk', title: '💬 가족 이야기', list: ['draw', 'vote', 'balance'] },
 ];
 export const groupOf = (k: MiniKind): MiniGroup => KIND_SHELVES.find((s) => s.list.includes(k))!.group;
 
@@ -110,6 +110,14 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: Ho
     easy: '내려오는 상자를 돌리고 옮겨서 가로 한 줄을 꽉 채워요! 채운 줄은 발송되고, 상대 창고에 「반품」 줄이 올라가요. 하트는 둘, 창고가 넘치지 않게 버텨요.',
     normal: '상자로 가로 한 줄을 꽉 채우면 발송! 상대 창고에 「반품」 줄이 올라가요. 나에게 오는 반품은 줄을 채워서 막아요. 창고가 넘치면 하트를 잃어요.',
     hard: '상자가 빨리 내려와요! 줄을 채워 반품을 보내고, 오는 반품은 채워서 막아요. 한꺼번에 여러 줄, 이어서 보내기, ⭐ 특급이면 더 많이 보내요.' } },
+  bell: { title: '열 만들기 종', emoji: '🔔', how: {
+    easy: '카드가 한 장씩 뒤집혀요. 보이는 카드에서 같은 과일이 딱 열 개면 먼저 종을 쳐요! 아홉이나 열하나면 안 돼요. 과일은 세 가지예요.',
+    normal: '카드가 한 장씩 뒤집혀요. 보이는 카드에서 같은 과일이 딱 열 개면 먼저 종을 쳐요! 1등 3점, 2등 1점. 틀리면 −1점이고 카드 세 장 동안 쉬어요.',
+    hard: '과일이 두 가지 든 카드도 나오고 아주 빨라요! 같은 과일이 딱 열 개면 먼저 종을 쳐요. 틀리면 −1점이고 카드 세 장 동안 쉬어요.' } },
+  draw: { title: '그림 맞히기', emoji: '🖍️', how: {
+    easy: '돌아가며 한 명이 그리고 나머지가 맞혀요! 글자 수와 첫소리 힌트가 나와요. 빨리 맞힐수록 점수가 높고, 잘 그리면 그린 사람도 점수를 받아요.',
+    normal: '돌아가며 한 명이 그리고 나머지가 맞혀요! 빨리 맞힐수록 점수가 높고, 많이 맞힐수록 그린 사람도 점수를 받아요. 글자는 쓰지 않기!',
+    hard: '낮잠, 태풍, 숨바꼭질처럼 그리기 어려운 말이 나와요! 힌트는 글자 수뿐. 빨리 맞힐수록 점수가 높아요. 글자는 쓰지 않기!' } },
   wordbomb: { title: '폭탄 낱말 돌리기', emoji: '🧨', how: '폭탄을 받으면 주제에 맞는 낱말을 써서 넘겨요. 가족이 👍 👎 로 심사해요. 언제 터질지 몰라요!' },
 };
 export const howOf = (k: MiniKind, lv: MiniLevel) => { const h = KIND_INFO[k].how; return typeof h === 'string' ? h : h[lv]; };

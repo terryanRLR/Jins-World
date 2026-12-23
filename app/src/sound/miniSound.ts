@@ -146,3 +146,13 @@ export const stitch = (n: number) => small(() => { tone(j(250), 0, 0.07, 'sine',
 /** 한 장 완성: 천을 탁 펼치고 가야금처럼 또르르 */
 export const quiltDone = () => big(() => { whoosh(0, 0.3, 1); [523, 587, 698, 784, 880, 1047, 1175].forEach((f, i) => { tone(f, 0.08 + i * 0.055, 0.3, 'triangle', 0.17); bell(f * 2, 0.08 + i * 0.055, 0.22, 0.3); }); });
 export const unfold = () => small(() => { whoosh(0, 0.2, 0.9); });
+
+// ── 열 만들기 종 · 그림 맞히기 ──
+/** 탁자 위 종을 땡! 길게 남는 쇳소리 */
+export const ding = () => big(() => { hit({ dur: 0.025, freq: 3600, q: 1.2, gain: 0.5 }); for (const [f, d, g] of [[1568, 0.9, 1], [2093, 0.6, 0.5], [3950, 0.35, 0.35]] as const) { tone(f, 0, d, 'sine', 0.19 * g); tone(f * 1.004, 0, d * 0.8, 'sine', 0.07 * g); } });
+/** 카드를 탁 뒤집는다. 2초마다 나니까 작게 */
+export const card = () => small(() => { hit({ dur: 0.035, freq: j(2300, 0.12), to: 3400, q: 1.1, gain: 0.3, attack: 0.008 }); hit({ at: 0.045, dur: 0.03, freq: j(820, 0.1), q: 0.9, gain: 0.4 }); });
+/** 누가 먼저였을까: 두구두구 */
+export const roll = () => small(() => { for (let i = 0; i < 7; i++) hit({ at: i * 0.055, dur: 0.04, freq: j(300, 0.08), q: 1.1, gain: 0.34 + i * 0.03 }); });
+/** 남이 정답을 맞혔다 */
+export const gotIt = () => small(() => { tone(784, 0, 0.09, 'triangle', 0.2); tone(1175, 0.07, 0.16, 'triangle', 0.18); });
