@@ -31,7 +31,7 @@ const CASES: [string, Any][] = [
   ['dice', { mode: 'big', dice: 3 }], ['dice', { mode: 'greed' }], ['dice', { mode: 'duel' }], ['dice', { mode: 'guess' }], ['dice', { mode: 'target' }], ['yacht', {}],
   ['chuiniu', { pi: 'on' }], ['chuiniu', { lose: 'dice' }], ['blackjack', { split: 3, surrender: 'on', insurance: 'on' }], ['onecard', { call: 'on' }], ['onecard', { multi: 'on', call: 'off' }],
   ['thief', {}], ['liar', {}], ['hula', { stop: 'on' }], ['sevenpoker', {}], ['holdem', {}], ['indian', {}], ['tycoon', { eight: 'on' }], ['sevens', {}],
-  ['yut', {}], ['yut', { mode: 'team', nak: 'on', again: 'off' }], ['chosung', {}], ['chosung', { win: 'first', hint: 'off' }], ['bingo', {}], ['bingo', { size: 3, lines: 2, rounds: 3 }],
+  ['yut', {}], ['yut', { mode: 'team', nak: 'on', again: 'off' }], ['chosung', {}], ['chosung', { win: 'first', hint: 'off' }], ['bingo', {}], ['bingo', { size: 3, lines: 2, rounds: 3 }], ['seotda', {}], ['seotda', { deal: 'one' }], ['relay', {}], ['dots', { star: 'on' }],
 ];
 /** 규칙이 숨기는 것을 아무거나로 바꾼다 (장수는 그대로) */
 const scramble = (f: Any): Any => {
@@ -43,6 +43,8 @@ const scramble = (f: Any): Any => {
   if (g.game === 'indian') for (const x of Object.keys(g.cards)) g.cards[x] = 0;
   if (g.game === 'blackjack' && !g.holeShown && g.dealer.length > 1) g.dealer[1] = 9;
   if (g.game === 'chosung') { g.word = '바꿈'; g.npcDue = {}; g.open = [0]; g.used = ['바꿈']; }
+  if (g.game === 'seotda') { for (const x of Object.keys(g.hands)) g.hands[x] = g.hands[x].map((_: number, i: number) => i); g.deck = []; }
+  if (g.game === 'relay') { g.words = g.words.map(() => '바꿈'); g.books = g.books.map((b: Any[]) => b.map((p) => ({ ...p, text: '바꿈', ink: ['005050'], ok: true }))); g.npcDue = {}; g.claps = {}; }
   if (g.game === 'bingo') for (const x of Object.keys(g.boards)) g.boards[x] = [...g.boards[x]].reverse();
   for (const k of ['callNpc', 'thanksNpc']) if (g[k]) g[k] = {};
   g.rng = 1;

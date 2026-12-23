@@ -9,6 +9,7 @@ import { Seat } from './Seat';
 import { HelpSheet } from './HelpSheet';
 import { FinalBoard, chipRows } from './FinalBoard';
 import { oppGrid } from './Table';
+import { landColors } from './landColors';
 import { buzz, play } from '../sound/sfx';
 import * as S from '../sound/miniSound';
 
@@ -24,12 +25,6 @@ export function rulesText(st: { s: View['s'] }): string[] {
     `${s.size} × ${s.size}칸이 모두 차면 끝나요. ${s.star === 'on' ? '점수가' : '땅이'} 가장 많은 사람이 이기고, 똑같으면 함께 이겨요.`,
     `${s.stake ? `진 사람은 저마다 🪙 ${s.stake}을 내고 이긴 사람이 가져가요. ` : ''}제한시간 ${s.time}초 (넘기면 대신 그어 줘요).`,
   ];
-}
-
-/** 자리마다 다른 색이 되게: 고른 색이 겹치면 정해 둔 색에서 */
-const SPARE = ['#ff6b6b', '#4dabf7', '#ffd43b', '#69db7c', '#da77f2', '#ffa94d', '#63e6be', '#f783ac'];
-export function landColors(seats: string[], players: Record<string, Player>): string[] {
-  const used = new Set<string>(); return seats.map((x) => { const c = (players[x]?.color ?? '').toLowerCase(); const pick = c && !used.has(c) ? c : SPARE.find((v) => !used.has(v)) ?? SPARE[0]; used.add(pick); return pick; });
 }
 
 const PAD = 26; const GAP = 100;

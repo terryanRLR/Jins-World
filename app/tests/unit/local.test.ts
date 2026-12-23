@@ -49,6 +49,12 @@ function humanMove(s: LocalSession, seat: string): Record<string, unknown> {
     }
     case 'bingo':
       return st.phase === 'set' ? { type: 'ready' } : { type: 'call', item: (st.items as number[]).find((v) => !(st.called as number[]).includes(v)) };
+    case 'seotda':
+      return { type: 'bet', kind: (st.curBet as number) > ((st.bets as Record<string, number>)[seat] ?? 0) ? 'call' : 'check' };
+    case 'dots':
+      return { type: 'line', e: Array.from({ length: 60 }, (_, i) => i).find((e) => !(st.lines as number[]).includes(e)) };
+    case 'relay':
+      return (st.step as number) % 2 === 0 ? { type: 'draw', step: st.step, ink: ['0050509090'] } : { type: 'guess', step: st.step, text: '사과' };
     case 'yut': {
       const o = optionsOf(s.full as never)[0];
       return st.phase === 'throw' ? { type: 'throw' } : { type: 'move', i: o.i, m: o.men[0] };
