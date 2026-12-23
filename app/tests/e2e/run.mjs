@@ -50,7 +50,7 @@ async function newPhone(name) {
 }
 
 /** 게임 고르기: 묶음 탭을 누르고 게임 칸을 누른다 (registry 의 GAME_LIST cat 과 같게) */
-const GAME_CAT = { dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', tycoon: 'card', liarfind: 'party', sevens: 'card', yut: 'board', chosung: 'party', bingo: 'board', minigames: 'mini' };
+const GAME_CAT = { dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', tycoon: 'card', liarfind: 'party', sevens: 'card', yut: 'board', chosung: 'party', bingo: 'board', seotda: 'card', relay: 'party', dots: 'board', minigames: 'mini' };
 async function pickGame(page, id) {
   // 게임 고르기는 큰 판에서 (0.37.0). 고르면 판이 저절로 닫힌다
   const open = page.locator('button.lb-game');
@@ -814,6 +814,87 @@ try {
   await E.page.locator('.win-plate, .ranking').first().waitFor({ timeout: 10000 });
   await E.page.screenshot({ path: `${SHOTS}/22he-빙고-끝.png` });
   log('빙고: 판 꾸미기 · 부르기 · 끝 OK');
+
+  // ── 섯다 (사람 둘 + NPC 둘, 5판, 한 장씩 두 번) ──
+  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await pickGame(E.page, 'seotda');
+  await setRule(E.page, ['판 수', '5판'], ['패 받기', '한 장씩 두 번']);
+  await fact(F.page, '판 수', '5판').waitFor();
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  await E.page.locator('.hw-hand').waitFor({ timeout: 8000 });
+  await E.page.getByRole('button', { name: '📜 족보' }).click();
+  await E.page.locator('.hw-ranks').first().waitFor();
+  await E.page.screenshot({ path: `${SHOTS}/22hf-섯다-족보.png` });
+  await E.page.getByRole('button', { name: '알겠어' }).click();
+  let sdBets = 0;
+  const sdUntil = Date.now() + 240_000;
+  while (Date.now() < sdUntil) {
+    if (await E.page.locator('.ranking').isVisible()) break;
+    for (const p of [E, F]) {
+      const call = p.page.locator('.bet-pad .btn.primary');
+      if (await call.isVisible()) { await call.click({ timeout: 1000 }).catch(() => {}); if (++sdBets === 2) await p.page.screenshot({ path: `${SHOTS}/22hg-섯다-걸기.png` }); }
+    }
+    await sleep(300);
+  }
+  await E.page.locator('.ranking').waitFor({ timeout: 10000 });
+  assert.ok(sdBets > 0);
+  log(`섯다: 족보 · 걸기 · 끝 OK (사람이 건 것 ${sdBets}번)`);
+
+  // ── 땅따먹기 (사람 둘 + NPC 둘, 4 × 4) ──
+  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await pickGame(E.page, 'dots');
+  await setRule(E.page, ['작을수록 빨리', '4 × 4 (빠른 판)']);
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  await E.page.locator('.dt-board').waitFor({ timeout: 8000 });
+  let dtLines = 0;
+  const dtUntil = Date.now() + 180_000;
+  while (Date.now() < dtUntil) {
+    if (await E.page.locator('.ranking').isVisible()) break;
+    for (const p of [E, F]) {
+      const hit = p.page.locator('.dt-hit').first();
+      if (!(await hit.isVisible())) continue;
+      await hit.click({ timeout: 1000 }).catch(() => {});
+      await p.page.getByRole('button', { name: '✏️ 여기에 긋기' }).click({ timeout: 1000 }).catch(() => {});
+      if (++dtLines === 3) await p.page.screenshot({ path: `${SHOTS}/22hh-땅따먹기.png` });
+    }
+    await sleep(300);
+  }
+  await E.page.locator('.ranking').waitFor({ timeout: 10000 });
+  assert.ok(dtLines > 0);
+  log(`땅따먹기: 긋기 · 끝 OK (사람이 그은 것 ${dtLines}번)`);
+
+  // ── 이어 그리기 (사람 둘 + NPC 둘, 네 번) ──
+  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await pickGame(E.page, 'relay');
+  await setRule(E.page, ['이어 가기', '네 번 (짧게)'], ['그리는 시간', '45초']);
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  let rlDraws = 0; let rlTexts = 0;
+  const rlUntil = Date.now() + 300_000;
+  while (Date.now() < rlUntil) {
+    if (await E.page.locator('.ranking').isVisible()) break;
+    for (const p of [E, F]) {
+      if (await p.page.locator('.rl-tools').isVisible()) {
+        const box = await p.page.locator('.g-mid canvas').boundingBox();
+        await p.page.mouse.move(box.x + box.width * 0.35, box.y + box.height * 0.4);
+        await p.page.mouse.down();
+        await p.page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.6, { steps: 8 });
+        await p.page.mouse.up();
+        await p.page.screenshot({ path: `${SHOTS}/22hi-이어-그리기-${rlDraws}.png` });
+        await p.page.getByRole('button', { name: '✅ 다 그렸어요' }).click({ timeout: 1000 }).then(() => { rlDraws++; }).catch(() => {});
+      } else if (await p.page.locator('.rl-form input').isVisible()) {
+        await p.page.locator('.rl-form input').fill('사과');
+        await p.page.getByRole('button', { name: '다 썼어요' }).click({ timeout: 1000 }).then(() => { rlTexts++; }).catch(() => {});
+      } else await p.page.getByRole('button', { name: /다음 장/ }).click({ timeout: 300 }).catch(() => {});
+    }
+    await sleep(300);
+  }
+  await E.page.locator('.rl-album').waitFor({ timeout: 10000 });
+  await E.page.screenshot({ path: `${SHOTS}/22hj-이어-그림책.png`, fullPage: true });
+  assert.ok(rlDraws > 0 && rlTexts > 0);
+  log(`이어 그리기: 그리기 ${rlDraws} · 쓰기 ${rlTexts} · 그림책 OK`);
 
   // ── 확장안: 요트 주사위 (사람 둘 + NPC 둘, 12차례) ──
   await E.page.getByRole('button', { name: '대기실로' }).click();
