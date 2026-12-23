@@ -2392,4 +2392,12 @@ html:not(.wide) .fit-game:has(> .g-ctrl > .win-plate) .bj-mine-hands { --cwb: cl
 .wide .gs-hand { flex-wrap: nowrap; --hw: min(calc((100vw - var(--ctrl-w) - 60px) / 10 - 5px), 15.5vh, 92px); } .wide .g-mid > .gs-floor { --hw: clamp(24px, min(8.6cqw, 25cqh), 84px); } .short .gs-last { min-height: 30px; --hw: 17px; } .short .gs-got { --hw: 17px; min-height: 28px; align-items: center; } .short .gs-set { flex-direction: row; align-items: center; } .short .gs-got.none { min-height: 28px; }
 @keyframes gs-drop { from { transform: translateY(-26px) scale(1.15); opacity: 0; } } @keyframes gs-lit { 50% { transform: translateY(-4px); } }
 @media (max-height: 700px) { .gs-got { --hw: 21px; min-height: 48px; } }
+/* 세로에서 상대가 다섯 이상 (옆으로 넘기는 줄): 이번 판에 치는 두 사람은 반씩 넓게, 먹은 장 수는 칸 안에서 줄을 바꾼다 */
+@media (max-width: 699px) { html:not(.wide) .gs .scroll > .slim .seat:not(.gs-rest) { flex-basis: calc((100% - 6px) / 2 - 12px); } }
+html:not(.wide) .gs .scroll > .slim .seat > .dice { flex: 0 1 auto; max-width: 100%; min-width: 0; gap: 5px; }
+html:not(.wide) .gs .scroll > .slim .seat:not(.gs-rest) .mini-backs { display: none; }
+html:not(.wide) .gs .scroll > .slim .gs-pts { flex: 0 1 auto; min-width: 0; padding: 2px 6px; }
+html:not(.wide) .gs .scroll > .slim .gs-pts small { white-space: normal; text-align: center; word-break: keep-all; }
+/* 판이 끝나면 이긴 사람 패를 빈 자리만큼 크게 */
+.gs-sum .gs-got { --hw: clamp(22px, min(9cqw, 20cqh), 46px); } .gs-sum .gs-over { padding-right: calc(var(--hw) * .5); } .gs-sum .gs-over > span, .gs-sum .gs-over > span:last-child { flex-basis: calc(var(--hw) * .5); }
 @media (prefers-reduced-motion: reduce) { .gs .hw.new, .gs .hw.lit, .gs-last { animation: none; } }
