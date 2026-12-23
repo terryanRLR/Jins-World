@@ -2398,6 +2398,4 @@ html:not(.wide) .gs .scroll > .slim .seat > .dice { flex: 0 1 auto; max-width: 1
 html:not(.wide) .gs .scroll > .slim .seat:not(.gs-rest) .mini-backs { display: none; }
 html:not(.wide) .gs .scroll > .slim .gs-pts { flex: 0 1 auto; min-width: 0; padding: 2px 6px; }
 html:not(.wide) .gs .scroll > .slim .gs-pts small { white-space: normal; text-align: center; word-break: keep-all; }
-/* 판이 끝나면 이긴 사람 패를 빈 자리만큼 크게 */
-.gs-sum .gs-got { --hw: clamp(22px, min(9cqw, 20cqh), 46px); } .gs-sum .gs-over { padding-right: calc(var(--hw) * .5); } .gs-sum .gs-over > span, .gs-sum .gs-over > span:last-child { flex-basis: calc(var(--hw) * .5); }
 @media (prefers-reduced-motion: reduce) { .gs .hw.new, .gs .hw.lit, .gs-last { animation: none; } }
