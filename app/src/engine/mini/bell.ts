@@ -24,6 +24,8 @@ export const SHOW_BAD_MS = 1_900;
 export const RESUME_MS = 1_200;
 /** 틀리게 친 사람은 카드가 이만큼 더 나올 때까지 못 친다 */
 export const REST_CARDS = 3;
+/** 열을 보고 손을 뻗었는데 그 사이 카드가 바뀌었으면 이만큼은 봐준다 */
+export const SLIP_MS = 300;
 export const POINT = { win: 3, second: 1, wrong: -1 };
 
 /** 과일 넷: a 딸기 · b 귤 · c 포도 · d 바나나 */
@@ -165,11 +167,12 @@ export function deal(b0: Bell, x0: BellX, lv: MiniLevel, npcs: [string, NpcLevel
 export const seenAt = (b: Bell, t: number) => Math.max(0, ...topsAt(b, t).map((f) => f?.n ?? 0));
 /** 폰이 알려 준 시각을 믿을 수 있는 데까지만: 심판에게 닿은 때(got)보다 늦을 수 없고, 너무 옛날일 수도 없다 */
 export const fairTime = (t: number, got: number) => Math.round(Math.max(got - HOLD_MS - LATE_MAX_MS, Math.min(got + 300, t)));
-/** 종을 친다. 이미 치운 판이거나 쉬는 사람이면 null */
-export function addRing(b: Bell, x: BellX, r: Ring, now: number): { bell: Bell; x: BellX } | null {
+/** 종을 친다. 이미 치운 판이거나 쉬는 사람이면 null. 심판보다 시계가 빠른 폰이 새 카드를 먼저 봤으면 거기까지 뒤집힌 것으로 친다 */
+export function addRing(b: Bell, x: BellX, r0: Ring, now: number): { bell: Bell; x: BellX } | null {
+  let r = r0; const f = b.list.map(readFlip).find((v) => v.n === r.n); if (f && (x.ten[r.n] ?? -1) < 0 && (x.ten[r.n - 1] ?? -1) >= 0 && r.n - 1 >= x.base && r.t - f.at <= SLIP_MS) r = { ...r, n: r.n - 1 };
   if (b.step === 'show' || b.rang[r.seat] || r.n < x.base || r.n > b.n || (b.rest[r.seat] ?? 0) > r.n) return null;
   const fresh = b.step === 'flip';
-  return { bell: { ...b, step: 'hold', stop: fresh ? now : b.stop, holds: b.holds + (fresh ? 1 : 0), rang: { ...b.rang, [r.seat]: true }, last: null }, x: { ...x, rings: [...(fresh ? [] : x.rings), r], seen: fresh ? {} : x.seen } };
+  return { bell: { ...b, step: 'hold', stop: Math.max(fresh ? now : b.stop, r.t), holds: b.holds + (fresh ? 1 : 0), rang: { ...b.rang, [r.seat]: true }, last: null }, x: { ...x, rings: [...(fresh ? [] : x.rings), r], seen: fresh ? {} : x.seen } };
 }
 /** 판정: 열이 된 카드를 보고 친 사람 가운데 가장 빠른 사람. 그보다 먼저 틀리게 친 사람만 벌점 (나중에 친 것은 없던 일) */
 export function judge(b: Bell, x: BellX): { bell: Bell; x: BellX } {

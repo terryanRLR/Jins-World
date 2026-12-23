@@ -76,11 +76,13 @@ export const DOODLES: Record<string, S[]> = {
 export const DOODLE_NAMES = Object.keys(DOODLES);
 
 // ═══ 그리기 ═══
+/** 긴 곧은 선은 짧게 나눈다: 한꺼번에 툭 나타나지 않고 그어지게 */
+const short = (pts: P[]): P[] => pts.flatMap((b, i) => { const a = pts[i - 1]; if (!a) return [b]; const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 14)); return Array.from({ length: n }, (_, k): P => [a[0] + ((b[0] - a[0]) * (k + 1)) / n, a[1] + ((b[1] - a[1]) * (k + 1)) / n]); });
 /** NPC 가 그릴 선들: 조금 기울고 떨리게. 같은 낱말이라도 그릴 때마다 다르다 */
 export function doodleLines(name: string, p: Pick): Line[] {
   const list = DOODLES[name]; if (!list) return [];
-  const k = p.num(7.4, 8.8); const a = p.num(-0.09, 0.09); const c = Math.cos(a); const s = Math.sin(a); const dx = 500 + p.num(-30, 30); const dy = 500 + p.num(-20, 20); const at = ([x, y]: P): P => { const u = (x - 50) * k + p.num(-3.5, 3.5); const v = (y - 50) * k + p.num(-3.5, 3.5); return [Math.round(Math.max(0, Math.min(999, dx + u * c - v * s))), Math.round(Math.max(0, Math.min(999, dy + u * s + v * c)))]; };
-  return list.map(([color, pts]) => ({ c: color, w: 0, pts: pts.map(at) }));
+  const k = p.num(7.4, 8.8); const a = p.num(-0.09, 0.09); const c = Math.cos(a); const s = Math.sin(a); const dx = 500 + p.num(-30, 30); const dy = 500 + p.num(-20, 20); const at = ([x, y]: P): P => { const u = (x - 50) * k + p.num(-3, 3); const v = (y - 50) * k + p.num(-3, 3); return [Math.round(Math.max(0, Math.min(999, dx + u * c - v * s))), Math.round(Math.max(0, Math.min(999, dy + u * s + v * c)))]; };
+  return list.map(([color, pts]) => ({ c: color, w: 0, pts: short(pts).map(at) }));
 }
 /** 그 선들을 frac 만큼만 (0 ~ 1): 손이 움직인 길이로 잰다 */
 export function drawnUpTo(lines: string[], frac: number): string[] {

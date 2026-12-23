@@ -87,6 +87,10 @@ describe('열 만들기 종: 틀렸을 때', () => {
     const early = put([['A', 5, 6_400], ['B', 4, 5_900]]); expect(early.last).toMatchObject({ ok: true, win: ['A'], wrong: ['B'], ms: { A: 400, B: 1_900 } }); expect(early.last!.fruit).toBe('a');
     const lateOne = put([['A', 5, 6_400], ['B', 4, 6_500]]); expect(lateOne.last).toMatchObject({ win: ['A'], wrong: [] }); expect(lateOne.rest).toEqual({});
   });
+  it('열을 보고 치려는데 막 카드가 바뀌었으면 0.3초까지는 맞은 것으로 봐준다', () => {
+    const { b, x } = base(); const c = { ...b, n: 6, list: [...b.list, '6:0:b1:8000'] }; const y = { ...x, ten: { ...x.ten, 6: -1 } }; const ring = (t: number) => { const r = addRing(c, y, { seat: 'A', n: 6, t }, t + 50)!; return judge(r.bell, r.x).bell.last!; };
+    expect(ring(8_200)).toMatchObject({ ok: true, win: ['A'], ms: { A: 2_200 } }); expect(ring(8_400)).toMatchObject({ ok: false, wrong: ['A'] });
+  });
   it('같은 때에 친 둘은 같이 1등', () => { const { b, x } = base(); let r = { bell: b, x }; for (const seat of ['A', 'B']) r = addRing(r.bell, r.x, { seat, n: 5, t: 6_400 }, 6_900)!; const j = judge(r.bell, r.x).bell; expect(j.last!.win).toEqual(['A', 'B']); expect(j.score).toEqual({ A: 3, B: 3 }); expect(j.bells).toBe(1); });
   it('틀린 종 뒤에는 멈춘 만큼 뒤 카드가 밀리고, 맞은 종 뒤에는 판이 비워진다', () => {
     const { b, x } = base(); const r = addRing({ ...b, list: [...b.list.slice(0, 2), '5:1:a5:7500'] }, { ...x, ten: { 3: -1, 4: -1, 5: 7_500 }, nextAt: 9_500 }, { seat: 'A', n: 4, t: 6_500 }, 6_600)!; const j = judge(r.bell, r.x); expect(j.bell.last!.ok).toBe(false); const c = resume(j.bell, j.x, 9_000);
@@ -108,5 +112,10 @@ describe('열 만들기 종: 끝까지', () => {
     const g = new Game([...two(), npc('N', 'hard')]); const { n, at } = g.untilTen(); while (g.t < at + 300) g.tick(50); if (g.st.bell.step === 'flip') g.act('A', { type: 'ring', n, t: at + 250 }); const v = JSON.stringify(minigames.publicView(g.st)); expect(v).not.toMatch(/bellX|nextAt|rings|plan|quiet/); expect(minigames.privateView(g.st, 'B')).not.toHaveProperty('bellX');
   });
   it('열은 딱 열 개', () => { expect(TEN).toBe(10); expect(tenOf({ a: 9, b: 11, c: 0, d: 0 })).toBe(''); expect(tenOf({ a: 9, b: 10, c: 0, d: 0 })).toBe('b'); });
+  it('처음 울린 종과 판정은 바로, 그 사이의 대답은 모아서 쓴다', () => {
+    const g = new Game([...two(), person('C')]); const { n, at } = g.untilTen(); while (g.t < at + 300) g.tick(50);
+    const lazy = (seat: string, a: MiniAction) => { const was = g.st; g.act(seat, a); return minigames.lazy!(a, was, g.st); }; const seen: MiniAction = { type: 'seen', h: g.st.bell.holds + 1 };
+    expect(lazy('A', { type: 'ring', n, t: at + 250 })).toBe(false); expect(lazy('B', seen)).toBe(true); expect(lazy('C', seen)).toBe(false); expect(g.st.bell.step).toBe('show');
+  });
   it('소개 뒤에 시작한다', () => { const g = new Game(two()); expect(g.now).toBeGreaterThanOrEqual(INTRO_MS); });
 });

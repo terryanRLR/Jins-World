@@ -946,7 +946,9 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
     };
   },
 
-  lazy: (a) => a?.type === 'send' || a?.type === 'beat' || a?.type === 'ink' || a?.type === 'cut',
+  lazy: (a, before, after) => ((a?.type === 'ring' || a?.type === 'seen') && !!before && !!after
+    // 종: 처음 울린 것과 판정은 바로 알리고, 그 사이의 대답은 모아 둔다 (느린 심판 폰이 하나씩 쓰다 밀리지 않게)
+    ? before.bell.step === after.bell.step : false) || a?.type === 'send' || a?.type === 'beat' || a?.type === 'ink' || a?.type === 'cut',
 
   chips(st) {
     return st.bank;

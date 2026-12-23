@@ -180,7 +180,7 @@ export class Referee {
     const withAt = TIMED.includes(action.type) && typeof at === 'number' ? { ...action, at } : action;
     const res = rules.apply(this.full, a.seat, withAt, { ...this.ctx(), ...(typeof at === 'number' ? { at } : {}) });
     if (isError(res)) return fail(res.error);
-    if (rules.lazy?.(action)) {
+    if (rules.lazy?.(action, this.full, res)) {
       this.full = rules.normalize(clean(res));
       this.held = [...this.held, key];
       return;
