@@ -569,7 +569,9 @@ button.card { border: none; padding: 0; font: inherit; cursor: pointer; }
 .sp-card { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
 .sp-card small { color: var(--muted); font-size: 13px; }
 .sp-card.open small { color: var(--gold); font-weight: 700; }
-.sp-card.drop { opacity: 0.45; }
+.sp-card.drop > .card { opacity: 0.5; }
+.sp-card.drop small { color: #ffa8a8; font-weight: 700; }
+.sp-undo { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
 
 /* 세븐 (7 늘어놓기) 판 */
 .sv-board { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; padding: 8px; border-radius: 16px; background: var(--panel); }
@@ -1744,7 +1746,6 @@ html:not(.wide) .practice .scroll > .slim .seat { flex-basis: calc((100% - 12px)
 html:not(.wide) .g-opps:not(.slim) > .seat > .dice:has(.small-cards) { order: 4; flex-basis: calc(100% + var(--av) + 5px); margin-left: calc(-5px - var(--av)); justify-content: center; }
 .wide .g-opps.crowd:not(.slim) > .seat { --av: 24px; }
 .wide .g-opps.crowd:not(.slim) > .seat > .seat-name { font-size: 12px; }
-.wide .g-opps.crowd:not(.slim) > .seat > .score { flex-basis: calc(100% + var(--av) + 5px); margin-left: calc(-5px - var(--av)); display: flex; justify-content: center; gap: 2px; margin-top: 8px; }
 /* 맨 아래 줄(건 돈 · 한 말)은 얼굴 밑에서 시작한다: 오른쪽 칸이 비어도 얼굴 높이만큼은 채운다 */
 :is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat > .dice { min-height: 17px; }
 :is(html:not(.wide) .g-opps, html.wide .g-opps.crowd):not(.slim) > .seat.folded > .dice:not(.sp-open) { min-height: 0; }
@@ -1778,6 +1779,21 @@ html:not(.wide) .bj-game .g-opps .bj-hand { flex-wrap: wrap; gap: 1px 0; font-si
 html:not(.wide) .bj-game .g-opps .bj-hand .card + .card { margin-left: -7px; }
 .chuiniu .g-opps .cup-closed { font-size: 17px; }
 .chuiniu .g-opps .cup-closed small { font-size: 14px; }
+
+/* 가로에서 상대가 다섯 이상: 얼굴을 겹쳐 놓지 않고 줄 안에 세운다. 배틀칩은 얼굴 옆에 자리가 있으면 옆에, 없으면 아래 줄로
+   저절로 내려가서 몇 명이든 · 숫자가 길어도 얼굴에 안 가린다 (0.56.1: 세븐 포커는 칩 숫자가 통째로, 홀덤 같은 다른 게임은 윗부분이 얼굴 밑에 깔렸다) */
+html.wide .dice-game.fit-game .g-opps.crowd:not(.slim) > .seat { padding: 3px 4px 5px; gap: 1px 4px; }
+html.wide .dice-game.fit-game .g-opps.crowd:not(.slim) > .seat > .seat-avatar { position: relative; left: auto; top: auto; display: flex; flex: 0 0 auto; margin: 0 9px 6px 0; }
+html.wide .dice-game.fit-game .g-opps.crowd:not(.slim) > .seat > :is(.seat-name, .said, .hd-role, .seen, .sp-open) { flex: 0 0 100%; margin-left: 0; }
+html.wide .dice-game.fit-game .g-opps.crowd:not(.slim) > .seat > .seat-name { order: -1; }
+html.wide .dice-game.fit-game .g-opps.crowd:not(.slim) > .seat > :is(.dice, .bj-seat):not(.sp-open) { flex: 1 1 calc(100% - var(--av) - 14px); }
+/* 보일 것이 없는 칸은 자리도 안 차지한다 (홀덤: 엎은 카드 그림은 좁은 칸에서 숨긴다) → 배틀칩이 얼굴 옆으로 온다 */
+html.wide .dice-game.fit-game .g-opps.crowd:not(.slim) > .seat > .dice:not(:has(> :not(.mini-backs))) { display: none; }
+html.wide .dice-game.fit-game .g-opps.crowd:not(.slim) > .seat > .fold-tag { flex: 1 0 auto; }
+html.wide .dice-game.fit-game .g-opps.crowd:not(.slim) > .seat > .seen { text-align: center; }
+html.wide .dice-game.fit-game .g-opps.crowd:not(.slim) > .seat > .score { flex: 1 0 auto; max-width: 100%; min-height: 0; margin: 0; display: flex; justify-content: center; text-align: center; white-space: normal; word-break: keep-all; }
+/* 주사위 · 펼친 카드는 맨 아래 한 줄을 다 쓴다 */
+html.wide .dice-game.fit-game .g-opps.crowd:not(.slim) > .seat > .dice:has(.small-cards), html.wide .yacht.dice-game.fit-game .g-opps.crowd:not(.slim) > .seat > .dice:not(.sp-open) { order: 4; flex: 0 0 100%; justify-content: center; }
 
 /* 내 손패 · 내 주사위 (세로) */
 html:not(.wide) .fit-game { --hand-cw: clamp(48px, 10.5vh, 84px); }
