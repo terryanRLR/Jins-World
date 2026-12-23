@@ -21,6 +21,7 @@ import { seotda } from './seotda';
 import { gostop } from './gostop';
 import { relay } from './relay';
 import { dots } from './dots';
+import { GAME_ABOUT, type About } from '../data/gameAbout';
 import type { BaseState, GameRules } from './types';
 import { withRuleCards } from './ruleCards';
 import { withPause } from './pause';
@@ -70,21 +71,21 @@ export const GAME_CATS: { id: GameCat; title: string; emoji: string }[] = [
   { id: 'board', title: '보드', emoji: '🧩' },
 ];
 
-/** 대기실 게임 목록. ready 가 false 면 「곧 나와요」로 보인다. blurb 는 칸 밑 한 줄 */
+/** 대기실 게임 목록. ready 가 false 면 「곧 나와요」로 보인다. blurb 는 칸 밑 한 줄, 자세한 설명은 data/gameAbout.ts */
 export const GAME_LIST: { id: string; title: string; emoji: string; ready: boolean; cat: GameCat; blurb: string }[] = [
-  { id: 'dice', title: '주사위 마당', emoji: '🎲', ready: true, cat: 'dice', blurb: '큰 수 · 맞히기 · 한 방 · 욕심 주사위' },
+  { id: 'dice', title: '주사위 마당', emoji: '🎲', ready: true, cat: 'dice', blurb: '주사위 놀이 여섯 가지 모음' },
   { id: 'yacht', title: '요트 주사위', emoji: '⛵', ready: true, cat: 'dice', blurb: '세 번 굴려 점수표 12칸 채우기' },
-  { id: 'chuiniu', title: '추이니우', emoji: '🥤', ready: true, cat: 'dice', blurb: '컵 속 주사위로 허세 대결' },
+  { id: 'chuiniu', title: '추이니우', emoji: '🥤', ready: true, cat: 'dice', blurb: '컵 속 주사위로 거짓말 겨루기' },
   { id: 'practice', title: '연습 주사위', emoji: '🎯', ready: true, cat: 'dice', blurb: '처음이면 여기서 굴려 봐요' },
   { id: 'blackjack', title: '블랙잭', emoji: '🂡', ready: true, cat: 'card', blurb: '21에 가깝게, 딜러와 대결' },
-  { id: 'onecard', title: '원카드', emoji: '🃏', ready: true, cat: 'card', blurb: '같은 모양 · 숫자로 먼저 털기' },
+  { id: 'onecard', title: '원카드', emoji: '🃏', ready: true, cat: 'card', blurb: '같은 모양 · 같은 숫자 내고 먼저 털기' },
   { id: 'thief', title: '도둑잡기', emoji: '🦹', ready: true, cat: 'card', blurb: '짝 버리고 조커 피하기' },
-  { id: 'liar', title: '거짓말 카드', emoji: '🤥', ready: true, cat: 'card', blurb: '엎어 내고 우기기, 거짓말!' },
-  { id: 'hula', title: '훌라', emoji: '🀄', ready: true, cat: 'card', blurb: '묶어서 등록하고 먼저 털기, 땡큐!' },
-  { id: 'sevenpoker', title: '세븐 포커', emoji: '♠️', ready: true, cat: 'card', blurb: '7장 중 가장 좋은 족보, 삥 · 따당 · 하프' },
-  { id: 'holdem', title: '텍사스 홀덤', emoji: '♦️', ready: true, cat: 'card', blurb: '내 카드 2장 + 가운데 5장, 블라인드 · 레이즈' },
+  { id: 'liar', title: '거짓말 카드', emoji: '🤥', ready: true, cat: 'card', blurb: '카드를 엎어 내고 우기기, 거짓말!' },
+  { id: 'hula', title: '훌라', emoji: '🀄', ready: true, cat: 'card', blurb: '셋씩 모아 내려놓고 먼저 털기' },
+  { id: 'sevenpoker', title: '세븐 포커', emoji: '♠️', ready: true, cat: 'card', blurb: '일곱 장으로 족보 겨루기, 배틀칩 걸기' },
+  { id: 'holdem', title: '텍사스 홀덤', emoji: '♦️', ready: true, cat: 'card', blurb: '내 두 장 + 가운데 다섯 장으로 족보 겨루기' },
   { id: 'indian', title: '인디언 포커', emoji: '🙈', ready: true, cat: 'card', blurb: '내 카드만 안 보여요! 남의 카드 보고 걸기 (온라인만)' },
-  { id: 'tycoon', title: '대부호', emoji: '👑', ready: true, cat: 'card', blurb: '센 묶음으로 먼저 털기, 계급 · 바치기 · 혁명 (3명부터)' },
+  { id: 'tycoon', title: '대부호', emoji: '👑', ready: true, cat: 'card', blurb: '더 센 카드를 내며 먼저 털기 (3명부터)' },
   { id: 'liarfind', title: '라이어 찾기', emoji: '🕵️', ready: true, cat: 'party', blurb: '한 명만 낱말을 몰라요. 설명 듣고 투표로 찾기 (3명부터)' },
   { id: 'sevens', title: '세븐', emoji: '7️⃣', ready: true, cat: 'card', blurb: '7부터 이어 내기, 패스는 세 번까지' },
   { id: 'yut', title: '윷놀이', emoji: '🐴', ready: true, cat: 'board', blurb: '업고 잡고 지름길로! 편을 나눠도 돼요' },
@@ -94,8 +95,11 @@ export const GAME_LIST: { id: string; title: string; emoji: string; ready: boole
   { id: 'gostop', title: '고스톱', emoji: '🎴', ready: true, cat: 'card', blurb: '같은 달 화투를 먹어 점수 내기, 고? 스톱? (둘이면 맞고)' },
   { id: 'relay', title: '이어 그리기', emoji: '🖍️', ready: true, cat: 'party', blurb: '낱말을 그림으로, 그림을 낱말로! 어디서 엉뚱해질까 (3명부터)' },
   { id: 'dots', title: '땅따먹기', emoji: '🏡', ready: true, cat: 'board', blurb: '선을 하나씩 그어서 네모를 닫으면 내 땅' },
-  { id: 'minigames', title: '미니게임 마당', emoji: '⚡', ready: true, cat: 'mini', blurb: '비행기 슈팅 · 퍼즐 · 순발력 · 배틀 서른한 가지' },
+  { id: 'minigames', title: '미니게임 마당', emoji: '⚡', ready: true, cat: 'mini', blurb: '짧은 게임 모음. 섞어서 하거나 하나만 골라요' },
 ];
+
+/** 고르기 전에 보는 설명 (무엇을 하나 · 어떻게 이기나) */
+export const aboutOf = (id: string): About | undefined => GAME_ABOUT[id];
 
 /** 게임이 들어 있는 묶음 */
 export const catOf = (id: string): GameCat => GAME_LIST.find((g) => g.id === id)?.cat ?? 'dice';

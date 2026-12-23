@@ -9,6 +9,7 @@ import { type Sudoku, SK_MS, sudokuMax, sudokuSet } from './mini/sudoku';
 import { PT_MS, PT_POINT, type Puzzle, patchMax, patchPack, patchSet } from './mini/patch';
 import { SHOT_MAX, golfNpc, golfPack, golfPlan, golfSet, golfShots, type Hole } from './mini/golf';
 import { PR_MS, pairMax, pairPack, pairSet, pairsNpc, type PairBoard } from './mini/pairs';
+import { SC_MS, sachunMax, sachunNpc, sachunPack, sachunSet, type ScBoard } from './mini/sachun';
 import { SKY_MS, skyCourse, skyMax } from './mini/sky';
 import { meteorCourse, meteorMax, meteorPlan } from './mini/meteor';
 import {
@@ -17,7 +18,7 @@ import {
 } from './miniMath';
 import type { NpcLevel } from './types';
 
-export type CourseKind = Exclude<MiniKind, 'nunchi' | 'bomb' | 'vote' | 'balance' | 'wordbomb' | 'ice' | 'snow' | 'siege' | 'flick' | 'war' | 'duel' | 'bell' | 'draw'>;
+export type CourseKind = Exclude<MiniKind, 'nunchi' | 'bomb' | 'vote' | 'balance' | 'wordbomb' | 'ice' | 'snow' | 'siege' | 'flick' | 'war' | 'duel' | 'zoo' | 'bell' | 'draw'>;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const by = <T>(lv: MiniLevel, easy: T, mid: T, hard: T) => (lv === 'easy' ? easy : lv === 'hard' ? hard : mid);
@@ -205,6 +206,7 @@ export const sudokuOf: (seed: number, lv: MiniLevel) => Sudoku[] = memo(sudokuSe
 export const patchOf: (seed: number, lv: MiniLevel) => Puzzle[] = memo(patchSet);
 // ── ⛳ 미니 골프 · 🃏 같은 그림 찾기 ──
 export const golfOf: (seed: number, lv: MiniLevel) => Hole[] = memo(golfSet);
+export const sachunOf: (seed: number, lv: MiniLevel) => ScBoard[] = memo(sachunSet);
 export const pairsOf: (seed: number, lv: MiniLevel) => PairBoard[] = memo(pairSet);
 
 // ═══ 게임마다: 길이 · 받는 범위 · 순위 · NPC · 결과 한 줄 ═══
@@ -335,6 +337,13 @@ export const COURSE: Record<CourseKind, Def> = {
     ms: () => PR_MS, end: false, clamp: (v, s, lv, passed) => clamp(v, 0, pairMax(pairsOf(s, lv), passed + 1_500) * 1000 + 999),
     npc: (n, lv, p, s) => { const r = pairsNpc(pairsOf(s, lv), n, p); return pairPack(r.score, r.last); },
     npcAt: () => PR_MS + 300,
+    detail: (v) => `${Math.floor(v / 1000)}점`,
+  },
+  sachun: {
+    // 결과 숫자 = 점수 × 1000 + 마지막 짝을 찾고 남은 시간 (sachunPack)
+    ms: () => SC_MS, end: false, clamp: (v, _s, lv, passed) => clamp(v, 0, sachunMax(lv, passed + 1_500) * 1000 + 999),
+    npc: (n, lv, p, s) => { const r = sachunNpc(sachunOf(s, lv), n, s, p); return sachunPack(r.score, r.last); },
+    npcAt: () => SC_MS + 300,
     detail: (v) => `${Math.floor(v / 1000)}점`,
   },
   sky: {

@@ -214,7 +214,7 @@ describe('미니게임 · 연속 모드 · 대리 · 보너스', () => {
     const sum = Object.values(st.bonus).reduce((a, b) => a + b, 0);
     expect([90, 100, 110, 130, 150]).toContain(sum); // 동점이면 같은 등수 보너스
     for (const x of Object.keys(st.bonus)) expect(st.bank[x].n).toBe(1000 + st.bonus[x]);
-    expect(now).toBeLessThan(5 * 60_000); // 한 판 30초 ~ 2분
+    expect(now).toBeLessThan(5 * 130_000); // 한 판 30초 ~ 2분 (+ 소개와 결과 10초)
   });
   it('1판만 할 수 있다 (가족 피드백): 한 판 하고 바로 끝, 보너스도 준다', () => {
     expect(minigames.settingsSchema!.find((d) => d.key === 'rounds')!.options.map((o) => o.value)).toEqual([1, 3, 5, 7]);

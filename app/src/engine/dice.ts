@@ -3,6 +3,7 @@
 // 주사위 하나 (확장안 2장): 맞히기는 주사위 1개에서 질문이 늘고(구간 · 눈 하나), 한 방 대결은 늘 1개.
 // 큰 수 대결도 1개를 고를 수 있다: 계산법 룰렛 없이 눈이 큰 사람이 이긴다 (다시 굴리기는 그대로).
 // 배틀칩: 라운드마다 모두 같은 만큼 걸고(바닐라 10), 이긴 사람이 다 가진다 (설계안 7-6).
+import { DICE_ABOUT } from '../data/gameAbout';
 import { rngInt, rollDie } from './rng';
 import {
   type Op, opValue, handOf, compareHands, handScore, evalExpr, validExpr, npcHold, npcAim, npcExpr, npcGreed, type Tok,
@@ -561,7 +562,7 @@ export const dice: GameRules<DiceState, DiceAction, Partial<DiceSettings>> = {
   rulesVersion: 5,
   defaultSettings: DICE_DEFAULTS,
   settingsSchema: [
-    { key: 'mode', label: '모드', options: (Object.keys(MODE_INFO) as Mode[]).map((m) => ({ value: m, label: `${MODE_INFO[m].emoji} ${MODE_INFO[m].title}` })) },
+    { key: 'mode', label: '모드', options: (Object.keys(MODE_INFO) as Mode[]).map((m) => ({ value: m, label: `${MODE_INFO[m].emoji} ${MODE_INFO[m].title}`, about: DICE_ABOUT[m] })) },
     // 같은 스위치를 모드에 따라 두 가지로 보인다 (주사위 1개는 맞히기에서만)
     { key: 'dice', label: '주사위 개수', options: [{ value: 2, label: '2개' }, { value: 3, label: '3개' }], showIf: (s) => s.mode === 'target' },
     { key: 'dice', label: '주사위 개수', options: [{ value: 1, label: '1개' }, { value: 2, label: '2개' }, { value: 3, label: '3개' }], showIf: (s) => s.mode === 'guess' || s.mode === 'big' },

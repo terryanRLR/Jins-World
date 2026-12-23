@@ -5,7 +5,7 @@ import type { NpcLevel } from './types';
 
 export type MiniKind = 'reaction' | 'nunchi' | 'mash' | 'shake' | 'bomb' | 'vote' | 'balance' | 'stopwatch' | 'touch' | 'flags' | 'colors'
   | 'oddcolor' | 'mathrace' | 'meteor' | 'stack' | 'wordbomb' | 'bricks' | 'dishes' | 'sudoku' | 'sky' | 'patch'
-  | 'golf' | 'pairs' | 'ice' | 'snow' | 'siege' | 'flick' | 'war' | 'duel' | 'bell' | 'draw';
+  | 'golf' | 'pairs' | 'sachun' | 'ice' | 'snow' | 'siege' | 'flick' | 'war' | 'duel' | 'zoo' | 'bell' | 'draw';
 
 /** 난이도 스위치: 코스를 만드는 모든 게임이 따른다. 쉬움은 아이 · 어르신도 편하게 */
 export type MiniLevel = 'easy' | 'normal' | 'hard';
@@ -13,13 +13,13 @@ export const MINI_LEVELS: MiniLevel[] = ['easy', 'normal', 'hard'];
 
 export const KINDS: MiniKind[] = [
   'reaction', 'nunchi', 'mash', 'shake', 'bomb', 'vote', 'balance', 'stopwatch', 'touch', 'flags', 'colors',
-  'oddcolor', 'mathrace', 'meteor', 'stack', 'wordbomb', 'bricks', 'dishes', 'sudoku', 'sky', 'patch', 'golf', 'pairs',
-  'ice', 'snow', 'siege', 'flick', 'war', 'duel', 'bell', 'draw',
+  'oddcolor', 'mathrace', 'meteor', 'stack', 'wordbomb', 'bricks', 'dishes', 'sudoku', 'sky', 'patch', 'golf', 'pairs', 'sachun',
+  'ice', 'snow', 'siege', 'flick', 'war', 'duel', 'zoo', 'bell', 'draw',
 ];
 /** NPC 가 끼지 않는 게임 (가족 이야기 · 낱말을 가족이 심사해서, 설계안 1-5) */
 export const HUMAN_ONLY: MiniKind[] = ['vote', 'balance', 'wordbomb'];
 /** 한 명씩 해도 되는 게임 (폰 하나 모드, 설계안 2-6: 반응속도 · 연타 · 흔들기 + 같은 시드 코스) */
-export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch', 'touch', 'flags', 'colors', 'oddcolor', 'mathrace', 'meteor', 'stack', 'bricks', 'dishes', 'sudoku', 'sky', 'patch', 'golf', 'pairs'];
+export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch', 'touch', 'flags', 'colors', 'oddcolor', 'mathrace', 'meteor', 'stack', 'bricks', 'dishes', 'sudoku', 'sky', 'patch', 'golf', 'pairs', 'sachun'];
 
 /**
  * 갈래 (오빠 요청 2026-12-22): 경쟁 = 각자 해서 기록을 겨룬다 (가장 빠르게 · 오래 · 많이), 배틀 = 서로 맞붙어서 살아남는다, 이야기 = 가족 생각을 고른다.
@@ -28,9 +28,9 @@ export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch',
 export type MiniGroup = 'race' | 'battle' | 'talk';
 export const KIND_SHELVES: { group: MiniGroup; title: string; list: MiniKind[] }[] = [
   { group: 'race', title: '🏁 경쟁: 오락실', list: ['golf', 'sky', 'meteor', 'bricks', 'stack'] },
-  { group: 'race', title: '🏁 경쟁: 머리 쓰기', list: ['pairs', 'patch', 'dishes', 'sudoku', 'mathrace', 'touch', 'oddcolor', 'colors'] },
+  { group: 'race', title: '🏁 경쟁: 머리 쓰기', list: ['sachun', 'pairs', 'patch', 'dishes', 'sudoku', 'mathrace', 'touch', 'oddcolor', 'colors'] },
   { group: 'race', title: '🏁 경쟁: 순발력', list: ['reaction', 'flags', 'stopwatch', 'mash', 'shake'] },
-  { group: 'battle', title: '⚔️ 배틀: 끝까지 살아남기', list: ['flick', 'bell', 'siege', 'duel', 'ice', 'snow', 'war', 'nunchi', 'bomb', 'wordbomb'] },
+  { group: 'battle', title: '⚔️ 배틀: 끝까지 살아남기', list: ['zoo', 'flick', 'bell', 'siege', 'duel', 'ice', 'snow', 'war', 'nunchi', 'bomb', 'wordbomb'] },
   { group: 'talk', title: '💬 가족 이야기', list: ['draw', 'vote', 'balance'] },
 ];
 export const groupOf = (k: MiniKind): MiniGroup => KIND_SHELVES.find((s) => s.list.includes(k))!.group;
@@ -101,6 +101,10 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: Ho
     easy: '처음에 잠깐 다 보여 줘요. 잘 외워 두었다가 카드 둘을 뒤집어 같은 그림을 찾아요! 틀려도 점수는 안 깎여요.',
     normal: '처음에 잠깐만 보여 줘요. 카드 둘을 뒤집어 같은 그림을 찾아요! 이어서 맞히면 점수가 더 커져요.',
     hard: '같은 그림이라도 색이 다르면 짝이 아니에요! 하나를 찾을 때마다 다른 카드 두 장이 슬쩍 자리를 바꿔요. 눈으로 따라가요.' } },
+  sachun: { title: '화투 사천성', emoji: '🎴', how: {
+    easy: '같은 달 화투 두 장을 차례로 눌러요. 길이 이어지면 사라져요! 길은 빈칸으로만 가고 두 번까지 꺾여요. 막히면 💡 도와줘!',
+    normal: '왼쪽 위 숫자가 같은 화투 두 장을 이어서 없애요! 길은 빈칸으로만 가고 두 번까지 꺾여요. 판 바깥으로 돌아가도 돼요. 빨리 이으면 점수가 커져요.',
+    hard: '없앨 때마다 위에 있던 패가 내려와요! 같은 달 두 장을 이어서 없애요. 길은 두 번까지 꺾여요. 빨리 이으면 점수가 커져요.' } },
   ice: { title: '살얼음판', emoji: '🧊', how: {
     easy: '어느 얼음에 설지 몰래 골라요! 금 간 얼음은 잘 깨지고, 둘이 같은 칸에 서면 꼭 깨져요. 하트 셋, 마지막까지 버텨요.',
     normal: '어느 얼음에 설지 몰래 골라요! 금 간 얼음은 잘 깨지고, 둘이 같은 칸에 서면 꼭 깨져요. 물고기를 먹으면 하트 하나 더!',
@@ -122,6 +126,10 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: Ho
     easy: '내려오는 상자를 돌리고 옮겨서 가로 한 줄을 꽉 채워요! 채운 줄은 발송되고, 상대 창고에 「반품」 줄이 올라가요. 하트는 둘, 창고가 넘치지 않게 버텨요.',
     normal: '상자로 가로 한 줄을 꽉 채우면 발송! 상대 창고에 「반품」 줄이 올라가요. 나에게 오는 반품은 줄을 채워서 막아요. 창고가 넘치면 하트를 잃어요.',
     hard: '상자가 빨리 내려와요! 줄을 채워 반품을 보내고, 오는 반품은 채워서 막아요. 한꺼번에 여러 줄, 이어서 보내기, ⭐ 특급이면 더 많이 보내요.' } },
+  zoo: { title: '동물 톡톡 대결', emoji: '🐾', how: {
+    easy: '이웃한 동물 둘을 바꿔서 같은 동물 셋을 나란히! 이어서 터뜨리면 다른 사람 숲에 밤송이가 떨어져요. 밤송이는 옆에서 터뜨리면 깨져요. 하트는 셋!',
+    normal: '같은 동물 셋을 맞춰 톡! 이어서 터뜨리면 남의 숲에 밤송이가 떨어져요. 나에게 오는 밤송이는 크게 터뜨려서 막아요. 밤송이가 가득 차면 하트를 잃어요.',
+    hard: '동물이 일곱 가지! 넷이면 폭죽, 다섯이면 무지개가 나와요. 이어서 크게 터뜨려 밤송이를 보내고, 오는 밤송이는 터뜨려서 막아요. 하트는 둘뿐!' } },
   bell: { title: '열 만들기 종', emoji: '🔔', how: {
     easy: '카드가 한 장씩 뒤집혀요. 보이는 카드에서 같은 과일이 딱 열 개면 먼저 종을 쳐요! 아홉이나 열하나면 안 돼요. 과일은 세 가지예요.',
     normal: '카드가 한 장씩 뒤집혀요. 보이는 카드에서 같은 과일이 딱 열 개면 먼저 종을 쳐요! 1등 3점, 2등 1점. 틀리면 −1점이고 카드 세 장 동안 쉬어요.',

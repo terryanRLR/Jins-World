@@ -267,7 +267,7 @@ try {
 
   // 목표 숫자 만들기
   await E.page.getByRole('button', { name: '대기실로' }).click();
-  await setRule(E.page, ['모드', /목표 숫자 만들기/]);
+  await setRule(E.page, ['모드', '🎯 목표 숫자 만들기']);
   await F.page.getByRole('button', { name: '준비 완료' }).click();
   await E.page.getByRole('button', { name: '▶ 시작' }).click();
   for (const p of [E, F]) {
@@ -293,7 +293,7 @@ try {
 
   // 한 방 대결
   await E.page.getByRole('button', { name: '대기실로' }).click();
-  await setRule(E.page, ['모드', /한 방 대결/]);
+  await setRule(E.page, ['모드', '⚡ 한 방 대결']);
   await F.page.getByRole('button', { name: '준비 완료' }).click();
   await E.page.getByRole('button', { name: '▶ 시작' }).click();
   for (const p of [E, F]) await p.page.getByRole('button', { name: '🎲 굴리기' }).click({ timeout: 15000 });
@@ -957,7 +957,24 @@ try {
 
   // ── 5단계: 미니게임 마당 (사람 둘 + NPC 둘, 연속 모드 3판) ──
   await E.page.getByRole('button', { name: '대기실로' }).click();
+  // 게임 설명 (0.60.0): 마우스를 올리면 바뀌고, ❔ 는 설명만 보이고 게임은 안 바꾼다
+  await E.page.locator('button.lb-game').click();
+  await E.page.locator('.game-tab[data-cat="board"]').click();
+  const about = E.page.locator('.ab-head b');
+  await E.page.locator('.game-tile[data-game="yut"]').hover();
+  await about.getByText('윷놀이', { exact: true }).waitFor({ timeout: 3000 });
+  await E.page.getByRole('button', { name: '땅따먹기 설명 보기' }).click();
+  await about.getByText('땅따먹기', { exact: true }).waitFor({ timeout: 3000 });
+  assert.equal(await E.page.locator('.lb-game b').first().textContent(), '요트 주사위');
+  await E.page.screenshot({ path: `${SHOTS}/22j-게임-설명.png` });
+  await E.page.locator('.sheet-head').getByRole('button', { name: '닫기' }).click();
   await pickGame(E.page, 'minigames');
+  await E.page.locator('.lb-rules-btn').click();
+  await E.page.getByRole('button', { name: '미니 골프 설명 보기' }).click();
+  await about.getByText('미니 골프', { exact: true }).waitFor({ timeout: 3000 });
+  assert.equal(await E.page.locator('.ab-row.on').getAttribute('data-pick'), 'series');
+  await E.page.screenshot({ path: `${SHOTS}/22k-미니게임-설명.png` });
+  await E.page.getByRole('button', { name: '다 됐어요' }).click();
   await setRule(E.page, ['판 수', '3판']);
   await fact(F.page, '판 수', '3판').waitFor();
   await F.page.getByRole('button', { name: '준비 완료' }).click();
@@ -1018,6 +1035,9 @@ try {
       if (await click(pg.locator('.sg.out canvas').first(), '먹구름')) continue;
       // 택배 대결: 아무 데나 쿵쿵 (문을 닫으면 아래 줄이 배달 기사로 이어진다)
       if (await pg.locator('.pk-key.primary').isVisible()) { if (!seen.has('택배대결')) { seen.add('택배대결'); await pg.screenshot({ path: `${SHOTS}/25-미니게임-택배대결.png` }); } await pg.locator('.pk-key').nth(p === E ? 0 : 1).dispatchEvent('pointerdown'); await pg.locator('.pk-key.primary').dispatchEvent('pointerdown'); continue; }
+      // 화투 사천성: 도와줘가 알려 준 두 장을 누른다 · 동물 톡톡 대결은 아무 데나 톡 (밤송이가 가득 차면 위 줄이 다람쥐로 이어진다)
+      if (await pg.locator('.sc-help:not([disabled])').isVisible()) { if (!seen.has('화투사천성')) { seen.add('화투사천성'); await pg.screenshot({ path: `${SHOTS}/25-미니게임-화투사천성.png` }); } await pg.locator('.sc-help').click(); for (const b of await pg.locator('.sc-tile.help[data-card]').all()) await b.dispatchEvent('pointerdown').catch(() => {}); continue; }
+      if (await click(pg.locator('.mst.zoo canvas').first(), '동물톡톡대결')) continue;
       if (await click(pg.locator('.wr-foe:not([disabled])').first(), '운석전쟁')) continue;
       if (await click(pg.locator('.fl-key').first(), '청기백기')) continue;
       if (await click(pg.locator('.mini-choices .btn').first(), '고르기')) continue;

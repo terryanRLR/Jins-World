@@ -1,6 +1,8 @@
 // 모든 게임 규칙이 따르는 모양 (설계안 2-3).
 // 규칙 코드는 화면도 네트워크도 모른다. 같은 코드를 온라인 심판 · 폰 하나 모드 · NPC · 시험이 같이 쓴다.
 
+import type { AboutLine } from '../data/gameAbout';
+
 /** 심판이 규칙 코드에 넘겨주는 자리 정보. */
 export interface SeatInfo {
   id: string;
@@ -53,8 +55,8 @@ export interface SettingDef {
   key: string;
   label: string;
   help?: string;
-  /** shelf = 칸이 많을 때 묶어 보일 갈래 이름 */
-  options: { value: string | number; label: string; shelf?: string }[];
+  /** shelf = 칸이 많을 때 묶어 보일 갈래 이름. about = 고르기 전에 볼 설명 (게임을 고르는 스위치만. label 은 「그림 이름」 꼴) */
+  options: { value: string | number; label: string; shelf?: string; about?: AboutLine }[];
   /** 다른 스위치 값에 따라 보일 때만 */
   showIf?: (s: Record<string, unknown>) => boolean;
 }

@@ -4,14 +4,16 @@ import { Fragment, type ComponentChildren } from 'preact';
 import { GAME_LIST } from '../engine/registry';
 import type { SettingDef } from '../engine/types';
 import { play } from '../sound/sfx';
-import type { RuleRow } from './lobbyRules';
+import { AboutTiles } from './About';
+import { picksGame, type RuleRow } from './lobbyRules';
 
 /** 아래에서 올라오는 큰 판. 바깥을 누르거나 「다 됐어요」를 누르면 닫힌다 */
-export function LobbySheet(props: { title: string; done?: string; onClose: () => void; children: ComponentChildren }) {
+/** tall = 높이를 고정한다 (게임 고르기: 설명이 바뀌어도 칸이 안 움직이게) */
+export function LobbySheet(props: { title: string; done?: string; tall?: boolean; onClose: () => void; children: ComponentChildren }) {
   const close = () => { play('tap'); props.onClose(); };
   return (
     <div class="sheet-backdrop" onClick={props.onClose}>
-      <div class="sheet lb-sheet" role="dialog" aria-label={props.title} onClick={(e) => e.stopPropagation()}>
+      <div class={`sheet lb-sheet${props.tall ? ' tall' : ''}`} role="dialog" aria-label={props.title} onClick={(e) => e.stopPropagation()}>
         <div class="sheet-head">
           <b>{props.title}</b>
           <button class="chip ghost" aria-label="닫기" onClick={close}>✕</button>
@@ -78,7 +80,9 @@ export function RuleRows(props: { rows: RuleRow[]; onSet?: (key: string, value: 
       {props.rows.map(({ def: d, value, text }) => (
         <div key={d.key} class={`row lb-row${props.onSet ? ' edit' : ''}`}>
           {d.help ? <span class="setting-label"><b>{d.label}</b><small>{d.help}</small></span> : <b>{d.label}</b>}
-          {props.onSet ? (
+          {props.onSet && picksGame(d) ? (
+            <AboutTiles value={String(value)} shelves={shelves(d)} onPick={(v) => props.onSet!(d.key, v)} />
+          ) : props.onSet ? (
             shelves(d).map(([shelf, list]) => (
               <Fragment key={shelf}>
                 {shelf && <div class="chip-shelf">{shelf}</div>}

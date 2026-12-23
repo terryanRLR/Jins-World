@@ -8,7 +8,7 @@ import { play } from '../../sound/sfx';
 import { hurry } from '../../sound/miniSound';
 import { isStopped, playNow } from './playClock';
 
-export type View = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue' | 'bots' | 'bellX' | 'picX'> & MiniMarks;
+export type View = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue' | 'bots' | 'zoos' | 'bellX' | 'picX'> & MiniMarks;
 export type Act = (a: MiniAction) => void;
 export interface GameProps { st: View; me: string; onAction: Act }
 
