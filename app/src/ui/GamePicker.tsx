@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { GAME_LIST, aboutOf, catOf, catsWithGames, type GameCat } from '../engine/registry';
 import { play } from '../sound/sfx';
+import { trialOn } from '../profile/store';
 import { AboutHint, AboutPane, AskButton, lookAt, useAbout } from './About';
 
 export function GamePicker(props: {
@@ -14,12 +15,13 @@ export function GamePicker(props: {
   /** 칸을 누르면 (이미 고른 게임이어도) 부른다: 고르는 판 닫기 */
   onDone?: () => void;
 }) {
-  const cats = catsWithGames(props.only);
+  // 시험 중인 게임은 ?try 로 연 폰에만. 이미 고른 게임이면 누구에게나 보인다
+  const trial = trialOn(); const cats = catsWithGames(props.only, trial);
   const [cat, setCat] = useState<GameCat>(catOf(props.value));
   // 다른 곳에서 게임이 바뀌면 그 게임의 탭을 연다
   useEffect(() => { setCat(catOf(props.value)); }, [props.value]);
   const shown = cats.some((c) => c.id === cat) ? cat : cats[0]?.id;
-  const games = GAME_LIST.filter((g) => g.cat === shown && (!props.only || props.only.includes(g.id)));
+  const games = GAME_LIST.filter((g) => g.cat === shown && (trial || !g.trial || g.id === props.value) && (!props.only || props.only.includes(g.id)));
   const ab = useAbout();
   const pick = (id: string) => { play('tap'); if (id !== props.value) props.onPick(id); props.onDone?.(); };
   const see = GAME_LIST.find((g) => g.id === lookAt(ab.over, ab.asked, props.value)) ?? GAME_LIST[0];

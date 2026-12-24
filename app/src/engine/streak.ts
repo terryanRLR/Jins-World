@@ -18,7 +18,7 @@ export const FIRE_FROM = 2;
 
 /**
  * 이 기록 줄이 「한 판이 끝났다」는 줄이면 이긴 사람 목록을, 아니면 null.
- * (주사위 마당 dwin · carry, 추이니우 cres, 블랙잭 bjres, 원카드 owin, 미니게임 mres, 도둑잡기 twin = 가장 먼저 턴 사람, 거짓말 카드 lwin, 요트 주사위 ywin, 훌라 hwin, 세븐 포커 · 텍사스 홀덤 pwin, 인디언 포커 iwin, 라이어 찾기 fwin, 대부호 dfwin = 대부호, 세븐 swin, 윷놀이 uwin, 초성 퀴즈 cqwin = 문제마다가 아니라 게임이 끝났을 때, 빙고 bgwin, 섯다 pwin, 고스톱 gswin, 이어 그리기 rlwin = 게임이 끝났을 때, 땅따먹기 dtwin)
+ * (주사위 마당 dwin · carry, 추이니우 cres, 블랙잭 bjres, 원카드 owin, 미니게임 mres, 도둑잡기 twin = 가장 먼저 턴 사람, 거짓말 카드 lwin, 요트 주사위 ywin, 훌라 hwin, 세븐 포커 · 텍사스 홀덤 pwin, 인디언 포커 iwin, 라이어 찾기 fwin, 대부호 dfwin = 대부호, 세븐 swin, 윷놀이 uwin, 초성 퀴즈 cqwin = 문제마다가 아니라 게임이 끝났을 때, 빙고 bgwin, 섯다 pwin, 고스톱 gswin, 이어 그리기 rlwin = 게임이 끝났을 때, 땅따먹기 dtwin, 장보기 카트 kartwin)
  */
 export function roundWinners(e: LogEntry): string[] | null {
   switch (e.kind) {
@@ -43,6 +43,7 @@ export function roundWinners(e: LogEntry): string[] | null {
     case 'rlwin':
     case 'dtwin':
     case 'gswin':
+    case 'kartwin':
       return e.seats ?? [];
     case 'carry':
       return [];

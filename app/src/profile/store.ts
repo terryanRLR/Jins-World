@@ -69,6 +69,8 @@ export const loadSettings = (): Settings => ({ sound: true, vibrate: true, layou
 export const saveSettings = (s: Settings) => write(K.settings, s);
 export const loadLast = () => read<LastRoom>(K.last);
 export const saveLast = (l: LastRoom | null) => write(K.last, l);
+/** 시험 중인 게임 보기: 주소에 ?try 를 붙여 한 번 열면 그 폰에 남는다 (?try=off 면 지운다) */
+export function trialOn(): boolean { try { const q = new URLSearchParams(location.search).get('try'); if (q !== null) write('jw.try', q === 'off' ? null : true); return read<boolean>('jw.try') === true; } catch { return false; } }
 export const inAppHintSeen = () => read<boolean>(K.hint) === true;
 export const markInAppHintSeen = () => write(K.hint, true);
 
