@@ -1,6 +1,8 @@
 // 세븐 포커 「버림 없이 3장」: 「정했어요」가 discard: undefined 를 실어 보내서 Firebase 가 쓰기를 거절하던 문제
 import { describe, expect, it } from 'vitest';
-import { cleanForDb } from '../../src/net/clean';
+import { cleanForDb, packAction, unpackAction } from '../../src/net/clean';
+import { liarfind } from '../../src/engine/liarfind';
+import { mafia } from '../../src/engine/mafia';
 import { sevenpoker } from '../../src/engine/sevenpoker';
 import { isError, type Ctx, type SeatInfo } from '../../src/engine/types';
 
@@ -26,5 +28,20 @@ describe('보내는 행동에서 undefined 칸 빼기', () => {
     if (isError(r)) throw new Error(r.error);
     expect(r.picked.a).toBe(true);
     expect(r.open.a).toEqual([card]);
+  });
+});
+
+// 라이어 찾기 투표와 달밤 마피아 고르기가 온라인에서만 늘 「다른 사람을 골라요」가 되던 문제 (0.68.1): 고른 사람 칸(seat)을 보낸 사람 표시가 덮었다
+describe('사람을 고르는 행동이 방을 거쳐도 그대로다', () => {
+  const sent = (a: object, by: string) => unpackAction(JSON.parse(JSON.stringify({ ...packAction(a as Record<string, unknown>, by, 'uid1'), at: 1 })));
+  it('보낸 사람과 고른 사람이 따로 간다', () => {
+    expect(packAction({ type: 'vote', seat: 'b', x: undefined }, 'a', 'u')).toEqual({ type: 'vote', who: 'b', seat: 'a', uid: 'u' });
+    for (const a of [{ type: 'vote', seat: 'b' }, { type: 'say', k: 'cop', seat: 'c', bad: false }, { type: 'done' }, { type: 'vote', seat: '-' }]) expect(sent(a, 'a')).toEqual(a);
+  });
+  it('라이어 찾기 투표 · 달밤 마피아 밤과 투표', () => {
+    const seats: SeatInfo[] = ['a', 'b', 'c', 'd'].map((id) => ({ id, isNpc: false, role: 'player', awayMs: 0, brb: false })); const ctx: Ctx = { now: 0, seats };
+    const lf = { ...liarfind.init({}, ctx, 5), phase: 'vote' as const }; const v = liarfind.apply(lf, 'a', sent({ type: 'vote', seat: 'b' }, 'a') as never, ctx); if (isError(v)) throw new Error(v.error); expect(v.votes).toEqual({ a: 'b' });
+    const mf = mafia.init({}, ctx, 5); const n = mafia.apply({ ...mf, phase: 'night', roles: { ...mf.roles, a: 'citizen' } }, 'a', sent({ type: 'pick', seat: 'b' }, 'a') as never, ctx); if (isError(n)) throw new Error(n.error); expect(n.picks).toEqual({ a: 'b' });
+    const w = mafia.apply({ ...mf, phase: 'vote' }, 'a', sent({ type: 'vote', seat: 'c' }, 'a') as never, ctx); if (isError(w)) throw new Error(w.error); expect(w.votes).toEqual({ a: 'c' });
   });
 });
