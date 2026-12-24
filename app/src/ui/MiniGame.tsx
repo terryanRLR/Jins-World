@@ -42,6 +42,7 @@ import { SkyGame } from './mini/Sky';
 import { SudokuGame } from './mini/Sudoku';
 import { Load, ZooGame } from './mini/Zoo';
 import { PinballGame } from './mini/Pinball';
+import { TangramGame } from './mini/Tangram';
 import { zooPlan } from '../engine/mini/zoo';
 
 export { askSensor };
@@ -261,6 +262,8 @@ function detail(st: View, x: string): string {
       return st.loser === x ? '💥 펑!' : '살았다';
     case 'vote':
       return `${st.tally[x] ?? 0}표`;
+    case 'tangram':
+      return `${st.tg.score[x] ?? 0}점 · ${Math.round((st.tg.time[x] ?? 0) / 1000)}초`;
     case 'bell':
       return `${st.bell.score[x] ?? 0}점 · 🔔 ${st.bell.hit[x] ?? 0}번`;
     case 'draw':
@@ -345,6 +348,7 @@ export function MiniGame(props: {
     body = Fight ? <Fight key={st.round} st={st} me={mySeat} players={players} names={names} myVote={pv} onAction={props.onAction} />
       : One ? <One key={st.round} st={st} me={mySeat} onAction={props.onAction} color={players[mySeat]?.color} />
         : kind === 'wordbomb' ? <WordBomb key={st.round} st={st} me={mySeat} names={names} onAction={props.onAction} />
+        : kind === 'tangram' ? <TangramGame key={st.round} st={st} me={mySeat} players={players} names={names} onAction={props.onAction} />
         : kind === 'bell' ? <BellGame key={st.round} st={st} me={mySeat} players={players} names={names} onAction={props.onAction} />
         : kind === 'draw' ? <DrawGame key={st.round} st={st} me={mySeat} players={players} names={names} priv={props.priv?.round === st.round ? props.priv.pic : null} onAction={props.onAction} />
         : kind === 'nunchi' ? <Nunchi st={st} me={mySeat} names={names} onAction={props.onAction} />
@@ -380,6 +384,7 @@ export function MiniGame(props: {
       if ((kind === 'bomb' || kind === 'wordbomb') && st.holder === seat) mark = kind === 'bomb' ? '💣' : '🧨';
       else if ((kind === 'vote' || kind === 'balance') && st.voted[seat]) mark = '✔';
       else if (kind === 'nunchi' && st.presses.some((x) => x.seat === seat)) mark = '🙋';
+      else if (kind === 'tangram') mark = st.tg.step === 'show' ? `${st.tg.score[seat] ?? 0}점` : st.tg.got[seat] !== undefined ? '✅' : `🧩${st.tg.put[seat] ?? 0}/7`;
       else if (kind === 'bell') mark = `🔔${st.bell.score[seat] ?? 0}${(st.bell.rest[seat] ?? 0) > st.bell.n && st.bell.step === 'flip' ? ' 🙈' : ''}`;
       else if (kind === 'draw') mark = st.holder === seat ? '🖍️' : st.pic.got[seat] !== undefined ? '✅' : '';
       else if (kind === 'flick') mark = isOut(st.bt, seat) && !(st.bt.step === 'show' && st.bt.out[seat] === st.bt.turn) ? '👆' : `⚫${(st.bt.hp[seat] ?? 0) - (st.bt.step === 'show' ? st.bt.fx[seat] ?? 0 : 0)}${st.bt.step === 'pick' && st.voted[seat] ? ' ✔' : ''}`; // 펼치는 동안은 결과를 미리 말하지 않는다
@@ -413,7 +418,7 @@ export function MiniGame(props: {
       <div class="round-head g-head">
         <b>{st.round}/{st.s.rounds}판 · {info ? `${info.emoji} ${info.title}` : '⚡ 미니게임 마당'}</b>
         <span class="head-right">
-          {(st.phase === 'go' || st.phase === 'ask') && st.deadline > 0 && !isCourse(kind) && !isBattle(kind) && kind !== 'bomb' && kind !== 'wordbomb' && kind !== 'bell' && kind !== 'draw' && (
+          {(st.phase === 'go' || st.phase === 'ask') && st.deadline > 0 && !isCourse(kind) && !isBattle(kind) && kind !== 'bomb' && kind !== 'wordbomb' && kind !== 'bell' && kind !== 'tangram' && kind !== 'draw' && (
             <span class="timer">⏱ {Math.max(0, Math.ceil((st.deadline - now) / 1000))}</span>
           )}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>

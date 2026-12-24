@@ -35,7 +35,7 @@ describe('상대 방해 스위치', () => {
   });
   it('미니게임에서는 뜻이 있는 게임을 골랐을 때만 보이고, 폰 하나 모드에는 없다', () => {
     const sees = (pick: string, key: string) => ruleRows('minigames', { pick }).some((r) => r.def.key === key);
-    for (const k of [...HINDER_KINDS, 'series', 'battle']) expect(sees(k, 'hinder'), k).toBe(true); for (const k of ['race', 'golf', 'bell', 'draw', 'bomb']) expect(sees(k, 'hinder'), k).toBe(false);
+    for (const k of [...HINDER_KINDS, 'series', 'battle']) expect(sees(k, 'hinder'), k).toBe(true); for (const k of ['race', 'golf', 'tangram', 'bell', 'draw', 'bomb']) expect(sees(k, 'hinder'), k).toBe(false);
     for (const k of ['zoo', 'series', 'battle']) expect(sees(k, 'zoo'), k).toBe(true); expect(sees('duel', 'zoo')).toBe(false); expect(localRuleRows('minigames', {}).some((r) => ['zoo', 'hinder'].includes(r.def.key))).toBe(false);
   });
   it('하는 법이 스위치를 따라 바뀐다', () => {
