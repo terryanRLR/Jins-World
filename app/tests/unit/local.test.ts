@@ -75,6 +75,12 @@ function humanMove(s: LocalSession, seat: string): Record<string, unknown> {
       if (st.table) return { type: 'pass' };
       return { type: 'play', cards: hand.slice(0, 1) };
     }
+    case 'mafia': {
+      if (st.phase === 'role') return { type: 'seen' };
+      const others = (st.participants as string[]).filter((x) => x !== seat && !(st.gone as Record<string, unknown>)[x]);
+      if (st.phase === 'vote') return { type: 'vote', seat: '-' };
+      return (st.picks as Record<string, string>)[seat] ? { type: 'close' } : { type: 'pick', seat: others.find((x) => x !== st.kept) };
+    }
     case 'liarfind': {
       if (st.phase === 'word') return { type: 'seen' };
       if (st.phase === 'vote') return { type: 'vote', seat: (st.participants as string[]).find((x) => x !== seat) };
@@ -119,7 +125,9 @@ describe('폰 하나 모드 (설계안 2-6)', () => {
   it('인터넷 없이 모든 게임이 끝까지 된다 (사람 둘 + NPC 하나)', () => {
     // 라이어 찾기는 사람이 셋 있어야 해서, 초성 퀴즈는 입으로 외치는 게임이라 저마다의 시험에서 따로 본다
     for (const game of LOCAL_GAMES.filter((g) => g !== 'liarfind' && g !== 'chosung')) {
-      let s = startLocal(game, seats, {}, 11);
+      // 달밤 마피아는 넷부터
+      const who = game === 'mafia' ? [...seats, { ...seats[2], id: 'z1' }, { ...seats[2], id: 'z2' }] : seats;
+      let s = startLocal(game, who, {}, 11);
       let humanTurns = 0;
       for (let i = 0; i < 20_000 && (s.full as unknown as { phase: string }).phase !== 'final'; i++) {
         const p = pendingHumans(s);

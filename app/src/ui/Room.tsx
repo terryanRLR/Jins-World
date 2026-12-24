@@ -47,6 +47,7 @@ import type { BingoState } from '../engine/bingo';
 import type { SeotdaState } from '../engine/seotda';
 import type { OpenBook, RelayState } from '../engine/relay';
 import type { MywordsState } from '../engine/mywords';
+import { MafiaGame, type MafiaView } from './MafiaGame';
 import type { DotsState } from '../engine/dots';
 import type { GostopState } from '../engine/gostop';
 import { SevensGame } from './SevensGame';
@@ -84,7 +85,7 @@ import { RULE_CARDS } from '../engine/ruleCards';
 import { BLOCK_TEXT, THROW_COOLDOWN_MS, npcReaction, throwBlock, type Throwable } from '../engine/throwing';
 
 /** 소리 · 요약에 쓰는 게임 상태의 공통 부분 */
-type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | ThiefView | LiarView | HulaView | SevenView | HoldemView | IndianView | LiarFindView | TycoonView | SevensView | YachtView | YutView | ChosungView | BingoView | SeotdaView | RelayView | MyWordsView | DotsView | GostopView | MiniView) & { session?: number };
+type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | ThiefView | LiarView | HulaView | SevenView | HoldemView | IndianView | LiarFindView | TycoonView | SevensView | YachtView | YutView | ChosungView | BingoView | SeotdaView | RelayView | MyWordsView | MafiaView | DotsView | GostopView | MiniView) & { session?: number };
 type MiniView = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue' | 'bots' | 'bellX' | 'picX'> & MiniMarks;
 type OnecardView = Omit<OnecardState, 'rng' | 'deck' | 'hands' | 'callNpc'>;
 type ThiefView = Omit<ThiefState, 'rng' | 'hands' | 'tag'>;
@@ -284,7 +285,7 @@ export function Room(props: {
     // 원카드 · 도둑잡기 · 거짓말 카드 · 요트 주사위는 내 차례마다 화면이 스스로 소리를 낸다 (판 시작 소리는 여기서 안 낸다)
     // 미니게임 마당도 화면이 스스로 소리를 낸다 (판 결과가 순위라서)
     const own = st.game === 'blackjack' || st.game === 'minigames';
-    if (!own && st.game !== 'onecard' && st.game !== 'thief' && st.game !== 'liar' && st.game !== 'hula' && st.game !== 'sevenpoker' && st.game !== 'holdem' && st.game !== 'indian' && st.game !== 'liarfind' && st.game !== 'tycoon' && st.game !== 'sevens' && st.game !== 'yut' && st.game !== 'chosung' && st.game !== 'bingo' && st.game !== 'seotda' && st.game !== 'relay' && st.game !== 'mywords' && st.game !== 'dots' && st.game !== 'gostop' && st.game !== 'yacht' && st.game !== 'chuiniu' && (st.phase === 'roll' || st.phase === 'play') && st.participants?.includes(mySeat)) { play('ding'); buzz([30, 50, 30]); }
+    if (!own && st.game !== 'onecard' && st.game !== 'thief' && st.game !== 'liar' && st.game !== 'hula' && st.game !== 'sevenpoker' && st.game !== 'holdem' && st.game !== 'indian' && st.game !== 'liarfind' && st.game !== 'tycoon' && st.game !== 'sevens' && st.game !== 'yut' && st.game !== 'chosung' && st.game !== 'bingo' && st.game !== 'seotda' && st.game !== 'relay' && st.game !== 'mywords' && st.game !== 'mafia' && st.game !== 'dots' && st.game !== 'gostop' && st.game !== 'yacht' && st.game !== 'chuiniu' && (st.phase === 'roll' || st.phase === 'play') && st.participants?.includes(mySeat)) { play('ding'); buzz([30, 50, 30]); }
     // 판 결과 · 끝난 게임 소리는 승자 연출(useWinShow)이 금액에 맞춰 낸다
   }, [st?.session, st?.round, st?.phase]);
   const lastChat = useRef<string | null>(null);
@@ -612,6 +613,14 @@ export function Room(props: {
             ) : d.meta.game === 'mywords' ? (
               <MyWordsGame
                 state={st as MyWordsView | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
+                mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={gnow}
+                onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
+                onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
+                onLobby={() => R.backToLobby(code, d.players)}
+              />
+            ) : d.meta.game === 'mafia' ? (
+              <MafiaGame
+                state={st as MafiaView | null} priv={d.priv as never} players={d.players} names={names} away={away} bubbles={bubbles}
                 mySeat={mySeat} hostSeat={d.meta.host?.seat} isHost={isHost} now={gnow}
                 onAction={(a) => { buzz(15); void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
                 onAgain={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}

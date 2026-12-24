@@ -128,6 +128,7 @@ function roundStart(st: Raw): Moment[] {
   if (st.game === 'liarfind') return [{ cue: 'flip', loud: 1, at: 0, to: 'mid' }];
   if (st.game === 'chosung') return [{ cue: 'spin', loud: 1, at: 0, to: 'mid' }];
   if (st.game === 'bingo') return [{ cue: 'shuffle', loud: 1, at: 0, to: 'mid' }];
+  if (st.game === 'mafia') return [{ cue: 'flip', loud: 1, at: 0, to: 'mid' }];
   if (st.game === 'mywords') return [{ cue: 'spin', loud: 1, at: 0, to: 'mid' }];
   if (st.game === 'relay') return [{ cue: 'flip', loud: 1, at: 0, to: 'mid' }];
   return [];
@@ -515,6 +516,13 @@ const DIFF: Record<string, Diff> = {
     if (a.phase === 'write' && b.phase === 'turn') return [{ cue: 'shuffle', loud: 1, at: 0, to: 'mid' }];
     const p = a.pic as Pic; const q = b.pic as Pic; if (a.phase !== 'turn' || b.phase !== 'turn' || p.turn !== q.turn) return out;
     const was = obj<number>(p.got); const got = obj<number>(q.got); for (const x of Object.keys(got).filter((y) => was[y] === undefined).sort((x, y) => got[x] - got[y])) { const n = Object.values(got).filter((v) => v < got[x]).length + 1; out.push({ cue: n === 1 ? 'out' : 'good', loud: n === 1 ? 2 : 1, at: 0, seat: x, tag: n === 1 ? '정답!' : `${n}등!` }); }
+    return out;
+  },
+
+  mafia(a, b) {
+    const out: Moment[] = []; if (a.phase !== b.phase && (b.phase === 'day' || b.phase === 'night')) out.push({ cue: 'spin', loud: 1, at: 0, to: 'mid' });
+    const was = Object.keys(obj(a.votes)); if (b.phase === 'vote') for (const x of Object.keys(obj(b.votes))) if (!was.includes(x)) out.push({ cue: 'knock', loud: 1, at: 0, seat: x, from: at(x) });
+    if (a.phase === 'vote' && b.phase === 'verdict') { const h = arr<{ out?: string }>(b.hist); const x = h[h.length - 1]?.out ?? ''; const r = x ? obj<{ role?: string }>(b.gone)[x]?.role : ''; if (r === 'mafia') out.push(shout('catch', undefined, 0, { word: '마피아 발견!', sub: '마을이 해냈어요', seat: x })); else if (x) out.push({ cue: 'out', loud: 2, at: 0, seat: x }); }
     return out;
   },
 

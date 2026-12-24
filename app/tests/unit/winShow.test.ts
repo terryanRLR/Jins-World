@@ -62,7 +62,7 @@ const CASES: [string, Record<string, unknown>][] = [
   ['chuiniu', {}], ['chuiniu', { lose: 'dice' }], ['blackjack', {}], ['onecard', { rounds: 3 }], ['thief', { rounds: 3 }], ['liar', {}], ['hula', { rounds: 3 }],
   ['sevenpoker', {}], ['holdem', {}], ['tycoon', {}], ['sevens', { rounds: 3 }], ['yacht', {}], ['minigames', {}],
   ['yut', { pieces: 2 }], ['yut', { mode: 'team', pieces: 2, rounds: 3 }],
-  ['chosung', {}], ['bingo', {}], ['bingo', { size: 3, lines: 1, rounds: 3 }], ['seotda', {}], ['seotda', { deal: 'one', tie: 'split' }], ['relay', {}], ['dots', { rounds: 3, size: 4 }], ['gostop', { rounds: 3 }], ['gostop', { seats: 2 }],
+  ['chosung', {}], ['bingo', {}], ['bingo', { size: 3, lines: 1, rounds: 3 }], ['seotda', {}], ['seotda', { deal: 'one', tie: 'split' }], ['relay', {}], ['mafia', { rounds: 3 }], ['dots', { rounds: 3, size: 4 }], ['gostop', { rounds: 3 }], ['gostop', { seats: 2 }],
 ];
 
 describe('승자 연출 · 모든 게임', () => {

@@ -72,6 +72,8 @@ export const RULE_CARDS: RuleCard[] = [
   { id: 'gs-plain', emoji: '🙅', title: '박 없음', text: '피박도 광박도 고박도 없어요', games: ['gostop'], apply: set({ bak: 'off' }) },
   { id: 'rl-hard', emoji: '🔥', title: '어려운 낱말', text: '이번 게임은 그리기 어려운 낱말이 나와요', games: ['relay'], apply: set({ level: 'hard' }) },
   { id: 'mw-hard', emoji: '🙊', title: '힌트 적게', text: '이번 게임은 첫소리 힌트 없이 글자 수만 보여요', games: ['mywords'], apply: set({ level: 'hard' }) },
+  { id: 'mf-dark', emoji: '🌑', title: '비밀 마을', text: '떠난 사람이 누구였는지 안 알려 줘요', games: ['mafia'], apply: set({ reveal: 'off' }) },
+  { id: 'mf-first', emoji: '😱', title: '첫날 밤부터', text: '첫날 밤에도 한 사람이 떠나요', games: ['mafia'], apply: set({ first: 'on' }) },
   { id: 'dt-star', emoji: '⭐', title: '별 땅', text: '별이 있는 땅은 2점이에요', games: ['dots'], apply: set({ star: 'on' }) },
   { id: 'yc-nobonus', emoji: '🚫', title: '위쪽 보너스 없음', text: '1~6 칸 합이 63 넘어도 보너스가 없어요', games: ['yacht'], apply: set({ bonus: 'off' }) },
   // ── 주사위 마당 ──
@@ -134,7 +136,7 @@ export function standings(st: Any): Record<string, number> {
     for (const [x, v] of Object.entries((st.total ?? {}) as Record<string, number>)) out[x] = v;
     return out;
   }
-  if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay' || st.game === 'mywords') {
+  if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay' || st.game === 'mywords' || st.game === 'mafia') {
     for (const [x, v] of Object.entries((st.points ?? {}) as Record<string, number>)) out[x] = v;
     return out;
   }

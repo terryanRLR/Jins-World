@@ -33,6 +33,8 @@ export function roundWinners(e: LogEntry): string[] | null {
     case 'pwin':
     case 'iwin':
     case 'fwin':
+    case 'mfgood':
+    case 'mfbad':
     case 'dfwin':
     case 'swin':
     case 'uwin':

@@ -25,6 +25,7 @@ import { HulaGame } from './HulaGame';
 import { SevenPokerGame } from './SevenPokerGame';
 import { HoldemGame } from './HoldemGame';
 import { LiarFindGame } from './LiarFindGame';
+import { MafiaGame } from './MafiaGame';
 import { TycoonGame } from './TycoonGame';
 import { SevensGame } from './SevensGame';
 import { YutGame } from './YutGame';
@@ -108,7 +109,8 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
   // 라이어 찾기는 사람끼리 이야기하는 게임이라 사람이 셋 있어야 한다 (NPC 는 쉰다)
   const needHumans = game === 'liarfind' ? 3 : 1;
   // 이어 그리기는 넘길 사람이 있어야 해서 NPC 까지 셋
-  const needSeats = game === 'relay' ? 3 : 2;
+  // 달밤 마피아는 NPC 까지 넷
+  const needSeats = game === 'mafia' ? 4 : game === 'relay' ? 3 : 2;
   const can = seats.length >= needSeats && humans >= needHumans;
   const full = seats.length >= 8;
   const empties = full ? 0 : Math.max(1, 4 - seats.length);
@@ -183,7 +185,7 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
               : '차례가 오면 「○○ 차례예요」가 나와요. 그 사람에게 폰을 건네주세요.'}</p>
             <div class="actions">
               <button class="btn primary huge" disabled={!can} onClick={() => { unlockAudio(); play('join'); const s = { seats, game, settings }; save(s); props.onStart(s); }}>
-                ▶ 시작 {can ? '' : needHumans > 1 ? '(사람 셋 이상)' : needSeats > 2 ? '(세 명 이상)' : '(두 명 이상)'}
+                ▶ 시작 {can ? '' : needHumans > 1 ? '(사람 셋 이상)' : needSeats > 3 ? '(NPC까지 네 명 이상)' : needSeats > 2 ? '(세 명 이상)' : '(두 명 이상)'}
               </button>
             </div>
           </div>
@@ -343,6 +345,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
           : sess.game === 'hula' ? <HulaGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'sevenpoker' ? <SevenPokerGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'tycoon' ? <TycoonGame {...common} state={state as never} priv={priv as never} />
+          : sess.game === 'mafia' ? <MafiaGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'liarfind' ? <LiarFindGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'holdem' ? <HoldemGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'sevens' ? <SevensGame {...common} state={state as never} priv={priv as never} />
