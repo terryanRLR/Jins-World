@@ -272,3 +272,12 @@ describe('업적 · 칭호 (내 코드)', () => {
     await assertFails(db('u1').ref(`${P}/title`).set('가'.repeat(13)));
   });
 });
+
+describe('실시간 자리 (장보기 카트)', () => {
+  const play = (d: Record<string, unknown>) => { (d.meta as Record<string, unknown>).status = 'playing'; (d.players as Record<string, unknown>).n1 = { uid: 'npc', name: 'npc', role: 'player', isNpc: true }; };
+  const line = '3f2.a1.zz.-4.9k.0';
+  it('게임 중에 제 자리 한 줄을 덮어쓰고, 방 사람은 모두 읽는다', async () => { await seed(play); await assertSucceeds(db('u2').ref(`${room}/live/s2`).set(line)); await assertSucceeds(db('u2').ref(`${room}/live/s2`).set('1.2.3')); await assertSucceeds(db('u1').ref(`${room}/live`).get()); });
+  it('남의 자리 · NPC 자리는 못 쓴다 (심판도). 방에 없는 사람은 읽지도 쓰지도 못한다', async () => { await seed(play); await assertFails(db('u2').ref(`${room}/live/s1`).set(line)); await assertFails(db('u1').ref(`${room}/live/s2`).set(line)); await assertFails(db('u2').ref(`${room}/live/n1`).set(line)); await assertFails(db('u9').ref(`${room}/live/s2`).set(line)); await assertFails(db('u9').ref(`${room}/live`).get()); await assertFails(db('u2').ref(`${room}/live`).set({ s2: line })); });
+  it('짧은 글자만: 길거나, 다른 글자가 있거나, 글자가 아니면 막는다', async () => { await seed(play); for (const bad of ['a'.repeat(65), '<b>', '가나다', '', 12, true, { x: '1' }]) await assertFails(db('u2').ref(`${room}/live/s2`).set(bad)); await assertSucceeds(db('u2').ref(`${room}/live/s2`).set('a'.repeat(64))); });
+  it('대기실에서는 못 쓰고, 심판은 지울 수 있다', async () => { await seed(); await assertFails(db('u2').ref(`${room}/live/s2`).set(line)); await seed((d) => { play(d); d.live = { s2: line }; }); await assertFails(db('u3').ref(`${room}/live/s2`).remove()); await assertSucceeds(db('u1').ref(`${room}/live/s2`).remove()); });
+});

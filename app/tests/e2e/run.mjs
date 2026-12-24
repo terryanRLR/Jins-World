@@ -50,7 +50,7 @@ async function newPhone(name) {
 }
 
 /** 게임 고르기: 묶음 탭을 누르고 게임 칸을 누른다 (registry 의 GAME_LIST cat 과 같게) */
-const GAME_CAT = { dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', tycoon: 'card', liarfind: 'party', mafia: 'party', sevens: 'card', yut: 'board', chosung: 'party', bingo: 'board', seotda: 'card', gostop: 'card', relay: 'party', mywords: 'party', dots: 'board', minigames: 'mini' };
+const GAME_CAT = { kart: 'mini', dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', tycoon: 'card', liarfind: 'party', mafia: 'party', sevens: 'card', yut: 'board', chosung: 'party', bingo: 'board', seotda: 'card', gostop: 'card', relay: 'party', mywords: 'party', dots: 'board', minigames: 'mini' };
 async function pickGame(page, id) {
   // 게임 고르기는 큰 판에서 (0.37.0). 고르면 판이 저절로 닫힌다
   const open = page.locator('button.lb-game');
@@ -893,6 +893,22 @@ try {
   await E.page.locator('.ranking').waitFor({ timeout: 10000 });
   assert.ok(dtLines > 0);
   log(`땅따먹기: 긋기 · 끝 OK (사람이 그은 것 ${dtLines}번)`);
+
+  // ── 장보기 카트 (사람 둘 + NPC 둘, 두 바퀴). 시험 중인 게임이라 ?try 표시를 켠다. 손을 안 대도 도우미가 끝까지 데려간다 ──
+  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await E.page.evaluate(() => localStorage.setItem('jw.try', 'true'));
+  await pickGame(E.page, 'kart');
+  await setRule(E.page, ['바퀴', '2바퀴']);
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  await E.page.locator('.kt-pad').waitFor({ timeout: 8000 });
+  await sleep(14_000);
+  await F.page.keyboard.down('ArrowRight'); await sleep(400); await F.page.keyboard.up('ArrowRight');
+  await F.page.screenshot({ path: `${SHOTS}/22hi-장보기카트.png` });
+  assert.deepEqual(await E.page.locator('.kt-order li').count(), 4);
+  await E.page.locator('.kt-result').waitFor({ timeout: 120_000 });
+  await E.page.locator('.ranking').waitFor({ timeout: 20_000 });
+  log('장보기 카트: 달리기 · 골인 · 끝 OK');
 
   // ── 이어 그리기 (사람 둘 + NPC 둘, 네 번) ──
   await E.page.getByRole('button', { name: '대기실로' }).click();
