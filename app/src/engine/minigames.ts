@@ -19,6 +19,7 @@ import { type ParcelRun, botMs, botPlace, fixParcel, rebuild, receive, rushAt, s
 import { type ZooRun, BURR_DROP, ZOO_SCORE_MAX, burrsIn, catchBurrs, fixZoo, playZoo, rebuildZoo, startZoo, stepZoo, zooMs, zooPick, zooPlan, zooThink } from './mini/zoo';
 import { type Tg, EMPTY_TG, HELP_MS, LAST_MS, READY_MS as TG_READY_MS, SEVEN, TG_MAX_MS, TG_PICS, TG_SHOW_MS, fixTg, tgClose, tgMs, tgNpcMs, tgNpcPut, tgOpen, tgValue } from './mini/tangram';
 import { JAM_LAST_MS, JAM_MS, PB_MS, PB_NPC_MS, PB_SCORE_MAX, pbNpcGain, pbNpcSend } from './mini/pinball';
+import { BU_MS, BU_NPC_MS, buNpcGain, buNpcSend } from './mini/bubble';
 import { type Pick, picker } from './mini/pick';
 import { type Bell, type BellX, AHEAD_MS, BELLS, BELL_MS, EMPTY_BELL, EMPTY_BELLX, HOLD_MS, RESUME_MS, SHOW_BAD_MS, SHOW_OK_MS, addRing, bellStart, bellValue, deal, fairTime, fixBell, fixBellX, judge, npcHand, resume } from './mini/bell';
 import { type Pic, type PicX, CHOOSE_MS, EMPTY_PIC, EMPTY_PICX, GUESS_MAX, REVEAL_MS, WRAP_MS, addSaid, canDoodle, drawMs, fixPic, fixPicX, gains, hintOf, isNear, isRight, masked, npcGuess, npcPlan, npcSayMs, orderOf, planAt, wordsFor } from './mini/draw';
@@ -56,7 +57,7 @@ export interface MiniSettings {
 
 export const MINI_DEFAULTS: MiniSettings = { pick: 'series', rounds: 5, level: 'normal', shake: 'on', bonus: 'basic', zoo: 'score', hinder: 'on' };
 /** 상대 방해 스위치가 듣는 게임 */
-export const HINDER_KINDS: MiniKind[] = ['zoo', 'pinball', 'duel', 'war', 'flick', 'siege', 'ice', 'snow'];
+export const HINDER_KINDS: MiniKind[] = ['zoo', 'pinball', 'bubble', 'duel', 'war', 'flick', 'siege', 'ice', 'snow'];
 const calm = (st: MiniState) => st.s.hinder === 'off';
 const zooSc = (st: MiniState) => st.s.zoo !== 'last';
 
@@ -342,9 +343,9 @@ function startBattle(st: MiniState, kind: BattleKind, ctx: Ctx): MiniState {
     for (const x of P) if (autoOf(ctx, x).auto) { zoos[x] = startZoo(seed, lv, zooSc(st)); npcDue[x] = ctx.now + zooThink(autoOf(ctx, x).level, p); }
     return { ...st, seed, bt: zooStart(P, lv, zooSc(st)), zoos, npcDue, endAt: ctx.now + zooMs(zooSc(st)), deadline: ctx.now + zooMs(zooSc(st)) + GRACE_MS, rng: p.state() };
   }
-  if (kind === 'pinball') {
-    const seed = p.int(1, 2 ** 31 - 2); const npcDue: Record<string, number> = {}; for (const x of P) if (autoOf(ctx, x).auto) { npcDue[x] = ctx.now + p.int(1_500, 3_500); npcDue[`s:${x}`] = ctx.now + pbNpcSend(autoOf(ctx, x).level, p); }
-    return { ...st, seed, bt: pinStart(P), npcDue, endAt: ctx.now + PB_MS, deadline: ctx.now + PB_MS + GRACE_MS, rng: p.state() };
+  if (isScored(kind)) {
+    const seed = p.int(1, 2 ** 31 - 2); const npcDue: Record<string, number> = {}; for (const x of P) if (autoOf(ctx, x).auto) { npcDue[x] = ctx.now + p.int(1_500, 3_500); npcDue[`s:${x}`] = ctx.now + SCORED[kind].send(autoOf(ctx, x).level, p); }
+    return { ...st, seed, bt: pinStart(P), npcDue, endAt: ctx.now + SCORED[kind].ms, deadline: ctx.now + SCORED[kind].ms + GRACE_MS, rng: p.state() };
   }
   const bt = kind === 'ice' ? iceStart(P, lv, p) : kind === 'siege' ? siegeStart(P, lv, p) : kind === 'flick' ? flickStart(P, lv, p) : snowStart(P, lv);
   return openTurn({ ...st, bt, rng: p.state() }, ctx);
@@ -468,8 +469,15 @@ function tickDuel(st0: MiniState, ctx: Ctx): MiniState | null {
   return over() ? close() : st;
 }
 
-// ── 🌕 달나라 핀볼 ── 사람은 각자 폰에서 치고 점수만 보낸다. 심판은 누구에게 방해가 가나와 NPC 의 점수만 맡는다
+// ── 🌕 달나라 핀볼 · 🐸 방울방울 개구리 ── 사람은 각자 폰에서 하고 점수만 보낸다. 심판은 누구에게 방해가 가나와 NPC 의 점수만 맡는다
+type Scored = 'pinball' | 'bubble';
+const SCORED: Record<Scored, { ms: number; step: number; gain: typeof pbNpcGain; send: typeof pbNpcSend }> = {
+  pinball: { ms: PB_MS, step: PB_NPC_MS, gain: pbNpcGain, send: pbNpcSend },
+  bubble: { ms: BU_MS, step: BU_NPC_MS, gain: buNpcGain, send: buNpcSend },
+};
+const isScored = (k: MiniKind | ''): k is Scored => k === 'pinball' || k === 'bubble';
 function tickPin(st0: MiniState, ctx: Ctx): MiniState | null {
+  const G = SCORED[st0.kind as Scored];
   const now = ctx.now; const P = st0.participants; let st = st0;
   if (st.bt.step === 'show') return now >= st.deadline ? endRound(st, now) : null;
   if (now >= st.endAt) return { ...st, bt: { ...st.bt, step: 'show' }, deadline: now + SCORE_LAST_MS, npcDue: {} };
@@ -477,10 +485,10 @@ function tickPin(st0: MiniState, ctx: Ctx): MiniState | null {
   const p = picker(st.rng); const at = now - st.goAt; const due: Record<string, number> = { ...st.npcDue }; let bt = st.bt; let changed = false;
   for (const x of P) {
     const a = autoOf(ctx, x); if (!a.auto) { if (due[x] !== undefined) { delete due[x]; delete due[`s:${x}`]; changed = true; } continue; }
-    changed = true; if (due[x] === undefined) { due[x] = now + 1_500; due[`s:${x}`] = now + pbNpcSend(a.level, p); st = markProxy(st, x, now); }
+    changed = true; if (due[x] === undefined) { due[x] = now + 1_500; due[`s:${x}`] = now + G.send(a.level, p); st = markProxy(st, x, now); }
     let score = bt.score[x] ?? 0; let when = now - due[x] > 5_000 ? now : due[x]; const jam = boxesOf(P, bt.box).some((b) => b.to === x && at - b.at < JAM_MS);
-    while (when <= now) { score += pbNpcGain(st.s.level, a.level, when - st.goAt, jam ? 1 : 0, p); when += Math.round(PB_NPC_MS * p.num(0.7, 1.3)); } due[x] = when; bt = { ...bt, score: { ...bt.score, [x]: Math.min(PB_SCORE_MAX, score) } };
-    if (now >= due[`s:${x}`]) { due[`s:${x}`] = now + pbNpcSend(a.level, p); if (!calm(st) && at < PB_MS - JAM_LAST_MS) bt = shipTo(bt, P, x, p.int(1, 3), at, p); }
+    while (when <= now) { score += G.gain(st.s.level, a.level, when - st.goAt, jam ? 1 : 0, p); when += Math.round(G.step * p.num(0.7, 1.3)); } due[x] = when; bt = { ...bt, score: { ...bt.score, [x]: Math.min(PB_SCORE_MAX, score) } };
+    if (now >= due[`s:${x}`]) { due[`s:${x}`] = now + G.send(a.level, p); if (!calm(st) && at < G.ms - JAM_LAST_MS) bt = shipTo(bt, P, x, p.int(1, 3), at, p); }
   }
   return changed ? { ...st, bt, npcDue: { ...due, '~': now + DUEL_BEAT_MS }, rng: p.state() } : null;
 }
@@ -764,7 +772,7 @@ const setOpts = (opts: SettingDef['options']) => opts;
 export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> = {
   id: 'minigames',
   title: '미니게임 마당',
-  rulesVersion: 16,
+  rulesVersion: 17,
   defaultSettings: MINI_DEFAULTS,
   settingsSchema: [
     { key: 'pick', label: '게임', help: '경쟁은 기록 내기, 배틀은 맞붙기예요. 섞기는 무작위로 이어 해요', options: setOpts([
@@ -851,12 +859,12 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
       }
       case 'send':
       case 'beat': {
-        if (st.phase !== 'go' || (st.kind !== 'duel' && st.kind !== 'zoo' && st.kind !== 'pinball')) return { error: '지금은 할 수 없어요' };
+        if (st.phase !== 'go' || (st.kind !== 'duel' && st.kind !== 'zoo' && !isScored(st.kind))) return { error: '지금은 할 수 없어요' };
         // 끝나는 순간에 엇갈려 온 것은 조용히 넘긴다. 대리가 하는 중이면 그 판이 맞다
         if (isOut(st.bt, seat) || st.bots[seat] || st.zoos[seat]) return st;
-        if (st.kind === 'pinball') { // 점수는 오르기만 한다. 방해는 세 가지 가운데 하나
+        if (isScored(st.kind)) { // 점수는 오르기만 한다. 방해는 세 가지 가운데 하나
           const got = Math.round(Number(a.score)); const k = a.type === 'send' ? Math.round(Number(a.n)) : 0; if (!Number.isFinite(got)) return st; const bt = { ...st.bt, score: { ...st.bt.score, [seat]: Math.max(st.bt.score[seat] ?? 0, Math.min(PB_SCORE_MAX, got)) } };
-          if (!(k >= 1 && k <= 3) || st.bt.step === 'show' || calm(st) || now - st.goAt > PB_MS - JAM_LAST_MS || now < (st.npcDue[`g:${seat}`] ?? 0)) return { ...st, bt }; const p = picker(st.rng); return { ...st, bt: shipTo(bt, st.participants, seat, k, now - st.goAt, p), npcDue: { ...st.npcDue, [`g:${seat}`]: now + 4_000 }, rng: p.state() };
+          if (!(k >= 1 && k <= 3) || st.bt.step === 'show' || calm(st) || now - st.goAt > SCORED[st.kind].ms - JAM_LAST_MS || now < (st.npcDue[`g:${seat}`] ?? 0)) return { ...st, bt }; const p = picker(st.rng); return { ...st, bt: shipTo(bt, st.participants, seat, k, now - st.goAt, p), npcDue: { ...st.npcDue, [`g:${seat}`]: now + 4_000 }, rng: p.state() };
         }
         const load = Number(a.load);
         if (st.kind === 'zoo' ? !Number.isInteger(load) || load < 0 || load > zooPlan(st.s.level).cap + BURR_DROP : !skyOk(a.sky)) return st;
@@ -993,7 +1001,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
     if (st.kind === 'war') return tickWar(st, ctx);
     if (st.kind === 'duel') return tickDuel(st, ctx);
     if (st.kind === 'zoo') return tickZoo(st, ctx);
-    if (st.kind === 'pinball') return tickPin(st, ctx);
+    if (isScored(st.kind)) return tickPin(st, ctx);
     if (st.kind === 'tangram') return tickTan(st, ctx);
     if (st.kind === 'bell') return tickBell(st, ctx);
     if (st.kind === 'draw') return tickPic(st, ctx);

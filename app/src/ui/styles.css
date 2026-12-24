@@ -2486,3 +2486,6 @@ html:not(.wide) .gs .scroll > .slim .gs-pts small { white-space: normal; text-al
 /* ── 🧩 칠교 겨루기 (0.66.0) ── 단추 줄(.pt-row)과 결과 칸(.dw-show)은 다른 게임 것을 같이 쓴다 */
 .mst.tan { background: #6b3f1d; } .mg-body > .mini-box.tn { gap: 7px; } .tn-tip { top: auto; bottom: 14%; font-size: 20px; } .tn-top { top: 10px; font-size: 16px; } .tn-show small { font-size: 14px; font-weight: 600; opacity: .85; }
 .wide .mg-body > .mini-box.tn { display: grid; grid-template-columns: minmax(0, 1fr) clamp(104px, 15vw, 150px); grid-template-rows: auto minmax(0, 1fr); gap: 8px; } .wide .tn > .mh { grid-column: 1 / -1; } .wide .tn > .pt-row { flex-direction: column; } .wide .tn-show { right: auto; width: min(46%, 300px); }
+
+/* ── 🐸 방울방울 개구리 (0.67.0) ── */
+.mst.bub { background: #0f4f78; } .bu-tip { top: 64%; } .bu-tip small { font-size: 14px; opacity: .9; } .mg-body > .mini-box.bu { gap: 6px; }

@@ -61,7 +61,7 @@ function run(game: string, set: Any, seed: number, each: (prev: Any | null, full
 
 const CASES: [string, Any][] = [
   ['dice', { mode: 'big', dice: 1, rerolls: 2 }], ['dice', { mode: 'big', dice: 3 }], ['dice', { mode: 'hand' }], ['dice', { mode: 'duel' }], ['dice', { mode: 'guess' }], ['dice', { mode: 'target' }],
-  ['yacht', {}], ['practice', {}], ...SOLO_KINDS.map((k): [string, Any] => ['minigames', { pick: k, rounds: 1 }]), ['minigames', { pick: 'ice', rounds: 1 }], ['minigames', { pick: 'snow', rounds: 1 }], ['minigames', { pick: 'siege', rounds: 1 }], ['minigames', { pick: 'flick', rounds: 1 }], ['minigames', { pick: 'duel', rounds: 1 }], ['minigames', { pick: 'zoo', rounds: 1 }], ['minigames', { pick: 'pinball', rounds: 1 }], ['minigames', { pick: 'bell', rounds: 1 }], ['minigames', { pick: 'draw', rounds: 1 }],
+  ['yacht', {}], ['practice', {}], ...SOLO_KINDS.map((k): [string, Any] => ['minigames', { pick: k, rounds: 1 }]), ['minigames', { pick: 'ice', rounds: 1 }], ['minigames', { pick: 'snow', rounds: 1 }], ['minigames', { pick: 'siege', rounds: 1 }], ['minigames', { pick: 'flick', rounds: 1 }], ['minigames', { pick: 'duel', rounds: 1 }], ['minigames', { pick: 'zoo', rounds: 1 }], ['minigames', { pick: 'pinball', rounds: 1 }], ['minigames', { pick: 'bubble', rounds: 1 }], ['minigames', { pick: 'bell', rounds: 1 }], ['minigames', { pick: 'draw', rounds: 1 }],
 ];
 
 describe('확정하기 전에는 남의 것이 안 보인다', () => {
