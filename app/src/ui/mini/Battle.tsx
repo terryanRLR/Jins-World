@@ -55,15 +55,15 @@ export function IceGame(p: BattleProps) {
   const { st, me, players, names } = p; const { bt } = st; const lv = st.s.level; const pick = useMyPick(p); const fx = useFx(); const grid = useRef<HTMLDivElement>(null);
   const show = bt.step === 'show'; const dead = isOut(bt, me); const wasDead = dead && !(show && bt.out[me] === bt.turn); const fell = new Set(show && bt.fell ? bt.fell.split(' ').map(Number) : []);
   const told = useReveal(st, 1_150); const hpNow = (bt.hp[me] ?? 0) - (told ? 0 : (bt.fx[me] ?? 0));
-  const tile = (i: number) => grid.current?.children[i]; const live = st.participants.filter((x) => !isOut(bt, x) || bt.out[x] === bt.turn);
+  const watch = wasDead && st.s.hinder === 'off'; const tile = (i: number) => grid.current?.children[i]; const live = st.participants.filter((x) => !isOut(bt, x) || bt.out[x] === bt.turn);
   useShow(st, [
     [0, () => { S.hop(); }],
     [900, () => { S.iceBreak(); for (const i of fell) fx.bad(tile(i)); if (bt.fx[me] === -1) buzz([60, 40, 90]); }],
     [1_150, () => { for (const x of live) { const at = tile(bt.on[x]); if (bt.fx[x] === -1) { S.plunge(); fx.say(at, isOut(bt, x) ? '탈락!' : '풍덩!', '#a5d8ff', 26); } else if (bt.fx[x] === 1) { S.yum(); fx.ok(at, 0, ['#ff8787', '#ffffff', '#ffe066']); fx.say(at, '+❤️', '#ffe066', 26); } } }],
   ]);
-  const choose = (i: number) => (e: Event) => { e.preventDefault(); if (show || bt.tiles[i] === 'x') return; pick.set(String(i)); if (wasDead) S.thud(); else S.hop(); buzz(15); };
-  const line = show && !told ? '하나, 둘, 셋!' : show ? (bt.fx[me] === -1 ? (dead ? '풍덩! 이제 물속에서 얼음을 두드려요' : '풍덩! 하트 하나를 잃었어요') : bt.fx[me] === 1 ? '냠! 하트 하나를 얻었어요' : wasDead ? '누가 버텼을까요?' : '휴, 버텼어요!')
-    : wasDead ? (pick.v ? '톡톡! 다음에 여기에 금이 가요' : '물속이에요. 금 낼 얼음을 두드려요') : pick.v ? '여기로 뛸게요. 아직 바꿀 수 있어요' : '설 얼음을 몰래 골라요. 둘이 겹치면 꼭 깨져요!';
+  const choose = (i: number) => (e: Event) => { e.preventDefault(); if (show || watch || bt.tiles[i] === 'x') return; pick.set(String(i)); if (wasDead) S.thud(); else S.hop(); buzz(15); };
+  const line = show && !told ? '하나, 둘, 셋!' : show ? (bt.fx[me] === -1 ? (dead ? (st.s.hinder === 'off' ? '풍덩! 이제 구경해요' : '풍덩! 이제 물속에서 얼음을 두드려요') : '풍덩! 하트 하나를 잃었어요') : bt.fx[me] === 1 ? '냠! 하트 하나를 얻었어요' : wasDead ? '누가 버텼을까요?' : '휴, 버텼어요!')
+    : watch ? '누가 버틸까요? 구경해요 👀' : wasDead ? (pick.v ? '톡톡! 다음에 여기에 금이 가요' : '물속이에요. 금 낼 얼음을 두드려요') : pick.v ? '여기로 뛸게요. 아직 바꿀 수 있어요' : '설 얼음을 몰래 골라요. 둘이 겹치면 꼭 깨져요!';
   return (
     <div class="mini-box full ic">
       <TurnHud st={st} total={pickMs(lv)}>🧊 {bt.turn}번째 <Hearts n={hpNow} max={maxHp('ice', lv)} /></TurnHud>
@@ -72,7 +72,7 @@ export function IceGame(p: BattleProps) {
           const here = show ? live.filter((x) => bt.on[x] === i) : []; const knock = show ? st.participants.filter((x) => isOut(bt, x) && !live.includes(x) && bt.moves[x] === String(i)) : [];
           const mine = !show && pick.v === String(i); const stand = !show && !dead && pick.v === undefined && bt.on[me] === i;
           return (
-            <button key={i} class={`ic-tile${c === 'x' ? (fell.has(i) ? ' falling' : ' gone') : ''}${c === '#' ? ' crack' : ''}${mine ? ' mine' : ''}`} disabled={show || c === 'x'} onPointerDown={choose(i)}
+            <button key={i} class={`ic-tile${c === 'x' ? (fell.has(i) ? ' falling' : ' gone') : ''}${c === '#' ? ' crack' : ''}${mine ? ' mine' : ''}`} disabled={show || watch || c === 'x'} onPointerDown={choose(i)}
               aria-label={`${i + 1}번 얼음${c === '#' ? ' 금 감' : c === 'x' ? ' 깨짐' : ''}${bt.fish === i ? ' 물고기' : ''}`}>
               <svg viewBox="0 0 100 100" aria-hidden="true"><path class="ic-side" d="M10 24 L88 18 L94 82 L80 96 L16 97 L6 84z" /><path class="ic-top" d="M12 10 L86 6 L95 80 L82 88 L14 90 L5 76z" /><path class="ic-shine" d="M20 20 L46 17 L28 46z" />{c === '#' && <path class="ic-line" d="M52 8 L44 30 L58 44 L46 62 L54 88 M44 30 L20 40 L8 36 M58 44 L78 38 L92 46 M46 62 L28 74 M58 44 L74 66 L88 70" />}</svg>
               {bt.fish === i && <span class="ic-fish">🐟</span>}
@@ -95,7 +95,7 @@ const MOVE: Record<string, { e: string; t: string }> = { make: { e: '⚪', t: '�
 export function SnowGame(p: BattleProps) {
   const { st, me, players, names } = p; const { bt } = st; const lv = st.s.level; const pick = useMyPick(p); const fx = useFx(); const box = useRef<HTMLDivElement>(null);
   const show = bt.step === 'show'; const dead = isOut(bt, me); const wasDead = dead && !(show && bt.out[me] === bt.turn); const P = st.participants; const max = maxHp('snow', lv);
-  const card = (x: string) => box.current?.querySelector(`[data-seat="${CSS.escape(x)}"]`); const ammo = bt.ammo[me] ?? 0;
+  const card = (x: string) => box.current?.querySelector(`[data-seat="${CSS.escape(x)}"]`); const ammo = bt.ammo[me] ?? 0; const watch = wasDead && st.s.hinder === 'off';
   const fly = (a: string, b: string, melt: boolean) => {
     const A = card(a)?.getBoundingClientRect(); const B = card(b)?.getBoundingClientRect(); const O = box.current?.getBoundingClientRect(); if (!A || !B || !O) return;
     const d = document.createElement('i'); d.className = 'sn-ball'; d.textContent = melt ? '🔥' : ''; const x0 = A.left + A.width / 2 - O.left; const y0 = A.top + A.height / 2 - O.top; const dx = B.left + B.width / 2 - O.left - x0; const dy = B.top + B.height / 2 - O.top - y0;
@@ -114,9 +114,9 @@ export function SnowGame(p: BattleProps) {
     }],
   ]);
   const go = (v: string) => (e: Event) => { e.preventDefault(); if (show) return; pick.set(v); if (v === 'make') S.pack(); else if (v === 'block') S.thud(); else S.pickUp(); buzz(15); };
-  const target = pick.v?.split(':')[1]; const canHit = wasDead || ammo > 0;
-  const told = useReveal(st, 1_230); const line = show && !told ? '모두 펼쳤어요!' : show ? (bt.fx[me] === -1 ? (dead ? '눈사람이 됐어요! 이제 남의 눈뭉치를 녹여요' : '퍽! 하트 하나를 잃었어요') : bt.fx[me] === 1 ? '막아서 눈뭉치가 하나 생겼어요!' : '휴, 안 맞았어요!')
-    : wasDead ? '눈뭉치를 녹일 사람을 눌러요' : pick.v ? `${pick.v === 'make' ? '눈을 뭉칠게요' : pick.v === 'block' ? '막을게요' : `${names[target ?? ''] ?? ''}에게 던질게요`}. 아직 바꿀 수 있어요` : canHit ? '사람을 누르면 던져요' : '눈뭉치가 없어요. 뭉치거나 막아요';
+  const target = pick.v?.split(':')[1]; const canHit = !watch && (wasDead || ammo > 0);
+  const told = useReveal(st, 1_230); const line = show && !told ? '모두 펼쳤어요!' : show ? (bt.fx[me] === -1 ? (dead ? (st.s.hinder === 'off' ? '눈사람이 됐어요! 이제 구경해요' : '눈사람이 됐어요! 이제 남의 눈뭉치를 녹여요') : '퍽! 하트 하나를 잃었어요') : bt.fx[me] === 1 ? '막아서 눈뭉치가 하나 생겼어요!' : '휴, 안 맞았어요!')
+    : watch ? '누가 이길까요? 구경해요 👀' : wasDead ? '눈뭉치를 녹일 사람을 눌러요' : pick.v ? `${pick.v === 'make' ? '눈을 뭉칠게요' : pick.v === 'block' ? '막을게요' : `${names[target ?? ''] ?? ''}에게 던질게요`}. 아직 바꿀 수 있어요` : canHit ? '사람을 누르면 던져요' : '눈뭉치가 없어요. 뭉치거나 막아요';
   const foes = P.filter((x) => x !== me);
   // 화면이 다시 그려져도 카드가 새로 생기지 않게 부품이 아니라 함수로 (움직임이 처음부터 다시 돌지 않는다)
   const cardOf = (x: string, big = false) => {
@@ -149,7 +149,7 @@ export function SnowGame(p: BattleProps) {
 const mk = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const LIFT = 13;
 export function WarGame(p: BattleProps) {
-  const { st, me, players, names } = p; const { bt } = st; const lv = st.s.level;
+  const { st, me, players, names } = p; const { bt } = st; const lv = st.s.level; const calm = st.s.hinder === 'off';
   const course = useMemo(() => warCourse(st.seed, lv, WAR_MS, maxHp('war', lv)), [st.seed, lv]);
   const run = useRef(startMeteor(course)).current; const goal = useRef({ ...SHIP_START }).current; const keys = useRef(new Set<string>()).current;
   const fx = useRef<MeteorFx | null>(null); fx.current ??= { ps: new Particles(fullFx()), tilt: 0, flash: 0, banner: null, color: players[me]?.color };
@@ -176,7 +176,8 @@ export function WarGame(p: BattleProps) {
       f.tilt += (Math.max(-1, Math.min(1, dt > 0 ? ((run.x - x0) / dt) * 9 : 0)) - f.tilt) * Math.min(1, dt / 90);
       if (run.hp < hp && run.hp > 0) act.current({ type: 'hurt', v: run.hp });
       if (run.over !== null && run.hp <= 0) { act.current({ type: 'out', v: run.over }); playLater(() => setGhost(true), 1_300); }
-      if (run.stars - used.current * WAR_STARS >= WAR_STARS && run.hp > 0) { used.current++; act.current({ type: 'throw' }); S.zap(); f.ps.text(50, 62, '거대 운석 발사!', '#ffe066', 9, 1_300); f.ps.ring(run.x, run.y, '#ffe066', 22); }
+      if (run.stars - used.current * WAR_STARS >= WAR_STARS && run.hp > 0 && calm) { used.current++; run.shield = true; S.shieldOn(); f.ps.text(50, 62, '보호막!', '#63e6be', 9, 1_300); f.ps.ring(run.x, run.y, '#63e6be', 22); }
+      else if (run.stars - used.current * WAR_STARS >= WAR_STARS && run.hp > 0) { used.current++; act.current({ type: 'throw' }); S.zap(); f.ps.text(50, 62, '거대 운석 발사!', '#ffe066', 9, 1_300); f.ps.ring(run.x, run.y, '#ffe066', 22); }
       while (warned.current < course.rocks.length && course.rocks[warned.current].t <= now + 900) { if (course.rocks[warned.current].k === 'comet') S.siren(); warned.current++; }
       while (wave.current < course.waves.length && course.waves[wave.current].t <= now) { if (now - course.waves[wave.current].t < 800) { f.banner = { text: course.waves[wave.current].name, at: now }; S.wave(); } wave.current++; }
     }
@@ -187,10 +188,10 @@ export function WarGame(p: BattleProps) {
   const line = news && -untilServer(news.at) < 5_000 ? `${names[news.by] ?? '?'} ${news.p === 2 ? '🌠' : '☄️'} ${names[news.to] ?? '?'}` : `남은 사람 ${live.length}명`;
   if (ghost) return (
     <div class="mini-box full wr">
-      <div class="mh"><div class="mh-row"><b class="mh-main">👻 유령이 됐어요</b><span class="mh-right">{wait > 0 ? `${Math.ceil(wait / 1000)}초` : '던져요!'}</span></div><i class="mh-bar" style={{ transform: `scaleX(${1 - wait / GHOST_REST_MS})` }} /></div>
-      <div class="hint strong">혜성을 던질 사람을 눌러요!</div>
+      <div class="mh"><div class="mh-row"><b class="mh-main">👻 유령이 됐어요</b><span class="mh-right">{calm ? '구경' : wait > 0 ? `${Math.ceil(wait / 1000)}초` : '던져요!'}</span></div><i class="mh-bar" style={{ transform: `scaleX(${1 - wait / GHOST_REST_MS})` }} /></div>
+      <div class="hint strong">{calm ? '누가 끝까지 버틸까요? 👀' : '혜성을 던질 사람을 눌러요!'}</div>
       <div class={`wr-foes n${foes.length}`}>{foes.map((x) => (
-        <button key={x} class={`sn-card wr-foe${aim === x && wait > 0 ? ' aim' : ''}`} disabled={wait > 0} onPointerDown={(e) => { e.preventDefault(); if (playNow() - last < GHOST_REST_MS) return; setLast(playNow()); setAim(x); S.hurl(); buzz(30); act.current({ type: 'throw', to: x }); }}>
+        <button key={x} class={`sn-card wr-foe${aim === x && wait > 0 ? ' aim' : ''}`} disabled={calm || wait > 0} onPointerDown={(e) => { e.preventDefault(); if (calm || playNow() - last < GHOST_REST_MS) return; setLast(playNow()); setAim(x); S.hurl(); buzz(30); act.current({ type: 'throw', to: x }); }}>
           <Face p={players[x]} size={60} /><b class="sn-name">{names[x]}</b><Hearts n={bt.hp[x] ?? 0} />{aim === x && wait > 2_400 && <span class="wr-fly">☄️</span>}
         </button>))}</div>
       <div class="hint">{line}</div>

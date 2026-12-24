@@ -2,7 +2,8 @@
 // 앞의 넷은 「모두 몰래 고르고 → 한꺼번에 펼친다」라서 인터넷이 느려도 공정하다. 고른 것은 펼칠 때까지 심판만 안다 (MiniState.votes). 물풍선 포격의 셈은 siege.ts, 알까기는 flick.ts.
 // 운석 전쟁은 각자 폰에서 피하고, 「던졌다 · 다쳤다 · 떨어졌다」만 보낸다 (자리는 안 맞춘다).
 // 택배 블록 대결도 각자 폰에서 쌓고(판의 셈은 parcel.ts), 「보냈다 · 창고 높이 · 하트를 잃었다 · 문을 닫았다」만 보낸다. 동물 톡톡 대결(zoo.ts)도 같은 길이고, 높이 대신 밤송이 수를 보낸다.
-// 탈락해도 구경만 하지 않는다: 얼음에 금 내기 · 눈뭉치 녹이기 · 운석 던지기로 끼어든다.
+// 탈락해도 구경만 하지 않는다: 얼음에 금 내기 · 눈뭉치 녹이기 · 운석 던지기로 끼어든다. 「상대 방해」를 끄면(MiniSettings.hinder) 구경만 하고, 운석 · 반품 · 밤송이도 안 보낸다.
+// 동물 톡톡 대결의 「점수 내기」는 떨어지는 사람 없이 점수(Battle.score)로만 가린다.
 import type { MiniKind, MiniLevel } from '../miniMath';
 import type { NpcLevel } from '../types';
 import { DUEL_MS, PH, duelHearts, skyTop } from './parcel';
@@ -59,13 +60,15 @@ export interface Battle extends SiegeState, FlickState {
   // ── 동물 톡톡 대결 ──
   /** 판에 있는 밤송이 수. 남의 판은 이것만 보인다 */
   load: Record<string, number>;
+  /** 점수 내기일 때만: 점수. 「끝까지 버티기」에는 비어 있다 */
+  score: Record<string, number>;
   /** (택배 · 동물) 요즘 오간 반품 · 밤송이와 응원 (짧게 글자로: boxText) · 다음 번호 */
   box: string[];
   nbox: number;
 }
-export const EMPTY_BATTLE: Battle = { ...EMPTY_SIEGE, ...EMPTY_FLICK, turn: 0, step: 'pick', hp: {}, out: {}, moves: {}, fx: {}, w: 0, tiles: '', fish: -1, on: {}, fell: '', ammo: {}, tired: {}, shots: [], sky: {}, load: {}, box: [], nbox: 0 };
+export const EMPTY_BATTLE: Battle = { ...EMPTY_SIEGE, ...EMPTY_FLICK, turn: 0, step: 'pick', hp: {}, out: {}, moves: {}, fx: {}, w: 0, tiles: '', fish: -1, on: {}, fell: '', ammo: {}, tired: {}, shots: [], sky: {}, load: {}, score: {}, box: [], nbox: 0 };
 export const fixBattle = (b: Partial<Battle> | undefined): Battle => ({
-  ...EMPTY_BATTLE, ...(b ?? {}), hp: b?.hp ?? {}, out: b?.out ?? {}, moves: b?.moves ?? {}, fx: b?.fx ?? {}, on: b?.on ?? {}, ammo: b?.ammo ?? {}, tired: b?.tired ?? {}, shots: Object.values(b?.shots ?? []), sky: b?.sky ?? {}, load: b?.load ?? {}, box: Object.values(b?.box ?? []), ...fixSiege(b), ...fixFlick(b),
+  ...EMPTY_BATTLE, ...(b ?? {}), hp: b?.hp ?? {}, out: b?.out ?? {}, moves: b?.moves ?? {}, fx: b?.fx ?? {}, on: b?.on ?? {}, ammo: b?.ammo ?? {}, tired: b?.tired ?? {}, shots: Object.values(b?.shots ?? []), sky: b?.sky ?? {}, load: b?.load ?? {}, score: b?.score ?? {}, box: Object.values(b?.box ?? []), ...fixSiege(b), ...fixFlick(b),
 });
 
 const by = <T>(lv: MiniLevel, a: T, b: T, c: T) => (lv === 'easy' ? a : lv === 'hard' ? c : b);
@@ -79,7 +82,7 @@ export const alive = (b: Battle, P: string[]) => P.filter((x) => !isOut(b, x));
 /** 끝났나: 하나 이하로 남았거나, 턴이 다 됐거나, 얼음이 하나 이하 */
 export const battleOver = (k: BattleKind, b: Battle, P: string[]) => alive(b, P).length <= 1 || (isTurn(k) && b.turn >= maxTurn(k)) || (k === 'ice' && left(b).length <= 1);
 /** 순위 값: 살아남은 사람(하트 많은 순) > 늦게 탈락한 사람. 물풍선 포격은 같으면 남을 많이 적신 사람, 알까기는 남의 알을 많이 떨어뜨린 사람 */
-export const battleValue = (b: Battle, seat: string) => Math.min(99, b.soak[seat] ?? 0) / 100 + (isOut(b, seat) ? b.out[seat] : 1e7 + (b.hp[seat] ?? 0) * 100 + (b.sky[seat] ? Math.max(0, PH - skyTop(b.sky[seat])) : 0) + (b.load[seat] !== undefined ? Math.max(0, 60 - b.load[seat]) : 0));
+export const battleValue = (b: Battle, seat: string) => b.score[seat] ?? Math.min(99, b.soak[seat] ?? 0) / 100 + (isOut(b, seat) ? b.out[seat] : 1e7 + (b.hp[seat] ?? 0) * 100 + (b.sky[seat] ? Math.max(0, PH - skyTop(b.sky[seat])) : 0) + (b.load[seat] !== undefined ? Math.max(0, 60 - b.load[seat]) : 0));
 
 /** 남은 사람이 다 같이 떨어지면 승부가 안 난다: 하트 하나로 살려서 이어 한다 */
 function together(b: Battle, P: string[], hp: Record<string, number>, out: Record<string, number>) {
@@ -260,4 +263,4 @@ export function addBox(b: Battle, P: string[], o: Omit<Box, 'id'>): Battle {
 export const closedRest = (b: Battle, P: string[]) => 5_000 + Math.max(0, P.length - alive(b, P).length - 1) * 1_500;
 
 // ═══ 🐾 동물 톡톡 대결 ═══ 판 하나의 셈은 zoo.ts. 보내고 받는 것은 택배와 같은 길(addBox)을 쓴다
-export const zooStart = (P: string[], lv: MiniLevel): Battle => ({ ...EMPTY_BATTLE, turn: 1, hp: Object.fromEntries(P.map((x) => [x, zooPlan(lv).hearts])), load: Object.fromEntries(P.map((x) => [x, 0])) });
+export const zooStart = (P: string[], lv: MiniLevel, sc = false): Battle => ({ ...EMPTY_BATTLE, turn: 1, hp: Object.fromEntries(P.map((x) => [x, zooPlan(lv).hearts])), load: Object.fromEntries(P.map((x) => [x, 0])), ...(sc ? { score: Object.fromEntries(P.map((x) => [x, 0])) } : {}) });

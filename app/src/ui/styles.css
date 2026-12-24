@@ -2292,7 +2292,7 @@ html:not(.wide) .fit-game:has(> .g-ctrl > .win-plate) .bj-mine-hands { --cwb: cl
 .wide .pr-grid { grid-template-columns: none; grid-template-rows: repeat(var(--w), minmax(0, 1fr)); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } .short .pr-grid { gap: 5px; } .short .pr-back { border-width: 3px; }
 @media (prefers-reduced-motion: reduce) { .pr-in { transition: none; } }
 /* ── 🐾 동물 톡톡 대결 .zo · 🎴 화투 사천성 .sc (0.61.0) ── */
-.mst.zoo { background: #2b5a3a; } .zo > .pk-hud { padding: 3px 14px 8px; }
+.mst.zoo { background: #2b5a3a; } .zo .zo-hot { color: #ffa8a8; } .zo > .pk-hud { padding: 3px 14px 8px; }
 .zo-load { position: relative; display: block; width: 100%; max-width: 92px; height: 22px; border-radius: 11px; background: rgba(8,24,14,.55); overflow: hidden; } .zo-load i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#c79a4a, #8a5a2b); transition: width .25s ease-out; } .zo-load b { position: relative; display: block; line-height: 22px; font-size: 13px; text-align: center; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.7); }
 .zo-load.hot { box-shadow: inset 0 0 0 1.5px #ff8787; } .zo-load.hot i { background: linear-gradient(#ff8787, #c92a2a); } .zo-load.out { opacity: .35; } .sn-card .zo-load { max-width: 120px; } .short .g-opps .zo-load { height: 17px; } .short .g-opps .zo-load b { line-height: 17px; font-size: 11px; }
 .mg-body > .mini-box.sc { gap: 6px; } .sc-area { position: relative; flex: 1; min-height: 0; border-radius: 18px; overflow: hidden; background: radial-gradient(circle at 50% 40%, #2f7a4f, #1c4d33); } .sc-area.over { opacity: .6; }

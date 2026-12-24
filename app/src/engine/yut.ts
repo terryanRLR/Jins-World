@@ -2,6 +2,7 @@
 // 도 1 · 개 2 · 걸 3 · 윷 4 · 모 5. 윷과 모는 한 번 더, 남의 말을 잡아도 한 번 더. 같은 편 말과 만나면 업고 같이 간다.
 // 모서리와 가운데 방에 딱 서면 지름길. 던진 결과가 여럿이면 어느 말에 무엇을 쓸지 차례대로 고른다.
 // 숨은 정보: 난수뿐. 윷은 심판이 던지고, 나온 것은 모두에게 보인다.
+import { type Hinder, fixHinder, hinderSwitch } from './hinder';
 import { rngInt, rngNext } from './rng';
 import { type Cast, type Man, type Men, type Move, NAK, OUT, doMove, isWon, movesOf, newMan, npcMove, toss } from './yutMath';
 import {
@@ -17,6 +18,8 @@ export interface YutSettings {
   back: 'on' | 'off';
   /** 잡으면 한 번 더 */
   again: 'on' | 'off';
+  /** 상대 방해: 끄면 남의 말을 안 잡고 같이 선다 */
+  hinder: Hinder;
   /** 낙: 가락이 멍석 밖으로 나가면 그 번은 꽝 */
   nak: 'off' | 'on';
   /** 진 사람이 저마다 내는 배틀칩 */
@@ -24,7 +27,7 @@ export interface YutSettings {
   rounds: 1 | 3;
   time: 15 | 20 | 30 | number;
 }
-export const YUT_DEFAULTS: YutSettings = { mode: 'solo', pieces: 4, back: 'on', again: 'on', nak: 'off', stake: 50, rounds: 1, time: 20 };
+export const YUT_DEFAULTS: YutSettings = { mode: 'solo', pieces: 4, back: 'on', again: 'on', hinder: 'on', nak: 'off', stake: 50, rounds: 1, time: 20 };
 export const MAX_PLAYERS = 8;
 /** 윷이 날아올랐다 눕는 시간 · 말이 한 칸 가는 시간 (화면과 심판이 같이 쓴다) */
 export const THROW_MS = 1_000;
@@ -139,7 +142,7 @@ function doThrow(st: YutState, now: number): YutState {
   }, now, THROW_MS);
 }
 function playMove(st: YutState, mv: Move, now: number): YutState {
-  const side = sideOf(st, st.turn); const from = st.men[side][mv.men[0]].at; const r = doMove(st.men, side, mv); let log = st.log;
+  const side = sideOf(st, st.turn); const from = st.men[side][mv.men[0]].at; const r = doMove(st.men, side, mv, st.s.hinder !== 'off'); let log = st.log;
   if (r.caught.length) { const foes = [...new Set(r.caught.flatMap(([s]) => st.sides[s]))]; log = pushLog(log, { at: now, kind: 'ucatch', seats: [st.turn, ...foes], n: r.caught.length }); }
   if (r.out) log = pushLog(log, { at: now, kind: 'uout', seats: [st.turn], n: r.out });
   const next: YutState = {
@@ -154,13 +157,14 @@ const opt = <T extends string | number>(list: [T, string][]) => list.map(([value
 export const yut: GameRules<YutState, YutAction, Partial<YutSettings>> = {
   id: 'yut',
   title: '윷놀이',
-  rulesVersion: 1,
+  rulesVersion: 2,
   defaultSettings: YUT_DEFAULTS,
   settingsSchema: [
     { key: 'mode', label: '편', help: '두 편은 앉은 순서대로 한 명씩 번갈아 나눠요. 같은 편은 말을 같이 써요', options: opt([['solo', '👤 따로따로'], ['team', '🤝 두 편']]) },
     { key: 'pieces', label: '말', help: '적을수록 빨리 끝나요', options: opt([[4, '4개'], [3, '3개'], [2, '2개 (빠른 판)']]) },
     { key: 'back', label: '빽도', help: '표시된 가락만 배가 나오면 뒤로 한 칸', options: opt([['on', '켬'], ['off', '끔']]) },
-    { key: 'again', label: '잡으면 한 번 더', options: opt([['on', '켬'], ['off', '끔']]) },
+    hinderSwitch('끄면 남의 말을 잡지 않아요. 같은 자리에 같이 서요'),
+    { key: 'again', showIf: (s) => s.hinder !== 'off', label: '잡으면 한 번 더', options: opt([['on', '켬'], ['off', '끔']]) },
     { key: 'nak', label: '낙', help: '가끔 가락이 멍석 밖으로 나가서 꽝이 돼요', options: opt([['off', '끔'], ['on', '켬']]) },
     { key: 'stake', label: '내기', help: '진 사람이 저마다 내고, 이긴 편이 나눠 가져요', options: opt([[50, '🪙 50'], [100, '🪙 100'], [200, '🪙 200'], [0, '없음']]) },
     { key: 'rounds', label: '판 수', options: opt([[1, '1판'], [3, '3판']]) },
@@ -197,7 +201,7 @@ export const yut: GameRules<YutState, YutAction, Partial<YutSettings>> = {
     if (!(a.auto && now >= st.npcAt) && !late) return null;
     const base = a.auto && !a.npc ? markProxy(st, st.turn, now) : st;
     if (st.phase === 'throw') return doThrow(base, now);
-    const d = npcMove(base.men, sideOf(base, base.turn), base.got, a.auto ? a.level : 'normal', base.s.back === 'on', base.s.again === 'on', base.rng);
+    const d = npcMove(base.men, sideOf(base, base.turn), base.got, a.auto ? a.level : 'normal', base.s.back === 'on', base.s.again === 'on', base.rng, base.s.hinder !== 'off');
     return d.move ? playMove({ ...base, rng: d.rng }, d.move, now) : settle({ ...base, throws: 0 }, now, 0);
   },
 
@@ -207,7 +211,7 @@ export const yut: GameRules<YutState, YutAction, Partial<YutSettings>> = {
 
   normalize(raw) {
     const r = (raw ?? {}) as Partial<YutState>; const s: YutSettings = { ...YUT_DEFAULTS, ...(r.s ?? {}) }; const D = YUT_DEFAULTS;
-    s.mode = s.mode === 'team' ? 'team' : 'solo'; s.pieces = ([1, 2, 3, 4].includes(Number(s.pieces)) ? Number(s.pieces) : D.pieces) as YutSettings['pieces']; s.back = s.back === 'off' ? 'off' : 'on'; s.again = s.again === 'off' ? 'off' : 'on'; s.nak = s.nak === 'on' ? 'on' : 'off';
+    s.mode = s.mode === 'team' ? 'team' : 'solo'; s.pieces = ([1, 2, 3, 4].includes(Number(s.pieces)) ? Number(s.pieces) : D.pieces) as YutSettings['pieces']; s.back = s.back === 'off' ? 'off' : 'on'; s.again = s.again === 'off' ? 'off' : 'on'; s.hinder = fixHinder(s.hinder); s.nak = s.nak === 'on' ? 'on' : 'off';
     s.stake = ([0, 50, 100, 200].includes(Number(s.stake)) ? Number(s.stake) : D.stake) as YutSettings['stake']; s.rounds = Number(s.rounds) === 3 ? 3 : 1; s.time = Number(s.time) || D.time;
     const bank: Record<string, Chips> = {}; for (const [seat, c] of Object.entries(r.bank ?? {})) bank[seat] = { n: c?.n ?? 0, debt: c?.debt ?? 0 };
     const sides = (r.sides ?? []).map((x) => [...(x ?? [])]); const l = r.last; const m = r.moved;

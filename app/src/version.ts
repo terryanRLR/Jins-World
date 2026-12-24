@@ -1,5 +1,5 @@
 // 앱 버전. 방 안 폰들의 버전이 다르면 「새 버전이 있어요」를 띄운다 (설계안 2-7).
-export const APP_VERSION = '0.61.0';
+export const APP_VERSION = '0.62.0';
 
 /** '0.10.0' > '0.9.1' 처럼 숫자로 비교한다. a 가 더 새로우면 양수 */
 export function compareVersion(a: string, b: string): number {

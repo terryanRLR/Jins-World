@@ -141,10 +141,13 @@ export function drawYut(g: G, w: number, h: number, v: YutView, ps: Particles, m
   // 말: 아래쪽 것이 앞으로 오게
   interface Item { y: number; draw: () => void }
   const items: Item[] = [];
+  // 상대 방해를 끈 판에서는 다른 편 말이 한 자리에 같이 선다: 안 가리게 옆으로 조금씩 비켜 그린다
+  const here = new Map<number, number[]>(); v.men.forEach((list, side) => { for (const m of list) if (m.at !== HOME && m.at !== OUT && !here.get(m.at)?.includes(side)) here.set(m.at, [...(here.get(m.at) ?? []), side]); });
+  const aside = (at: number, side: number) => { const l2 = here.get(at) ?? [side]; return (l2.indexOf(side) - (l2.length - 1) / 2) * r * Math.min(1.1, 2.6 / l2.length); };
   v.men.forEach((list, side) => {
     const at = new Map<number, number>();
     list.forEach((m, i) => { if (m.at === HOME || m.at === OUT) return; if (moving && M && M.side === side && M.men.includes(i)) return; at.set(m.at, (at.get(m.at) ?? 0) + 1); });
-    for (const [a, n] of at) { const p = ptAt(l, a); const can = !moving && side === v.mySide && v.picks.some((x) => x.from === a); items.push({ y: p.y, draw: () => drawMan(g, p.x, p.y, r, side, { n, ...(can ? { glow: pulse, lift: r * 0.2 * pulse } : {}) }) }); }
+    for (const [a, n] of at) { const p = ptAt(l, a); const dx = aside(a, side); const can = !moving && side === v.mySide && v.picks.some((x) => x.from === a); items.push({ y: p.y + (can ? 1 : 0), draw: () => drawMan(g, p.x + dx, p.y, r, side, { n, ...(can ? { glow: pulse, lift: r * 0.2 * pulse } : {}) }) }); }
   });
   if (!moving && v.picks.some((x) => x.from === HOME)) { const p = ptAt(l, HOME); items.push({ y: p.y + 1, draw: () => drawMan(g, p.x, p.y, r, v.mySide, { glow: pulse, lift: r * 0.2 * pulse }) }); }
   if (moving && M) {

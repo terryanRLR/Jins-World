@@ -14,12 +14,15 @@ import {
   START_CHIPS, LOAN, isSittingOut, needsProxy, pushLog,
 } from './types';
 import { shuffle } from './rng';
+import { type Hinder, fixHinder, hinderSwitch } from './hinder';
 
 type OnOff = 'off' | 'on';
 
 export interface OnecardSettings {
   /** 공격 장수: light 약하게 · basic 기본(A 3 · 2 2 · 조커 5/7) · double 2배 */
-  atk: 'light' | 'basic' | 'double';
+  atk: 'light' | 'basic' | 'double' | 'none';
+  /** 상대 방해: 끄면 공격 · 건너뛰기 · 「원카드!」 벌칙이 없다 (quiet) */
+  hinder: Hinder;
   j: OnOff;
   q: OnOff;
   k: OnOff;
@@ -40,13 +43,17 @@ export interface OnecardSettings {
 
 export const ONECARD_DEFAULTS: OnecardSettings = {
   atk: 'basic', j: 'on', q: 'on', k: 'on', seven: 'on', call: 'on', bust: 20, time: 20,
-  spadeA: 'off', block3: 'off', multi: 'off', noJokerBlock: 'off', perCard: 10, rounds: 1,
+  spadeA: 'off', block3: 'off', multi: 'off', noJokerBlock: 'off', perCard: 10, rounds: 1, hinder: 'on',
 };
+/** 상대 방해를 끄면 남을 괴롭히는 스위치가 모두 꺼진 것과 같다. 2 · A 는 보통 카드, 조커는 아무 때나 내는 카드 */
+const quiet = (s: OnecardSettings): OnecardSettings => (s.hinder === 'off' ? { ...s, atk: 'none', j: 'off', call: 'off', spadeA: 'off', block3: 'off', noJokerBlock: 'off' } : s);
+const meddles = (s: Record<string, unknown>) => s.hinder !== 'off';
 
 export const ATK: Record<OnecardSettings['atk'], [number, number, number, number]> = {
   light: [2, 1, 3, 5],
   basic: [3, 2, 5, 7],
   double: [6, 4, 10, 14],
+  none: [0, 0, 0, 0],
 };
 
 /** 원카드 외치기 · 잡기를 받는 시간 */
@@ -406,31 +413,32 @@ const onOff = [{ value: 'off', label: '끔' }, { value: 'on', label: '켬' }];
 export const onecard: GameRules<OnecardState, OnecardAction, Partial<OnecardSettings>> = {
   id: 'onecard',
   title: '원카드',
-  rulesVersion: 1,
+  rulesVersion: 2,
   defaultSettings: ONECARD_DEFAULTS,
   settingsSchema: [
     { key: 'rounds', label: '판 수', options: [1, 3, 5].map((v) => ({ value: v, label: `${v}판` })) },
     { key: 'time', label: '제한시간', options: [10, 20, 30, 40].map((v) => ({ value: v, label: `${v}초` })) },
-    { key: 'atk', label: '공격 장수', help: '기본: A 3장 · 2 2장 · 흑백 조커 5장 · 컬러 조커 7장', options: [
+    hinderSwitch('끄면 2, A, 조커로 공격하지 않고, J 건너뛰기와 「원카드!」 벌칙도 없어요'),
+    { key: 'atk', showIf: meddles, label: '공격 장수', help: '기본: A 3장 · 2 2장 · 흑백 조커 5장 · 컬러 조커 7장', options: [
       { value: 'light', label: '약하게' }, { value: 'basic', label: '기본' }, { value: 'double', label: '2배' },
     ] },
     { key: 'bust', label: '파산', help: '이만큼 넘게 들면 탈락해요', options: [
       { value: 15, label: '15장' }, { value: 20, label: '20장' }, { value: 25, label: '25장' }, { value: 0, label: '없음' },
     ] },
     { key: 'perCard', label: '남은 카드 1장당', help: '판이 끝나면 1등에게 내요. 파산은 10배', options: [5, 10, 20].map((v) => ({ value: v, label: `🪙 ${v}` })) },
-    { key: 'call', label: '원카드 외치기', help: '1장 남으면 「원카드!」 버튼. 남이 먼저 누르면 1장 벌칙. 끄면 자동', options: onOff },
-    { key: 'j', label: 'J 건너뛰기', options: onOff },
+    { key: 'call', showIf: meddles, label: '원카드 외치기', help: '1장 남으면 「원카드!」 버튼. 남이 먼저 누르면 1장 벌칙. 끄면 자동', options: onOff },
+    { key: 'j', showIf: meddles, label: 'J 건너뛰기', options: onOff },
     { key: 'q', label: 'Q 방향 바꾸기', options: onOff },
     { key: 'k', label: 'K 한 장 더', options: onOff },
     { key: 'seven', label: '7 모양 바꾸기', options: onOff },
-    { key: 'spadeA', label: '♠A 특별 공격', help: '♠A 는 5장', options: onOff },
-    { key: 'block3', label: '3으로 막기', help: '같은 모양 3으로 2 공격을 막아요', options: onOff },
+    { key: 'spadeA', showIf: meddles, label: '♠A 특별 공격', help: '♠A 는 5장', options: onOff },
+    { key: 'block3', showIf: meddles, label: '3으로 막기', help: '같은 모양 3으로 2 공격을 막아요', options: onOff },
     { key: 'multi', label: '같은 숫자 한꺼번에', help: '같은 숫자 여러 장을 한 번에 내요', options: onOff },
-    { key: 'noJokerBlock', label: '조커 막기 금지', help: '조커 공격은 막을 수 없어요', options: onOff },
+    { key: 'noJokerBlock', showIf: meddles, label: '조커 막기 금지', help: '조커 공격은 막을 수 없어요', options: onOff },
   ] as SettingDef[],
 
   init(settings, ctx, seed) {
-    const s: OnecardSettings = { ...ONECARD_DEFAULTS, ...(settings ?? {}) };
+    const s: OnecardSettings = quiet({ ...ONECARD_DEFAULTS, ...(settings ?? {}) });
     const bank: Record<string, Chips> = {};
     const startNet: Record<string, number> = {};
     for (const [seat, c] of Object.entries(ctx.chips ?? {})) {
@@ -526,7 +534,7 @@ export const onecard: GameRules<OnecardState, OnecardAction, Partial<OnecardSett
 
   normalize(raw) {
     const r = (raw ?? {}) as Partial<OnecardState>;
-    const s = { ...ONECARD_DEFAULTS, ...(r.s ?? {}) };
+    const s = quiet({ ...ONECARD_DEFAULTS, ...(r.s ?? {}), hinder: fixHinder(r.s?.hinder) });
     s.bust = Number(s.bust) as OnecardSettings['bust'];
     s.time = (Number(s.time) || ONECARD_DEFAULTS.time) as OnecardSettings['time'];
     s.perCard = (Number(s.perCard) || ONECARD_DEFAULTS.perCard) as OnecardSettings['perCard'];

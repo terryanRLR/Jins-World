@@ -3,6 +3,7 @@
 // 방에 넷 이상이면 한 판에 셋씩 돌아가며 친다: 가장 적게 친 사람부터. 쉬는 사람은 구경한다.
 // 숨은 정보: 남의 손패 · 덮어 놓은 더미. 배틀칩은 가짜 돈이라 올인이 없다: 모자라면 가족 대출 500.
 import { type Eyes, GO_DECK, type Hwa, type Part, alike, givePi, monthOf, npcCard, npcGo, npcTake, piCount, scoreOf } from './gostopMath';
+import { type Hinder, fixHinder, hinderSwitch } from './hinder';
 import { rngInt, shuffle } from './rng';
 import {
   type BaseState, type Chips, type Ctx, type GameRules, type LogEntry, type NpcLevel, type SettingDef,
@@ -17,13 +18,15 @@ export interface GostopSettings {
   seats: 3 | 2;
   /** 피박 · 광박 · 멍따 · 고박 */
   bak: 'on' | 'off';
+  /** 상대 방해: 끄면 남의 피를 안 뺏는다 */
+  hinder: Hinder;
   /** 나가리 다음 판 두 배 */
   carry: 'on' | 'off';
   /** 한 사람이 한 판에 내는 돈의 상한 (0 = 없음) */
   cap: 0 | 300 | 500 | 1000;
   time: 15 | 20 | 30 | number;
 }
-export const GOSTOP_DEFAULTS: GostopSettings = { rounds: 5, per: 10, seats: 3, bak: 'on', carry: 'on', cap: 500, time: 20 };
+export const GOSTOP_DEFAULTS: GostopSettings = { rounds: 5, per: 10, seats: 3, bak: 'on', carry: 'on', cap: 500, time: 20, hinder: 'on' };
 export const RESULT_MS = 11_000;
 /** 한 차례를 보여 주는 시간 · 뻑이나 쪽처럼 외칠 것이 있으면 조금 더 */
 export const TURN_MS = 1_300;
@@ -164,7 +167,7 @@ function nobody(st: GostopState, now: number): GostopState {
 
 /** 남에게서 피를 한 장씩 (n 번) */
 function steal(st: GostopState, seat: string, n: number): { got: Record<string, Hwa[]>; stole: Hwa[] } {
-  const got = { ...st.got }; const stole: Hwa[] = []; if (n > 0) for (const x of st.participants) if (x !== seat) { const g = givePi(got[x] ?? [], n); got[x] = g.left; stole.push(...g.gave); }
+  const got = { ...st.got }; const stole: Hwa[] = []; if (n > 0 && st.s.hinder !== 'off') for (const x of st.participants) if (x !== seat) { const g = givePi(got[x] ?? [], n); got[x] = g.left; stole.push(...g.gave); }
   got[seat] = [...(got[seat] ?? []), ...stole]; return { got, stole };
 }
 /** 가져온 것을 정리하고 고 · 스톱이나 다음 사람으로 */
@@ -243,7 +246,7 @@ const opt = <T extends string | number>(list: [T, string][]) => list.map(([value
 export const gostop: GameRules<GostopState, GostopAction, Partial<GostopSettings>> = {
   id: 'gostop',
   title: '고스톱',
-  rulesVersion: 1,
+  rulesVersion: 2,
   defaultSettings: GOSTOP_DEFAULTS,
   settingsSchema: [
     { key: 'rounds', label: '판 수', options: opt([[5, '5판'], [3, '3판'], [10, '10판']]) },
@@ -251,6 +254,7 @@ export const gostop: GameRules<GostopState, GostopAction, Partial<GostopSettings
     { key: 'per', label: '1점에', options: opt([[10, '🪙 10'], [5, '🪙 5'], [20, '🪙 20'], [50, '🪙 50']]) },
     { key: 'cap', label: '한 판 상한', help: '한 사람이 한 판에 내는 가장 큰돈', options: opt([[500, '🪙 500'], [300, '🪙 300'], [1000, '🪙 1000'], [0, '없음']]) },
     { key: 'bak', label: '박', help: '피박, 광박, 멍따, 고박', options: opt([['on', '켬'], ['off', '끔']]) },
+    hinderSwitch('끄면 쪽, 따닥, 싹쓸이, 폭탄을 해도 남의 피를 안 뺏어요'),
     { key: 'carry', label: '나가리', help: '아무도 못 이기면 다음 판이 두 배', options: opt([['on', '다음 판 두 배'], ['off', '그대로']]) },
     { key: 'time', label: '제한시간', options: opt([[20, '20초'], [15, '15초'], [30, '30초']]) },
   ] as SettingDef[],
@@ -294,7 +298,7 @@ export const gostop: GameRules<GostopState, GostopAction, Partial<GostopSettings
 
   normalize(raw) {
     const r = (raw ?? {}) as Partial<GostopState>; const D = GOSTOP_DEFAULTS; const s: GostopSettings = { ...D, ...(r.s ?? {}) }; const pick = <T,>(v: unknown, list: T[], d: T): T => list.find((x) => x === (Number(v) as unknown)) ?? d;
-    s.rounds = pick(s.rounds, [3, 5, 10], D.rounds) as GostopSettings['rounds']; s.per = pick(s.per, [5, 10, 20, 50], D.per) as GostopSettings['per']; s.seats = Number(s.seats) === 2 ? 2 : 3; s.bak = s.bak === 'off' ? 'off' : 'on'; s.carry = s.carry === 'off' ? 'off' : 'on'; s.cap = pick(s.cap, [0, 300, 500, 1000], D.cap) as GostopSettings['cap']; s.time = Number(s.time) || D.time;
+    s.rounds = pick(s.rounds, [3, 5, 10], D.rounds) as GostopSettings['rounds']; s.per = pick(s.per, [5, 10, 20, 50], D.per) as GostopSettings['per']; s.seats = Number(s.seats) === 2 ? 2 : 3; s.bak = s.bak === 'off' ? 'off' : 'on'; s.carry = s.carry === 'off' ? 'off' : 'on'; s.hinder = fixHinder(s.hinder); s.cap = pick(s.cap, [0, 300, 500, 1000], D.cap) as GostopSettings['cap']; s.time = Number(s.time) || D.time;
     const bank: Record<string, Chips> = {}; for (const [seat, c] of Object.entries(r.bank ?? {})) bank[seat] = { n: c?.n ?? 0, debt: c?.debt ?? 0 }; const P = r.participants ?? []; const lists = (v?: Record<string, number[]>) => Object.fromEntries(Object.entries(v ?? {}).map(([k, x]) => [k, [...(x ?? [])]])); const l = r.last; const w = r.win;
     return {
       game: 'gostop', s, round: r.round ?? 0, phase: r.phase ?? 'wait', phaseAt: r.phaseAt ?? 0, deadline: r.deadline ?? 0, participants: P, rest: r.rest ?? [], plays: r.plays ?? {}, turn: r.turn ?? '', hands: lists(r.hands), deck: r.deck ?? [], floor: r.floor ?? [],

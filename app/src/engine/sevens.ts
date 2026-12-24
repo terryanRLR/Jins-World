@@ -3,6 +3,7 @@
 // 손패를 먼저 다 낸 사람부터 순위. 배틀칩은 순위가 위인 사람에게 한 사람마다 낸다 (바닐라 10).
 // 숨은 정보: 손패. 판 · 손패 장수 · 패스 횟수 · 빠진 사람은 공개.
 import { type Card, FULL_52, cardOf, rankOf, suitOf } from './cards';
+import { type Hinder, fixHinder, hinderSwitch } from './hinder';
 import { rngInt, shuffle } from './rng';
 import { SEVEN, canPlay, npcPlay } from './sevensMath';
 import {
@@ -17,9 +18,11 @@ export interface SevensSettings {
   passes: 1 | 3 | 5 | 0;
   /** 순위 하나 차이마다 내는 배틀칩 */
   perRank: 5 | 10 | 20;
+  /** 상대 방해: 끄면 낼 수 있을 때 일부러 패스하지 못한다 */
+  hinder: Hinder;
 }
 
-export const SEVENS_DEFAULTS: SevensSettings = { rounds: 1, time: 20, passes: 3, perRank: 10 };
+export const SEVENS_DEFAULTS: SevensSettings = { rounds: 1, time: 20, passes: 3, perRank: 10, hinder: 'on' };
 export const MAX_PLAYERS = 8;
 export const RESULT_MS = 7_000;
 /** 7 넷 중 맨 처음 차례를 정하는 카드: ♦7 */
@@ -203,12 +206,13 @@ function markProxy(st: SevensState, seat: string, now: number): SevensState {
 export const sevens: GameRules<SevensState, SevensAction, Partial<SevensSettings>> = {
   id: 'sevens',
   title: '세븐',
-  rulesVersion: 1,
+  rulesVersion: 2,
   defaultSettings: SEVENS_DEFAULTS,
   settingsSchema: [
     { key: 'rounds', label: '판 수', options: [1, 3, 5].map((v) => ({ value: v, label: `${v}판` })) },
     { key: 'time', label: '제한시간', options: [20, 15, 30].map((v) => ({ value: v, label: `${v}초` })) },
     { key: 'passes', label: '패스', help: '이만큼 패스하고도 또 못 내면 빠져요', options: [{ value: 3, label: '3번까지' }, { value: 5, label: '5번까지' }, { value: 0, label: '끝없이' }] },
+    hinderSwitch('끄면 낼 카드가 있을 때는 꼭 내야 해요. 일부러 패스해서 길을 막지 못해요'),
     { key: 'perRank', label: '순위 하나당', help: '나보다 위인 사람마다 내요', options: [10, 5, 20].map((v) => ({ value: v, label: `🪙 ${v}` })) },
   ] as SettingDef[],
 
@@ -234,6 +238,7 @@ export const sevens: GameRules<SevensState, SevensAction, Partial<SevensSettings
     if (seat !== st.turn) return { error: '내 차례가 아니에요' };
     if (a?.type === 'pass') {
       // 패스를 다 썼으면 낼 수 있는 카드가 있을 때는 내야 한다 (못 낼 때만 빠진다)
+      if (st.s.hinder === 'off' && (st.hands[seat] ?? []).some((c) => canPlay(c, st.board))) return { error: '낼 수 있는 카드가 있으면 내야 해요' };
       if (passLeft(st, seat) <= 0 && (st.hands[seat] ?? []).some((c) => canPlay(c, st.board))) return { error: '패스를 다 썼어요. 낼 수 있는 카드를 내요' };
       return doPass(st, seat, now);
     }
@@ -261,7 +266,7 @@ export const sevens: GameRules<SevensState, SevensAction, Partial<SevensSettings
       const level = a.auto ? a.level : 'normal';
       // 일부러 하는 패스는 끝없이 패스할 수 있어도 세 번까지만 (모두 버티기만 하면 안 끝나서)
       const budget = base.s.passes === 0 ? Math.max(0, 3 - (base.passes[actor] ?? 0)) : passLeft(base, actor);
-      const d = npcPlay(base.hands[actor] ?? [], base.board, late ? 0 : budget, level, base.rng);
+      const d = npcPlay(base.hands[actor] ?? [], base.board, late || base.s.hinder === 'off' ? 0 : budget, level, base.rng);
       const s2 = { ...base, rng: d.rng };
       return d.card === null ? doPass(s2, actor, now) : doPlay(s2, actor, d.card, now);
     }
@@ -293,6 +298,7 @@ export const sevens: GameRules<SevensState, SevensAction, Partial<SevensSettings
     s.time = (Number(s.time) || SEVENS_DEFAULTS.time) as SevensSettings['time'];
     s.perRank = (Number(s.perRank) || SEVENS_DEFAULTS.perRank) as SevensSettings['perRank'];
     s.passes = ([0, 1, 3, 5].includes(Number(s.passes)) ? Number(s.passes) : SEVENS_DEFAULTS.passes) as SevensSettings['passes'];
+    s.hinder = fixHinder(s.hinder);
     const participants = r.participants ?? [];
     const hands: Record<string, Card[]> = {};
     for (const seat of participants) hands[seat] = [...(r.hands?.[seat] ?? [])];

@@ -1,9 +1,10 @@
 // 🐾 동물 톡톡 대결 화면. 판의 셈은 engine/mini/zoo.ts, 그림은 zooArt.ts, 누가 누구에게 보냈나는 심판(minigames.ts).
-// 내 판은 이 폰에서만 돌고, 「보냈다 · 밤송이 수 · 하트를 잃었다 · 숲을 떠났다」만 보낸다 (택배 블록 대결과 같은 길).
+// 내 판은 이 폰에서만 돌고, 「보냈다 · 밤송이 수 · 점수 · 하트를 잃었다 · 숲을 떠났다」만 보낸다 (택배 블록 대결과 같은 길).
+// 점수 내기(기본)에는 하트가 없다: 판이 가득 차면 3초 동안 치우고 이어 한다. 끝나는 순간 마지막 점수를 한 번 더 보낸다.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { alive, boxesOf, isOut, maxHp } from '../../engine/mini/battle';
 import {
-  GUST_ID, GUST_MS, ZOO_MS, ZOO_STEP_MS, ZOO_SWAP_MS, burrsIn, burrsWaiting, catchBurrs, dueAt, fixZoo, playZoo, rebuildZoo, startZoo, stepZoo, zooMoves, zooNear, zooPlan, type ZooEvent, type ZooRun, type ZooStep,
+  GUST_ID, GUST_MS, ZOO_STEP_MS, ZOO_SWAP_MS, burrsIn, burrsWaiting, catchBurrs, dueAt, fixZoo, playZoo, rebuildZoo, startZoo, stepScore, stepZoo, zooMoves, zooMs, zooNear, zooPlan, type ZooEvent, type ZooRun, type ZooStep,
 } from '../../engine/mini/zoo';
 import { buzz, play } from '../../sound/sfx';
 import * as S from '../../sound/miniSound';
@@ -46,18 +47,19 @@ export function Load(props: { n?: number; cap: number; out?: boolean }) {
 
 export function ZooGame(p: BattleProps) {
   const { st, me, players, names } = p; const { bt, seed } = st; const lv = st.s.level; const P = st.participants; const plan = zooPlan(lv); const { n, cap } = plan;
+  const sc = st.s.zoo !== 'last'; const calm = st.s.hinder === 'off'; const MS = zooMs(sc);
   const now = useRef(p); now.current = p;
   const t0 = useRef(playNow() + untilServer(st.goAt)).current; const t = () => playNow() - t0;
   const key = `zoo:${st.goAt}:${me}`; const run = useRef<ZooRun>(null as never); const lost = useRef(false);
   if (!run.current) {
-    const old = loadDuel(key); run.current = old ? fixZoo(old as Partial<ZooRun>) : startZoo(seed, lv);
+    const old = loadDuel(key); run.current = old ? fixZoo(old as Partial<ZooRun>) : startZoo(seed, lv, sc);
     if (!old && t() > 3_000) lost.current = true; // 처음부터 못 한 폰: 보이던 밤송이 수로 판을 만든다
     if (isOut(bt, me)) run.current.out = bt.out[me];
   }
   const R = run.current; const ps = useRef<Particles>(null as never); ps.current ??= new Particles(fullFx());
   // 보이는 판은 셈한 판보다 늦게 따라간다
-  const V = useRef({ cells: R.cells, anim: null as Anim | null, queue: [] as ZooStep[], after: null as null | (() => void), pick: -1, want: null as [number, number] | null, drag: null as { i: number; x: number; y: number } | null, clock: 0, idle: 0, sent: { at: 0, load: 0 }, shown: 0, banner: null as { text: string; at: number; bad: boolean } | null, gusty: false, geo: { x: 0, y: 0, s: 1 } }).current;
-  const [hud, setHud] = useState({ pops: R.pops, hp: R.hp, sec: 0, load: burrsIn(R.cells), gust: false, combo: 0 }); const [closed, setClosed] = useState(isOut(bt, me));
+  const V = useRef({ cells: R.cells, anim: null as Anim | null, queue: [] as ZooStep[], after: null as null | (() => void), pick: -1, want: null as [number, number] | null, drag: null as { i: number; x: number; y: number } | null, clock: 0, idle: 0, sent: { at: 0, load: 0, score: 0 }, last: false, /** 이때까지는 숲을 치우는 중 */ hold: 0, shown: 0, banner: null as { text: string; at: number; bad: boolean } | null, gusty: false, geo: { x: 0, y: 0, s: 1 } }).current;
+  const [hud, setHud] = useState({ pops: R.pops, score: R.score, sweep: false, hp: R.hp, sec: 0, load: burrsIn(R.cells), gust: false, combo: 0 }); const [closed, setClosed] = useState(isOut(bt, me));
   const done = bt.step === 'show'; const live = alive(bt, P); const foes = live.filter((x) => x !== me); const resting = !!players[me]?.brb;
   const act: BattleProps['onAction'] = (a) => now.current.onAction(a);
   const say = (text: string, bad = false) => { V.banner = { text, at: V.clock, bad }; };
@@ -78,19 +80,21 @@ export function ZooGame(p: BattleProps) {
   useEffect(() => { play('beep'); }, []);
   useEffect(() => { if (resting) return () => { lost.current = true; }; }, [resting]);
 
-  const can = () => !isStopped() && R.out === null && !done && !resting && t() >= 0 && t() < ZOO_MS;
+  const can = () => !isStopped() && R.out === null && !done && !resting && t() >= V.hold && t() >= 0 && t() < MS;
+  /** 밤송이 수와 점수를 알린다 */
+  const tell = (send = 0) => { const load = burrsIn(R.cells); act({ type: send ? 'send' : 'beat', ...(send ? { n: send } : { }), load, ...(sc ? { score: R.score } : {}) } as Parameters<typeof act>[0]); V.sent = { at: t(), load, score: R.score }; };
   const attempt = (a: number, b: number) => {
     V.pick = -1; V.idle = V.clock; if (!can()) return;
     const m = playZoo(R, seed, lv, a, b, Math.max(t(), R.free));
     if (!m) { V.anim = { k: 'nope', at: V.clock, a, b }; S.bad(); buzz(20); return; }
-    const load = burrsIn(R.cells); if (m.send > 0) { act({ type: 'send', n: m.send, load }); V.sent = { at: t(), load }; } saveDuel(key, R);
+    if (m.send > 0 && !calm) tell(m.send); saveDuel(key, R);
     V.queue = [...m.steps]; V.anim = { k: 'swap', at: V.clock, a, b }; S.flick();
     // 다 터진 뒤에 한마디
     V.after = () => {
       const c = mid(); const s = V.geo.s;
       if (m.block > 0) { S.blocked(); ps.current.ring(c.x, V.geo.y, '#63e6be', s * 1.5, 440); ps.current.text(c.x, V.geo.y + s * 0.8, `밤송이 ${m.block}개 막았다!`, '#63e6be', Math.min(30, s * 0.62), 1_000); }
       if (m.combo === 3 || (m.combo > 3 && m.combo % 5 === 0)) { S.good(m.combo); ps.current.text(c.x, c.y, `${m.combo}번 연속!`, '#ffd43b', Math.min(42, s * 0.85), 900); }
-      if (m.send > 0) { S.hurl(); for (let i = 0; i < Math.min(6, m.send); i++) ps.current.burst(c.x, V.geo.y - 6, BITS['#'], 5, 260, { size: s * 0.09, ms: 520, from: Math.PI * 1.15, to: Math.PI * 1.85 }); }
+      if (m.send > 0 && !calm) { S.hurl(); for (let i = 0; i < Math.min(6, m.send); i++) ps.current.burst(c.x, V.geo.y - 6, BITS['#'], 5, 260, { size: s * 0.09, ms: 520, from: Math.PI * 1.15, to: Math.PI * 1.85 }); }
       if (m.mixed) { V.cells = R.cells; V.anim = { k: 'fill', at: V.clock }; ps.current.text(c.x, c.y, '새로 섞어요!', '#ffffff', 32, 1_000); S.toss(); }
     };
   };
@@ -99,7 +103,8 @@ export function ZooGame(p: BattleProps) {
     for (const i of s.eat) { const o = at(i); mx += o.x; my += o.y; q.burst(o.x, o.y, BITS[s.before[i].toLowerCase()] ?? ['#fff'], s.eat.length > 9 ? 4 : 8, z * 4.4, { size: z * 0.09, ms: 460, gravity: z * 7 }); }
     for (const i of s.burrs) { const o = at(i); q.burst(o.x, o.y, BITS['#'], 9, z * 4, { size: z * 0.1, shard: true, ms: 560, gravity: z * 9 }); }
     for (const i of s.bangs) { const o = at(i); q.ring(o.x, o.y, '#ffe066', z * 1.9, 400); q.quake(3); } if (s.bangs.length) S.zap(); if (s.burrs.length) S.crumble();
-    mx /= s.eat.length; my /= s.eat.length; if (s.chain >= 2) q.text(mx, my, `${s.chain}번 이어서!`, '#ff922b', Math.min(40, 22 + s.chain * 4), 850); else if (s.eat.length >= 4) q.text(mx, my, s.eat.length >= 9 ? '와장창!' : '크게 톡!', '#ffe066', Math.min(34, z * 0.7), 700);
+    mx /= s.eat.length; my /= s.eat.length; const plus = sc ? ` +${stepScore(s)}` : ''; if (sc && s.chain < 2 && s.eat.length < 4) q.text(mx, my, plus.trim(), '#ffffff', Math.min(24, z * 0.5), 600);
+    if (s.chain >= 2) q.text(mx, my, `${s.chain}번 이어서!${plus}`, '#ff922b', Math.min(40, 22 + s.chain * 4), 850); else if (s.eat.length >= 4) q.text(mx, my, `${s.eat.length >= 9 ? '와장창!' : '크게 톡!'}${plus}`, '#ffe066', Math.min(34, z * 0.7), 700);
   };
   const next = () => {
     const a = V.anim!;
@@ -115,22 +120,24 @@ export function ZooGame(p: BattleProps) {
     for (const e of list) {
       if (e.type === 'gust' && !V.gusty) { V.gusty = true; S.rushBell(); say('🍂 가시바람! 밤송이가 저절로 와요', true); }
       else if (e.type === 'burr') { const b = [...V.cells]; for (const i of e.cells) b[i] = '#'; V.anim = { k: 'land', at: V.clock, cells: e.cells, next: b.join('') }; V.pick = -1; }
-      else if (e.type === 'tidy') { S.spillOver(); buzz([70, 40, 70]); ps.current.quake(5); ps.current.text(c.x, c.y, '밤송이가 가득! 하트 하나', '#ff8787', Math.min(28, (s * n) / 13), 1_400); V.cells = R.cells; V.anim = { k: 'fill', at: V.clock }; act({ type: 'hurt', v: R.hp }); act({ type: 'beat', load: burrsIn(R.cells) }); V.sent = { at: t(), load: burrsIn(R.cells) }; }
+      else if (e.type === 'tidy') { S.spillOver(); buzz([70, 40, 70]); ps.current.quake(5); ps.current.text(c.x, c.y, sc ? '밤송이가 가득! 치우는 중' : '밤송이가 가득! 하트 하나', '#ff8787', Math.min(28, (s * n) / 13), 1_400); V.cells = R.cells; V.anim = { k: 'fill', at: V.clock }; if (sc) V.hold = R.free; else act({ type: 'hurt', v: R.hp }); tell(); }
       else if (e.type === 'out') { S.spillOver(); S.giveUp(); buzz([90, 50, 120]); ps.current.quake(6); V.cells = R.cells; for (let i = 0; i < 5; i++) ps.current.burst(V.geo.x + s * (i + 1), c.y, BITS['#'], 10, 220, { size: 5, shard: true, ms: 1_000, gravity: 380 }); act({ type: 'out', v: R.out! }); }
     }
     if (list.length) saveDuel(key, R);
   };
   const step = (dt: number) => {
-    V.clock += dt; ps.current.step(dt); const T = Math.min(ZOO_MS, t()); const q = now.current; if (T < 0) return;
-    if (R.out === null && q.st.bt.step !== 'show' && !q.players[me]?.brb && T < ZOO_MS) {
+    V.clock += dt; ps.current.step(dt); const T = Math.min(MS, t()); const q = now.current; if (T < 0) return;
+    if (R.out === null && q.st.bt.step !== 'show' && !q.players[me]?.brb && T < MS) {
       if (lost.current || T - R.t > LOST_MS + ZOO_STEP_MS) { // 대리가 하던 판을 이어받는다
-        lost.current = false; const hp = q.st.bt.hp[me] ?? R.hp; Object.assign(R, rebuildZoo(R, q.st.bt.load[me], seed, lv, T), { hp, got: q.st.bt.nbox }); V.cells = R.cells; V.queue = []; V.after = null; V.want = null; V.anim = { k: 'fill', at: V.clock }; if (T > 3_000) say('다시 이어서 해요');
+        lost.current = false; const hp = q.st.bt.hp[me] ?? R.hp; Object.assign(R, rebuildZoo(R, q.st.bt.load[me], seed, lv, T), { hp, got: q.st.bt.nbox, score: Math.max(R.score, q.st.bt.score[me] ?? 0) }); V.hold = 0; V.cells = R.cells; V.queue = []; V.after = null; V.want = null; V.anim = { k: 'fill', at: V.clock }; if (T > 3_000) say('다시 이어서 해요');
       } else if (!V.anim) news(stepZoo(R, seed, lv, T));
-      const load = burrsIn(R.cells); if (T - V.sent.at > BEAT_MS && load !== V.sent.load) { V.sent = { at: T, load }; act({ type: 'beat', load }); }
+      const load = burrsIn(R.cells); if (T - V.sent.at > BEAT_MS && (load !== V.sent.load || (sc && R.score !== V.sent.score))) tell();
     }
+    // 끝: 마지막 점수를 한 번 더 (심판이 조금 기다려 준다)
+    if (sc && T >= MS && !V.last && !lost.current && !q.players[me]?.brb) { V.last = true; tell(); }
     const a = V.anim; const long = !a ? 0 : a.k === 'swap' ? ZOO_SWAP_MS : a.k === 'eat' ? EAT : a.k === 'fall' ? FALL : a.k === 'land' ? LAND : a.k === 'fill' ? FILL : NOPE; if (a && V.clock - a.at >= long) next();
     if (V.anim || V.pick >= 0) V.idle = V.clock;
-    if (V.clock - V.shown > 150) { V.shown = V.clock; const h = { pops: R.pops, hp: R.hp, sec: Math.max(0, Math.ceil((ZOO_MS - T) / 1000)), load: burrsIn(R.cells), gust: T >= GUST_MS, combo: T - R.free < plan.combo ? R.combo : 0 }; setHud((o) => ((Object.keys(h) as (keyof typeof h)[]).every((k) => o[k] === h[k]) ? o : h)); }
+    if (V.clock - V.shown > 150) { V.shown = V.clock; const h = { pops: R.pops, score: R.score, sweep: T < V.hold, hp: R.hp, sec: Math.max(0, Math.ceil((MS - T) / 1000)), load: burrsIn(R.cells), gust: !sc && T >= GUST_MS, combo: T - R.free < plan.combo ? R.combo : 0 }; setHud((o) => ((Object.keys(h) as (keyof typeof h)[]).every((k) => o[k] === h[k]) ? o : h)); }
   };
   const swapTo = (a: number, b: number) => { if (V.anim) V.want = [a, b]; else attempt(a, b); };
   const point = (q: Pointer) => {
@@ -174,13 +181,16 @@ export function ZooGame(p: BattleProps) {
   };
 
   if (closed) return <Closed {...p} look={{ head: '🐿️ 이제 숲 밖 다람쥐!', bad: '🌰 밤송이 둘', good: '💝 응원 (둘 막기)', icon: '🌰', left: '남은 숲', gauge: (x) => <Load n={bt.load[x]} cap={cap} /> }} />;
-  const tip = t() < 5_000 && R.pops === 0;
+  const tip = t() < 5_000 && R.pops === 0; const rank = 1 + foes.filter((x) => (bt.score[x] ?? 0) > hud.score).length; const more = hud.combo >= 2 ? `${hud.combo}번 연속!` : '';
   return (
     <div class="mini-box full zo">
-      <div class={`mh pk-hud${hud.gust ? ' hurry' : ''}`}><div class="mh-row"><b class="mh-main">🌰 {hud.load}<small>/{cap} {hud.combo >= 2 ? `${hud.combo}번 연속!` : hud.gust ? '가시바람!' : `남은 숲 ${live.length}`}</small></b><span class="mh-right"><Hearts n={hud.hp} max={maxHp('zoo', lv)} /></span></div><i class="mh-bar" style={{ transform: `scaleX(${Math.min(1, (hud.sec * 1000) / ZOO_MS)})` }} /></div>
+      <div class={`mh pk-hud${hud.gust ? ' hurry' : ''}`}><div class="mh-row">{sc
+        ? <><b class="mh-main">⭐ {hud.score.toLocaleString()} <small>{more || `지금 ${rank}등`}</small></b><span class="mh-right">{!calm && <span class={hud.load / cap > 0.7 ? 'zo-hot' : ''}>🌰 {hud.load}/{cap} </span>}{hud.sec}초</span></>
+        : <><b class="mh-main">🌰 {hud.load}<small>/{cap} {more || (hud.gust ? '가시바람!' : `남은 숲 ${live.length}`)}</small></b><span class="mh-right"><Hearts n={hud.hp} max={maxHp('zoo', lv)} /></span></>}</div><i class="mh-bar" style={{ transform: `scaleX(${Math.min(1, (hud.sec * 1000) / MS)})` }} /></div>
       <Stage label="같은 동물 셋을 나란히 놓기" class="zoo" step={step} draw={draw} onPointer={point}>
-        {tip && <span class="mst-tip pk-tip">👆 동물을 옆으로 밀어요. 같은 것 셋이면 톡!<br />이어서 터뜨리면 밤송이가 날아가요</span>}
-        {(done || resting) && <span class="mst-tip pk-tip">{resting ? '🚽 쉬는 동안 대리가 하고 있어요' : foes.length ? '⏱ 끝! 숲을 살펴봐요' : '🏆 마지막 숲!'}</span>}
+        {tip && <span class="mst-tip pk-tip">👆 동물을 옆으로 밀어요. 같은 것 셋이면 톡!<br />{sc ? (calm ? '이어서 터뜨리면 점수가 커져요' : '이어서 터뜨리면 점수가 커지고 밤송이도 날아가요') : calm ? '크게 터뜨려서 밤송이를 막아요' : '이어서 터뜨리면 밤송이가 날아가요'}</span>}
+        {hud.sweep && !done && !resting && <span class="mst-tip pk-tip">🧹 밤송이를 치우고 있어요…</span>}
+        {(done || resting) && <span class="mst-tip pk-tip">{resting ? '🚽 쉬는 동안 대리가 하고 있어요' : sc ? '⏱ 끝! 점수를 모으고 있어요' : foes.length ? '⏱ 끝! 숲을 살펴봐요' : '🏆 마지막 숲!'}</span>}
       </Stage>
     </div>
   );

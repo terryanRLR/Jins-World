@@ -36,7 +36,7 @@ export const RULE_CARDS: RuleCard[] = [
   { id: 'cn-pi', emoji: '🔥', title: '피 켜기', text: '카이하면서 벌칙 2배를 걸 수 있어요', games: ['chuiniu'], apply: set({ pi: 'on' }) },
   // ── 원카드 ──
   { id: 'oc-no7', emoji: '7️⃣', title: '7 모양 바꾸기 없음', text: '7 은 그냥 카드예요', games: ['onecard'], apply: set({ seven: 'off' }) },
-  { id: 'oc-double', emoji: '⚔️', title: '공격 카드 장수 2배', text: 'A 6장 · 2 4장 · 조커 10 · 14장', games: ['onecard'], apply: set({ atk: 'double' }) },
+  { id: 'oc-double', emoji: '⚔️', title: '공격 카드 장수 2배', text: 'A 6장 · 2 4장 · 조커 10 · 14장', games: ['onecard'], apply: (s) => (s.hinder === 'off' ? null : { ...s, atk: 'double' }) },
   { id: 'oc-bust15', emoji: '💥', title: '15장 넘으면 파산', text: '파산 기준이 15장으로 내려가요', games: ['onecard'], apply: set({ bust: 15 }) },
   // ── 도둑잡기 ──
   { id: 'th-two', emoji: '🦹', title: '도둑 둘', text: '도둑 카드가 두 장이에요. 도둑이 둘일 수도!', games: ['thief'], apply: set({ thieves: 2 }) },
@@ -222,7 +222,7 @@ export function withRuleCards<St extends BaseState, A, Se>(rules: GameRules<St, 
         const base = typeof (out as unknown as { rng?: number }).rng === 'number' ? (out as unknown as { rng: number }).rng : ctx.now >>> 0;
         const last = pickLast(out as unknown as Any, seats, rngNext(base).state);
         if (!last) return next ? out : null;
-        const d = drawOffers(rules.id, defaults, last.rng);
+        const d = drawOffers(rules.id, { ...defaults, hinder: (out as unknown as { s?: S }).s?.hinder }, last.rng);
         if (d.offers.length === 0) return next ? out : null;
         return { ...out, cardOffer: { picker: last.seat, offers: d.offers, pick: '', at: ctx.now, roulette: last.roulette } };
       }

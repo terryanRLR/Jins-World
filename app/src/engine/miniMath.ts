@@ -140,7 +140,25 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: Ho
     hard: '낮잠, 태풍, 숨바꼭질처럼 그리기 어려운 말이 나와요! 힌트는 글자 수뿐. 빨리 맞힐수록 점수가 높아요. 글자는 쓰지 않기!' } },
   wordbomb: { title: '폭탄 낱말 돌리기', emoji: '🧨', how: '폭탄을 받으면 주제에 맞는 낱말을 써서 넘겨요. 가족이 👍 👎 로 심사해요. 언제 터질지 몰라요!' },
 };
-export const howOf = (k: MiniKind, lv: MiniLevel) => { const h = KIND_INFO[k].how; return typeof h === 'string' ? h : h[lv]; };
+/** 동물 톡톡 대결의 「점수 내기」(기본). KIND_INFO 의 글은 「끝까지 버티기」 */
+const ZOO_SCORE_HOW: Record<MiniLevel, string> = {
+  easy: '이웃한 동물 둘을 바꿔서 같은 동물 셋을 나란히! 90초 동안 점수를 많이 모아요. 이어서 터뜨리면 점수도 커지고, 다른 사람 숲에 밤송이가 떨어져요.',
+  normal: '같은 동물 셋을 맞춰 톡! 90초 점수 내기예요. 이어서 터뜨리면 점수가 다섯 배까지, 남의 숲에는 밤송이가 떨어져요. 오는 밤송이는 크게 터뜨려서 막아요.',
+  hard: '동물이 일곱 가지! 넷이면 폭죽, 다섯이면 무지개. 90초 동안 이어서 크게 터뜨려 점수를 모으고, 밤송이를 보내고 막아요.',
+};
+/** 「상대 방해」를 껐을 때 */
+const CALM_HOW: Partial<Record<MiniKind, How>> = {
+  zoo: '같은 동물 셋을 맞춰 톡! 28초부터 가시바람이 모두에게 똑같이 밤송이를 떨어뜨려요. 옆에서 터뜨려 깨고, 크게 터뜨려 막으면서 끝까지 버텨요.',
+  duel: '상자를 돌리고 옮겨서 가로 한 줄을 꽉 채우면 발송! 45초부터 명절 대목이라 모두에게 똑같이 반품이 와요. 줄을 채워서 막고, 창고가 넘치지 않게 버텨요.',
+  war: '운석을 피해 끝까지 살아남아요! 별 셋을 먹으면 보호막이 생겨요. 서로 운석을 던지지는 않아요.',
+};
+const ZOO_CALM_SCORE = '이웃한 동물 둘을 바꿔서 같은 동물 셋을 나란히! 90초 동안 점수를 많이 모아요. 이어서 터뜨릴수록 커져요. 밤송이는 안 와요.';
+/** 하는 법 한 줄. o 는 대기실 스위치 (동물 톡톡 대결의 이기는 법 · 상대 방해) */
+export function howOf(k: MiniKind, lv: MiniLevel, o: { zoo?: string; hinder?: string } = {}): string {
+  const calm = o.hinder === 'off'; const sc = k === 'zoo' && o.zoo !== 'last';
+  const h = sc ? (calm ? ZOO_CALM_SCORE : ZOO_SCORE_HOW) : (calm && CALM_HOW[k]) || KIND_INFO[k].how;
+  return `${typeof h === 'string' ? h : h[lv]}${calm && ['ice', 'snow', 'siege', 'flick'].includes(k) ? ' 먼저 떨어진 사람은 구경만 해요.' : ''}`;
+}
 
 // ── 순위와 점수 ──
 /**

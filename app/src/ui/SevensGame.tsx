@@ -24,7 +24,7 @@ export function rulesText(st: Pick<View, 's'>): string[] {
   return [
     '카드를 모두 나누고, 7 네 장은 판에 놓아요. ◆7 을 가졌던 사람부터 시작해요.',
     '모양마다 7부터 위(8, 9 … K)나 아래(6, 5 … A)로 바로 이어지는 카드 한 장을 내요.',
-    `낼 카드가 없으면 패스. 낼 수 있어도 일부러 패스할 수 있어요 (남을 막기!). 패스는 ${s.passes === 0 ? '끝없이 할 수 있어요' : `${s.passes}번까지, 그다음에도 못 내면 빠지고 손패를 판에 놓아요`}.`,
+    `낼 카드가 없으면 패스. ${s.hinder === 'off' ? '낼 카드가 있으면 꼭 내야 해요 (상대 방해 끔)' : '낼 수 있어도 일부러 패스할 수 있어요 (남을 막기!)'}. 패스는 ${s.passes === 0 ? '끝없이 할 수 있어요' : `${s.passes}번까지, 그다음에도 못 내면 빠지고 손패를 판에 놓아요`}.`,
     '빠진 사람 카드는 판의 제자리에 놓였다가 줄이 닿으면 이어져요.',
     '손패를 먼저 다 낸 사람부터 1등, 2등 … 빠진 사람은 꼴찌 (늦게 빠진 사람이 위).',
     `나보다 순위가 위인 사람마다 🪙 ${s.perRank}을 내요. 제한시간 ${s.time}초 (넘기면 낼 수 있는 카드를 대신 내요).`,
@@ -104,7 +104,7 @@ export function SevensGame(props: {
   // ── 내 조작 ──
   let controls = null;
   if (myTurn) {
-    const passOk = passes > 0 || can.length === 0;
+    const passOk = can.length === 0 || (passes > 0 && st.s.hinder !== 'off');
     controls = (
       <div class="oc-controls">
         <div class="hint">{can.length > 0 ? '빛나는 카드를 누르면 내요' : '낼 카드가 없어요'}</div>
