@@ -10,6 +10,7 @@ import { PT_MS, PT_POINT, type Puzzle, patchMax, patchPack, patchSet } from './m
 import { SHOT_MAX, golfNpc, golfPack, golfPlan, golfSet, golfShots, type Hole } from './mini/golf';
 import { PR_MS, pairMax, pairPack, pairSet, pairsNpc, type PairBoard } from './mini/pairs';
 import { SC_MS, sachunMax, sachunNpc, sachunPack, sachunSet, type ScBoard } from './mini/sachun';
+import { SL_MS, slingMax, slingNpc, slingSet, type Tower } from './mini/sling';
 import { SKY_MS, skyCourse, skyMax } from './mini/sky';
 import { meteorCourse, meteorMax, meteorPlan } from './mini/meteor';
 import {
@@ -207,6 +208,7 @@ export const patchOf: (seed: number, lv: MiniLevel) => Puzzle[] = memo(patchSet)
 // ── ⛳ 미니 골프 · 🃏 같은 그림 찾기 ──
 export const golfOf: (seed: number, lv: MiniLevel) => Hole[] = memo(golfSet);
 export const sachunOf: (seed: number, lv: MiniLevel) => ScBoard[] = memo(sachunSet);
+export const slingOf: (seed: number, lv: MiniLevel) => Tower[] = memo(slingSet);
 export const pairsOf: (seed: number, lv: MiniLevel) => PairBoard[] = memo(pairSet);
 
 // ═══ 게임마다: 길이 · 받는 범위 · 순위 · NPC · 결과 한 줄 ═══
@@ -345,6 +347,12 @@ export const COURSE: Record<CourseKind, Def> = {
     npc: (n, lv, p, s) => { const r = sachunNpc(sachunOf(s, lv), n, s, p); return sachunPack(r.score, r.last); },
     npcAt: () => SC_MS + 300,
     detail: (v) => `${Math.floor(v / 1000)}점`,
+  },
+  sling: {
+    ms: () => SL_MS, end: false, clamp: (v, s, lv, passed) => clamp(v, 0, slingMax(slingOf(s, lv), Math.min(SL_MS, passed + 1_500))),
+    npc: (n, lv, p, s) => slingNpc(n, lv, p, slingOf(s, lv)),
+    npcAt: () => SL_MS + 300,
+    detail: (v) => `${v.toLocaleString()}점`,
   },
   sky: {
     // 결과 숫자 = 점수 × 2 + 대장을 이겼나 (skyPack)
