@@ -179,7 +179,7 @@ function startPic(st0: MywordsState, ctx: Ctx): MywordsState {
 }
 function showPic(st: MywordsState, now: number): MywordsState {
   const gain = gainsOf(st.pic.got, guessersOf(st), st.holder, st.author, drawTime(st)); const points = { ...st.points }; for (const [x, v] of Object.entries(gain)) points[x] = (points[x] ?? 0) + v; const first = Object.keys(st.pic.got).sort((a, b) => st.pic.got[a] - st.pic.got[b]).slice(0, 1);
-  return { ...st, points, phaseAt: now, deadline: now + REVEAL_MS + 700, pic: { ...st.pic, step: 'show', word: readWord(st.picX.word).name, gain, score: points }, picX: { ...st.picX, plan: [], say: {}, near: {}, wrap: 0 }, log: pushLog(st.log, { at: now, kind: 'mw', seats: first, n: Object.keys(st.pic.got).length }) };
+  return { ...st, points, phaseAt: now, deadline: now + REVEAL_MS + 700, pic: { ...st.pic, step: 'show', word: readWord(st.picX.word).name, gain, score: points }, picX: { ...st.picX, plan: [], say: {}, near: {}, wrap: 0 }, log: pushLog(st.log, { at: now, kind: 'mw', ...(first.length ? { seats: first } : {}), n: Object.keys(st.pic.got).length }) };
 }
 function settle(st: MywordsState, ctx: Ctx): MywordsState {
   if (st.phase !== 'turn' || st.pic.step !== 'draw') return st; const G = guessersOf(st); const people = G.filter((x) => !autoOf(ctx, x).auto); const got = (x: string) => st.pic.got[x] !== undefined;
