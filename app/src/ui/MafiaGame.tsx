@@ -32,23 +32,25 @@ export function rulesText(st: Pick<MafiaView, 's'>): string[] {
 const SAID: Record<string, string> = { sus: '의심돼요 🤨', trust: '믿어요 🤝', bad: '경찰인데, 마피아예요! 🔎', good: '경찰인데, 마피아 아니에요 🔎' };
 export const sayText = (q: Say) => SAID[q.k === 'cop' ? (q.bad ? 'bad' : 'good') : q.k];
 
+/** NPC 는 모두 같은 회색이라 지붕은 집마다 다르게 */
+const ROOFS = ['#ff8787', '#ffa94d', '#ffd43b', '#69db7c', '#4dabf7', '#9775fa', '#f783ac', '#38d9a9'];
 const hash = (n: number) => { const s = Math.sin(n * 91.7) * 43758.5; return s - Math.floor(s); };
 /** 마을 그림: 사람마다 집 한 채. 눈을 감으면 불이 꺼지고, 떠나면 빈집이 된다 */
 function Village(props: { st: MafiaView; players: Record<string, Player>; names: Record<string, string> }) {
   const { st, players, names } = props; const night = st.phase === 'night' || st.phase === 'role'; const P = st.participants; const n = Math.max(1, P.length); const W = 360; const step = W / n;
   return (
     <svg class={`mf-village${night ? ' night' : ''}`} viewBox={`0 0 ${W} 118`} role="img" aria-label={night ? '밤의 마을' : '낮의 마을'} preserveAspectRatio="xMidYMax meet">
-      {night ? <g><circle cx="306" cy="26" r="15" fill="#ffe9a8" /><circle cx="299" cy="22" r="13" fill="#1b2250" />{Array.from({ length: 16 }, (_, i) => <circle key={i} cx={hash(i) * W} cy={hash(i + 40) * 46 + 4} r={0.8 + hash(i + 9)} fill="#fff" opacity={0.4 + hash(i + 3) * 0.5} />)}</g>
+      {night ? <g><path d="M306 11 A15 15 0 1 1 292 32 A13 13 0 0 0 306 11Z" fill="#ffe9a8" />{Array.from({ length: 16 }, (_, i) => <circle key={i} cx={hash(i) * W} cy={hash(i + 40) * 46 + 4} r={0.8 + hash(i + 9)} fill="#fff" opacity={0.4 + hash(i + 3) * 0.5} />)}</g>
         : <g><circle cx="306" cy="26" r="15" fill="#ffd43b" /><g fill="#fff" opacity=".85"><ellipse cx="70" cy="24" rx="24" ry="8" /><ellipse cx="86" cy="18" rx="15" ry="9" /><ellipse cx="205" cy="32" rx="22" ry="7" /></g></g>}
       <path d={`M0 84 Q60 60 130 80 T260 76 T360 82 V118 H0Z`} fill={night ? '#1f3d3a' : '#69b36a'} /><rect y="98" width={W} height="20" fill={night ? '#17302e' : '#4f9a55'} />
       {P.map((x, i) => {
-        const gone = !!st.gone[x]; const off = gone || (st.phase === 'night' && st.closed[x]); const cx = step * (i + 0.5); const w = Math.min(34, step * 0.74); const roof = gone ? '#6c757d' : players[x]?.color ?? '#ff922b'; const lit = off ? '#2b2f45' : night ? '#ffe066' : '#d0ebff';
+        const gone = !!st.gone[x]; const off = gone || (st.phase === 'night' && st.closed[x]); const cx = step * (i + 0.5); const w = Math.min(34, step * 0.74); const roof = gone ? '#6c757d' : players[x]?.isNpc ? ROOFS[i % ROOFS.length] : players[x]?.color ?? '#ff922b'; const lit = off ? '#2b2f45' : night ? '#ffe066' : '#d0ebff';
         return (
           <g key={x} opacity={gone ? 0.65 : 1}>
             <rect x={cx - w / 2} y="70" width={w} height="30" rx="2" fill={night ? '#8d7b68' : '#fff3df'} /><path d={`M${cx - w / 2 - 4} 71 L${cx} 52 L${cx + w / 2 + 4} 71Z`} fill={roof} stroke="rgba(0,0,0,.25)" />
             <rect x={cx - w * 0.36} y="77" width={w * 0.28} height="9" rx="1.5" fill={lit} /><rect x={cx + w * 0.08} y="77" width={w * 0.28} height="9" rx="1.5" fill={lit} /><rect x={cx - 4} y="89" width="8" height="11" rx="1.5" fill="#7a4b2a" />
             {gone && <path d={`M${cx - 9} 79 L${cx + 9} 91 M${cx + 9} 79 L${cx - 9} 91`} stroke="#495057" stroke-width="3" stroke-linecap="round" />}
-            <text x={cx} y="112" text-anchor="middle" font-size={n > 6 ? 9.5 : 11} font-weight="800" fill="#fff">{(names[x] ?? '?').slice(0, n > 6 ? 4 : 6)}</text>
+            <text x={cx} y="112" text-anchor="middle" font-size={n > 6 ? 9.5 : 11} font-weight="800" fill="#fff">{(names[x] ?? '?').slice(0, n > 6 ? 4 : n > 4 ? 6 : 8)}</text>
           </g>
         );
       })}
@@ -110,7 +112,7 @@ export function MafiaGame(props: {
       {hide ? <span>🙈 내 카드 (누르면 보여요)</span> : <><b>{info.emoji} {info.title}</b><small>{mates.length ? `동료: ${mates.map(nm).join(', ')}. ` : ''}{found.length ? found.map(([x, bad]) => `${nm(x)} ${bad ? '마피아!' : '아님'}`).join(' · ') : mates.length ? '들키지 마세요!' : info.text}</small></>}
     </button>);
   const grid = (list: string[], on: string, click: (x: string) => void, why?: (x: string) => string | null, tag?: (x: string) => string) => (
-    <div class="mf-pick">{list.map((x) => { const no = why?.(x); return <button key={x} class={`btn${on === x ? ' on' : ''}`} disabled={!!no} onClick={() => click(x)}><i style={{ background: players[x]?.color ?? '#888' }} />{x === mySeat ? '나' : nm(x)}{tag?.(x)}</button>; })}</div>);
+    <div class="mf-pick">{list.map((x) => { const no = why?.(x); return <button key={x} class={`btn${on === x ? ' on' : ''}`} disabled={!!no} onClick={() => click(x)}><i style={{ background: players[x]?.isNpc ? ROOFS[P.indexOf(x) % ROOFS.length] : players[x]?.color ?? '#888' }} />{x === mySeat ? '나' : nm(x)}{tag?.(x)}</button>; })}</div>);
 
   // ── 조작 ──
   let controls = null;

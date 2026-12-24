@@ -2491,9 +2491,9 @@ html:not(.wide) .gs .scroll > .slim .gs-pts small { white-space: normal; text-al
 .mst.bub { background: #0f4f78; } .bu-tip { top: 64%; } .bu-tip small { font-size: 14px; opacity: .9; } .mg-body > .mini-box.bu { gap: 6px; }
 
 /* ── 🌙 달밤 마피아 (0.68.0) ── */
-.g-mid.mf-mid { border-radius: 18px; padding: 0 0 8px; gap: 8px; justify-content: flex-start; background: linear-gradient(#8fd3f4, #cfeefa 60%, #4f9a55 60%); box-shadow: inset 0 0 0 2px rgba(255,255,255,.25); }
-.mafia.dark .g-mid.mf-mid { background: linear-gradient(#141a44, #2b3570 60%, #17302e 60%); }
-.mf-village { width: 100%; flex: 1 1 60px !important; min-height: 56px; max-height: 46%; display: block; } .mf-mid.talk .mf-village { flex: 0 1 26% !important; min-height: 44px; }
+.g-mid.mf-mid { border-radius: 18px; padding: 0 0 8px; gap: 8px; justify-content: flex-start; background: #4f9a55; box-shadow: inset 0 0 0 2px rgba(255,255,255,.25); }
+.mafia.dark .g-mid.mf-mid { background: #17302e; }
+.mf-village { width: 100%; flex: 1 1 60px !important; min-height: 56px; max-height: 62%; display: block; background: linear-gradient(#8fd3f4, #dff4fc 84%, #4f9a55 84%); } .mf-village.night { background: linear-gradient(#141a44, #2b3570 84%, #17302e 84%); } .mf-mid.talk .mf-village { flex: 0 1 26% !important; min-height: 44px; }
 .mf-news { display: flex; flex-direction: column; align-items: center; gap: 3px; margin: 0 10px !important; padding: 9px 16px; border-radius: 14px; background: rgba(10,16,40,.78); color: #fff; word-break: keep-all; } .mf-news b { font-size: 19px; } .mf-news.big b { font-size: 21px; } .mf-news small { font-size: 15px; opacity: .92; }
 .mf-roles { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-top: 4px; } .mf-roles span { font-size: 14px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,.16); } .mf-roles .bad { background: #c92a2a; }
 .mf-feed { flex: 1 1 auto !important; min-height: 0; width: calc(100% - 16px); overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding: 8px; border-radius: 12px; background: rgba(10,16,40,.72); text-align: left; } .mf-feed p { margin: 0; font-size: 15.5px; line-height: 1.35; color: #fff; word-break: keep-all; } .mf-feed p > b { color: #a5d8ff; } .mf-feed .mine > b { color: var(--gold); } .mf-feed .cop { background: rgba(255,212,59,.2); border-radius: 8px; padding: 3px 7px; } .mf-feed .hint { text-align: center; margin: auto; }

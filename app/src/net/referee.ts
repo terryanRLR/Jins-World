@@ -6,6 +6,7 @@ import {
   serverTimestamp, set, startAt, update, type Unsubscribe,
 } from 'firebase/database';
 import { getDb } from './firebase';
+import { unpackAction } from './clean';
 import { serverNow } from './time';
 import { GAMES, type AnyRules } from '../engine/registry';
 import { isError, type BaseState, type Chips, type Ctx, type SeatInfo } from '../engine/types';
@@ -174,7 +175,7 @@ export class Referee {
     if (!meta || meta.status !== 'playing' || !rules || !this.full || this.session !== meta.session) {
       return fail('지금은 게임 중이 아니에요');
     }
-    const { seat: _s, uid: _u, at, ...action } = a;
+    const { at } = a; const action = unpackAction(a);
     // 눈치게임은 서버가 찍은 시각(받은 순서가 아니라 누른 순서)으로 판정한다 (설계안 1-5)
     // 열 만들기 종은 이 시각을 넘는 거짓 시각을 거르는 데, 그림 맞히기는 맞힌 때를 재는 데 쓴다
     const withAt = TIMED.includes(action.type) && typeof at === 'number' ? { ...action, at } : action;
