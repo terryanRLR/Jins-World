@@ -328,7 +328,7 @@ function finalOf(st: Raw): Part | null {
   };
   if (st.game === 'yacht') return make(arr<string>(st.winners), obj<number>(st.payout), 'chip');
   if (st.game === 'minigames') return make(top(obj<number>(st.total)), obj<number>(st.total), 'point', FINAL_MIN);
-  if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay') return make(top(obj<number>(st.points)), obj<number>(st.points), 'point', FINAL_MIN);
+  if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay' || st.game === 'mywords') return make(top(obj<number>(st.points)), obj<number>(st.points), 'point', FINAL_MIN);
   if (st.game === 'chuiniu' && st.s?.lose === 'dice') return make(top(obj<number>(st.alive)), {}, 'none', FINAL_MIN);
   const bank = obj<Chips>(st.bank);
   const start = obj<number>(st.startNet);

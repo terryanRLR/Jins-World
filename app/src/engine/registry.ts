@@ -20,6 +20,7 @@ import { bingo } from './bingo';
 import { seotda } from './seotda';
 import { gostop } from './gostop';
 import { relay } from './relay';
+import { mywords } from './mywords';
 import { dots } from './dots';
 import { GAME_ABOUT, type About } from '../data/gameAbout';
 import type { BaseState, GameRules } from './types';
@@ -54,6 +55,7 @@ export const GAMES: Record<string, AnyRules> = {
   seotda: wrap(seotda),
   gostop: wrap(gostop),
   relay: wrap(relay),
+  mywords: wrap(mywords),
   dots: wrap(dots),
   practice: withPause(practice) as unknown as AnyRules,
 };
@@ -94,6 +96,7 @@ export const GAME_LIST: { id: string; title: string; emoji: string; ready: boole
   { id: 'seotda', title: '섯다', emoji: '🎴', ready: true, cat: 'card', blurb: '화투 두 장으로 족보 겨루기, 한 판이 짧아요' },
   { id: 'gostop', title: '고스톱', emoji: '🎴', ready: true, cat: 'card', blurb: '같은 달 화투를 먹어 점수 내기, 고? 스톱? (둘이면 맞고)' },
   { id: 'relay', title: '이어 그리기', emoji: '🖍️', ready: true, cat: 'party', blurb: '낱말을 그림으로, 그림을 낱말로! 어디서 엉뚱해질까 (3명부터)' },
+  { id: 'mywords', title: '내 낱말을 그려 줘', emoji: '🤫', ready: true, cat: 'party', blurb: '저마다 몰래 낸 낱말을 섞어 그리고, 빨리 맞히기! (3명부터, 온라인만)' },
   { id: 'dots', title: '땅따먹기', emoji: '🏡', ready: true, cat: 'board', blurb: '선을 하나씩 그어서 네모를 닫으면 내 땅' },
   { id: 'minigames', title: '미니게임 마당', emoji: '⚡', ready: true, cat: 'mini', blurb: '짧은 게임 모음. 섞어서 하거나 하나만 골라요' },
 ];

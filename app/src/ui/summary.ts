@@ -109,6 +109,10 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return who ? `💡 ${e.n}번 문제: ${who}이(가) 먼저 맞힘` : `💡 ${e.n}번 문제: 아무도 못 맞힘`;
     case 'cqwin':
       return who ? `🏆 ${who} 초성 퀴즈 1등 (${e.n}점)` : null;
+    case 'mw':
+      return who ? `🤫 ${who}이(가) 가장 먼저 맞힘 (모두 ${e.n}명)` : '🤫 아무도 못 맞힌 그림';
+    case 'mwwin':
+      return who ? `🏆 ${who} 내 낱말을 그려 줘 1등 (${e.n}점)` : null;
     case 'bgnear':
       return `🔥 ${who} 빙고까지 한 칸!`;
     case 'bgwin':

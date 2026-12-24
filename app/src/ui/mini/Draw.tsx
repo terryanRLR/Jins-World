@@ -13,6 +13,8 @@ import { boxOf, drawLines, paper, type Box } from './drawArt';
 import { isStopped } from './playClock';
 import { Stage, fit, useFx, type Pointer } from './Stage';
 
+/** 「내 낱말을 그려 줘」가 이 화면을 빌려 쓸 때: 그리는 시간 · 준비 시간 · 내가 낸 낱말인가 · 그림첩 자리 */
+export interface OwnWords { ms: number; pickMs: number; owns: boolean; author: string; base: number }
 export interface PicPriv { turn: number; words?: string[]; word?: string; near?: string }
 /** 이번 판에 본 그림들 (이 폰에만). 결과 화면에서 다시 보여 준다 */
 let album: { key: number; list: { seat: string; word: string; ink: string[] }[] } = { key: 0, list: [] };
@@ -20,10 +22,10 @@ let album: { key: number; list: { seat: string; word: string; ink: string[] }[] 
 interface Mine extends Line { /** 보낸 점 수 (덜어 낸 뒤) */ sent: number; /** 아직 안 보낸 점 */ raw: P[] }
 const COUNT = (l: Line[]) => l.reduce((n, x) => n + x.pts.length, 0);
 
-export function DrawGame(p: TableProps & { priv?: PicPriv | null }) {
-  const { st, me, players, names } = p; const { pic } = st; const fx = useFx(); useKeyboardRoom();
+export function DrawGame(p: TableProps & { priv?: PicPriv | null; own?: OwnWords }) {
+  const { st, me, players, names } = p; const { pic } = st; const { own } = p; const fx = useFx(); useKeyboardRoom();
   const drawer = st.holder; const iDraw = drawer === me; const mine = iDraw && pic.step === 'draw' && !pic.auto; const pv = p.priv?.turn === pic.turn ? p.priv : null; const act = useRef(p.onAction); act.current = p.onAction;
-  const ms = drawMs(st.s.level, pic.order.length); const total = pic.step === 'pick' ? CHOOSE_MS : ms; const left = Math.max(0, untilServer(st.deadline)); const sec = Math.ceil(left / 1000); useTick(250, true);
+  const ms = own?.ms ?? drawMs(st.s.level, pic.order.length); const total = pic.step === 'pick' ? own?.pickMs ?? CHOOSE_MS : ms; const left = Math.max(0, untilServer(st.deadline)); const sec = Math.ceil(left / 1000); useTick(250, true);
   const nm = (x: string) => (x === me ? '나' : names[x] ?? '?'); const iGot = pic.got[me] !== undefined; const stage = useRef<HTMLDivElement>(null);
 
   // ── 그리기 ──
@@ -59,23 +61,24 @@ export function DrawGame(p: TableProps & { priv?: PicPriv | null }) {
   const nGot = Object.keys(pic.got).length; const wasGot = useRef(nGot);
   useEffect(() => { if (nGot > wasGot.current && pic.step === 'draw') { if (iGot && !told.current) { told.current = true; S.clear(); buzz([30, 40, 60]); fx.say(stage.current, '정답!', '#8ce99a', 44); } else S.gotIt(); } wasGot.current = nGot; }, [nGot]);
   const told = useRef(iGot); useEffect(() => { told.current = iGot; if (pic.step === 'pick' && iDraw) { play('ding'); buzz([40, 30, 40]); } }, [pic.turn]);
-  useEffect(() => { if (pic.step === 'draw') play('beep'); if (pic.step !== 'show') return; if (nGot) S.good(4); else S.giveUp(); if (album.key !== st.goAt) album = { key: st.goAt, list: [] }; album.list[pic.turn - 1] = { seat: drawer, word: pic.word, ink: pic.ink }; }, [pic.step, pic.turn]);
+  useEffect(() => { if (pic.step === 'draw') play('beep'); if (pic.step !== 'show') return; if (nGot) S.good(4); else S.giveUp(); if (album.key !== st.goAt) album = { key: st.goAt, list: [] }; album.list[(own?.base ?? 0) + pic.turn - 1] = { seat: drawer, word: pic.word, ink: pic.ink }; }, [pic.step, pic.turn]);
   useEffect(() => { if (pic.step === 'draw' && sec <= 5 && sec > 0 && !iGot) S.hurry(sec); }, [sec]);
   useEffect(() => { if (pv?.near) S.near(); }, [pv?.near]);
 
   // ── 답 ──
   const input = useRef<HTMLInputElement>(null);
   const submit = (e: Event) => { e.preventDefault(); const el = input.current; const text = el?.value.trim() ?? ''; if (!el || !text || isStopped()) return; act.current({ type: 'guess', text: text.slice(0, GUESS_MAX) }); play('tap'); el.value = ''; setTimeout(() => { if (el.value === text || text.endsWith(el.value)) el.value = ''; }, 0); };
-  const said = pic.said.slice(-4); const canGuess = !iDraw && pic.step === 'draw' && !iGot; const word = pic.step === 'show' ? pic.word : pv?.word ?? ''; const face = players[drawer];
+  const said = pic.said.slice(-4); const canGuess = !iDraw && !own?.owns && pic.step === 'draw' && !iGot; const word = pic.step === 'show' ? pic.word : pv?.word ?? ''; const face = players[drawer];
   return (
     <div class={`mini-box full dw${mine ? ' mine' : ''} ${pic.step}`}>
       <div class={`mh dw-hud${pic.step === 'draw' && sec <= 5 ? ' hurry' : ''}`}><div class="mh-row"><b class="mh-main">{face && <Avatar avatar={face.avatar} size={30} ring={face.color} />} {iDraw ? '내가 그려요' : nm(drawer)} <small>{pic.turn}/{pic.order.length}{pic.auto && st.proxy[drawer] ? ' 대리' : ''}</small></b><span class="mh-right">{pic.step === 'show' ? '정답!' : `${sec}초`}</span></div><i class="mh-bar" style={{ transform: `scaleX(${pic.step === 'show' ? 0 : Math.min(1, left / total)})` }} /></div>
       <div class="dw-top">
-        {pic.step === 'pick' ? <div class="hint strong">{iDraw ? '무엇을 그릴까요?' : '낱말을 고르고 있어요…'}</div>
+        {pic.step === 'pick' ? <div class="hint strong">{own ? (iDraw ? '이 낱말을 그려요!' : '낱말을 받았어요…') : iDraw ? '무엇을 그릴까요?' : '낱말을 고르고 있어요…'}</div>
           : word ? <div class="dw-word know" aria-label={`낱말 ${word}`}>{word}</div>
             : <div class="dw-word" aria-label={`${[...pic.hint].filter((c) => c !== ' ').length}글자, 힌트 ${pic.hint}`}>{[...pic.hint].map((c, i) => <span key={i} class={c === '○' ? '' : 'on'}>{c === '○' ? '' : c}</span>)}</div>}
         {canGuess && <form class="mini-ask kb-ask dw-ask" onSubmit={submit}><input ref={input} maxLength={GUESS_MAX} placeholder="무엇일까요?" aria-label="답 쓰기" autocomplete="off" autocapitalize="off" spellcheck={false} enterkeyhint="send" /><button class="btn primary" type="submit" onPointerDown={(e) => e.preventDefault()}>맞히기</button></form>}
         {canGuess && pv?.near && <div class="hint dw-near">「{pv.near}」 아까워요, 거의 맞았어요!</div>}
+        {own?.owns && !iDraw && pic.step === 'draw' && <div class="hint">🤫 내가 낸 낱말이에요. 쉿! 맞히는 사람이 나오면 나도 점수를 받아요</div>}
         {iDraw && pic.step === 'draw' && <div class="hint">{pic.auto ? '자리를 비워서 대신 그리고 있어요' : '글자와 숫자는 쓰지 않기!'}</div>}
       </div>
       <div class="dw-stage" ref={stage}>
@@ -83,8 +86,8 @@ export function DrawGame(p: TableProps & { priv?: PicPriv | null }) {
           {pic.step === 'draw' && said.length > 0 && <ul class="dw-said" aria-live="polite">{said.map((s) => <li key={s.n}><b style={{ color: players[s.seat]?.color }}>{nm(s.seat)}</b> {s.text}</li>)}</ul>}
           {nGot > 0 && pic.step === 'draw' && <ul class="dw-got">{Object.keys(pic.got).map((x) => <li key={x}>✅ {nm(x)}</li>)}</ul>}
         </Stage>
-        {pic.step === 'pick' && <div class="dw-over">{iDraw ? (pv?.words ?? []).map((w, i) => <button key={w} class="btn big primary" onClick={() => { play('tap'); act.current({ type: 'choose', i }); }}>{w}</button>) : face && <><Avatar avatar={face.avatar} size={84} ring={face.color} /><b>다음은 {nm(drawer)} 차례</b></>}</div>}
-        {pic.step === 'show' && <div class="dw-show" role="status"><b>정답은 <em>{pic.word}</em></b><ol>{st.participants.filter((x) => pic.gain[x]).sort((a, b) => pic.gain[b] - pic.gain[a]).slice(0, 5).map((x) => <li key={x}><span>{x === drawer ? '🖍️' : '✅'} {nm(x)}</span><i>+{pic.gain[x]}</i></li>)}</ol>{!nGot && <span>아무도 못 맞혔어요</span>}</div>}
+        {pic.step === 'pick' && <div class="dw-over">{iDraw ? (pv?.words ?? []).map((w, i) => <button key={w} class="btn big primary" onClick={() => { play('tap'); act.current({ type: 'choose', i }); }}>{w}{own && <small>눌러서 그리기 시작</small>}</button>) : face && <><Avatar avatar={face.avatar} size={84} ring={face.color} /><b>다음은 {nm(drawer)} 차례</b></>}</div>}
+        {pic.step === 'show' && <div class="dw-show" role="status"><b>정답은 <em>{pic.word}</em></b>{own?.author && own.author !== drawer && <span class="dw-by">{nm(own.author)}{own.author === me ? '가 낸' : ' 님이 낸'} 낱말</span>}<ol>{st.participants.filter((x) => pic.gain[x]).sort((a, b) => pic.gain[b] - pic.gain[a]).slice(0, 5).map((x) => <li key={x}><span>{x === drawer ? '🖍️' : x === own?.author ? '🤫' : '✅'} {nm(x)}</span><i>+{pic.gain[x]}</i></li>)}</ol>{!nGot && <span>아무도 못 맞혔어요</span>}</div>}
       </div>
       {mine && <div class="dw-tools">
         <div class="dw-colors" role="group" aria-label="색 고르기">{COLORS.map((c, i) => <button key={c} class={`dw-color${tool.c === i ? ' on' : ''}`} style={{ background: c }} aria-label={COLOR_NAMES[i]} aria-pressed={tool.c === i} onPointerDown={(e) => { e.preventDefault(); setTool((v) => ({ ...v, c: i })); S.pickUp(); }} />)}</div>
@@ -106,7 +109,7 @@ function Thumb(props: { ink: string[] }) {
   return <canvas ref={ref} aria-hidden="true" />;
 }
 /** 결과 화면: 오늘의 그림들 (이 폰이 본 것만) */
-export function DrawAlbum(p: { st: View; names: Record<string, string>; me: string }) {
+export function DrawAlbum(p: { st: Pick<View, 'goAt'>; names: Record<string, string>; me: string }) {
   if (album.key !== p.st.goAt) return null; const list = album.list.filter(Boolean); if (!list.length) return null;
   return <div class={`dw-album n${Math.min(4, list.length)}`}>{list.map((x, i) => <figure key={i}><Thumb ink={x.ink} /><figcaption><b>{x.word}</b> <small>{x.seat === p.me ? '내' : p.names[x.seat] ?? '?'} 그림</small></figcaption></figure>)}</div>;
 }

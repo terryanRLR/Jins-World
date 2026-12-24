@@ -2468,3 +2468,14 @@ html:not(.wide) .gs .scroll > .slim .gs-pts small { white-space: normal; text-al
 @media (min-width: 700px) and (min-height: 700px) {
   .ab-text b { font-size: 19px; } .ab-pane p { font-size: 19px; } .ab-head b { font-size: 23px; }
 }
+
+/* ── 🤫 내 낱말을 그려 줘 (0.64.0) ── 주제 고르기 · 낱말 쓰기만 여기 있고, 그리기는 그림 맞히기(.dw)를 빌려 쓴다 */
+.mg-body > .mini-box.mw-box { gap: 14px; align-items: stretch; text-align: center; } .mw-box > .btn.ghost { align-self: center; min-height: 48px; font-size: 16px; }
+.mw-topics { display: grid; gap: 10px; } .mw-topics .btn.big { min-height: 72px; display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 21px; word-break: keep-all; } .mw-topics i { font-style: normal; font-size: 34px; line-height: 1; }
+.mw-title, .mw-card { display: flex; flex-direction: column; align-items: center; gap: 2px; } .mw-title small, .mw-card small { font-size: 15px; color: var(--muted); font-weight: 700; } .mw-title b { font-size: clamp(24px, 4vh, 34px); font-weight: 900; color: var(--gold); word-break: keep-all; }
+.mw-card { align-self: center; padding: 16px 30px; border-radius: 18px; background: rgba(0,0,0,.25); border: 3px dashed rgba(255,255,255,.4); } .mw-card b { font-size: clamp(28px, 5vh, 42px); font-weight: 900; color: var(--gold); word-break: keep-all; }
+.mw-note { min-height: 22px; font-size: 16px; font-weight: 800; color: #ffc9c9; word-break: keep-all; } .mw-chips { display: flex; flex-direction: column; gap: 8px; } .mw-chips > span { font-size: 15px; color: var(--muted); } .mw-chips > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .mw-chips .btn { min-height: 46px; padding: 4px 14px; font-size: 17px; }
+.mw-wait { display: flex; flex-direction: column; align-items: center; gap: 12px; } .mw-wait > b { font-size: 22px; word-break: keep-all; } .mw-wait > span { font-size: 16px; color: var(--muted); word-break: keep-all; }
+.dw-over .btn small { display: block; font-size: 15px; font-weight: 700; opacity: .85; } .dw-by { font-size: 15px; opacity: .9; }
+.short .mg-body > .mini-box.mw-box { gap: 7px; } .wide .mw-topics { grid-template-columns: repeat(3, minmax(0, 1fr)); } .short .mw-topics .btn.big { min-height: 54px; font-size: 17px; } .short .mw-chips .btn { min-height: 38px; font-size: 15px; } .short .mw-card { padding: 8px 22px; }
+.typing .mg-body > .mini-box.mw-box { gap: 6px; justify-content: center; } .typing .mw-box .mw-topics, .typing .mw-box .hint:not(.strong), .typing .mw-title small { display: none; } .typing .mw-title b { font-size: 21px; } .typing .mw-chips > span { display: none; } .typing .mw-chips .btn { min-height: 38px; font-size: 15px; } .typing .mw-chips > div { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; } .typing .mw-chips .btn { flex: none; }
