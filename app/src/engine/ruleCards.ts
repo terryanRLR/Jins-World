@@ -23,7 +23,7 @@ export const RULE_CARDS: RuleCard[] = [
   // ── 공통 ──
   { id: 'emoji', emoji: '😶', title: '이모지로만 말하기', text: '이번 판은 채팅에 이모지만 쓸 수 있어요', games: 'all', apply: (s) => s },
   {
-    id: 'halftime', emoji: '⏩', title: '제한시간 절반', text: '생각할 시간이 반으로 줄어요', games: ['chuiniu', 'onecard', 'thief', 'liar', 'yacht', 'hula', 'sevenpoker', 'sevens', 'holdem', 'indian', 'tycoon', 'yut', 'chosung', 'bingo', 'seotda', 'relay', 'dots', 'gostop'],
+    id: 'halftime', emoji: '⏩', title: '제한시간 절반', text: '생각할 시간이 반으로 줄어요', games: ['chuiniu', 'onecard', 'thief', 'liar', 'yacht', 'hula', 'sevenpoker', 'sevens', 'holdem', 'indian', 'tycoon', 'yut', 'chosung', 'bingo', 'seotda', 'relay', 'mywords', 'dots', 'gostop'],
     apply: (s) => (typeof s.time === 'number' ? { ...s, time: Math.max(5, Math.round(s.time / 2)) } : null),
   },
   // ── 블랙잭 ──
@@ -36,7 +36,7 @@ export const RULE_CARDS: RuleCard[] = [
   { id: 'cn-pi', emoji: '🔥', title: '피 켜기', text: '카이하면서 벌칙 2배를 걸 수 있어요', games: ['chuiniu'], apply: set({ pi: 'on' }) },
   // ── 원카드 ──
   { id: 'oc-no7', emoji: '7️⃣', title: '7 모양 바꾸기 없음', text: '7 은 그냥 카드예요', games: ['onecard'], apply: set({ seven: 'off' }) },
-  { id: 'oc-double', emoji: '⚔️', title: '공격 카드 장수 2배', text: 'A 6장 · 2 4장 · 조커 10 · 14장', games: ['onecard'], apply: set({ atk: 'double' }) },
+  { id: 'oc-double', emoji: '⚔️', title: '공격 카드 장수 2배', text: 'A 6장 · 2 4장 · 조커 10 · 14장', games: ['onecard'], apply: (s) => (s.hinder === 'off' ? null : { ...s, atk: 'double' }) },
   { id: 'oc-bust15', emoji: '💥', title: '15장 넘으면 파산', text: '파산 기준이 15장으로 내려가요', games: ['onecard'], apply: set({ bust: 15 }) },
   // ── 도둑잡기 ──
   { id: 'th-two', emoji: '🦹', title: '도둑 둘', text: '도둑 카드가 두 장이에요. 도둑이 둘일 수도!', games: ['thief'], apply: set({ thieves: 2 }) },
@@ -71,6 +71,9 @@ export const RULE_CARDS: RuleCard[] = [
   { id: 'gs-double', emoji: '💰', title: '1점에 두 배', text: '이번 게임은 1점에 받는 배틀칩이 두 배예요', games: ['gostop'], apply: (s) => ({ ...s, per: Number(s.per ?? 10) >= 50 ? 50 : Number(s.per ?? 10) >= 20 ? 50 : Number(s.per ?? 10) * 2 }) },
   { id: 'gs-plain', emoji: '🙅', title: '박 없음', text: '피박도 광박도 고박도 없어요', games: ['gostop'], apply: set({ bak: 'off' }) },
   { id: 'rl-hard', emoji: '🔥', title: '어려운 낱말', text: '이번 게임은 그리기 어려운 낱말이 나와요', games: ['relay'], apply: set({ level: 'hard' }) },
+  { id: 'mw-hard', emoji: '🙊', title: '힌트 적게', text: '이번 게임은 첫소리 힌트 없이 글자 수만 보여요', games: ['mywords'], apply: set({ level: 'hard' }) },
+  { id: 'mf-dark', emoji: '🌑', title: '비밀 마을', text: '떠난 사람이 누구였는지 안 알려 줘요', games: ['mafia'], apply: set({ reveal: 'off' }) },
+  { id: 'mf-first', emoji: '😱', title: '첫날 밤부터', text: '첫날 밤에도 한 사람이 떠나요', games: ['mafia'], apply: set({ first: 'on' }) },
   { id: 'dt-star', emoji: '⭐', title: '별 땅', text: '별이 있는 땅은 2점이에요', games: ['dots'], apply: set({ star: 'on' }) },
   { id: 'yc-nobonus', emoji: '🚫', title: '위쪽 보너스 없음', text: '1~6 칸 합이 63 넘어도 보너스가 없어요', games: ['yacht'], apply: set({ bonus: 'off' }) },
   // ── 주사위 마당 ──
@@ -133,7 +136,7 @@ export function standings(st: Any): Record<string, number> {
     for (const [x, v] of Object.entries((st.total ?? {}) as Record<string, number>)) out[x] = v;
     return out;
   }
-  if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay') {
+  if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay' || st.game === 'mywords' || st.game === 'mafia') {
     for (const [x, v] of Object.entries((st.points ?? {}) as Record<string, number>)) out[x] = v;
     return out;
   }
@@ -222,7 +225,7 @@ export function withRuleCards<St extends BaseState, A, Se>(rules: GameRules<St, 
         const base = typeof (out as unknown as { rng?: number }).rng === 'number' ? (out as unknown as { rng: number }).rng : ctx.now >>> 0;
         const last = pickLast(out as unknown as Any, seats, rngNext(base).state);
         if (!last) return next ? out : null;
-        const d = drawOffers(rules.id, defaults, last.rng);
+        const d = drawOffers(rules.id, { ...defaults, hinder: (out as unknown as { s?: S }).s?.hinder }, last.rng);
         if (d.offers.length === 0) return next ? out : null;
         return { ...out, cardOffer: { picker: last.seat, offers: d.offers, pick: '', at: ctx.now, roulette: last.roulette } };
       }

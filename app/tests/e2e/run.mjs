@@ -50,7 +50,7 @@ async function newPhone(name) {
 }
 
 /** 게임 고르기: 묶음 탭을 누르고 게임 칸을 누른다 (registry 의 GAME_LIST cat 과 같게) */
-const GAME_CAT = { dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', tycoon: 'card', liarfind: 'party', sevens: 'card', yut: 'board', chosung: 'party', bingo: 'board', seotda: 'card', gostop: 'card', relay: 'party', dots: 'board', minigames: 'mini' };
+const GAME_CAT = { dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', tycoon: 'card', liarfind: 'party', mafia: 'party', sevens: 'card', yut: 'board', chosung: 'party', bingo: 'board', seotda: 'card', gostop: 'card', relay: 'party', mywords: 'party', dots: 'board', minigames: 'mini' };
 async function pickGame(page, id) {
   // 게임 고르기는 큰 판에서 (0.37.0). 고르면 판이 저절로 닫힌다
   const open = page.locator('button.lb-game');
@@ -1035,7 +1035,7 @@ try {
       if (await click(pg.locator('.sg.out canvas').first(), '먹구름')) continue;
       // 택배 대결: 아무 데나 쿵쿵 (문을 닫으면 아래 줄이 배달 기사로 이어진다)
       if (await pg.locator('.pk-key.primary').isVisible()) { if (!seen.has('택배대결')) { seen.add('택배대결'); await pg.screenshot({ path: `${SHOTS}/25-미니게임-택배대결.png` }); } await pg.locator('.pk-key').nth(p === E ? 0 : 1).dispatchEvent('pointerdown'); await pg.locator('.pk-key.primary').dispatchEvent('pointerdown'); continue; }
-      // 화투 사천성: 도와줘가 알려 준 두 장을 누른다 · 동물 톡톡 대결은 아무 데나 톡 (밤송이가 가득 차면 위 줄이 다람쥐로 이어진다)
+      // 화투 사천성: 도와줘가 알려 준 두 장을 누른다 · 동물 톡톡 대결은 아무 데나 톡 (기본은 90초 점수 내기라 떨어지는 사람이 없다)
       if (await pg.locator('.sc-help:not([disabled])').isVisible()) { if (!seen.has('화투사천성')) { seen.add('화투사천성'); await pg.screenshot({ path: `${SHOTS}/25-미니게임-화투사천성.png` }); } await pg.locator('.sc-help').click(); for (const b of await pg.locator('.sc-tile.help[data-card]').all()) await b.dispatchEvent('pointerdown').catch(() => {}); continue; }
       if (await click(pg.locator('.mst.zoo canvas').first(), '동물톡톡대결')) continue;
       if (await click(pg.locator('.wr-foe:not([disabled])').first(), '운석전쟁')) continue;

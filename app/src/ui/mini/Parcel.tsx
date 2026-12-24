@@ -77,7 +77,7 @@ export function DuelGame(p: BattleProps) {
         if (e.star) { S.power(); f.ps.text(mid, at + L.s * 1.5, '⭐ 특급 +2', '#ffe066', L.s * 0.95, 1_000); }
         if (e.block > 0) { S.blocked(); f.ps.ring(L.bx, L.by + L.s * (PH - 1), '#63e6be', L.s * 2.4, 420); if (!e.send) f.ps.text(mid, at + L.s * 1.4, `반품 ${e.block}줄 막았다!`, '#63e6be', L.s * 0.9, 1_000); }
         if (n >= 3 || e.empty) { f.ps.quake(3); for (let i = 0; i < 4; i++) f.ps.burst(cx(i * 2 + 0.5), L.by + L.s * 4, ['#ffe066', '#ff8787', '#74c0fc', '#8ce99a'], 14, 220, { size: 4, ms: 1_000, gravity: 180 }); }
-        if (e.send > 0) act({ type: 'send', n: e.send, sky: skyOf(R.grid) }); beat.current = e.send > 0 ? { at: R.t, sky: skyOf(R.grid) } : beat.current;
+        if (e.send > 0) act({ type: st.s.hinder === 'off' ? 'beat' : 'send', n: e.send, sky: skyOf(R.grid) }); beat.current = e.send > 0 ? { at: R.t, sky: skyOf(R.grid) } : beat.current;
       } else if (e.type === 'rise') { S.comeBack(e.n); buzz([40, 25, 40]); f.rise = { at: f.clock, n: e.n }; f.ps.quake(1.4 + e.n * 0.6); f.ps.burst(cx(PW / 2 - 0.5), L.by + L.s * PH, ['#b3a698', '#fa5252', '#e8d5b7'], 18, 170, { size: 3.6, shard: true, from: Math.PI, to: Math.PI * 2, gravity: 300 }); }
       else if (e.type === 'rush' && !rang.current) { rang.current = true; S.rushBell(); say('🎑 명절 대목! 반품이 저절로 와요', true); }
       else if (e.type === 'tidy') { S.spillOver(); buzz([70, 40, 70]); f.tidy = { at: f.clock, grid: e.before, link: e.link }; f.ps.quake(5); f.ps.text(cx(PW / 2 - 0.5), L.by + L.s * 5, '와르르! 하트 하나', '#ff8787', L.s * 1.05, 1_300); act({ type: 'hurt', v: R.hp }); act({ type: 'beat', sky: skyOf(R.grid) }); }
@@ -154,19 +154,19 @@ interface ClosedLook { head: string; bad: string; good: string; icon: string; le
 /** 문을 닫은 사람: 남은 창고에 반품이나 응원을 보내는 배달 기사 */
 export function Closed(p: BattleProps & { look?: ClosedLook }) {
   const look = p.look ?? { head: '🛵 이제 배달 기사!', bad: '📦 반품 한 줄', good: '💝 응원 (한 줄 막기)', icon: '📦', left: '남은 창고', gauge: (x: string) => <Sky sky={p.st.bt.sky[x]} /> };
-  const { st, me, players, names } = p; const { bt } = st; const P = st.participants; const live = alive(bt, P).filter((x) => x !== me);
+  const { st, me, players, names } = p; const { bt } = st; const P = st.participants; const live = alive(bt, P).filter((x) => x !== me); const calm = st.s.hinder === 'off'; // 상대 방해를 끈 판: 구경만
   const [help, setHelp] = useState(false); const [last, setLast] = useState(-1e9); const [aim, setAim] = useState(''); useTick(200, true);
   const rest = closedRest(bt, P); const wait = Math.max(0, rest - (playNow() - last)); const done = bt.step === 'show';
   const news = boxesOf(P, bt.box).pop();
   return (
     <div class="mini-box full wr pk-out">
-      <div class="mh"><div class="mh-row"><b class="mh-main">{look.head}</b><span class="mh-right">{done ? '끝!' : wait > 0 ? `${Math.ceil(wait / 1000)}초` : '보내요!'}</span></div><i class="mh-bar" style={{ transform: `scaleX(${1 - wait / rest})` }} /></div>
-      <div class="pk-pick" role="group" aria-label="보낼 것">
+      <div class="mh"><div class="mh-row"><b class="mh-main">{calm ? '👀 이제 구경해요' : look.head}</b><span class="mh-right">{done ? '끝!' : calm ? '' : wait > 0 ? `${Math.ceil(wait / 1000)}초` : '보내요!'}</span></div><i class="mh-bar" style={{ transform: `scaleX(${calm ? 0 : 1 - wait / rest})` }} /></div>
+      {!calm && <div class="pk-pick" role="group" aria-label="보낼 것">
         <button class={`btn${help ? '' : ' on'}`} aria-pressed={!help} onClick={() => { play('tap'); setHelp(false); }}>{look.bad}</button>
         <button class={`btn${help ? ' on' : ''}`} aria-pressed={help} onClick={() => { play('tap'); setHelp(true); }}>{look.good}</button>
-      </div>
+      </div>}
       <div class={`wr-foes n${live.length}`}>{live.map((x) => (
-        <button key={x} class={`sn-card wr-foe${aim === x && wait > 0 ? ' aim' : ''}`} disabled={wait > 0 || done} onPointerDown={(e) => { e.preventDefault(); if (playNow() - last < rest) return; setLast(playNow()); setAim(x); if (help) S.shieldOn(); else S.hurl(); buzz(30); p.onAction({ type: 'throw', to: x, ...(help ? { help: true } : {}) }); }}>
+        <button key={x} class={`sn-card wr-foe${aim === x && wait > 0 ? ' aim' : ''}`} disabled={calm || wait > 0 || done} onPointerDown={(e) => { e.preventDefault(); if (calm || playNow() - last < rest) return; setLast(playNow()); setAim(x); if (help) S.shieldOn(); else S.hurl(); buzz(30); p.onAction({ type: 'throw', to: x, ...(help ? { help: true } : {}) }); }}>
           {players[x] && <Avatar avatar={players[x].avatar} size={44} ring={players[x].color} />}<b class="sn-name">{names[x]}</b>{look.gauge(x)}<Hearts n={bt.hp[x] ?? 0} />{aim === x && rest - wait < 1_200 && <span class="wr-fly">{help ? '💝' : look.icon}</span>}
         </button>))}</div>
       <div class="hint">{news && news.to ? `${names[news.by] ?? '?'} ${news.n < 0 ? '💝' : look.icon} ${names[news.to] ?? '?'}` : `${look.left} ${live.length}`}</div>

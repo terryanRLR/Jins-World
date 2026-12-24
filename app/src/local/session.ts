@@ -8,7 +8,7 @@ import { SOLO_KINDS, type MiniKind } from '../engine/miniMath';
 import { callersOf, type LiarState } from '../engine/liar';
 
 /** 폰 하나 모드로 할 수 있는 게임. 미니게임 마당은 한 명씩 해도 되는 것만 */
-export const LOCAL_GAMES = ['dice', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'sevens', 'tycoon', 'liarfind', 'yacht', 'minigames', 'yut', 'chosung', 'bingo', 'seotda', 'relay', 'dots', 'gostop'];
+export const LOCAL_GAMES = ['dice', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'sevens', 'tycoon', 'liarfind', 'mafia', 'yacht', 'minigames', 'yut', 'chosung', 'bingo', 'seotda', 'relay', 'dots', 'gostop'];
 
 export interface LocalSeat {
   id: string;
@@ -134,6 +134,12 @@ export function pendingSeats(full: BaseState, clock?: number): string[] {
     case 'tycoon':
       if (phase === 'trade') return Object.keys((st.owe ?? {}) as Record<string, number>);
       return phase === 'play' ? [st.turn as string] : [];
+    case 'mafia': {
+      const gone = (st.gone ?? {}) as Record<string, unknown>; const live = P.filter((x) => !gone[x]); const map = (k: string) => (st[k] ?? {}) as Record<string, unknown>;
+      if (phase === 'role') return P.filter((x) => !map('seen')[x]);
+      if (phase === 'night') return live.filter((x) => !map('closed')[x]);
+      return phase === 'vote' ? live.filter((x) => !map('votes')[x]) : [];
+    }
     case 'liarfind': {
       if (phase === 'word') { const seen = (st.seen ?? {}) as Record<string, boolean>; return P.filter((x) => !seen[x]); }
       if (phase === 'vote') { const v = (st.votes ?? {}) as Record<string, string>; return P.filter((x) => !v[x]); }

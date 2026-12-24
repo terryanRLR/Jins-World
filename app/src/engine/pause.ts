@@ -159,6 +159,10 @@ export function spotOf(st: Any): Spot {
     case 'gostop': return at(phase === 'play', turn, turn);
     // 이어 그리기는 책을 막 넘겨받았을 때, 다 그린 뒤에는 새 책을 막 펼쳤을 때
     case 'relay': return at(phase === 'work' ? Object.keys((st.done ?? {}) as object).length === 0 : phase === 'show' && st.open === 0, '', phase === 'work' ? `w${st.step}` : `b${st.book}`);
+    // 내 낱말을 그려 줘는 주제가 막 열렸을 때나 다음 사람이 낱말을 막 받았을 때
+    case 'mywords': return at(phase === 'topic' || (phase === 'write' && Object.keys((st.wrote ?? {}) as object).length === 0) || (phase === 'turn' && (st.pic as { step?: string } | undefined)?.step === 'pick'), phase === 'topic' ? String(st.chooser ?? '') : '', st.round, phase === 'turn' ? (st.pic as { turn?: number } | undefined)?.turn ?? 0 : phase);
+    // 달밤 마피아는 맡은 일을 볼 때와 낮 이야기가 막 열렸을 때 (밤과 투표는 몰래 고르는 중이라 안 멈춘다)
+    case 'mafia': return at(phase === 'role' || phase === 'day', '', st.day, phase);
     case 'liarfind': return at(phase === 'talk' || phase === 'word', phase === 'talk' ? String(((st.order ?? []) as string[])[Number(st.speaker ?? 0) % Math.max(1, ((st.order ?? []) as string[]).length)] ?? '') : '', phase === 'talk' ? st.speaker : phase === 'word' ? 'w' : 'v');
     // 모두 같이
     case 'yacht': return at(phase === 'play', '', st.turn);

@@ -5,6 +5,7 @@ import {
   type DayRecord,
 } from '../../src/engine/record';
 import { LOCAL_GAMES, advance, startLocal, type LocalSeat } from '../../src/local/session';
+import { roundWinners } from '../../src/engine/streak';
 import type { BaseState, LogEntry } from '../../src/engine/types';
 
 const npc = (id: string, name: string): LocalSeat => ({ id, name, face: '🦉', bg: '#eee', color: '#ccc', isNpc: true, npcLevel: 'normal' });
@@ -13,8 +14,8 @@ const NAMES = { a: '아빠', b: '엄마', c: '진' };
 type St = BaseState & Record<string, unknown>;
 
 /** NPC 셋이 게임 하나를 끝까지 하면서, 심판처럼 상태가 바뀔 때마다 기록한다 */
-function playAndRecord(game: string, seed: number, rec: DayRecord, key: string) {
-  let s = startLocal(game, SEATS, {}, seed);
+function playAndRecord(game: string, seed: number, rec: DayRecord, key: string, seats = SEATS) {
+  let s = startLocal(game, seats, {}, seed);
   let prev: St | null = null;
   for (let i = 0; i < 20_000; i++) {
     const cur = s.full as St;
@@ -41,10 +42,14 @@ describe('오늘의 기록', () => {
     expect(newLines(undefined, [a])).toEqual([a]);
   });
 
+  it('달밤 마피아(넷)는 배틀칩이 없어서 판은 안 적고, 이긴 편은 연승으로 센다', () => {
+    const rec = emptyRecord(0); const st = playAndRecord('mafia', 5, rec, 'm', [...SEATS, npc('d', '할머니')]);
+    expect(Object.keys(rec.games)).toEqual([]); const end = st.log.find((e) => e.kind === 'mfgood' || e.kind === 'mfbad'); expect(end?.seats?.length).toBeGreaterThan(0); expect(roundWinners(end!)).toEqual(end?.seats);
+  });
   it('네 게임을 NPC 끼리 끝까지 하면 판마다 한 줄씩 쌓이고, 배틀칩 합이 맞다', () => {
     const rec = emptyRecord(0);
-    // 라이어 찾기는 사람이 셋 있어야 해서 따로 (liarfind.test.ts)
-    const games = LOCAL_GAMES.filter((g) => g !== 'liarfind');
+    // 라이어 찾기는 사람이 셋 있어야 해서 따로 (liarfind.test.ts). 달밤 마피아는 넷부터라 아래에서
+    const games = LOCAL_GAMES.filter((g) => g !== 'liarfind' && g !== 'mafia');
     games.forEach((g, i) => playAndRecord(g, 7 + i, rec, `s${i}`));
     expect(Object.keys(rec.games)).toHaveLength(games.length);
     for (const g of Object.values(rec.games)) {

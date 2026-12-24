@@ -81,11 +81,12 @@ export function movesOf(men: Men, side: number, got: readonly Cast[]): Move[] {
   return out;
 }
 export interface Moved { men: Men; /** 잡은 말: [편, 말] */ caught: [number, number][]; /** 새로 업었나 */ stacked: boolean; /** 난 말 수 */ out: number }
-export function doMove(men: Men, side: number, mv: Move): Moved {
+/** hit 이 false 면 (상대 방해 끔) 남의 말을 잡지 않고 한 자리에 같이 선다 */
+export function doMove(men: Men, side: number, mv: Move, hit = true): Moved {
   const w = walk(men[side][mv.men[0]], mv.v)!; const to = w.man.at; const caught: [number, number][] = [];
   const next = men.map((list, s) => list.map((m, k): Man => {
     if (s === side) return mv.men.includes(k) || (to !== OUT && m.at === to) ? { at: to, trail: [...w.man.trail] } : m;
-    if (to !== OUT && m.at === to) { caught.push([s, k]); return newMan(); } return m;
+    if (hit && to !== OUT && m.at === to) { caught.push([s, k]); return newMan(); } return m;
   }));
   return { men: next, caught, stacked: to !== OUT && men[side].some((m, k) => m.at === to && !mv.men.includes(k)), out: to === OUT ? mv.men.length : 0 };
 }
@@ -115,16 +116,16 @@ export function value(men: Men, side: number, back: boolean, care: number): numb
   return v;
 }
 /** 고르기. 쉬움은 자주 아무거나, 보통은 눈앞만, 어려움은 남은 결과의 순서와 잡힐 위험까지 본다 */
-export function npcMove(men: Men, side: number, got: readonly Cast[], level: NpcLevel, back: boolean, again: boolean, rng0: number): { move: Move | null; rng: number } {
+export function npcMove(men: Men, side: number, got: readonly Cast[], level: NpcLevel, back: boolean, again: boolean, rng0: number, hit = true): { move: Move | null; rng: number } {
   const list = movesOf(men, side, got); let rng = rng0; const next = () => { const r = rngNext(rng); rng = r.state; return r.value; };
   if (!list.length) return { move: null, rng };
   if (level === 'easy' && next() < 0.55) return { move: list[Math.floor(next() * list.length)], rng };
-  const care = level === 'hard' ? 0.85 : level === 'normal' ? 0.25 : 0; const bonus = again ? 4 : 0;
+  const care = !hit ? 0 : level === 'hard' ? 0.85 : level === 'normal' ? 0.25 : 0; const bonus = again ? 4 : 0;
   const look = (m: Men, left: readonly Cast[], deep: number): number => {
     const opts = deep > 0 ? movesOf(m, side, left) : []; if (!opts.length) return value(m, side, back, care);
-    return Math.max(...opts.map((o) => { const r = doMove(m, side, o); return (r.caught.length ? bonus : 0) + look(r.men, left.filter((_, k) => k !== o.i), deep - 1); }));
+    return Math.max(...opts.map((o) => { const r = doMove(m, side, o, hit); return (r.caught.length ? bonus : 0) + look(r.men, left.filter((_, k) => k !== o.i), deep - 1); }));
   };
   let best = list[0]; let top = -Infinity;
-  for (const o of list) { const r = doMove(men, side, o); const rest = got.filter((_, k) => k !== o.i); const s = (r.caught.length ? bonus : 0) + (level === 'hard' ? look(r.men, rest, Math.min(3, rest.length)) : value(r.men, side, back, care)) + next() * (level === 'hard' ? 0.05 : level === 'normal' ? 1.5 : 2); if (s > top) { top = s; best = o; } }
+  for (const o of list) { const r = doMove(men, side, o, hit); const rest = got.filter((_, k) => k !== o.i); const s = (r.caught.length ? bonus : 0) + (level === 'hard' ? look(r.men, rest, Math.min(3, rest.length)) : value(r.men, side, back, care)) + next() * (level === 'hard' ? 0.05 : level === 'normal' ? 1.5 : 2); if (s > top) { top = s; best = o; } }
   return { move: best, rng };
 }

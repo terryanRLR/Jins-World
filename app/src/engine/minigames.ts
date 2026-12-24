@@ -8,14 +8,18 @@ import {
   type MiniKind, type MiniLevel, type Press, type Quiz, HUMAN_ONLY, KINDS, KIND_INFO, KIND_SHELVES, MINI_LEVELS, NUNCHI_SAME_MS, SOLO_KINDS, groupOf, judgeNunchi, makeQuiz,
   npcNunchiDelay, npcQuiz, quizAnswer, rankBy,
 } from './miniMath';
+import { type Hinder, fixHinder, hinderSwitch } from './hinder';
 import { MINI_ABOUT } from '../data/gameAbout';
 import { BALANCE_QUESTIONS, VOTE_QUESTIONS, WORD_TOPICS } from '../data/questions';
 import {
-  type Battle, type BattleKind, type TurnKind, DUEL_MS, EMPTY_BATTLE, SEND_MAX, WAR_MS, addBox, alive, battleOver, battleValue, boxesOf, closedRest, duelStart, fixBattle, flickNpc, flickOk, flickShow, flickStart, flickTurn, iceNpc, iceOk, iceShow, iceStart, iceTurn, isBattle, isOut, isTurn, pickMs, showMs, siegeNpc, siegeOk, siegeShow, siegeStart, siegeTurn,
+  type Battle, type BattleKind, type TurnKind, DUEL_MS, EMPTY_BATTLE, SEND_MAX, WAR_MS, addBox, pinStart, alive, battleOver, battleValue, boxesOf, closedRest, duelStart, fixBattle, flickNpc, flickOk, flickShow, flickStart, flickTurn, iceNpc, iceOk, iceShow, iceStart, iceTurn, isBattle, isOut, isTurn, pickMs, showMs, siegeNpc, siegeOk, siegeShow, siegeStart, siegeTurn,
   snowNpc, snowOk, snowShow, snowStart, snowTurn, warNpcHurt, warNpcOut, warNpcThrow, warStart, warThrow, zooStart,
 } from './mini/battle';
 import { type ParcelRun, botMs, botPlace, fixParcel, rebuild, receive, rushAt, skyOf, skyOk, startParcel, TIDY_MS } from './mini/parcel';
-import { type ZooRun, BURR_DROP, ZOO_MS, burrsIn, catchBurrs, fixZoo, playZoo, rebuildZoo, startZoo, stepZoo, zooPick, zooPlan, zooThink } from './mini/zoo';
+import { type ZooRun, BURR_DROP, ZOO_SCORE_MAX, burrsIn, catchBurrs, fixZoo, playZoo, rebuildZoo, startZoo, stepZoo, zooMs, zooPick, zooPlan, zooThink } from './mini/zoo';
+import { type Tg, EMPTY_TG, HELP_MS, LAST_MS, READY_MS as TG_READY_MS, SEVEN, TG_MAX_MS, TG_PICS, TG_SHOW_MS, fixTg, tgClose, tgMs, tgNpcMs, tgNpcPut, tgOpen, tgValue } from './mini/tangram';
+import { JAM_LAST_MS, JAM_MS, PB_MS, PB_NPC_MS, PB_SCORE_MAX, pbNpcGain, pbNpcSend } from './mini/pinball';
+import { BU_MS, BU_NPC_MS, buNpcGain, buNpcSend } from './mini/bubble';
 import { type Pick, picker } from './mini/pick';
 import { type Bell, type BellX, AHEAD_MS, BELLS, BELL_MS, EMPTY_BELL, EMPTY_BELLX, HOLD_MS, RESUME_MS, SHOW_BAD_MS, SHOW_OK_MS, addRing, bellStart, bellValue, deal, fairTime, fixBell, fixBellX, judge, npcHand, resume } from './mini/bell';
 import { type Pic, type PicX, CHOOSE_MS, EMPTY_PIC, EMPTY_PICX, GUESS_MAX, REVEAL_MS, WRAP_MS, addSaid, canDoodle, drawMs, fixPic, fixPicX, gains, hintOf, isNear, isRight, masked, npcGuess, npcPlan, npcSayMs, orderOf, planAt, wordsFor } from './mini/draw';
@@ -43,11 +47,19 @@ export interface MiniSettings {
   shake: OnOff;
   /** 은행 보너스: basic 50 · 30 · 10, double 100 · 60 · 20, off 없음 */
   bonus: 'basic' | 'double' | 'off';
+  /** 동물 톡톡 대결: score 점수 내기 · last 끝까지 버티기 */
+  zoo: 'score' | 'last';
+  /** 배틀: 남에게 보내는 방해(밤송이 · 반품 · 운석)와 탈락한 사람이 끼어들기 */
+  hinder: Hinder;
   /** 폰 하나 모드: 한 명씩 해도 되는 게임만 */
   solo?: OnOff;
 }
 
-export const MINI_DEFAULTS: MiniSettings = { pick: 'series', rounds: 5, level: 'normal', shake: 'on', bonus: 'basic' };
+export const MINI_DEFAULTS: MiniSettings = { pick: 'series', rounds: 5, level: 'normal', shake: 'on', bonus: 'basic', zoo: 'score', hinder: 'on' };
+/** 상대 방해 스위치가 듣는 게임 */
+export const HINDER_KINDS: MiniKind[] = ['zoo', 'pinball', 'bubble', 'duel', 'war', 'flick', 'siege', 'ice', 'snow'];
+const calm = (st: MiniState) => st.s.hinder === 'off';
+const zooSc = (st: MiniState) => st.s.zoo !== 'last';
 
 export const BONUS: Record<MiniSettings['bonus'], number[]> = { basic: [50, 30, 10], double: [100, 60, 20], off: [0, 0, 0] };
 
@@ -70,6 +82,8 @@ export const WORD_MAX = 12;
 /** 택배 대결: 심판이 NPC 의 상자를 놓는 박자, 마지막 한 사람이 남은 뒤 늦게 온 소식을 기다리는 시간 */
 export const DUEL_BEAT_MS = 900;
 export const DUEL_LAST_MS = 1_800;
+/** 점수 내기: 끝난 뒤 모두의 마지막 점수를 기다리는 시간 */
+export const SCORE_LAST_MS = 2_500;
 
 /** 공개 화면에만: 하는 동안은 기록 · 심사 대신 「냈다」는 표시만 */
 export interface MiniMarks { sent?: Record<string, boolean>; judged?: Record<string, boolean> }
@@ -121,6 +135,8 @@ export interface MiniState extends BaseState {
   /** 동물 톡톡 대결: NPC 와 대리의 판 (숨은 정보. 남에게는 밤송이 수만 보인다) */
   zoos: Record<string, ZooRun>;
   /** 열 만들기 종: 판 (공개) · 다음 카드와 누가 언제 쳤나 (숨은 정보) */
+  /** 칠교 겨루기: 몇째 그림 · 누가 몇 조각 놓았나 · 점수 */
+  tg: Tg;
   bell: Bell;
   bellX: BellX;
   /** 그림 맞히기: 그림과 힌트 (공개) · 낱말 (숨은 정보: 그리는 사람과 맞힌 사람에게만) */
@@ -158,15 +174,17 @@ export type MiniAction =
   | { type: 'move'; v: string }
   /** 운석 전쟁: 던짐 · 다침(남은 하트) · 떨어짐(버틴 ms) */
   | { type: 'throw'; to?: string; help?: boolean }
-  /** 택배 대결: 줄을 보냄(남에게 갈 반품 n · 내 창고 높이) · 높이만 알림. 동물 톡톡 대결은 높이 대신 밤송이 수(load) */
-  | { type: 'send'; n: number; sky?: string; load?: number }
-  | { type: 'beat'; sky?: string; load?: number }
+  /** 택배 대결: 줄을 보냄(남에게 갈 반품 n · 내 창고 높이) · 높이만 알림. 동물 톡톡 대결은 높이 대신 밤송이 수(load)와 점수(score) */
+  | { type: 'send'; n: number; sky?: string; load?: number; score?: number }
+  | { type: 'beat'; sky?: string; load?: number; score?: number }
   | { type: 'hurt'; v: number }
   | { type: 'out'; v: number }
   | { type: 'word'; text: string }
   /** 열 만들기 종: 쳤다 (보던 카드 n · 그 폰에서 잰 때 t) · 안 쳤다 (h 번째로 멈춘 종) */
   | { type: 'ring'; n: number; t: number; at?: number }
   | { type: 'seen'; h: number }
+  /** 칠교 겨루기: n 번째 그림에 k 조각 놓았다 (일곱이면 다 채운 것, at 그 폰의 서버 시각 · h 도움 받은 수) */
+  | { type: 'tan'; n: number; k: number; at?: number; h?: number }
   /** 그림 맞히기: 낱말 고르기 · 새로 그은 만큼 · i 번째 선부터 지우기 · 답 */
   | { type: 'choose'; i: number }
   | { type: 'ink'; i: number; from: number; h: string; p: string }
@@ -234,7 +252,7 @@ function startRound(st0: MiniState, ctx: Ctx): MiniState {
   return {
     ...st, rng: r.state, round, kind, kinds: [...st.kinds, kind], phase: 'intro', phaseAt: ctx.now, deadline: 0,
     participants, res: {}, proxy: {}, goAt: 0, endAt: 0, seed: 0, presses: [], holder: '', quiz: EMPTY_QUIZ, passes: 0,
-    explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {}, bt: EMPTY_BATTLE, bots: {}, zoos: {}, bell: EMPTY_BELL, bellX: EMPTY_BELLX, pic: EMPTY_PIC, picX: EMPTY_PICX,
+    explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {}, bt: EMPTY_BATTLE, bots: {}, zoos: {}, tg: EMPTY_TG, bell: EMPTY_BELL, bellX: EMPTY_BELLX, pic: EMPTY_PIC, picX: EMPTY_PICX,
     rank: {}, pts: {}, total,
     log: pushLog(st.log, { at: ctx.now, kind: 'mround', n: round }),
   };
@@ -265,6 +283,7 @@ function startGo(st0: MiniState, ctx: Ctx): MiniState {
     return { ...st, rng, seed: sd.value, endAt, deadline: endAt + GRACE_MS, npcDue, res };
   }
   if (isBattle(st.kind)) return startBattle({ ...st, rng }, st.kind, ctx);
+  if (st.kind === 'tangram') return openTan({ ...st, rng, seed: picker(rng).int(1, 2 ** 31 - 2), tg: EMPTY_TG, endAt: now + TG_MAX_MS(st.s.level) }, ctx, 0);
   if (st.kind === 'bell') return dealCards({ ...st, rng, ...asBell(bellStart(st.participants, st.s.level)), endAt: now + BELL_MS, deadline: now + BELL_MS }, ctx);
   if (st.kind === 'draw') {
     const p = picker(rng); const real = st.participants.filter((x) => !autoOf(ctx, x).auto); const order = orderOf(real, st.participants.filter((x) => !real.includes(x)), p);
@@ -321,8 +340,12 @@ function startBattle(st: MiniState, kind: BattleKind, ctx: Ctx): MiniState {
   }
   if (kind === 'zoo') {
     const seed = p.int(1, 2 ** 31 - 2); const npcDue: Record<string, number> = {}; const zoos: Record<string, ZooRun> = {};
-    for (const x of P) if (autoOf(ctx, x).auto) { zoos[x] = startZoo(seed, lv); npcDue[x] = ctx.now + zooThink(autoOf(ctx, x).level, p); }
-    return { ...st, seed, bt: zooStart(P, lv), zoos, npcDue, endAt: ctx.now + ZOO_MS, deadline: ctx.now + ZOO_MS + GRACE_MS, rng: p.state() };
+    for (const x of P) if (autoOf(ctx, x).auto) { zoos[x] = startZoo(seed, lv, zooSc(st)); npcDue[x] = ctx.now + zooThink(autoOf(ctx, x).level, p); }
+    return { ...st, seed, bt: zooStart(P, lv, zooSc(st)), zoos, npcDue, endAt: ctx.now + zooMs(zooSc(st)), deadline: ctx.now + zooMs(zooSc(st)) + GRACE_MS, rng: p.state() };
+  }
+  if (isScored(kind)) {
+    const seed = p.int(1, 2 ** 31 - 2); const npcDue: Record<string, number> = {}; for (const x of P) if (autoOf(ctx, x).auto) { npcDue[x] = ctx.now + p.int(1_500, 3_500); npcDue[`s:${x}`] = ctx.now + SCORED[kind].send(autoOf(ctx, x).level, p); }
+    return { ...st, seed, bt: pinStart(P), npcDue, endAt: ctx.now + SCORED[kind].ms, deadline: ctx.now + SCORED[kind].ms + GRACE_MS, rng: p.state() };
   }
   const bt = kind === 'ice' ? iceStart(P, lv, p) : kind === 'siege' ? siegeStart(P, lv, p) : kind === 'flick' ? flickStart(P, lv, p) : snowStart(P, lv);
   return openTurn({ ...st, bt, rng: p.state() }, ctx);
@@ -330,7 +353,7 @@ function startBattle(st: MiniState, kind: BattleKind, ctx: Ctx): MiniState {
 /** 몰래 고르는 시간을 연다. NPC 와 자리 비운 사람은 조금 있다가 고른다 */
 function openTurn(st0: MiniState, ctx: Ctx): MiniState {
   const p = picker(st0.rng); const npcDue: Record<string, number> = {}; let st = st0; const slow = st.kind === 'siege' || st.kind === 'flick';
-  for (const x of st.participants) { const a = autoOf(ctx, x); if (!a.auto) continue; npcDue[x] = ctx.now + (slow ? p.int(2_200, 5_600) : p.int(1_200, 3_600)); if (!a.npc) st = markProxy(st, x, ctx.now); }
+  for (const x of st.participants) { const a = autoOf(ctx, x); if (!a.auto || (calm(st) && isOut(st.bt, x))) continue; npcDue[x] = ctx.now + (slow ? p.int(2_200, 5_600) : p.int(1_200, 3_600)); if (!a.npc) st = markProxy(st, x, ctx.now); }
   return { ...st, rng: p.state(), votes: {}, voted: {}, npcDue, phaseAt: ctx.now, deadline: ctx.now + pickMs(st.s.level, st.kind as TurnKind) };
 }
 function tickTurn(st0: MiniState, ctx: Ctx): MiniState | null {
@@ -347,7 +370,7 @@ function tickTurn(st0: MiniState, ctx: Ctx): MiniState | null {
     st = { ...st, rng: p.state(), votes: { ...st.votes, [x]: v }, voted: { ...st.voted, [x]: true } };
   }
   // 막 자리를 비운 사람도 대신 골라 준다
-  for (const x of P) if (st.npcDue[x] === undefined && st.votes[x] === undefined && autoOf(ctx, x).auto) st = markProxy({ ...st, npcDue: { ...st.npcDue, [x]: now + 800 } }, x, now);
+  for (const x of P) if (st.npcDue[x] === undefined && st.votes[x] === undefined && autoOf(ctx, x).auto && !(calm(st) && isOut(st.bt, x))) st = markProxy({ ...st, npcDue: { ...st.npcDue, [x]: now + 800 } }, x, now);
   // 산 사람이 모두 고르면 바로 펼친다 (탈락한 사람은 기다리지 않는다)
   if (alive(st.bt, P).every((x) => st.voted[x]) || now >= st.deadline) {
     const p = picker(st.rng); const bt = kind === 'ice' ? iceShow(st.bt, P, st.votes, lv, p) : kind === 'siege' ? siegeShow(st.bt, P, st.votes, lv, p) : kind === 'flick' ? flickShow(st.bt, P, st.votes, p) : snowShow(st.bt, P, st.votes);
@@ -369,7 +392,7 @@ function tickWar(st0: MiniState, ctx: Ctx): MiniState | null {
       // 떨어질 때가 가까울수록 하트가 준다
       const want = Math.max(1, Math.ceil((1 - (now - st.goAt) / span) * 3)); if (want < hp0) st = { ...st, bt: { ...st.bt, hp: { ...st.bt.hp, [x]: want } } };
     }
-    if ((st.npcDue[`t:${x}`] ?? Infinity) <= now) {
+    if (!calm(st) && (st.npcDue[`t:${x}`] ?? Infinity) <= now) {
       const ghost = isOut(st.bt, x); const foes = alive(st.bt, P).filter((y) => y !== x);
       const next = foes.length ? throwRock(st, x, p.of(foes), now, p.state()) : st;
       const q = picker(p.state() + 1); st = { ...(typeof next === 'string' ? st : next), npcDue: { ...(typeof next === 'string' ? st : next).npcDue, [`t:${x}`]: now + warNpcThrow(a.level, ghost, q) }, rng: q.state() };
@@ -378,8 +401,10 @@ function tickWar(st0: MiniState, ctx: Ctx): MiniState | null {
   if (battleOver('war', st.bt, P) || now >= st.deadline) return endRound(st, now);
   return st === st0 ? null : st;
 }
+const CALM_ERR = '상대 방해를 꺼 둔 판이에요';
 /** 운석을 하나 던진다. 받는 쪽이 NPC 면 버티는 시간이 준다 */
 function throwRock(st: MiniState, seat: string, to: string, now: number, rng: number): MiniState | string {
+  if (calm(st)) return CALM_ERR;
   const p = picker(rng); const bt = warThrow(st.bt, st.participants, seat, to, now, p);
   if (typeof bt === 'string') return bt;
   const s = bt.shots[bt.shots.length - 1]; const due = st.npcDue[s.to];
@@ -393,7 +418,7 @@ function shipTo(bt: Battle, P: string[], seat: string, n: number, at: number, p:
 }
 /** 문을 닫은 사람이 고른 사람에게: 반품 한 줄 또는 응원(반품 한 줄 막아 주기). 동물 톡톡 대결은 밤송이 둘 */
 function closedThrow(st: MiniState, seat: string, to: string, help: boolean, now: number): MiniState | string {
-  const { bt } = st; const P = st.participants; const at = now - st.goAt;
+  const { bt } = st; const P = st.participants; const at = now - st.goAt; if (calm(st)) return CALM_ERR;
   if (!isOut(bt, seat)) return st.kind === 'zoo' ? '숲을 떠난 사람만 골라서 보내요' : '문을 닫은 사람만 골라서 보내요';
   if (!alive(bt, P).includes(to)) return '아직 남은 사람에게 보내요';
   if (at < (st.npcDue[`g:${seat}`] ?? 0) - st.goAt) return '조금 쉬었다가 보내요';
@@ -414,7 +439,7 @@ function tickDuel(st0: MiniState, ctx: Ctx): MiniState | null {
     changed = true;
     if (isOut(bt, x)) { // 문을 닫은 NPC: 가끔 하나씩 보낸다. 넷에 하나는 응원
       delete bots[x]; const next = due[`g:${x}`] ?? now + closedRest(bt, P); due[`g:${x}`] = next;
-      if (next <= now) { const foes = alive(bt, P); if (foes.length > 1) bt = addBox(bt, P, { by: x, to: p.of(foes), at, n: p.chance(0.25) ? -1 : 1 }); due[`g:${x}`] = now + Math.round(closedRest(bt, P) * p.num(1.1, 1.9)); }
+      if (next <= now && !calm(st)) { const foes = alive(bt, P); if (foes.length > 1) bt = addBox(bt, P, { by: x, to: p.of(foes), at, n: p.chance(0.25) ? -1 : 1 }); due[`g:${x}`] = now + Math.round(closedRest(bt, P) * p.num(1.1, 1.9)); }
       continue;
     }
     let run = bots[x];
@@ -431,7 +456,7 @@ function tickDuel(st0: MiniState, ctx: Ctx): MiniState | null {
     if (now - when > 5_000) when = now;
     while (when <= now && run.out === null) {
       for (const e of botPlace(run, st.seed, lv, a.level, when - st.goAt, p)) {
-        if (e.type === 'ship') bt = shipTo(bt, P, x, e.send, at, p);
+        if (e.type === 'ship' && !calm(st)) bt = shipTo(bt, P, x, e.send, at, p);
         else if (e.type === 'tidy') when += TIDY_MS;
       }
       when += botMs(a.level, p);
@@ -444,12 +469,36 @@ function tickDuel(st0: MiniState, ctx: Ctx): MiniState | null {
   return over() ? close() : st;
 }
 
+// ── 🌕 달나라 핀볼 · 🐸 방울방울 개구리 ── 사람은 각자 폰에서 하고 점수만 보낸다. 심판은 누구에게 방해가 가나와 NPC 의 점수만 맡는다
+type Scored = 'pinball' | 'bubble';
+const SCORED: Record<Scored, { ms: number; step: number; gain: typeof pbNpcGain; send: typeof pbNpcSend }> = {
+  pinball: { ms: PB_MS, step: PB_NPC_MS, gain: pbNpcGain, send: pbNpcSend },
+  bubble: { ms: BU_MS, step: BU_NPC_MS, gain: buNpcGain, send: buNpcSend },
+};
+const isScored = (k: MiniKind | ''): k is Scored => k === 'pinball' || k === 'bubble';
+function tickPin(st0: MiniState, ctx: Ctx): MiniState | null {
+  const G = SCORED[st0.kind as Scored];
+  const now = ctx.now; const P = st0.participants; let st = st0;
+  if (st.bt.step === 'show') return now >= st.deadline ? endRound(st, now) : null;
+  if (now >= st.endAt) return { ...st, bt: { ...st.bt, step: 'show' }, deadline: now + SCORE_LAST_MS, npcDue: {} };
+  if (now < (st.npcDue['~'] ?? 0)) return null;
+  const p = picker(st.rng); const at = now - st.goAt; const due: Record<string, number> = { ...st.npcDue }; let bt = st.bt; let changed = false;
+  for (const x of P) {
+    const a = autoOf(ctx, x); if (!a.auto) { if (due[x] !== undefined) { delete due[x]; delete due[`s:${x}`]; changed = true; } continue; }
+    changed = true; if (due[x] === undefined) { due[x] = now + 1_500; due[`s:${x}`] = now + G.send(a.level, p); st = markProxy(st, x, now); }
+    let score = bt.score[x] ?? 0; let when = now - due[x] > 5_000 ? now : due[x]; const jam = boxesOf(P, bt.box).some((b) => b.to === x && at - b.at < JAM_MS);
+    while (when <= now) { score += G.gain(st.s.level, a.level, when - st.goAt, jam ? 1 : 0, p); when += Math.round(G.step * p.num(0.7, 1.3)); } due[x] = when; bt = { ...bt, score: { ...bt.score, [x]: Math.min(PB_SCORE_MAX, score) } };
+    if (now >= due[`s:${x}`]) { due[`s:${x}`] = now + G.send(a.level, p); if (!calm(st) && at < G.ms - JAM_LAST_MS) bt = shipTo(bt, P, x, p.int(1, 3), at, p); }
+  }
+  return changed ? { ...st, bt, npcDue: { ...due, '~': now + DUEL_BEAT_MS }, rng: p.state() } : null;
+}
+
 // ── 🐾 동물 톡톡 대결 ── 택배와 같은 길: 사람은 각자 폰에서 하고, 심판은 누가 누구에게 보냈는지와 NPC 의 판만 맡는다
 function tickZoo(st0: MiniState, ctx: Ctx): MiniState | null {
   const now = ctx.now; const P = st0.participants; const lv = st0.s.level; let st = st0;
   if (st.bt.step === 'show') return now >= st.deadline ? endRound({ ...st, zoos: {} }, now) : null;
-  const over = () => alive(st.bt, P).length <= 1 || now >= st.endAt;
-  const close = (): MiniState => ({ ...st, bt: { ...st.bt, step: 'show' }, deadline: now + DUEL_LAST_MS, npcDue: {} });
+  const sc = zooSc(st0); const over = () => (!sc && alive(st.bt, P).length <= 1) || now >= st.endAt;
+  const close = (): MiniState => ({ ...st, bt: { ...st.bt, step: 'show' }, deadline: now + (sc ? SCORE_LAST_MS : DUEL_LAST_MS), npcDue: {} });
   if (over()) return close();
   if (now < (st.npcDue['~'] ?? 0)) return null;
   const p = picker(st.rng); const at = now - st.goAt; const zoos = { ...st.zoos }; const due: Record<string, number> = { ...st.npcDue }; let bt = st.bt; let changed = false;
@@ -459,12 +508,12 @@ function tickZoo(st0: MiniState, ctx: Ctx): MiniState | null {
     changed = true;
     if (isOut(bt, x)) { // 숲을 떠난 NPC: 가끔 밤송이를 던진다. 넷에 하나는 응원
       delete zoos[x]; const next = due[`g:${x}`] ?? now + closedRest(bt, P); due[`g:${x}`] = next;
-      if (next <= now) { const foes = alive(bt, P); if (foes.length > 1) bt = addBox(bt, P, { by: x, to: p.of(foes), at, n: p.chance(0.25) ? -1 : 2 }); due[`g:${x}`] = now + Math.round(closedRest(bt, P) * p.num(1.1, 1.9)); }
+      if (next <= now && !calm(st)) { const foes = alive(bt, P); if (foes.length > 1) bt = addBox(bt, P, { by: x, to: p.of(foes), at, n: p.chance(0.25) ? -1 : 2 }); due[`g:${x}`] = now + Math.round(closedRest(bt, P) * p.num(1.1, 1.9)); }
       continue;
     }
     let run = zoos[x];
     if (!run) { // 막 자리를 비운 사람: 보이던 밤송이 수 그대로 대리가 이어 한다
-      run = { ...rebuildZoo(startZoo(st.seed, lv), bt.load[x], st.seed, lv, at), hp: bt.hp[x] ?? 1, got: bt.nbox }; due[x] = now + 1_500; st = markProxy(st, x, now);
+      run = { ...rebuildZoo(startZoo(st.seed, lv, sc), bt.load[x], st.seed, lv, at), hp: bt.hp[x] ?? 1, got: bt.nbox, score: bt.score[x] ?? 0 }; due[x] = now + 1_500; st = markProxy(st, x, now);
     } else run = { ...run, used: [...run.used], q: [...run.q] };
     for (const b of boxesOf(P, bt.box)) if (b.id >= run.got && b.to === x) catchBurrs(run, { n: b.n, at: b.at, id: b.id });
     run.got = bt.nbox;
@@ -473,16 +522,38 @@ function tickZoo(st0: MiniState, ctx: Ctx): MiniState | null {
     while (when <= now && run.out === null) {
       const t = when - st.goAt; stepZoo(run, st.seed, lv, t); if (run.out !== null) break;
       const to = t >= run.free ? zooPick(run, lv, a.level, p) : null; const m = to && playZoo(run, st.seed, lv, to[0], to[1], t);
-      if (m) bt = shipTo(bt, P, x, m.send, at, p);
+      if (m && !calm(st)) bt = shipTo(bt, P, x, m.send, at, p);
       when = Math.max(when, st.goAt + run.free) + zooThink(a.level, p);
     }
     stepZoo(run, st.seed, lv, at);
     due[x] = when; zoos[x] = run;
-    bt = { ...bt, load: { ...bt.load, [x]: burrsIn(run.cells) }, hp: { ...bt.hp, [x]: run.hp }, ...(run.out !== null ? { out: { ...bt.out, [x]: run.out } } : {}) };
+    bt = { ...bt, load: { ...bt.load, [x]: burrsIn(run.cells) }, ...(sc ? { score: { ...bt.score, [x]: run.score } } : {}), hp: { ...bt.hp, [x]: run.hp }, ...(run.out !== null ? { out: { ...bt.out, [x]: run.out } } : {}) };
   }
   if (!changed) return null;
   st = { ...st, bt, zoos, npcDue: { ...due, '~': now + DUEL_BEAT_MS }, rng: p.state() };
   return over() ? close() : st;
+}
+
+// ── 🧩 칠교 겨루기 (engine/mini/tangram.ts) ── 그림은 각자 폰에서 채우고, 「몇 조각 놓았다 · 다 채웠다」만 온다
+function openTan(st: MiniState, ctx: Ctx, n: number): MiniState { const at = ctx.now + TG_READY_MS; return { ...st, tg: tgOpen(st.tg, n, st.participants, st.s.level, at), npcDue: {}, deadline: at }; }
+/** 한 명이 끝내면 남은 사람에게 20초. 사람이 다 끝냈으면 NPC 는 오래 안 기다린다 */
+function hurryTan(st: MiniState, ctx: Ctx): MiniState {
+  const { tg } = st; const P = st.participants; const wait = P.filter((x) => tg.got[x] === undefined); if (!wait.length) return { ...st, tg: tgClose(tg, P, st.s.level), deadline: ctx.now + TG_SHOW_MS, npcDue: {} }; if (wait.length === P.length) return st;
+  const people = P.some((x) => !autoOf(ctx, x).auto) && !wait.some((x) => !autoOf(ctx, x).auto); const end = Math.min(st.deadline, ctx.now + (people ? 5_000 : LAST_MS)); return end === st.deadline ? st : { ...st, deadline: end };
+}
+function tickTan(st0: MiniState, ctx: Ctx): MiniState | null {
+  const now = ctx.now; const P = st0.participants; const lv = st0.s.level; let st = st0; const { tg } = st;
+  if (tg.step === 'ready') { if (now < st.deadline) return null; const p = picker(st.rng); const npcDue: Record<string, number> = {}; for (const x of P) if (autoOf(ctx, x).auto) npcDue[x] = tg.at + tgNpcMs(lv, tg.n, autoOf(ctx, x).level, p); return { ...st, tg: { ...tg, step: 'play' }, deadline: tg.at + tgMs(lv), npcDue, rng: p.state() }; }
+  if (tg.step === 'show') return now < st.deadline ? null : tg.n + 1 >= TG_PICS ? endRound(st, now) : openTan(st, ctx, tg.n + 1);
+  if (now >= st.deadline) return { ...st, tg: tgClose(tg, P, lv), deadline: now + TG_SHOW_MS, npcDue: {} };
+  if (now < (st.npcDue['~'] ?? 0)) return null;
+  const due = { ...st.npcDue }; const put = { ...tg.put }; const got = { ...tg.got }; const p = picker(st.rng); let news = false;
+  for (const x of P) {
+    const a = autoOf(ctx, x); if (!a.auto) { if (due[x] !== undefined) { delete due[x]; news = true; } continue; } if (got[x] !== undefined) continue;
+    if (due[x] === undefined) { due[x] = now + Math.round(tgNpcMs(lv, tg.n, a.level, p) * Math.max(0.3, (SEVEN.length - (put[x] ?? 0)) / SEVEN.length)); st = markProxy(st, x, now); news = true; }
+    if (now >= due[x]) { got[x] = due[x] - tg.at; put[x] = SEVEN.length; news = true; } else { const k = Math.max(put[x] ?? 0, tgNpcPut(lv, tg.n, now - tg.at, due[x] - tg.at)); if (k !== put[x]) { put[x] = k; news = true; } }
+  }
+  if (!news) return null; return hurryTan({ ...st, tg: { ...tg, put, got }, npcDue: { ...due, '~': now + DUEL_BEAT_MS }, rng: p.state() }, ctx);
 }
 
 // ── 🔔 열 만들기 종 (engine/mini/bell.ts) ──
@@ -620,6 +691,7 @@ function endRound(st: MiniState, now: number): MiniState {
       break;
     }
     case 'bell': for (const x of P) values[x] = bellValue(st.bell, x); break;
+    case 'tangram': for (const x of P) values[x] = tgValue(st.tg, x, st.s.level); break;
     case 'draw': for (const x of P) values[x] = st.pic.score[x] ?? 0; break;
     default:
       break;
@@ -691,6 +763,7 @@ function fixSettings(raw: Partial<MiniSettings> | undefined): MiniSettings {
   s.rounds = (Number(s.rounds) || MINI_DEFAULTS.rounds) as MiniSettings['rounds'];
   if (!isSeries(s.pick) && !KINDS.includes(s.pick as MiniKind)) s.pick = 'series';
   if (!MINI_LEVELS.includes(s.level)) s.level = MINI_DEFAULTS.level;
+  s.zoo = s.zoo === 'last' ? 'last' : 'score'; s.hinder = fixHinder(s.hinder);
   return s;
 }
 
@@ -699,15 +772,17 @@ const setOpts = (opts: SettingDef['options']) => opts;
 export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> = {
   id: 'minigames',
   title: '미니게임 마당',
-  rulesVersion: 12,
+  rulesVersion: 17,
   defaultSettings: MINI_DEFAULTS,
   settingsSchema: [
-    { key: 'pick', label: '게임', help: '경쟁은 기록 내기, 배틀은 살아남기예요. 섞기는 무작위로 이어 해요', options: setOpts([
+    { key: 'pick', label: '게임', help: '경쟁은 기록 내기, 배틀은 맞붙기예요. 섞기는 무작위로 이어 해요', options: setOpts([
       { value: 'series', label: '🎲 모두 섞기', shelf: '이어 하기', about: MINI_ABOUT.series }, { value: 'race', label: '🏁 경쟁만 섞기', shelf: '이어 하기', about: MINI_ABOUT.race }, { value: 'battle', label: '⚔️ 배틀만 섞기', shelf: '이어 하기', about: MINI_ABOUT.battle },
       ...KIND_SHELVES.flatMap((h) => h.list.map((k) => ({ value: k, label: `${KIND_INFO[k].emoji} ${KIND_INFO[k].title}`, shelf: h.title, about: MINI_ABOUT[k] }))),
     ]) },
     { key: 'rounds', label: '판 수', options: [1, 3, 5, 7].map((v) => ({ value: v, label: `${v}판` })) },
     { key: 'level', label: '난이도', help: '쉬움은 아이 · 어르신도 편해요', options: [{ value: 'easy', label: '🌱 쉬움' }, { value: 'normal', label: '🙂 보통' }, { value: 'hard', label: '🔥 어려움' }] },
+    { key: 'zoo', label: '동물 톡톡 대결', help: '점수 내기는 90초 동안 점수로 겨뤄요. 버티기는 밤송이가 가득 차면 하트를 잃어요', options: [{ value: 'score', label: '⭐ 점수 내기' }, { value: 'last', label: '❤️ 끝까지 버티기' }], showIf: (s) => s.solo !== 'on' && ['zoo', 'battle', 'series', undefined].includes(s.pick as string) },
+    hinderSwitch('끄면 밤송이, 핀볼 구름, 반품, 운석을 안 보내고, 먼저 떨어진 사람은 구경만 해요', (s) => s.solo !== 'on' && ['battle', 'series', undefined, ...HINDER_KINDS].includes(s.pick as MiniKind)),
     { key: 'shake', label: '흔들기왕 넣기', help: '섞어 할 때. 흔들기 센서가 없는 폰이 있으면 꺼요', options: [{ value: 'on', label: '켬' }, { value: 'off', label: '끔' }], showIf: (s) => s.pick === undefined || s.pick === 'series' || s.pick === 'race' },
     { key: 'bonus', label: '은행 보너스', help: '총점 1 · 2 · 3등에게', options: [
       { value: 'basic', label: '50 · 30 · 10' }, { value: 'double', label: '100 · 60 · 20' }, { value: 'off', label: '없음' },
@@ -725,7 +800,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
     const st: MiniState = {
       game: 'minigames', s, round: 0, kinds: [], kind: '', phase: 'wait', phaseAt: ctx.now, deadline: 0,
       participants: [], res: {}, proxy: {}, goAt: 0, endAt: 0, seed: 0, presses: [], holder: '', quiz: EMPTY_QUIZ, passes: 0,
-      explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {}, bt: EMPTY_BATTLE, bots: {}, zoos: {}, bell: EMPTY_BELL, bellX: EMPTY_BELLX, pic: EMPTY_PIC, picX: EMPTY_PICX,
+      explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {}, bt: EMPTY_BATTLE, bots: {}, zoos: {}, tg: EMPTY_TG, bell: EMPTY_BELL, bellX: EMPTY_BELLX, pic: EMPTY_PIC, picX: EMPTY_PICX,
       rank: {}, pts: {}, total: {}, bonus: {}, bank, startNet, rng: seed >>> 0, log: [],
     };
     return startRound(st, ctx);
@@ -763,11 +838,18 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
       case 'move': {
         if (st.phase !== 'go' || !isTurn(st.kind) || st.bt.step !== 'pick') return { error: '지금은 고를 수 없어요' };
         if (now > st.deadline) return late();
+        if (calm(st) && isOut(st.bt, seat)) return { error: '지금은 구경만 해요' };
         const v = String(a.v);
         const bad = st.kind === 'ice' ? (iceOk(st.bt, v) ? null : '깨진 얼음이에요') : st.kind === 'siege' ? siegeOk(st.bt, seat, v) : st.kind === 'flick' ? flickOk(st.bt, st.participants, seat, v) : snowOk(st.bt, st.participants, seat, v);
         if (bad) return { error: bad };
         // 펼치기 전에는 바꿀 수 있다
         return { ...st, votes: { ...st.votes, [seat]: v }, voted: { ...st.voted, [seat]: true } };
+      }
+      case 'tan': {
+        // 앞 그림의 늦은 소식은 조용히 버린다
+        if (st.phase !== 'go' || st.kind !== 'tangram') return { error: '지금은 할 수 없어요' }; const { tg } = st; if (tg.step !== 'play' || Number(a.n) !== tg.n || tg.got[seat] !== undefined) return st; const k = Math.round(Number(a.k)); if (!(k >= 0 && k <= SEVEN.length)) return st;
+        if (k < SEVEN.length) return { ...st, tg: { ...tg, put: { ...tg.put, [seat]: k } } }; const t = Math.max(1, Math.min(now, Number(a.at) || now) - tg.at) + Math.max(0, Math.min(7, Math.round(Number(a.h) || 0))) * HELP_MS;
+        return hurryTan({ ...st, tg: { ...tg, put: { ...tg.put, [seat]: k }, got: { ...tg.got, [seat]: t } } }, ctx);
       }
       case 'throw': {
         if (st.phase === 'go' && (st.kind === 'duel' || st.kind === 'zoo')) { const d = closedThrow(st, seat, String(a.to ?? ''), !!a.help, now); return typeof d === 'string' ? { error: d } : d; }
@@ -777,14 +859,20 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
       }
       case 'send':
       case 'beat': {
-        if (st.phase !== 'go' || (st.kind !== 'duel' && st.kind !== 'zoo')) return { error: '지금은 할 수 없어요' };
+        if (st.phase !== 'go' || (st.kind !== 'duel' && st.kind !== 'zoo' && !isScored(st.kind))) return { error: '지금은 할 수 없어요' };
         // 끝나는 순간에 엇갈려 온 것은 조용히 넘긴다. 대리가 하는 중이면 그 판이 맞다
         if (isOut(st.bt, seat) || st.bots[seat] || st.zoos[seat]) return st;
+        if (isScored(st.kind)) { // 점수는 오르기만 한다. 방해는 세 가지 가운데 하나
+          const got = Math.round(Number(a.score)); const k = a.type === 'send' ? Math.round(Number(a.n)) : 0; if (!Number.isFinite(got)) return st; const bt = { ...st.bt, score: { ...st.bt.score, [seat]: Math.max(st.bt.score[seat] ?? 0, Math.min(PB_SCORE_MAX, got)) } };
+          if (!(k >= 1 && k <= 3) || st.bt.step === 'show' || calm(st) || now - st.goAt > SCORED[st.kind].ms - JAM_LAST_MS || now < (st.npcDue[`g:${seat}`] ?? 0)) return { ...st, bt }; const p = picker(st.rng); return { ...st, bt: shipTo(bt, st.participants, seat, k, now - st.goAt, p), npcDue: { ...st.npcDue, [`g:${seat}`]: now + 4_000 }, rng: p.state() };
+        }
         const load = Number(a.load);
         if (st.kind === 'zoo' ? !Number.isInteger(load) || load < 0 || load > zooPlan(st.s.level).cap + BURR_DROP : !skyOk(a.sky)) return st;
-        const bt = st.kind === 'zoo' ? { ...st.bt, load: { ...st.bt.load, [seat]: load } } : { ...st.bt, sky: { ...st.bt.sky, [seat]: a.sky! } };
+        // 점수는 오르기만 한다. 끝난 뒤에 닿은 마지막 점수까지 받는다
+        const score = Math.round(Number(a.score)); const up = st.kind === 'zoo' && zooSc(st) && Number.isFinite(score) ? { score: { ...st.bt.score, [seat]: Math.max(st.bt.score[seat] ?? 0, Math.min(ZOO_SCORE_MAX, score)) } } : {};
+        const bt = st.kind === 'zoo' ? { ...st.bt, load: { ...st.bt.load, [seat]: load }, ...up } : { ...st.bt, sky: { ...st.bt.sky, [seat]: a.sky! } };
         const n = a.type === 'send' ? Math.round(Number(a.n)) : 0;
-        if (!(n > 0) || st.bt.step === 'show') return { ...st, bt };
+        if (!(n > 0) || st.bt.step === 'show' || calm(st)) return { ...st, bt };
         const p = picker(st.rng);
         return { ...st, bt: shipTo(bt, st.participants, seat, Math.min(SEND_MAX, n), now - st.goAt, p), rng: p.state() };
       }
@@ -792,7 +880,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
       case 'out': {
         if (st.phase !== 'go' || (st.kind !== 'war' && st.kind !== 'duel' && st.kind !== 'zoo')) return { error: '지금은 할 수 없어요' };
         if (isOut(st.bt, seat)) return { error: st.kind === 'duel' ? '벌써 문을 닫았어요' : st.kind === 'zoo' ? '벌써 숲을 떠났어요' : '벌써 떨어졌어요' };
-        if (st.bots[seat] || st.zoos[seat]) return st;
+        if (st.bots[seat] || st.zoos[seat] || (st.kind === 'zoo' && zooSc(st))) return st; // 점수 내기에는 떨어지는 사람이 없다
         const v = Math.round(Number(a.v)); if (!Number.isFinite(v)) return { error: '모르는 결과예요' };
         // 하트는 줄기만 한다. 떨어진 때는 지난 시간을 넘을 수 없다
         if (a.type === 'hurt') return { ...st, bt: { ...st.bt, hp: { ...st.bt.hp, [seat]: Math.max(1, Math.min(st.bt.hp[seat] ?? 1, v)) } } };
@@ -913,6 +1001,8 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
     if (st.kind === 'war') return tickWar(st, ctx);
     if (st.kind === 'duel') return tickDuel(st, ctx);
     if (st.kind === 'zoo') return tickZoo(st, ctx);
+    if (isScored(st.kind)) return tickPin(st, ctx);
+    if (st.kind === 'tangram') return tickTan(st, ctx);
     if (st.kind === 'bell') return tickBell(st, ctx);
     if (st.kind === 'draw') return tickPic(st, ctx);
     switch (st.kind) {
@@ -999,7 +1089,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
     };
   },
 
-  lazy: (a, before, after) => ((a?.type === 'ring' || a?.type === 'seen') && !!before && !!after
+  lazy: (a, before, after) => (a?.type === 'tan' && !!before && !!after && Object.keys(before.tg.got).length === Object.keys(after.tg.got).length && before.tg.step === after.tg.step) || ((a?.type === 'ring' || a?.type === 'seen') && !!before && !!after
     // 종: 처음 울린 것과 판정은 바로 알리고, 그 사이의 대답은 모아 둔다 (느린 심판 폰이 하나씩 쓰다 밀리지 않게)
     ? before.bell.step === after.bell.step : false) || a?.type === 'send' || a?.type === 'beat' || a?.type === 'ink' || a?.type === 'cut',
 
@@ -1048,6 +1138,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
       bt: fixBattle(r.bt),
       bots: Object.fromEntries(Object.entries(r.bots ?? {}).map(([x, v]) => [x, fixParcel(v)])),
       zoos: Object.fromEntries(Object.entries(r.zoos ?? {}).map(([x, v]) => [x, fixZoo(v)])),
+      tg: fixTg(r.tg),
       bell: fixBell(r.bell),
       bellX: fixBellX(r.bellX),
       pic: fixPic(r.pic),

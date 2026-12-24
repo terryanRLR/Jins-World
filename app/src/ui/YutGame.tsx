@@ -28,7 +28,7 @@ export function rulesText(st: { s: View['s'] }): string[] {
     '윷이나 모가 나오면 한 번 더 던져요. 결과가 여럿이면 어느 말에 무엇을 쓸지 골라요.',
     s.back === 'on' ? '빨간 화살표가 있는 가락 하나만 배가 나오면 빽도: 나가 있는 말이 뒤로 한 칸. 나간 말이 없으면 그냥 넘어가요.' : '빽도는 없어요.',
     '화살표가 있는 모서리나 가운데 방에 딱 멈추면 다음에는 지름길로 가요.',
-    `같은 편 말과 만나면 업고 같이 움직여요. 남의 말이 있는 자리에 멈추면 잡아서 처음으로 돌려보내요${s.again === 'on' ? '. 잡으면 한 번 더 던져요' : ''}.`,
+    `같은 편 말과 만나면 업고 같이 움직여요. ${s.hinder === 'off' ? '상대 방해를 꺼 둬서 남의 말은 안 잡고 같은 자리에 같이 서요' : `남의 말이 있는 자리에 멈추면 잡아서 처음으로 돌려보내요${s.again === 'on' ? '. 잡으면 한 번 더 던져요' : ''}`}.`,
     ...(s.nak === 'on' ? ['가끔 가락이 멍석 밖으로 나가면 낙! 그 번은 꽝이에요.'] : []),
     `출발 자리를 지나쳐야 말이 나요. 말 ${n}개를 모두 먼저 내보내면 이겨요${s.mode === 'team' ? '. 같은 편은 말을 같이 써요' : ''}.`,
     `${s.stake ? `진 사람은 저마다 🪙 ${s.stake}을 내고 이긴 편이 나눠 가져요. ` : ''}제한시간 ${s.time}초 (넘기면 대신 해 줘요).`,
@@ -133,7 +133,7 @@ export function YutGame(props: {
   /** 이 말을 옮기면 무슨 일이 생기나 */
   const effect = (m: Move) => {
     if (m.to === OUT) return m.men.length > 1 ? `🏁 ${m.men.length}개 나요!` : '🏁 나요!';
-    if (st.men.some((x, s) => s !== mySide && x.some((y) => y.at === m.to))) return '⚔️ 잡아요!';
+    if (st.s.hinder !== 'off' && st.men.some((x, s) => s !== mySide && x.some((y) => y.at === m.to))) return '⚔️ 잡아요!';
     if (st.men[mySide].some((x, k) => x.at === m.to && !m.men.includes(k))) return '🤝 업어요';
     return m.to === 5 || m.to === 10 || m.to === MID ? '↗️ 지름길로' : m.v < 0 ? '뒤로 1칸' : `${m.v}칸`;
   };

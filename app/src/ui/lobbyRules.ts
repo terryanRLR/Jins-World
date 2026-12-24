@@ -17,12 +17,12 @@ export interface RuleRow {
 export const picksGame = (d: SettingDef): boolean => d.options.length > 0 && d.options.every((o) => !!o.about);
 
 /** 폰 하나 모드에서 뜻이 없는 스위치 (사람이 동시에 누르는 것들). local/session.ts 가 값을 알아서 정한다 */
-const LOCAL_HIDE: Record<string, string> = { onecard: 'call', thief: 'peek', liar: 'callers', hula: 'thanks', chosung: 'win', relay: 'cheer' };
+const LOCAL_HIDE: Record<string, string[]> = { onecard: ['call'], thief: ['peek'], liar: ['callers'], hula: ['thanks'], chosung: ['win'], relay: ['cheer'], minigames: ['zoo', 'hinder'] };
 
 /** 폰 하나 모드용: 뜻 없는 스위치를 빼고, 미니게임은 한 명씩 할 수 있는 것만 고르게 */
 export function localRuleRows(game: string, saved: Record<string, unknown>): RuleRow[] {
   return ruleRows(game, saved)
-    .filter((r) => LOCAL_HIDE[game] !== r.def.key)
+    .filter((r) => !LOCAL_HIDE[game]?.includes(r.def.key))
     .map((r) => (game === 'minigames' && r.def.key === 'pick'
       ? { ...r, def: { ...r.def, options: r.def.options.filter((o) => o.value === 'series' || SOLO_KINDS.includes(o.value as MiniKind)) } }
       : r));

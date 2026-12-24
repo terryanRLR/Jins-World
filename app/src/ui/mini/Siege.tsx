@@ -139,7 +139,7 @@ export function SiegeGame(p: BattleProps) {
   };
 
   // ── 조작 ── 아무 데나 누르고 뒤로 당긴다 (새총). 먹구름은 비를 뿌릴 곳을 누른다
-  const canAim = !show && !dead && !resting; const canRain = !show && cloud && !bt.tired[me];
+  const canAim = !show && !dead && !resting; const calm = st.s.hinder === 'off'; const canRain = !show && cloud && !bt.tired[me] && !calm;
   const setRain = (x: number, done: boolean) => { const v = Math.max(0, Math.min(bt.wide, Math.round(x))); rainRef.current = v; setRainState(v); if (done) { send(rainText(v)); S.drizzle(); buzz(20); } };
   const point = (q: Pointer, _w: number, h: number) => {
     if (canRain) { const f = film.current.frame; if (f && (q.type !== 'move' || pull.current)) { pull.current = q.type === 'up' ? null : { x0: q.x, y0: q.y, x: q.x, y: q.y, on: false, tick: 0 }; setRain((q.x - f.ox) / f.k, q.type === 'up'); } return; }
@@ -162,7 +162,7 @@ export function SiegeGame(p: BattleProps) {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (isStopped() || (e.target as HTMLElement | null)?.closest?.('input, textarea')) return; const k = keys.current; const b = now.current.st.bt; const d = e.shiftKey ? 5 : 1;
-      if (isOut(b, me)) { if (b.step !== 'pick' || b.tired[me]) return; const x = rainRef.current ?? b.wide / 2; if (e.key === 'ArrowLeft') k.setRain(x - 3, false); else if (e.key === 'ArrowRight') k.setRain(x + 3, false); else if (e.key === ' ' || e.key === 'Enter') k.setRain(x, true); else return; e.preventDefault(); return; }
+      if (isOut(b, me)) { if (b.step !== 'pick' || b.tired[me] || now.current.st.s.hinder === 'off') return; const x = rainRef.current ?? b.wide / 2; if (e.key === 'ArrowLeft') k.setRain(x - 3, false); else if (e.key === 'ArrowRight') k.setRain(x + 3, false); else if (e.key === ' ' || e.key === 'Enter') k.setRain(x, true); else return; e.preventDefault(); return; }
       if (e.key === 'ArrowLeft') k.nudge('deg', d); else if (e.key === 'ArrowRight') k.nudge('deg', -d); else if (e.key === 'ArrowUp') k.nudge('pow', d); else if (e.key === 'ArrowDown') k.nudge('pow', -d); else if (e.key === 'a') k.walk(-1); else if (e.key === 'd') k.walk(1); else if (/^[1-4]$/.test(e.key)) k.choose(TOYS[Number(e.key) - 1]); else if (e.key === ' ' || e.key === 'Enter') { if (!e.repeat) k.fire(); } else return; e.preventDefault();
     };
     const up = (e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) againRef.current(); }; window.addEventListener('keydown', down); window.addEventListener('keyup', up); return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
@@ -170,13 +170,13 @@ export function SiegeGame(p: BattleProps) {
 
   useTick(200, true); const left = Math.max(0, untilServer(st.deadline) - AIM_GRACE_MS); const sec = Math.ceil(left / 1000); useEffect(() => { if (!show && !ready && !cloud && sec <= 3 && sec > 0) S.hurry(sec); }, [sec, show]);
   const L = alive(bt, P); const n = L.filter((x) => st.voted[x]).length; const told = show && -untilServer(st.phaseAt) > bt.len - 1_000; const hp = show && !told ? (bt.hp[me] ?? 0) - (bt.fx[me] ?? 0) : bt.hp[me] ?? 0; const got = bt.won[me];
-  const line = show ? (!told ? (Object.keys(bt.moves).length ? '모두 한꺼번에 발사!' : '아무도 안 쐈어요') : cloud ? `남은 사람 ${L.length}명` : dead ? '이제 먹구름이에요. 비를 뿌려요' : got ? `🎁 선물! ${got === 'h' ? '하트 하나' : `${WAS[got]} 하나`}` : (bt.fx[me] ?? 0) < 0 ? `하트 ${-(bt.fx[me] ?? 0)}개를 잃었어요` : '휴, 하나도 안 젖었어요!')
-    : resting ? '🚽 쉬는 동안 대신 쏘고 있어요' : cloud ? (bt.tired[me] ? '비를 모으는 중. 다음 차례에 뿌려요' : rain === null ? '비를 뿌릴 곳을 눌러요!' : '여기에 쏴아! 바꿔도 돼요') : ready ? `준비 완료! ${n}/${L.length}명` : `${n}/${L.length}명 준비`;
+  const line = show ? (!told ? (Object.keys(bt.moves).length ? '모두 한꺼번에 발사!' : '아무도 안 쐈어요') : cloud ? `남은 사람 ${L.length}명` : dead ? (calm ? '이제 구경해요 👀' : '이제 먹구름이에요. 비를 뿌려요') : got ? `🎁 선물! ${got === 'h' ? '하트 하나' : `${WAS[got]} 하나`}` : (bt.fx[me] ?? 0) < 0 ? `하트 ${-(bt.fx[me] ?? 0)}개를 잃었어요` : '휴, 하나도 안 젖었어요!')
+    : resting ? '🚽 쉬는 동안 대신 쏘고 있어요' : cloud ? (calm ? '누가 이길까요? 구경해요 👀' : bt.tired[me] ? '비를 모으는 중. 다음 차례에 뿌려요' : rain === null ? '비를 뿌릴 곳을 눌러요!' : '여기에 쏴아! 바꿔도 돼요') : ready ? `준비 완료! ${n}/${L.length}명` : `${n}/${L.length}명 준비`;
   const count = (k: Toy) => (k === 'n' ? '∞' : String([...(bt.bag[me] ?? '')].filter((c) => c === k).length));
   return (
     <div class={`mini-box full sg${cloud ? ' out' : ''}`}>
       <div class={`mh sg-hud${!show && !ready && sec <= 3 ? ' hurry' : ''}`}><div class="mh-row"><b class="mh-main">{cloud ? '☁️' : '🎈'} {bt.turn}번째 {!cloud && <Hearts n={hp} max={maxHp('siege', lv)} />} <small>{line}</small></b><span class="mh-right">{show ? '발사!' : `${sec}초`}</span></div><i class="mh-bar" style={{ transform: `scaleX(${show ? 0 : Math.min(1, left / aimMs(lv))})` }} /></div>
-      <Stage label={cloud ? '비를 뿌릴 곳 고르기' : '당겨서 조준하기'} class="siege" step={step} draw={draw} onPointer={point}>
+      <Stage label={cloud ? (calm ? '구경하기' : '비를 뿌릴 곳 고르기') : '당겨서 조준하기'} class="siege" step={step} draw={draw} onPointer={point}>
         {canAim && !ready && bt.turn === 1 && !pull.current?.on && <span class="mst-tip sg-tip">👆 아무 데나 누르고 뒤로 당겨요 (새총처럼)</span>}
       </Stage>
       {!cloud && <>

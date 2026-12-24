@@ -1,19 +1,29 @@
 // 🐾 동물 톡톡 대결 (오빠 요청 2026-12-24): 이웃한 동물 둘을 바꿔 같은 동물 셋을 맞추면 톡 터진다. 이어서 터뜨리면 상대 숲에 「밤송이」가 떨어진다.
 // 판 하나의 셈만 있다. 사람은 각자 폰에서, NPC 는 심판이 같은 규칙으로(zooBot) 돌린다. 누가 누구에게 보냈나는 battle.ts · minigames.ts (택배 블록 대결과 같은 길).
-// 반찬 맞추기와 다른 것: 점수가 아니라 살아남기 · 밤송이로 막힌 칸 · 넷이면 둘레를 터뜨리는 폭죽 · 다섯이면 무지개.
+// 두 가지로 한다 (오빠 요청 2026-12-25): 「점수 내기」(기본) 는 정해진 시간 동안 점수를 겨루고, 「끝까지 버티기」는 하트를 잃지 않고 살아남는다.
+// 반찬 맞추기와 다른 것: 밤송이로 막힌 칸 · 넷이면 둘레를 터뜨리는 폭죽 · 다섯이면 무지개.
 // 공평함: 새로 내려오는 동물은 (시드 · 세로줄 · 몇 번째)로 정해져서 모두에게 같은 순서다. 남에게는 밤송이 수와 하트만 보인다.
 import type { MiniLevel } from '../miniMath';
 import type { NpcLevel } from '../types';
 import { picker, type Pick as Dice } from './pick';
 
 export const ZOO_MS = 110_000;
+/** 점수 내기는 조금 짧게 */
+export const ZOO_SCORE_MS = 90_000;
+/** 심판이 받아 주는 가장 큰 점수 */
+export const ZOO_SCORE_MAX = 99_999;
+export const zooMs = (sc: boolean) => (sc ? ZOO_SCORE_MS : ZOO_MS);
 /** 바꾸는 시간 · 한 번 터지고 내려오는 시간. 화면도 이 빠르기로 보여 주고, 그동안은 아무도 못 바꾼다 */
 export const ZOO_SWAP_MS = 130;
 export const ZOO_STEP_MS = 390;
 /** 한 번에 떨어지는 밤송이 · 줄 서 있는 밤송이는 많아야 이만큼 */
 export const BURR_DROP = 5;
-export const BURR_QUEUE = 15;
-/** 가시바람: 이때부터 모두에게 밤송이가 저절로 온다 */
+export const BURR_QUEUE = 12;
+/** 한 번 떨어지고 나면 이만큼은 더 안 떨어진다: 깨뜨릴 틈 없이 판이 덮이지 않게 (가족 피드백 2026-12-25) */
+export const BURR_GAP = 1_800;
+/** 점수 내기에서 판이 가득 차면 치우느라 쉬는 시간 (하트 대신) */
+export const SWEEP_MS = 3_000;
+/** 가시바람 (버티기에만): 이때부터 모두에게 밤송이가 저절로 온다 */
 export const GUST_MS = 28_000;
 /** 저절로 오는 밤송이의 번호 (심판이 매기는 번호와 안 겹치게) */
 export const GUST_ID = 100_000;
@@ -26,9 +36,11 @@ const PLAN: Record<MiniLevel, ZooPlan> = {
   hard: { n: 8, kinds: 7, cap: 22, hearts: 2, warn: 2_800, combo: 2_800 },
 };
 export const zooPlan = (lv: MiniLevel) => PLAN[lv];
-/** n 번째 가시바람의 때: 점점 잦아진다. 한 번에 떨어지는 수는 점점 는다 */
-export function gustAt(n: number): number { let t = GUST_MS; for (let i = 0; i < n; i++) t += Math.max(2_300, 5_600 - i * 350); return t; }
-export const gustSize = (n: number) => 2 + Math.floor(n / 3);
+/** n 번째 가시바람의 때: 조금씩 잦아지고 조금씩 세진다. 끝없이 세지지는 않는다 (처음에는 막판에 분당 200개가 넘어서 손쓸 수가 없었다) */
+export function gustAt(n: number): number { let t = GUST_MS; for (let i = 0; i < n; i++) t += Math.max(GUST_FAST, 5_600 - i * 200); return t; }
+export const GUST_FAST = 3_600;
+export const GUST_BIG = 4;
+export const gustSize = (n: number) => Math.min(GUST_BIG, 2 + Math.floor(n / 4));
 
 export interface Burrs { n: number; at: number; id: number }
 /** 판 하나. 글자 하나가 한 칸: a~g 동물 · A~G 폭죽을 안은 동물 · * 무지개 · # 밤송이 */
@@ -52,6 +64,10 @@ export interface ZooRun {
   got: number;
   gust: number;
   shuffles: number;
+  /** 점수 내기인가 · 점수 · 마지막으로 밤송이가 떨어진 때 */
+  sc: boolean;
+  score: number;
+  fell: number;
 }
 /** 한 번 터질 때 일어나는 일 (화면이 차례로 보여 준다) */
 export interface ZooStep {
@@ -68,7 +84,7 @@ export interface ZooStep {
   /** after 의 칸마다 어느 가로줄에서 내려왔나 (새것은 0 보다 작다) */
   from: number[];
 }
-export interface ZooMove { steps: ZooStep[]; /** 힘 = 막은 것 + 보낸 것 */ power: number; block: number; send: number; combo: number; mixed: boolean }
+export interface ZooMove { steps: ZooStep[]; /** 힘 = 막은 것 + 보낸 것 */ power: number; block: number; send: number; combo: number; /** 얻은 점수 */ gain: number; mixed: boolean }
 export type ZooEvent = { type: 'burr'; cells: number[] } | { type: 'gust' } | { type: 'tidy'; before: string } | { type: 'out' };
 
 const kindOf = (c: string | undefined) => (c && /[a-gA-G]/.test(c) ? c.toLowerCase() : '');
@@ -114,9 +130,9 @@ const around = (i: number, n: number, wide: boolean) => {
   return out;
 };
 
-export function startZoo(seed: number, lv: MiniLevel): ZooRun {
+export function startZoo(seed: number, lv: MiniLevel, sc = false): ZooRun {
   const { n, hearts } = PLAN[lv];
-  const run: ZooRun = { t: 0, cells: '', used: Array(n).fill(0), q: [], guard: 0, combo: 0, free: 0, hp: hearts, pops: 0, sent: 0, out: null, got: 0, gust: 0, shuffles: 0 };
+  const run: ZooRun = { t: 0, cells: '', used: Array(n).fill(0), q: [], guard: 0, combo: 0, free: 0, hp: hearts, pops: 0, sent: 0, out: null, got: 0, gust: 0, shuffles: 0, sc, score: 0, fell: -BURR_GAP };
   run.cells = fresh(run, seed, lv, '.'.repeat(n * n)); return run;
 }
 /** 빈칸(.)을 새 동물로 채운다: 처음부터 맞아 있는 것은 없게, 할 수 있는 것은 있게 */
@@ -166,6 +182,10 @@ export const stepPower = (s: Pick<ZooStep, 'chain' | 'eat'>) => (s.chain >= 4 ? 
 /** 「연속」 셋째부터 하나, 여섯째부터 둘 더 */
 export const comboPower = (c: number) => (c >= 6 ? 2 : c >= 3 ? 1 : 0);
 export const POWER_MAX = 13;
+/** 점수: 하나에 10점, 한꺼번에 많이 터뜨리면 더, 이어서 터지면 다섯 배까지. 밤송이도 깨면 10점 */
+export const stepScore = (s: Pick<ZooStep, 'chain' | 'eat' | 'burrs'>) => (s.eat.length * 10 + Math.max(0, s.eat.length - 3) * 5) * Math.min(5, s.chain) + s.burrs.length * 10;
+/** 「연속」이면 5점씩 더 (30점까지) */
+export const comboScore = (c: number) => Math.min(6, Math.max(0, c - 1)) * 5;
 
 export const burrsWaiting = (run: ZooRun) => run.q.reduce((s, v) => s + v.n, 0);
 /** 밤송이(또는 응원 n<0)가 나에게 왔다 */
@@ -186,14 +206,14 @@ export function playZoo(run: ZooRun, seed: number, lv: MiniLevel, a: number, b: 
   const steps = burst(run.cells, n, a, b, (x) => born(seed, x, run.used[x]++, kinds)); run.cells = steps[steps.length - 1].after;
   run.combo = run.combo > 0 && t - run.free <= combo ? run.combo + 1 : 1; run.t = Math.max(run.t, t); run.free = t + ZOO_SWAP_MS + steps.length * ZOO_STEP_MS;
   run.pops += steps.reduce((s, x) => s + x.eat.length, 0);
-  const power = Math.min(POWER_MAX, steps.reduce((s, x) => s + stepPower(x), 0) + comboPower(run.combo)); const cut = block(run, power); const send = power - cut; run.sent += send;
-  return { steps, power, block: cut, send, combo: run.combo, mixed: zooMix(run, seed, lv) };
+  const power = Math.min(POWER_MAX, steps.reduce((s, x) => s + stepPower(x), 0) + comboPower(run.combo)); const cut = block(run, power); const send = power - cut; run.sent += send; const gain = steps.reduce((s, x) => s + stepScore(x), 0) + comboScore(run.combo); run.score += gain;
+  return { steps, power, block: cut, send, combo: run.combo, gain, mixed: zooMix(run, seed, lv) };
 }
 /** 시각 t 까지: 가시바람이 불고, 때가 된 밤송이가 떨어진다. 화면은 판이 멈춰 있을 때만 부른다 */
 export function stepZoo(run: ZooRun, seed: number, lv: MiniLevel, t: number): ZooEvent[] {
   const out: ZooEvent[] = []; if (run.out !== null) return out; const { cap, n, warn } = PLAN[lv]; run.t = Math.max(run.t, t);
-  while (run.t >= gustAt(run.gust)) { catchBurrs(run, { n: gustSize(run.gust), at: run.t, id: GUST_ID + run.gust }); run.gust++; out.push({ type: 'gust' }); }
-  if (run.t < run.free) return out;
+  while (!run.sc && run.t >= gustAt(run.gust)) { catchBurrs(run, { n: gustSize(run.gust), at: run.t, id: GUST_ID + run.gust }); run.gust++; out.push({ type: 'gust' }); }
+  if (run.t < run.free || run.t < run.fell + BURR_GAP) return out;
   const cells: number[] = []; const c = [...run.cells];
   while (cells.length < BURR_DROP && run.q.length && run.t >= dueAt(run.q[0], warn)) {
     const f = run.q[0]; const open = c.flatMap((v, i) => (v === '#' || isBang(v) ? [] : [i])); const spot = open.length ? open : c.flatMap((v, i) => (v === '#' ? [] : [i])); if (!spot.length) { run.q = []; break; }
@@ -201,9 +221,12 @@ export function stepZoo(run: ZooRun, seed: number, lv: MiniLevel, t: number): Zo
     const i = picker((seed ^ Math.imul(f.id + 1, 0xc2b2ae35) ^ Math.imul(f.n, 0x27d4eb2f)) >>> 0).of(spot); block(run, 1); c[i] = '#'; cells.push(i);
   }
   if (!cells.length) return out;
-  run.cells = c.join(''); out.push({ type: 'burr', cells });
+  run.cells = c.join(''); run.fell = run.t; out.push({ type: 'burr', cells });
   if (burrsIn(run.cells) > cap) {
-    run.hp--; run.combo = 0; if (run.hp <= 0) { run.hp = 0; run.out = Math.max(1, Math.round(run.t)); out.push({ type: 'out' }); return out; }
+    run.combo = 0;
+    // 점수 내기에는 하트가 없다: 치우느라 조금 쉰다
+    if (run.sc) { out.push({ type: 'tidy', before: run.cells }); run.q = []; run.cells = fresh(run, seed, lv, '.'.repeat(n * n)); run.free = run.t + SWEEP_MS; return out; }
+    run.hp--; if (run.hp <= 0) { run.hp = 0; run.out = Math.max(1, Math.round(run.t)); out.push({ type: 'out' }); return out; }
     // 하트가 남았으면 숲을 새로 꾸미고 이어 한다
     out.push({ type: 'tidy', before: run.cells }); run.q = []; run.cells = fresh(run, seed, lv, '.'.repeat(n * n)); run.free = run.t + 900;
   } else zooMix(run, seed, lv);
@@ -214,14 +237,14 @@ export const dueAt = (b: Burrs, warn: number) => b.at + (b.id >= GUST_ID ? 1_500
 
 /** 밤송이 수만 가지고 판을 다시 만든다 (다른 폰으로 들어왔거나, 대리가 하던 판을 이어받을 때) */
 export function rebuildZoo(run: ZooRun, load: number | undefined, seed: number, lv: MiniLevel, t: number): ZooRun {
-  const { n, cap } = PLAN[lv]; const p = picker((seed ^ Math.round(t)) >>> 0); const next: ZooRun = { ...run, used: [...run.used], q: [], combo: 0, t, free: t + 600 };
+  const { n, cap } = PLAN[lv]; const p = picker((seed ^ Math.round(t)) >>> 0); const next: ZooRun = { ...run, used: [...run.used], q: [], combo: 0, t, free: t + 600, fell: t };
   const c = Array(n * n).fill('.'); for (const i of p.shuffle(c.map((_, k) => k)).slice(0, Math.max(0, Math.min(cap, load ?? 0)))) c[i] = '#';
   next.cells = fresh(next, seed, lv, c.join('')); zooMix(next, seed, lv); while (t >= gustAt(next.gust)) next.gust++; return next;
 }
 /** Firebase 는 빈 목록 · null 을 지운다. 판이 깨져 있으면 새 판으로 */
 export function fixZoo(r: Partial<ZooRun>): ZooRun {
   const cells = typeof r.cells === 'string' && /^[a-gA-G*#]+$/.test(r.cells) ? r.cells : ''; const n = Math.round(Math.sqrt(cells.length)) || 7;
-  return { t: r.t ?? 0, cells: cells || startZoo(1, 'normal').cells, used: Array.from({ length: n }, (_, i) => Number(Object.values(r.used ?? {})[i]) || 0), q: Object.values(r.q ?? {}), guard: r.guard ?? 0, combo: r.combo ?? 0, free: r.free ?? 0, hp: r.hp ?? 1, pops: r.pops ?? 0, sent: r.sent ?? 0, out: r.out ?? null, got: r.got ?? 0, gust: r.gust ?? 0, shuffles: r.shuffles ?? 0 };
+  return { t: r.t ?? 0, cells: cells || startZoo(1, 'normal').cells, used: Array.from({ length: n }, (_, i) => Number(Object.values(r.used ?? {})[i]) || 0), q: Object.values(r.q ?? {}), guard: r.guard ?? 0, combo: r.combo ?? 0, free: r.free ?? 0, hp: r.hp ?? 1, pops: r.pops ?? 0, sent: r.sent ?? 0, out: r.out ?? null, got: r.got ?? 0, gust: r.gust ?? 0, shuffles: r.shuffles ?? 0, sc: !!r.sc, score: r.score ?? 0, fell: r.fell ?? -BURR_GAP };
 }
 
 // ═══ NPC ═══ 자기 판만 본다. 새로 내려올 동물은 모른다 (사람도 모르는 것)

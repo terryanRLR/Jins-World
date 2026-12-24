@@ -86,7 +86,7 @@ export function FlickGame(p: BattleProps) {
   };
 
   // ── 조작 ── 내 알을 누르고(또는 아무 데나) 뒤로 당긴다. 훈수꾼은 두드릴 곳을 누른다
-  const canAim = !show && !dead && !resting; const canTap = !show && ghost && !bt.tired[me] && !resting;
+  const canAim = !show && !dead && !resting; const calm = st.s.hinder === 'off'; const canTap = !show && ghost && !bt.tired[me] && !resting && !calm;
   const point = (q: Pointer, _w: number, h: number) => {
     const T = film.current.t; if (!T) return; const bx = (q.x - T.cx) / T.k; const by = (q.y - T.cy) / T.k;
     if (canTap) { if (q.type === 'move' && !pull.current) return; pull.current = q.type === 'up' ? null : { x0: q.x, y0: q.y, x: q.x, y: q.y, on: false, tick: 0 }; const d = Math.sqrt(bx * bx + by * by); const k = Math.min(1, (bt.rad - 1) / Math.max(1, d)); const at = { x: Math.round(bx * k), y: Math.round(by * k) }; tapRef.current = at; setTapState(at); if (q.type === 'up') { send(knockText(at.x, at.y)); S.knock(); buzz(20); } return; }
@@ -118,13 +118,13 @@ export function FlickGame(p: BattleProps) {
 
   useTick(200, true); const left = Math.max(0, untilServer(st.deadline) - AIM_GRACE_MS); const sec = Math.ceil(left / 1000); useEffect(() => { if (!show && !ready && !ghost && sec <= 3 && sec > 0) S.hurry(sec); }, [sec, show]);
   const L = alive(bt, P); const n = L.filter((x) => st.voted[x]).length; const told = show && -untilServer(st.phaseAt) > bt.len - 1_150; const hp = show && !told ? (bt.hp[me] ?? 0) - (bt.fx[me] ?? 0) : bt.hp[me] ?? 0; const lost = -(bt.fx[me] ?? 0);
-  const line = show ? (!told ? (Object.keys(bt.moves).length ? '모두 한꺼번에 튕겨요!' : '아무도 안 튕겼어요') : ghost ? `남은 사람 ${L.length}명` : dead ? '이제 훈수꾼! 판을 톡톡 두드려요' : lost > 0 ? `내 알 ${lost}개가 떨어졌어요` : '휴, 다 남았어요!')
-    : resting ? '🚽 쉬는 동안 대신 튕기고 있어요' : ghost ? (bt.tired[me] ? '손을 쉬는 중. 다음 차례에 두드려요' : tap ? '여기를 톡톡! 바꿔도 돼요' : '두드릴 곳을 눌러요. 알이 밀려나요') : ready ? `준비 완료! ${n}/${L.length}명` : `${n}/${L.length}명 준비`;
+  const line = show ? (!told ? (Object.keys(bt.moves).length ? '모두 한꺼번에 튕겨요!' : '아무도 안 튕겼어요') : ghost ? `남은 사람 ${L.length}명` : dead ? (calm ? '이제 구경해요 👀' : '이제 훈수꾼! 판을 톡톡 두드려요') : lost > 0 ? `내 알 ${lost}개가 떨어졌어요` : '휴, 다 남았어요!')
+    : resting ? '🚽 쉬는 동안 대신 튕기고 있어요' : ghost ? (calm ? '누가 이길까요? 구경해요 👀' : bt.tired[me] ? '손을 쉬는 중. 다음 차례에 두드려요' : tap ? '여기를 톡톡! 바꿔도 돼요' : '두드릴 곳을 눌러요. 알이 밀려나요') : ready ? `준비 완료! ${n}/${L.length}명` : `${n}/${L.length}명 준비`;
   const used = !!bt.iron[me]; const many = mineOf().length;
   return (
     <div class={`mini-box full sg fk${ghost ? ' out' : ''}`}>
       <div class={`mh sg-hud${!show && !ready && sec <= 3 ? ' hurry' : ''}`}><div class="mh-row"><b class="mh-main">{ghost ? '👆' : '⚫'} {bt.turn}번째 {!ghost && <span class="fk-left" aria-label={`내 알 ${hp}개`}>내 알 {hp}</span>} <small>{line}</small></b><span class="mh-right">{show ? '딱!' : `${sec}초`}</span></div><i class="mh-bar" style={{ transform: `scaleX(${show ? 0 : Math.min(1, left / flickMs(lv))})` }} /></div>
-      <Stage label={ghost ? '판에서 두드릴 곳 고르기' : '알을 뒤로 당겨서 겨누기'} class="flick" step={step} draw={draw} onPointer={point}>
+      <Stage label={ghost ? (calm ? '구경하기' : '판에서 두드릴 곳 고르기') : '알을 뒤로 당겨서 겨누기'} class="flick" step={step} draw={draw} onPointer={point}>
         {canAim && !ready && bt.turn === 1 && !pull.current?.on && !touched.current && <span class="mst-tip sg-tip">👆 하얀 테두리가 내 알이에요. 누르고 뒤로 당겨요</span>}
       </Stage>
       {!ghost && <>
