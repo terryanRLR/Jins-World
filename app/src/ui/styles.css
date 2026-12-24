@@ -2479,3 +2479,6 @@ html:not(.wide) .gs .scroll > .slim .gs-pts small { white-space: normal; text-al
 .dw-over .btn small { display: block; font-size: 15px; font-weight: 700; opacity: .85; } .dw-by { font-size: 15px; opacity: .9; }
 .short .mg-body > .mini-box.mw-box { gap: 7px; } .wide .mw-topics { grid-template-columns: repeat(3, minmax(0, 1fr)); } .short .mw-topics .btn.big { min-height: 54px; font-size: 17px; } .short .mw-chips .btn { min-height: 38px; font-size: 15px; } .short .mw-card { padding: 8px 22px; }
 .typing .mg-body > .mini-box.mw-box { gap: 6px; justify-content: center; } .typing .mw-box .mw-topics, .typing .mw-box .hint:not(.strong), .typing .mw-title small { display: none; } .typing .mw-title b { font-size: 21px; } .typing .mw-chips > span { display: none; } .typing .mw-chips .btn { min-height: 38px; font-size: 15px; } .typing .mw-chips > div { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; } .typing .mw-chips .btn { flex: none; }
+
+/* ── 🌕 달나라 핀볼 (0.65.0) ── */
+.mst.pin { background: #0a0f2c; } .pb-tip { top: 60%; } .pb-tip small { font-size: 14px; opacity: .9; } .mg-body > .mini-box.pb { gap: 6px; }

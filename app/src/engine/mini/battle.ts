@@ -1,9 +1,9 @@
-// ⚔️ 배틀 게임 일곱의 규칙: 🧊 살얼음판 · ⛄ 눈싸움 · 🎈 물풍선 포격 대결 · ⚫ 알까기 · 🌠 운석 전쟁 · 📦 택배 블록 대결 · 🐾 동물 톡톡 대결. 마지막까지 살아남으면 이긴다.
+// ⚔️ 배틀 게임 여덟의 규칙: 🧊 살얼음판 · ⛄ 눈싸움 · 🎈 물풍선 포격 대결 · ⚫ 알까기 · 🌠 운석 전쟁 · 📦 택배 블록 대결 · 🐾 동물 톡톡 대결 · 🌕 달나라 핀볼. 마지막까지 살아남으면 이긴다.
 // 앞의 넷은 「모두 몰래 고르고 → 한꺼번에 펼친다」라서 인터넷이 느려도 공정하다. 고른 것은 펼칠 때까지 심판만 안다 (MiniState.votes). 물풍선 포격의 셈은 siege.ts, 알까기는 flick.ts.
 // 운석 전쟁은 각자 폰에서 피하고, 「던졌다 · 다쳤다 · 떨어졌다」만 보낸다 (자리는 안 맞춘다).
 // 택배 블록 대결도 각자 폰에서 쌓고(판의 셈은 parcel.ts), 「보냈다 · 창고 높이 · 하트를 잃었다 · 문을 닫았다」만 보낸다. 동물 톡톡 대결(zoo.ts)도 같은 길이고, 높이 대신 밤송이 수를 보낸다.
 // 탈락해도 구경만 하지 않는다: 얼음에 금 내기 · 눈뭉치 녹이기 · 운석 던지기로 끼어든다. 「상대 방해」를 끄면(MiniSettings.hinder) 구경만 하고, 운석 · 반품 · 밤송이도 안 보낸다.
-// 동물 톡톡 대결의 「점수 내기」는 떨어지는 사람 없이 점수(Battle.score)로만 가린다.
+// 동물 톡톡 대결의 「점수 내기」와 달나라 핀볼은 떨어지는 사람 없이 점수(Battle.score)로만 가린다.
 import type { MiniKind, MiniLevel } from '../miniMath';
 import type { NpcLevel } from '../types';
 import { DUEL_MS, PH, duelHearts, skyTop } from './parcel';
@@ -13,8 +13,8 @@ import { zooPlan } from './zoo';
 import { AIM_GRACE_MS, EMPTY_SIEGE, SIEGE_TURNS, aimMs, fixSiege, siegeHearts, siegeShow as shootAll, siegeStart as newSiege, siegeTurn as nextSiege, type SiegeState } from './siege';
 
 export type TurnKind = 'ice' | 'snow' | 'siege' | 'flick';
-export type BattleKind = TurnKind | 'war' | 'duel' | 'zoo';
-export const BATTLE_KINDS: BattleKind[] = ['ice', 'snow', 'siege', 'flick', 'war', 'duel', 'zoo'];
+export type BattleKind = TurnKind | 'war' | 'duel' | 'zoo' | 'pinball';
+export const BATTLE_KINDS: BattleKind[] = ['ice', 'snow', 'siege', 'flick', 'war', 'duel', 'zoo', 'pinball'];
 export const isBattle = (k: MiniKind | ''): k is BattleKind => (BATTLE_KINDS as string[]).includes(k);
 export const isTurn = (k: MiniKind | ''): k is TurnKind => k === 'ice' || k === 'snow' || k === 'siege' || k === 'flick';
 
@@ -263,4 +263,5 @@ export function addBox(b: Battle, P: string[], o: Omit<Box, 'id'>): Battle {
 export const closedRest = (b: Battle, P: string[]) => 5_000 + Math.max(0, P.length - alive(b, P).length - 1) * 1_500;
 
 // ═══ 🐾 동물 톡톡 대결 ═══ 판 하나의 셈은 zoo.ts. 보내고 받는 것은 택배와 같은 길(addBox)을 쓴다
+export const pinStart = (P: string[]): Battle => ({ ...EMPTY_BATTLE, turn: 1, hp: Object.fromEntries(P.map((x) => [x, 1])), load: Object.fromEntries(P.map((x) => [x, 0])), score: Object.fromEntries(P.map((x) => [x, 0])) });
 export const zooStart = (P: string[], lv: MiniLevel, sc = false): Battle => ({ ...EMPTY_BATTLE, turn: 1, hp: Object.fromEntries(P.map((x) => [x, zooPlan(lv).hearts])), load: Object.fromEntries(P.map((x) => [x, 0])), ...(sc ? { score: Object.fromEntries(P.map((x) => [x, 0])) } : {}) });

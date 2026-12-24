@@ -5,7 +5,7 @@ import type { NpcLevel } from './types';
 
 export type MiniKind = 'reaction' | 'nunchi' | 'mash' | 'shake' | 'bomb' | 'vote' | 'balance' | 'stopwatch' | 'touch' | 'flags' | 'colors'
   | 'oddcolor' | 'mathrace' | 'meteor' | 'stack' | 'wordbomb' | 'bricks' | 'dishes' | 'sudoku' | 'sky' | 'patch'
-  | 'sling' | 'golf' | 'pairs' | 'sachun' | 'ice' | 'snow' | 'siege' | 'flick' | 'war' | 'duel' | 'zoo' | 'bell' | 'draw';
+  | 'sling' | 'golf' | 'pairs' | 'sachun' | 'ice' | 'snow' | 'siege' | 'flick' | 'war' | 'duel' | 'zoo' | 'pinball' | 'bell' | 'draw';
 
 /** 난이도 스위치: 코스를 만드는 모든 게임이 따른다. 쉬움은 아이 · 어르신도 편하게 */
 export type MiniLevel = 'easy' | 'normal' | 'hard';
@@ -14,7 +14,7 @@ export const MINI_LEVELS: MiniLevel[] = ['easy', 'normal', 'hard'];
 export const KINDS: MiniKind[] = [
   'reaction', 'nunchi', 'mash', 'shake', 'bomb', 'vote', 'balance', 'stopwatch', 'touch', 'flags', 'colors',
   'oddcolor', 'mathrace', 'meteor', 'stack', 'wordbomb', 'bricks', 'dishes', 'sudoku', 'sky', 'patch', 'golf', 'pairs', 'sachun', 'sling',
-  'ice', 'snow', 'siege', 'flick', 'war', 'duel', 'zoo', 'bell', 'draw',
+  'ice', 'snow', 'siege', 'flick', 'war', 'duel', 'zoo', 'pinball', 'bell', 'draw',
 ];
 /** NPC 가 끼지 않는 게임 (가족 이야기 · 낱말을 가족이 심사해서, 설계안 1-5) */
 export const HUMAN_ONLY: MiniKind[] = ['vote', 'balance', 'wordbomb'];
@@ -30,7 +30,7 @@ export const KIND_SHELVES: { group: MiniGroup; title: string; list: MiniKind[] }
   { group: 'race', title: '🏁 경쟁: 오락실', list: ['sling', 'golf', 'sky', 'meteor', 'bricks', 'stack'] },
   { group: 'race', title: '🏁 경쟁: 머리 쓰기', list: ['sachun', 'pairs', 'patch', 'dishes', 'sudoku', 'mathrace', 'touch', 'oddcolor', 'colors'] },
   { group: 'race', title: '🏁 경쟁: 순발력', list: ['reaction', 'flags', 'stopwatch', 'mash', 'shake'] },
-  { group: 'battle', title: '⚔️ 배틀: 끝까지 살아남기', list: ['zoo', 'flick', 'bell', 'siege', 'duel', 'ice', 'snow', 'war', 'nunchi', 'bomb', 'wordbomb'] },
+  { group: 'battle', title: '⚔️ 배틀: 끝까지 살아남기', list: ['zoo', 'pinball', 'flick', 'bell', 'siege', 'duel', 'ice', 'snow', 'war', 'nunchi', 'bomb', 'wordbomb'] },
   { group: 'talk', title: '💬 가족 이야기', list: ['draw', 'vote', 'balance'] },
 ];
 export const groupOf = (k: MiniKind): MiniGroup => KIND_SHELVES.find((s) => s.list.includes(k))!.group;
@@ -134,6 +134,10 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: Ho
     easy: '이웃한 동물 둘을 바꿔서 같은 동물 셋을 나란히! 이어서 터뜨리면 다른 사람 숲에 밤송이가 떨어져요. 밤송이는 옆에서 터뜨리면 깨져요. 하트는 셋!',
     normal: '같은 동물 셋을 맞춰 톡! 이어서 터뜨리면 남의 숲에 밤송이가 떨어져요. 나에게 오는 밤송이는 크게 터뜨려서 막아요. 밤송이가 가득 차면 하트를 잃어요.',
     hard: '동물이 일곱 가지! 넷이면 폭죽, 다섯이면 무지개가 나와요. 이어서 크게 터뜨려 밤송이를 보내고, 오는 밤송이는 터뜨려서 막아요. 하트는 둘뿐!' } },
+  pinball: { title: '달나라 핀볼', emoji: '🌕', how: {
+    easy: '화면 왼쪽과 오른쪽을 눌러 방망이로 공을 쳐요! 90초 동안 점수를 많이 모아요. 별 다섯이나 ㄷㅏㄹ 길을 다 채우면 다른 사람 판에 구름이나 회오리가 날아가요.',
+    normal: '왼쪽, 오른쪽을 눌러 방망이로 공을 쳐요! 90초 점수 내기예요. 별 다섯이나 ㄷㅏㄹ 길을 채우면 남의 판에 방해가 날아가요. 방해를 받는 동안은 점수가 1.5배! 마구 치면 방망이가 지쳐요.',
+    hard: '공이 빠르고 방망이가 짧아요! 90초 동안 점수를 모아요. 별 다섯이나 ㄷㅏㄹ 길을 채우면 남의 판에 방해가 날아가요. 마지막 15초 보름달에는 두 배!' } },
   bell: { title: '열 만들기 종', emoji: '🔔', how: {
     easy: '카드가 한 장씩 뒤집혀요. 보이는 카드에서 같은 과일이 딱 열 개면 먼저 종을 쳐요! 아홉이나 열하나면 안 돼요. 과일은 세 가지예요.',
     normal: '카드가 한 장씩 뒤집혀요. 보이는 카드에서 같은 과일이 딱 열 개면 먼저 종을 쳐요! 1등 3점, 2등 1점. 틀리면 −1점이고 카드 세 장 동안 쉬어요.',
@@ -154,6 +158,7 @@ const ZOO_SCORE_HOW: Record<MiniLevel, string> = {
 const CALM_HOW: Partial<Record<MiniKind, How>> = {
   zoo: '같은 동물 셋을 맞춰 톡! 28초부터 가시바람이 모두에게 똑같이 밤송이를 떨어뜨려요. 옆에서 터뜨려 깨고, 크게 터뜨려 막으면서 끝까지 버텨요.',
   duel: '상자를 돌리고 옮겨서 가로 한 줄을 꽉 채우면 발송! 45초부터 명절 대목이라 모두에게 똑같이 반품이 와요. 줄을 채워서 막고, 창고가 넘치지 않게 버텨요.',
+  pinball: '왼쪽, 오른쪽을 눌러 방망이로 공을 쳐요! 90초 동안 점수를 많이 모아요. 별 다섯과 ㄷㅏㄹ 길을 채우면 점수가 커져요. 마구 치면 방망이가 지쳐요. 마지막 15초는 두 배!',
   war: '운석을 피해 끝까지 살아남아요! 별 셋을 먹으면 보호막이 생겨요. 서로 운석을 던지지는 않아요.',
 };
 const ZOO_CALM_SCORE = '이웃한 동물 둘을 바꿔서 같은 동물 셋을 나란히! 90초 동안 점수를 많이 모아요. 이어서 터뜨릴수록 커져요. 밤송이는 안 와요.';

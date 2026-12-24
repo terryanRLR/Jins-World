@@ -41,6 +41,7 @@ import { SachunGame } from './mini/Sachun';
 import { SkyGame } from './mini/Sky';
 import { SudokuGame } from './mini/Sudoku';
 import { Load, ZooGame } from './mini/Zoo';
+import { PinballGame } from './mini/Pinball';
 import { zooPlan } from '../engine/mini/zoo';
 
 export { askSensor };
@@ -248,7 +249,7 @@ function Vote(props: { st: View; me: string; names: Record<string, string>; myVo
 function detail(st: View, x: string): string {
   if (isCourse(st.kind)) return courseDetail(st.kind, st.res[x], st.seed, st.s.level);
   if (st.kind === 'flick') { const n = st.bt.soak[x] ?? 0; return `${isOut(st.bt, x) ? `${st.bt.out[x]}번째에 훈수꾼` : `알 ${st.bt.hp[x] ?? 0}개 남음`}${n ? ` · ${n}개 떨어뜨림` : ''}`; }
-  if (st.bt.score[x] !== undefined && st.kind === 'zoo') return `${st.bt.score[x].toLocaleString()}점`;
+  if (st.bt.score[x] !== undefined && (st.kind === 'zoo' || st.kind === 'pinball')) return `${st.bt.score[x].toLocaleString()}점`;
   if (isBattle(st.kind)) return !isOut(st.bt, x) ? `살아남음 ${'❤️'.repeat(Math.max(1, st.bt.hp[x] ?? 1))}` : st.kind === 'war' || st.kind === 'duel' || st.kind === 'zoo' ? `${(st.bt.out[x] / 1000).toFixed(1)}초 버팀` : `${st.bt.out[x]}번째에 ${st.kind === 'ice' ? '풍덩' : st.kind === 'siege' ? '먹구름' : '눈사람'}`;
   switch (st.kind) {
     case 'nunchi': {
@@ -340,7 +341,7 @@ export function MiniGame(props: {
   } else if (st.phase === 'go' || st.phase === 'ask') {
     const pv = props.priv && props.priv.round === st.round ? props.priv.vote ?? undefined : undefined;
     const One = isCourse(kind) ? COURSE_VIEW[kind] : null;
-    const Fight = kind === 'ice' ? IceGame : kind === 'snow' ? SnowGame : kind === 'war' ? WarGame : kind === 'duel' ? DuelGame : kind === 'zoo' ? ZooGame : kind === 'siege' ? SiegeGame : kind === 'flick' ? FlickGame : null;
+    const Fight = kind === 'ice' ? IceGame : kind === 'snow' ? SnowGame : kind === 'war' ? WarGame : kind === 'duel' ? DuelGame : kind === 'zoo' ? ZooGame : kind === 'pinball' ? PinballGame : kind === 'siege' ? SiegeGame : kind === 'flick' ? FlickGame : null;
     body = Fight ? <Fight key={st.round} st={st} me={mySeat} players={players} names={names} myVote={pv} onAction={props.onAction} />
       : One ? <One key={st.round} st={st} me={mySeat} onAction={props.onAction} color={players[mySeat]?.color} />
         : kind === 'wordbomb' ? <WordBomb key={st.round} st={st} me={mySeat} names={names} onAction={props.onAction} />
@@ -383,7 +384,7 @@ export function MiniGame(props: {
       else if (kind === 'draw') mark = st.holder === seat ? '🖍️' : st.pic.got[seat] !== undefined ? '✅' : '';
       else if (kind === 'flick') mark = isOut(st.bt, seat) && !(st.bt.step === 'show' && st.bt.out[seat] === st.bt.turn) ? '👆' : `⚫${(st.bt.hp[seat] ?? 0) - (st.bt.step === 'show' ? st.bt.fx[seat] ?? 0 : 0)}${st.bt.step === 'pick' && st.voted[seat] ? ' ✔' : ''}`; // 펼치는 동안은 결과를 미리 말하지 않는다
       else if (isBattle(kind) && st.bt.step === 'show' && (st.bt.fx[seat] === -1 || (kind === 'siege' && st.bt.fx[seat]))) mark = `❤️${(st.bt.hp[seat] ?? 0) - st.bt.fx[seat]}`; // 펼치는 동안은 결과를 미리 말하지 않는다
-      else if (kind === 'zoo' && st.bt.score[seat] !== undefined) mark = `${st.bt.score[seat].toLocaleString()}점`;
+      else if ((kind === 'zoo' || kind === 'pinball') && st.bt.score[seat] !== undefined) mark = `${st.bt.score[seat].toLocaleString()}점`;
       else if (isBattle(kind)) mark = isOut(st.bt, seat) ? (kind === 'ice' ? '💦' : kind === 'snow' ? '⛄' : kind === 'siege' ? '☁️' : kind === 'duel' ? '🚪' : kind === 'zoo' ? '🐿️' : '👻') : `❤️${st.bt.hp[seat] ?? 0}`;
       else if (st.sent?.[seat] || st.res[seat] !== undefined) mark = '✔';
     }

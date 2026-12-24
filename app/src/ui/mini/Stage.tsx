@@ -8,7 +8,7 @@ import { Particles } from './particles';
 import { playNow } from './playClock';
 
 type G = CanvasRenderingContext2D;
-export interface Pointer { x: number; y: number; type: 'down' | 'move' | 'up'; touch: boolean }
+export interface Pointer { x: number; y: number; type: 'down' | 'move' | 'up'; touch: boolean; /** 손가락마다 다른 번호 (두 손가락으로 하는 게임) */ id?: number }
 
 const slow = () => (navigator.hardwareConcurrency ?? 8) <= 4;
 const dpr = () => Math.min(window.devicePixelRatio || 1, slow() ? 1.5 : 2);
@@ -50,7 +50,7 @@ export function Stage(props: {
     if (!c || !f) return;
     if (type === 'down') { e.preventDefault(); try { c.setPointerCapture?.(e.pointerId); } catch { /* 없어도 된다 */ } }
     const b = c.getBoundingClientRect();
-    f({ x: e.clientX - b.left, y: e.clientY - b.top, type, touch: e.pointerType !== 'mouse' }, b.width, b.height);
+    f({ x: e.clientX - b.left, y: e.clientY - b.top, type, touch: e.pointerType !== 'mouse', id: e.pointerId }, b.width, b.height);
   };
   return (
     <div class={`mst ${props.class ?? ''}`}>
