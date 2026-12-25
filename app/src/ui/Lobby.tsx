@@ -13,7 +13,7 @@ import { GameCard, LobbySheet, RuleRows, RulesCard } from './LobbyParts';
 import { picksGame, ruleRows } from './lobbyRules';
 import { oppCols } from './Table';
 import { useState } from 'preact/hooks';
-import { Avatar } from './Avatar';
+import { Avatar, Face } from './Avatar';
 import { titleText } from '../engine/achievements';
 import { MiniSeat, PersonCard, shortName, SeatStrip, StripHead } from './SeatStrip';
 import { useWide } from './useWide';
@@ -140,7 +140,7 @@ export function Lobby(props: {
           <div class="watchers">
             <span class="hint">👀 관전</span>
             {watchers.map(([seat, p]) => (
-              <span key={seat} class="watcher" id={`seat-${seat}`}>{p.avatar.face} {names[seat]}</span>
+              <span key={seat} class="watcher" id={`seat-${seat}`}><Face face={p.avatar.face} /> {names[seat]}</span>
             ))}
           </div>
         )}

@@ -32,8 +32,7 @@ export function Bubble(props: { msg?: ChatMsg; deco?: unknown; color?: string; /
   const c = textColorOf(deco, props.color ?? '#888');
   return (
     <div class={`bubble shape-${deco.bubble}${big ? ' big' : ''}`} style={{ '--bc': c.dark, '--bcl': c.light }}>
-      {props.who && <small class="bubble-who">{props.who}</small>}
-      {props.msg.text}
+      <span class="bubble-in">{props.who && <small class="bubble-who">{props.who}</small>}{props.msg.text}</span>
     </div>
   );
 }

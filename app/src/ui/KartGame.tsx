@@ -10,7 +10,8 @@ import type { ChatMsg, Player } from '../net/room';
 import type { LiveLink, OpenLive } from '../net/live';
 import { buzz } from '../sound/sfx';
 import * as S from '../sound/miniSound';
-import { Avatar } from './Avatar';
+import { Avatar, Face } from './Avatar';
+import { paintFace } from './faces';
 import { FinalBoard } from './FinalBoard';
 import { HelpSheet } from './HelpSheet';
 import { fullFx } from './Moments';
@@ -166,7 +167,7 @@ function Race(p: P & { onHelp: () => void }) {
     if (T < R.cryTo && R.goalMs === null) drawTears(g, w, h, V.ms, R.cryTo - T, lively); fx.screen(g, w, h);
     g.restore(); const m = Math.min(104, w * 0.26); drawMap(g, t, w - m - 12, 52, m, m * 0.8, looks.map((x) => ({ x: x.x, y: x.y, color: x.color, me: x.seat === me })));
     // 뒤에 바짝 붙은 사람: 화면 아래에 얼굴
-    if (mine && !turn) for (const x of all) { const back = mine.S - x.S; if (x.seat === me || back < 3 || back > 16) continue; const by = h > w ? h * 0.75 : h - 26; const px = w / 2 + Math.max(-w * 0.3, Math.min(w * 0.3, (mine.d - x.d) * 16)); const z = 22 - back * 0.6; g.globalAlpha = 0.85; g.fillStyle = 'rgba(25,22,38,.6)'; round(g, px - z, by - z, z * 2, z * 2, z); g.fill(); g.font = `${z * 1.25}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(players[x.seat]?.avatar.face ?? '', px, by + 1); g.globalAlpha = 1; }
+    if (mine && !turn) for (const x of all) { const back = mine.S - x.S; if (x.seat === me || back < 3 || back > 16) continue; const by = h > w ? h * 0.75 : h - 26; const px = w / 2 + Math.max(-w * 0.3, Math.min(w * 0.3, (mine.d - x.d) * 16)); const z = 22 - back * 0.6; g.globalAlpha = 0.85; g.fillStyle = 'rgba(25,22,38,.6)'; round(g, px - z, by - z, z * 2, z * 2, z); g.fill(); paintFace(g, players[x.seat]?.avatar.face ?? '', px, by, z * 1.7); g.globalAlpha = 1; }
   };
 
   // 방향 판: 누른 곳이 가운데에서 어느 쪽인지로 정한다. 손을 안 떼고 옆으로 밀면 바로 반대쪽
@@ -192,11 +193,11 @@ function Race(p: P & { onHelp: () => void }) {
         <div class="kt-lap">🏁 {inRace ? hud.lap : '–'}/{st.s.laps}{hud.goal !== null && <b> {SEC(hud.goal)}</b>}</div>
         <button class="chip ghost kt-help" onClick={p.onHelp} aria-label="규칙 보기">?</button>
       </div>
-      <ol class="kt-order" aria-label="순위">{order.map((x, i) => players[x] && <li key={x} id={`seat-${x}`} class={x === me ? 'me' : ''} style={{ '--c': colorOf(st, players, x) }}><small>{i + 1}</small><span class="seat-avatar">{players[x].avatar.face}</span>{p.away[x] ? <i>💤</i> : st.goal[x] !== undefined ? <i>🏁</i> : null}</li>)}</ol>
+      <ol class="kt-order" aria-label="순위">{order.map((x, i) => players[x] && <li key={x} id={`seat-${x}`} class={x === me ? 'me' : ''} style={{ '--c': colorOf(st, players, x) }}><small>{i + 1}</small><span class="seat-avatar"><Face face={players[x].avatar.face} /></span>{p.away[x] ? <i>💤</i> : st.goal[x] !== undefined ? <i>🏁</i> : null}</li>)}</ol>
       {hud.big && <div class="kt-big" key={hud.big} aria-live="assertive">{hud.big}</div>}
       {hud.note && <div class="kt-note" key={hud.note}>{hud.note}</div>}
       {hud.warn && drive && <div class="kt-warn" role="alert">🍉 뒤에서 굴러와요!</div>}
-      {bubbles.length > 0 && <div class="kt-talk">{bubbles.map(([x, m]) => <div key={x}>{players[x]?.avatar.face} {m.text}</div>)}</div>}
+      {bubbles.length > 0 && <div class="kt-talk">{bubbles.map(([x, m]) => <div key={x}>{players[x] && <Face face={players[x].avatar.face} />} {m.text}</div>)}</div>}
       {!hud.live && st.phase === 'ready' && inRace && <div class="kt-tip"><b class="kt-way">{th.emoji} {t.name}</b>{st.s.speed !== 'normal' && <small>💨 {SPEEDS[st.s.speed].label}<br /></small>}{st.round > 1 ? `${st.round}판째! ` : ''}카트는 저절로 달려요<br /><small>⬅️ ➡️ 방향 · 굽은 길에서 💨 꾹 눌렀다 놓기</small></div>}
       {hud.goal !== null && st.phase === 'race' && <div class="kt-tip low">🏁 {hud.place}등으로 들어왔어요<br /><small>다른 사람을 기다려요</small></div>}
       {brb && <div class="kt-tip low">🚽 쉬는 동안 NPC가 몰고 있어요</div>}

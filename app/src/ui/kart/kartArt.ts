@@ -4,8 +4,9 @@ import type { Oil } from '../../engine/kart/bot';
 import { BOX_AT, hash, oilS } from '../../engine/kart/bot';
 import { PAD_R } from '../../engine/kart/drive';
 import { placeAt, spotAt, wrapA, type Track } from '../../engine/kart/track';
-import { FONT, TAU, basket, blob, faceOf, kitePic, lantern, melonPic, shine, umbrellaPic, type Pic } from './pics';
+import { FONT, TAU, basket, blob, kitePic, lantern, melonPic, shine, umbrellaPic, type Pic } from './pics';
 import { THEMES, propsOf, type Theme } from './themes';
+import { paintFace } from '../faces';
 import { NEAR, depthOf, face, sideOf, sxOf, syOf, type Eye, type G, type P3 } from './view3d';
 
 /** 카트 색: 사람은 제 색, NPC 는 순서대로 */
@@ -138,7 +139,7 @@ function drawKart(g: G, e: Eye, floor: Eye, k: Look, clock: number, far: number,
   wall([P(-B.x0, B.b0, B.z0), P(-B.x0, B.f0, B.z0), P(-B.x1, B.f1, B.z1), P(-B.x1, B.b1, B.z1)], dark); wall([P(B.x0, B.b0, B.z0), P(B.x0, B.f0, B.z0), P(B.x1, B.f1, B.z1), P(B.x1, B.b1, B.z1)], dark);
   // 바구니 안의 대파와 바게트 · 운전하는 얼굴
   if (!small) { const stick = (lx: number, ly: number, h: number, w: number, col: string, top: string) => { const p = P(lx, ly, 0.9); const q = P(lx * 1.25, ly + 0.12, 0.9 + h); jobs.push({ f: depthOf(e, p[0], p[1]), draw: () => { face(g, e, [p, q], null, col, w * px); const m: P3 = [p[0] + (q[0] - p[0]) * 0.62, p[1] + (q[1] - p[1]) * 0.62, p[2] + (q[2] - p[2]) * 0.62]; face(g, e, [m, q], null, top, w * px * 1.15); } }); }; stick(0.4, 0.7, 0.75, 0.1, '#f1f3f5', '#51cf66'); stick(-0.4, 0.62, 0.5, 0.17, '#e8a04a', '#d9822b'); }
-  { const p = P(0, 0.12, 0); const f = depthOf(e, p[0], p[1]); jobs.push({ f, draw: () => { const kk = e.f / f; const X = sxOf(e, sideOf(e, p[0], p[1]), f) + lean * 1.4 * kk; const y = syOf(e, 1.55 * Z + hop, f); g.fillStyle = k.color; g.beginPath(); g.ellipse(X, y + 0.62 * kk, 0.42 * kk, 0.4 * kk, 0, 0, TAU); g.fill(); g.save(); g.translate(X, y); g.rotate(-k.steer * 0.12 + k.spin * 0.12); g.drawImage(faceOf(k.face), -0.54 * kk, -0.54 * kk, 1.08 * kk, 1.08 * kk); g.restore(); } }); }
+  { const p = P(0, 0.12, 0); const f = depthOf(e, p[0], p[1]); jobs.push({ f, draw: () => { const kk = e.f / f; const X = sxOf(e, sideOf(e, p[0], p[1]), f) + lean * 1.4 * kk; const y = syOf(e, 1.55 * Z + hop, f); g.fillStyle = k.color; g.beginPath(); g.ellipse(X, y + 0.62 * kk, 0.42 * kk, 0.4 * kk, 0, 0, TAU); g.fill(); g.save(); g.translate(X, y); g.rotate(-k.steer * 0.12 + k.spin * 0.12); paintFace(g, k.face, 0, 0, 1.36 * kk); g.restore(); } }); }
   // 손잡이 · 사이다 두 병
   for (const u of [-1, 1]) { const p = P(u * 0.56, -0.8, 1.02); const q = P(u * 0.56, -1.06, 1.36); jobs.push({ f: depthOf(e, p[0], p[1]) - 0.05, draw: () => face(g, e, [p, q], null, '#ced4da', Math.max(1, px * 0.07)) }); const b0 = P(u * 0.24, -0.98, 0.36); const b1 = P(u * 0.24, -0.86, 0.86); jobs.push({ f: depthOf(e, b0[0], b0[1]) - 0.1, draw: () => { g.lineCap = 'round'; face(g, e, [b0, b1], null, '#2b8a3e', Math.max(1.2, px * 0.2)); if (!small) face(g, e, [b0, b1], null, '#69db7c', Math.max(1, px * 0.07)); } }); }
   { const p = P(-0.62, -1.06, 1.36); const q = P(0.62, -1.06, 1.36); jobs.push({ f: depthOf(e, p[0], p[1]) - 0.12, draw: () => { g.lineCap = 'round'; face(g, e, [p, q], null, dark, Math.max(1.5, px * 0.15)); face(g, e, [p, q], null, k.color, Math.max(1, px * 0.09)); } }); }

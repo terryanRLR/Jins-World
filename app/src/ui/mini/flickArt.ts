@@ -1,4 +1,5 @@
 // ⚫ 알까기 그림: 둥근 나무판 · 바둑알(고른 색과 얼굴) · 겨눈 길 · 판이 깎이는 테두리. 모두 코드로 그린다.
+import { paintFace } from '../faces';
 import { KNOCK_R, SR } from '../../engine/mini/flick';
 import type { Player } from '../../net/room';
 import { label } from './siegeArt';
@@ -38,7 +39,7 @@ export function drawStone(g: G, t: Table, p: Player | undefined, q: StoneLook, c
   if (q.me) { g.strokeStyle = q.picked ? '#ffffff' : 'rgba(255,255,255,.85)'; g.lineWidth = r * (q.picked ? 0.4 + 0.07 * Math.sin(clock / 170) : 0.2); g.beginPath(); g.arc(x, y, r * (q.picked ? 1.13 : 1.04), 0, TAU); g.stroke(); }
   const glow = g.createRadialGradient(x - r * 0.35, y - r * 0.42, r * 0.08, x, y, r * 1.05); if (q.iron) { glow.addColorStop(0, '#f8f9fa'); glow.addColorStop(0.35, '#adb5bd'); glow.addColorStop(1, '#495057'); } else { glow.addColorStop(0, '#ffffff'); glow.addColorStop(0.28, c); glow.addColorStop(1, c); }
   g.fillStyle = glow; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.strokeStyle = q.iron ? c : 'rgba(0,0,0,.45)'; g.lineWidth = q.iron ? r * 0.24 : Math.max(1, r * 0.09); g.stroke();
-  if (p) { g.translate(x, y); g.rotate(q.turn); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000'; g.font = `${r * 1.12}px ${FONT}`; g.fillText(p.avatar.face, 0, r * 0.08); g.rotate(-q.turn); g.translate(-x, -y); }
+  if (p) { g.translate(x, y); g.rotate(q.turn); paintFace(g, p.avatar.face, 0, 0, r * 1.72); g.rotate(-q.turn); g.translate(-x, -y); }
   g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.ellipse(x - r * 0.38, y - r * 0.52, r * 0.24, r * 0.13, -0.6, 0, TAU); g.fill(); g.restore();
 }
 /** 화살표: 겨눈 쪽으로. len 은 판 칸 */
@@ -55,6 +56,6 @@ export function drawSight(g: G, t: Table, x: number, y: number, dx: number, dy: 
 /** 훈수꾼이 두드리는 자리 */
 export function drawKnock(g: G, t: Table, x: number, y: number, m: number, face: string) {
   g.save(); g.globalAlpha = 1 - m * 0.8; g.strokeStyle = '#ffe066'; g.lineWidth = Math.max(2, t.k * 0.8); g.beginPath(); g.arc(TX(t, x), TY(t, y), KNOCK_R * t.k * (0.35 + 0.65 * m), 0, TAU); g.stroke(); g.setLineDash([t.k * 1.5, t.k * 1.5]); g.globalAlpha = 0.55 * (1 - m); g.beginPath(); g.arc(TX(t, x), TY(t, y), KNOCK_R * t.k, 0, TAU); g.stroke(); g.setLineDash([]); g.globalAlpha = 1 - m;
-  g.font = `${Math.max(18, t.k * 7)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000'; g.fillText('👇', TX(t, x), TY(t, y) - t.k * 6); if (face) { g.font = `${Math.max(13, t.k * 5)}px ${FONT}`; g.fillText(face, TX(t, x) + t.k * 6, TY(t, y) - t.k * 8); } g.restore();
+  g.font = `${Math.max(18, t.k * 7)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000'; g.fillText('👇', TX(t, x), TY(t, y) - t.k * 6); if (face) paintFace(g, face, TX(t, x) + t.k * 6, TY(t, y) - t.k * 8, Math.max(20, t.k * 7.5)); g.restore();
 }
 export { label };

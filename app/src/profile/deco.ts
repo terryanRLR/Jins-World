@@ -1,4 +1,4 @@
-// 말풍선 꾸미기 (설계안 5-2): 말풍선 모양 8종 · 글자색 6종 · 입장 효과 5종
+// 말풍선 꾸미기 (설계안 5-2): 말풍선 모양 8종 · 글자색 6종 · 등장 효과 8종 (없음 포함)
 // 대부분은 처음부터 열려 있고, 몇 개는 업적(설계안 7-1)을 얻으면 열린다.
 // 순수 코드: 고를 수 있는 것 · 열렸나 · 이상한 값 고치기. 그림은 ui/styles.css.
 import { achById } from '../engine/achievements';
@@ -46,6 +46,9 @@ export const ENTRANCES: DecoItem[] = [
   { id: 'fireworks', name: '폭죽', icon: '🎆', unlock: { count: 1 } },
   { id: 'door', name: '문 열고 등장', icon: '🚪' },
   { id: 'parachute', name: '낙하산', icon: '🪂' },
+  { id: 'rocket', name: '로켓', icon: '🚀' },
+  { id: 'cart', name: '카트 타고', icon: '🛒', unlock: { ach: 'racer' } },
+  { id: 'royal', name: '왕의 행차', icon: '👑', unlock: { count: 10 } },
   { id: 'none', name: '없음', icon: '✕' },
 ];
 
@@ -66,7 +69,7 @@ export function unlockText(item: { unlock?: Unlock }): string {
     const a = achById(u.ach);
     return a ? `${a.emoji} ${a.title} 칭호를 얻으면 열려요` : '';
   }
-  return `업적을 ${u.count}개 얻으면 열려요`;
+  return `칭호를 ${u.count}개 얻으면 열려요`;
 }
 
 /** 모르는 값은 기본값으로. got 을 주면 잠긴 것도 기본값으로 (내 프로필을 저장할 때) */

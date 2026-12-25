@@ -2,9 +2,11 @@ import { useState } from 'preact/hooks';
 import type { LastRoom, Profile } from '../profile/store';
 import { composeName } from '../profile/name';
 import { Avatar } from './Avatar';
+import { propUri } from './faces';
+import { Medal } from './GameIcon';
 import { LayoutPicker } from './LayoutPicker';
 import { play, unlockAudio } from '../sound/sfx';
-import { titleText } from '../engine/achievements';
+import { ACHIEVEMENTS, achById, titleText } from '../engine/achievements';
 import { useProgress } from '../profile/myProgress';
 
 export function Home(props: {
@@ -21,7 +23,7 @@ export function Home(props: {
 }) {
   const [code, setCode] = useState('');
   const name = composeName(props.profile.parts, props.profile.avatar.face).text;
-  const title = titleText(useProgress().progress.title);
+  const my = useProgress().progress; const title = titleText(my.title);
   const canResume = props.last && Date.now() - props.last.at < 86_400_000;
 
   const tap = (f: () => void) => () => { unlockAudio(); play('tap'); f(); };
@@ -30,12 +32,12 @@ export function Home(props: {
     <div class="screen home">
       <div class="hm-top">
         <div class="logo">
-          <span class="logo-dice">🎲</span>
+          <img class="logo-dice" src={propUri('die')} alt="" draggable={false} />
           <h1>Jin's world</h1>
           <p class="tagline">우리 가족 게임방</p>
         </div>
-        <button class="hm-me" onClick={props.onEditProfile}>
-          <Avatar avatar={props.profile.avatar} size={60} ring={props.profile.color} />
+        <button class="hm-me" style={{ '--c': props.profile.color }} onClick={props.onEditProfile}>
+          <Avatar avatar={props.profile.avatar} size={68} ring={props.profile.color} />
           <span class="hm-me-text">
             <b>{name}</b>
             <small>{title || '눌러서 내 모습을 꾸며요'}</small>
@@ -76,10 +78,10 @@ export function Home(props: {
         )}
         <div class="hm-tiles">
           <button class="game-tile" onClick={tap(props.onLocal)}>
-            <span class="game-emoji">📱</span><b>폰 하나로 하기</b><small>인터넷 없이</small>
+            <img class="hm-art" src={propUri('phone')} alt="" draggable={false} /><b>폰 하나로 하기</b><small>인터넷 없이</small>
           </button>
           <button class="game-tile" onClick={tap(props.onAch)}>
-            <span class="game-emoji">🏅</span><b>내 칭호</b><small>{title || '업적 모으기'}</small>
+            <Medal a={achById(my.title) ?? ACHIEVEMENTS.find((a) => a.id === 'champ')!} got /><b>내 칭호</b><small>{title || '업적 모으기'}</small>
           </button>
         </div>
         <section class="panel home-layout"><LayoutPicker /></section>

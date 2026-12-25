@@ -10,7 +10,6 @@ const box = (g: G, c: string, x: number, y: number, w: number, h: number) => { g
 const poly = (g: G, c: string, ...p: number[]) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i < p.length; i += 2) if (i) g.lineTo(p[i], p[i + 1]); else g.moveTo(p[0], p[1]); g.closePath(); g.fill(); };
 const halo = (g: G, x: number, y: number, r: number, c: string) => { const q = g.createRadialGradient(x, y, 1, x, y, r); q.addColorStop(0, `rgba(${c},.75)`); q.addColorStop(0.35, `rgba(${c},.28)`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); };
 
-export const faceOf = (emoji: string) => pic(`f:${emoji}`, 128, 128, (g) => { g.font = `100px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(emoji, 64, 70); });
 const STALLS: [string, string, string[]][] = [['#e8590c', '#fff4e6', ['#ff922b', '#ffa94d', '#fd7e14']], ['#1c7ed6', '#e7f5ff', ['#a5d8ff', '#ced4da', '#74c0fc']], ['#2f9e44', '#ebfbee', ['#69db7c', '#c0eb75', '#37b24d']], ['#d6336c', '#fff0f6', ['#fa5252', '#ff8787', '#e03131']]];
 /** 좌판: 줄무늬 차양 아래 과일 상자 */
 export const stall = (i: number) => pic(`s${i}`, 320, 256, (g) => {

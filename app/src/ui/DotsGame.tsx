@@ -1,5 +1,6 @@
 // 땅따먹기 화면: 가운데에 점판(SVG)이 꽉 차고, 선을 톡 누르면 미리 보이고 「긋기」나 한 번 더 누르면 그어진다.
 // 선마다 마름모꼴 자리가 있어서 조금 빗나가도 가장 가까운 선이 잡힌다. 숨길 것이 없는 게임이라 privateView 는 없다.
+import { faceUri } from './faces';
 import { useEffect, useState } from 'preact/hooks';
 import type { DotsAction, DotsState } from '../engine/dots';
 import { closedBy, lineAt, lineCount } from '../engine/dotsMath';
@@ -39,7 +40,7 @@ function Board(props: { st: View; players: Record<string, Player>; names: Record
         const [x, y] = xy(Math.floor(b / n), b % n); const star = st.stars.includes(b); const face = who >= 0 ? props.players[st.participants[who]]?.avatar.face ?? '' : ''; const fresh = st.last?.boxes.includes(b);
         return (
           <g key={b}>
-            {who >= 0 ? <g class={`dt-land${fresh ? ' new' : ''}`} style={{ transformOrigin: `${x + H}px ${y + H}px` }}><rect x={x + 7} y={y + 7} width={GAP - 14} height={GAP - 14} rx="14" fill={colors[who]} /><text x={x + H} y={y + H + 17} text-anchor="middle" font-size="48">{face}</text></g>
+            {who >= 0 ? <g class={`dt-land${fresh ? ' new' : ''}`} style={{ transformOrigin: `${x + H}px ${y + H}px` }}><rect x={x + 7} y={y + 7} width={GAP - 14} height={GAP - 14} rx="14" fill={colors[who]} />{faceUri(face) ? <image href={faceUri(face)} x={x + H - 34} y={y + H - 34} width="68" height="68" /> : <text x={x + H} y={y + H + 17} text-anchor="middle" font-size="48">{face}</text>}</g>
               : will.includes(b) ? <rect x={x + 7} y={y + 7} width={GAP - 14} height={GAP - 14} rx="14" fill={colors[me]} opacity=".35" /> : null}
             {star && <text class="dt-star" x={who >= 0 ? x + GAP - 22 : x + H} y={who >= 0 ? y + 32 : y + H + 15} text-anchor="middle" font-size={who >= 0 ? 24 : 42}>⭐</text>}
           </g>

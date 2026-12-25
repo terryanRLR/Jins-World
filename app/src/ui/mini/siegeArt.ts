@@ -1,5 +1,6 @@
 // 🎈 물풍선 포격 대결 그림: 하늘 · 언덕 섬 · 연못 · 새총 · 물풍선 · 먹구름. 모두 코드로 그린다 (사람 얼굴은 고른 이모지).
 // 판의 칸(x 오른쪽 · y 위쪽)을 화면 px 로 바꿔 그린다. 넓은 화면에서도 판이 다 보인다.
+import { paintFace } from '../faces';
 import { BODY, COL, LOAD, groundAt, type FlyKind, type Toy } from '../../engine/mini/siege';
 import type { Player } from '../../net/room';
 import type { Particles } from './particles';
@@ -99,7 +100,7 @@ export function drawFace(g: G, f: Frame, p: Player | undefined, name: string, q:
   g.translate(x, y); g.rotate(q.tilt); if (q.sink) { g.fillStyle = '#ff922b'; g.beginPath(); g.ellipse(0, r * 0.72, r * 1.35, r * 0.5, 0, 0, TAU); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = r * 0.16; g.setLineDash([r * 0.5, r * 0.5]); g.stroke(); g.setLineDash([]); }
   if (q.me) { g.strokeStyle = '#fff'; g.lineWidth = r * 0.5; g.beginPath(); g.arc(0, 0, r * 1.02, 0, TAU); g.stroke(); }
   g.fillStyle = p.avatar.bg; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.strokeStyle = p.color; g.lineWidth = r * 0.22; g.stroke();
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000'; g.font = `${r * 1.22}px ${FONT}`; g.fillText(p.avatar.face, 0, r * 0.08); if (p.avatar.acc) { g.font = `${r * 0.8}px ${FONT}`; g.fillText(p.avatar.acc, r * 0.55, -r * 0.8); }
+  paintFace(g, p.avatar.face, 0, 0, r * 2, p.avatar.acc);
   if (q.wet > 0) { g.globalAlpha = 0.5 * Math.min(1, q.wet); g.fillStyle = '#4dabf7'; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.globalAlpha = 1; for (let i = 0; i < 4; i++) { const d = ((t / 420 + i * 0.27) % 1) * r * 1.5; g.fillStyle = '#a5d8ff'; g.beginPath(); g.arc((i - 1.5) * r * 0.5, r * 0.5 + d, r * 0.13, 0, TAU); g.fill(); } }
   g.restore();
   // 하트 점 · 준비 · 나
@@ -127,7 +128,7 @@ export function drawBrolly(g: G, x: number, y: number, r: number, c: string, til
 }
 /** 먹구름이 된 사람 */
 export function drawCloud(g: G, x: number, y: number, s: number, p: Player | undefined, me: boolean, dim: boolean) {
-  g.save(); g.globalAlpha = dim ? 0.62 : 1; puff(g, x, y + s * 0.08, s * 1.04, me ? '#ffe066' : 'rgba(20,28,60,.5)'); puff(g, x, y, s, '#7b8aa8'); puff(g, x, y - s * 0.12, s * 0.82, '#a3b1cc'); if (p) { g.font = `${s * 0.92}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000'; g.fillText(p.avatar.face, x, y); } g.restore();
+  g.save(); g.globalAlpha = dim ? 0.62 : 1; puff(g, x, y + s * 0.08, s * 1.04, me ? '#ffe066' : 'rgba(20,28,60,.5)'); puff(g, x, y, s, '#7b8aa8'); puff(g, x, y - s * 0.12, s * 0.82, '#a3b1cc'); if (p) paintFace(g, p.avatar.face, x, y, s * 1.3); g.restore();
 }
 export function drawGift(g: G, f: Frame, h: number[], x: number, t: number, full: boolean) {
   const s = Math.max(4.4 * f.k, 11); const cx = X(f, x); const cy = Y(f, groundAt(h, x)) - s * 0.62 - (full ? Math.abs(Math.sin(t / 380)) * s * 0.22 : 0); const glow = g.createRadialGradient(cx, cy, 1, cx, cy, s * 2); glow.addColorStop(0, 'rgba(255,236,140,.75)'); glow.addColorStop(1, 'rgba(255,236,140,0)'); g.fillStyle = glow; g.fillRect(cx - s * 2, cy - s * 2, s * 4, s * 4);

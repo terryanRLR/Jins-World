@@ -36,7 +36,7 @@ function Says(props: SaysProps & { tick: number }) {
     setAt(next);
   }, [key, props.tick]);
   return (
-    <div class="strip-says" ref={box}>
+    <div class={`strip-says${talking.length > 2 ? ' many' : ''}`} ref={box}>
       {talking.map((s) => (
         <div key={s} class="strip-say" style={{ '--f': at[s] ?? 0.5 }}>
           <Bubble msg={props.bubbles[s]} deco={props.players[s]?.deco} color={props.players[s]?.color} who={props.names[s]} />
