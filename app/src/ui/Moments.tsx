@@ -72,6 +72,8 @@ class Stage {
     };
     this.raf = requestAnimationFrame(loop);
   }
+  /** 판 위 요소가 움직이는 중인가 */
+  get moving() { return this.anims.size > 0; }
   /** 바로 끝낸다: 그림은 지우고 판은 마지막 모양으로 */
   stop() { this.pieces = []; for (const a of [...this.anims]) a.finish(); this.anims.clear(); }
 }
@@ -312,11 +314,31 @@ export function useMoments(state: unknown, now: number, o: MomentsOpt): MomentsN
     st.run();
   }, [state, now, o.ready]);
 
-  // 누르면 바로 끝난다. 누른 단추는 그대로 눌린다 (막지 않는다)
+  // 누르면 바로 끝난다. 누른 단추는 그대로 눌린다.
+  // 끝내는 순간 날아오던 카드가 제자리로 옮겨 가서, 손을 뗄 때는 다른 것 위라 안 눌린 것이 되곤 했다 → 누르려던 단추를 기억했다가 대신 눌러 준다
   useLayoutEffect(() => {
-    const tap = () => { st.stop(); setShout(null); timers.current.forEach(clearTimeout); timers.current = []; stops.current.forEach((f) => f()); stops.current = []; };
+    let want: HTMLButtonElement | null = null;
+    let at = 0;
+    const btn = (e: EventTarget | null) => { const b = (e as Element | null)?.closest?.('button') ?? null; return b && !b.disabled ? b : null; };
+    const tap = (e: PointerEvent) => {
+      const moving = st.moving;
+      const seen = moving ? btn(e.target) : null;
+      const shown = seen && Number(getComputedStyle(seen).opacity) > 0.4; // 아직 안 보이는 카드를 누르려던 것은 아니다
+      st.stop(); setShout(null); timers.current.forEach(clearTimeout); timers.current = []; stops.current.forEach((f) => f()); stops.current = [];
+      want = !moving ? null : shown ? seen : btn(document.elementFromPoint(e.clientX, e.clientY));
+      at = performance.now();
+    };
+    const click = (e: MouseEvent) => {
+      const w = want; want = null;
+      if (!e.isTrusted || !w || !w.isConnected || w.contains(e.target as Node) || performance.now() - at > 700) return;
+      e.preventDefault(); e.stopPropagation();
+      w.click();
+    };
+    const drop = () => { want = null; };
     window.addEventListener('pointerdown', tap, { capture: true, passive: true });
-    return () => window.removeEventListener('pointerdown', tap, { capture: true });
+    window.addEventListener('pointercancel', drop, true);
+    window.addEventListener('click', click, true);
+    return () => { window.removeEventListener('pointerdown', tap, { capture: true }); window.removeEventListener('pointercancel', drop, true); window.removeEventListener('click', click, true); };
   }, []);
 
   // 내 차례에 3초 남으면 똑 · 딱

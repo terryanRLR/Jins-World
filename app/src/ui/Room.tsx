@@ -269,10 +269,13 @@ export function Room(props: {
     if (!d.state || !d.meta || isHidden(pz)) return null;
     const rules = GAMES[d.meta.game];
     if (!rules || (d.state as { game?: string }).game !== d.meta.game) return null;
+    // 새 판을 시작했는데 심판이 아직 새 판을 안 올렸다 → 그만둔 옛 판을 보이지 않는다 (그 틈에 누르면 헛손질이 된다)
+    const of = (d.state as { session?: number }).session;
+    if (d.meta.status === 'playing' && of !== undefined && of !== d.meta.session) return null;
     const view = { ...(d.state as object), ...(rules.normalize(d.state) as GameView), session: (d.state as { session?: number }).session };
     // 모두 동시에 하는 게임은 남의 것이 가려져 온다. 내 것만 도로 합친다
     return mySeat && rules.withMine ? (rules.withMine(view, priv, mySeat) as typeof view) : view;
-  }, [d.state, d.meta?.game, priv, mySeat, pz]);
+  }, [d.state, d.meta?.game, d.meta?.status, d.meta?.session, priv, mySeat, pz]);
   // 폰에서 혼자 도는 미니게임도 같이 세운다
   // 하던 중에 멈추면 서기 바로 전 시각에 맞추고, 멈춘 뒤에 들어온 폰은 선 시계에 맞춘다
   const ran = useRef(false);

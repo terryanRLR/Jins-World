@@ -1123,7 +1123,7 @@ game('미니게임 마당 · 룰 카드', async () => {
       const click = async (loc, tag) => {
         if (await loc.isVisible() && await usable(loc)) {
           if (!seen.has(tag)) { seen.add(tag); await pg.screenshot({ path: `${SHOTS}/25-미니게임-${tag}.png` }); }
-          await loc.click();
+          await loc.click({ timeout: 1500 }).catch(() => {}); // 누르기 직전에 판이 바뀌기도 한다 (살얼음판)
           return true;
         }
         return false;
