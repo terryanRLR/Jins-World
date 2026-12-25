@@ -91,6 +91,9 @@ async function hideFor(page, ms) {
   await set('visible');
 }
 
+/** 지금 누를 수 있나. 차례 시간이 끝나면 단추가 사라지는데, isEnabled 는 다시 나타나기를 30초나 기다린다 → 짧게만 본다 */
+const usable = (loc) => loc.isEnabled({ timeout: 400 }).catch(() => false);
+
 // 부채꼴로 겹친 손패는 카드 왼쪽 위 모서리만 보인다 → 사람처럼 모서리를 누른다
 const CORNER = { x: 10, y: 16 };
 
@@ -410,7 +413,7 @@ game('추이니우', async () => {
       const n = acts.get(p);
       acts.set(p, n + 1);
       if (n % 2 === 1 && await kai.isVisible()) await kai.click();
-      else if (await bid.isEnabled()) await bid.click();
+      else if (await usable(bid)) await bid.click();
       else await kai.click();
       await sleep(300);
     }
@@ -452,7 +455,7 @@ game('블랙잭', async () => {
     }
     for (const p of [E, F]) {
       const bet = p.page.getByRole('button', { name: '🪙 10', exact: true });
-      if (await bet.isVisible() && await bet.isEnabled()) { await bet.click(); continue; }
+      if (await bet.isVisible() && await usable(bet)) { await bet.click(); continue; }
       const stand = p.page.getByRole('button', { name: '✋ 스탠드' });
       if (!(await stand.isVisible())) continue;
       if (!sawHidden) {
@@ -640,11 +643,11 @@ game('훌라', async () => {
         // 등록할 수 있으면 등록, 아니면 첫 카드를 버린다
         await find.click();
         const meld = pg.getByRole('button', { name: /등록$/ });
-        if (await meld.isEnabled()) { await meld.click(); hlMelds++; if (hlMelds === 1) await pg.screenshot({ path: `${SHOTS}/22h2-훌라-등록.png` }); continue; }
+        if (await usable(meld)) { await meld.click(); hlMelds++; if (hlMelds === 1) await pg.screenshot({ path: `${SHOTS}/22h2-훌라-등록.png` }); continue; }
         // 차례 시간이 끝나면 손패가 다시 그려져서 사라질 수 있다 → 짧게만 기다린다
         await pg.locator('.oc-hand button.card').first().click({ position: CORNER, timeout: 3000 }).catch(() => {});
         const drop = pg.getByRole('button', { name: /버리기/ });
-        if (await drop.isEnabled()) await drop.click();
+        if (await usable(drop)) await drop.click();
       }
     }
     await sleep(300);
@@ -664,6 +667,7 @@ game('세븐 포커', async () => {
   await F.page.getByRole('button', { name: '준비 완료' }).click();
   await E.page.getByRole('button', { name: '▶ 시작' }).click();
   for (const p of [E, F]) await p.page.locator('.oc-hand .card').first().waitFor({ timeout: 8000 });
+  await sleep(1800); // 카드를 나눠 주는 연출이 끝나야 손패가 보인다
   // 고르기: 첫 카드 버리고 둘째 카드 보이기
   for (const p of [E, F]) {
     const cards = p.page.locator('.oc-hand button.card');
@@ -782,7 +786,7 @@ game('대부호', async () => {
         for (let k = 0; k < n; k++) {
           await cards.nth(k).click({ position: CORNER });
           const go = pg.getByRole('button', { name: /1장 내기/ });
-          if (await go.isEnabled()) { await go.click(); break; }
+          if (await usable(go)) { await go.click(); break; }
           await cards.nth(k).click({ position: CORNER });
         }
         dfMoves++;
@@ -814,7 +818,7 @@ game('세븐 · 7 늘어놓기', async () => {
       const card = pg.locator('.oc-hand button.card.can').first();
       if (await card.isVisible()) { await card.click({ position: CORNER }); svPlays++; continue; }
       const passBtn = pg.getByRole('button', { name: /패스/ });
-      if (await passBtn.isVisible() && await passBtn.isEnabled()) await passBtn.click();
+      if (await passBtn.isVisible() && await usable(passBtn)) await passBtn.click();
     }
     await sleep(300);
   }
@@ -840,7 +844,7 @@ game('윷놀이', async () => {
     if (await E.page.locator('.win-plate').isVisible() || await E.page.locator('.ranking').isVisible()) break;
     for (const p of [E, F]) {
       const roll = p.page.locator('.yu-throw');
-      if (await roll.isVisible() && await roll.isEnabled()) { await roll.click(); if (++yuThrows === 1) { await sleep(700); await p.page.screenshot({ path: `${SHOTS}/22h9-윷놀이-던지기.png` }); } continue; }
+      if (await roll.isVisible() && await usable(roll)) { await roll.click(); if (++yuThrows === 1) { await sleep(700); await p.page.screenshot({ path: `${SHOTS}/22h9-윷놀이-던지기.png` }); } continue; }
       const opt = p.page.locator('.yu-opt').first();
       if (await opt.isVisible()) { if (++yuMoves === 2) await p.page.screenshot({ path: `${SHOTS}/22ha-윷놀이-고르기.png` }); await opt.click({ timeout: 1000 }).catch(() => {}); }
     }
@@ -1052,7 +1056,7 @@ game('요트 주사위', async () => {
     if (await E.page.getByText('요트 주사위 끝').isVisible()) break;
     for (const p of [E, F]) {
       const rollBtn = p.page.getByRole('button', { name: /^🎲 굴리기/ });
-      if (await rollBtn.isVisible() && await rollBtn.isEnabled()) { await rollBtn.click(); await sleep(300); continue; }
+      if (await rollBtn.isVisible() && await usable(rollBtn)) { await rollBtn.click(); await sleep(300); continue; }
       const cat = p.page.locator('.yc-cat:not([disabled])').first();
       if (await cat.isVisible()) {
         if (!sawSheet) { sawSheet = true; await p.page.screenshot({ path: `${SHOTS}/22h-요트-칸고르기.png` }); }
@@ -1117,7 +1121,7 @@ game('미니게임 마당 · 룰 카드', async () => {
         continue;
       }
       const click = async (loc, tag) => {
-        if (await loc.isVisible() && await loc.isEnabled()) {
+        if (await loc.isVisible() && await usable(loc)) {
           if (!seen.has(tag)) { seen.add(tag); await pg.screenshot({ path: `${SHOTS}/25-미니게임-${tag}.png` }); }
           await loc.click();
           return true;
@@ -1127,7 +1131,7 @@ game('미니게임 마당 · 룰 카드', async () => {
       if (await click(pg.locator('.mini-light.green'), '반응속도')) continue;
       if (await click(pg.getByRole('button', { name: /흔들기 준비/ }).first(), '흔들기')) continue;
       const tap = pg.locator('.mini-tap');
-      if (await tap.isVisible() && await tap.isEnabled()) {
+      if (await tap.isVisible() && await usable(tap)) {
         if (!seen.has('연타')) { seen.add('연타'); await pg.screenshot({ path: `${SHOTS}/25-미니게임-연타.png` }); }
         for (let i = 0; i < 15; i++) await tap.dispatchEvent('pointerdown');
         continue;
