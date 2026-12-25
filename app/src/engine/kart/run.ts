@@ -2,15 +2,15 @@
 // 화면도 네트워크도 모른다 (보내기는 넘겨받은 함수로). 그래서 폰 여러 대를 흉내 내 시험할 수 있다 (tests/unit/kartNet.test.ts).
 import { Follower, packLive, unpackLive } from '../live';
 import { LIVE_UNITS, farOf, flagsOf, goalOf, kartAhead, liveOf, raceNo, rankOf, type KartAction, type KartState } from '../kart';
-import { BOX_AT, BOX_R, drawItem, hitOil, stepBots, unpackBot, type BotSeat, type Item, type Oil } from './bot';
-import { DT, SODA_MS, boost, gridSpot, isSpinning, newKart, slip, stepKart, yieldTo, type Hands, type Kart, type KartEvent } from './drive';
+import { BOX_AT, BOX_R, ONION_MS, drawItem, hitOil, oilS, rollD, stepBots, unpackBot, usesOf, type BotSeat, type Item, type Oil } from './bot';
+import { CHILI_MS, DT, SODA_MS, UMBRELLA_MS, boost, gridSpot, isSpinning, newKart, stepKart, strike, takeOff, yieldTo, type Hands, type Kart, type KartEvent } from './drive';
 import { clamp, onLap, placeAt, spotAt, trackOf, wrapA, type Track } from './track';
 import type { NpcLevel } from '../types';
 
 export type RunView = Omit<KartState, 'rng'>;
-export type RunEvent = KartEvent | 'box' | 'soda' | 'drop' | 'spin' | 'lap' | 'last' | 'goal' | 'back';
+export type RunEvent = KartEvent | 'box' | 'soda' | 'chili' | 'open' | 'fly' | 'drop' | 'roll' | 'chop' | 'spin' | 'bonk' | 'block' | 'cry' | 'zap' | 'lap' | 'last' | 'goal' | 'back';
 /** 화면에 그릴 카트 하나 */
-export interface Seen { seat: string; S: number; d: number; x: number; y: number; a: number; v: number; slide: number; boost: boolean; spin: boolean; safe: boolean }
+export interface Seen { seat: string; S: number; d: number; x: number; y: number; a: number; v: number; slide: number; boost: boolean; hot: boolean; spin: boolean; safe: boolean; shield: boolean; fly: boolean; air: boolean }
 export interface RunOut {
   /** 심판에게 (느린 길) */
   act: (a: KartAction) => void;
@@ -33,22 +33,24 @@ export class KartRun {
   k: Kart | null = null;
   hands: Hands = { steer: 0, slide: false };
   hold: Item | null = null;
+  /** 남은 번 (고추는 세 번) · 집은 때 · 눈물이 나는 끝 · 방금 일의 상대 (누가 굴렸나 · 누가 맞았나) */
+  left = 0; heldAt = -1e9; cryTo = -1e9; who = '';
   /** 바구니 줄마다 마지막으로 집은 것과 때: 나에게만 사라져 보인다 */
   taken: { row: number; i: number; at: number } = { row: -1, i: -1, at: -1e9 };
   events: RunEvent[] = [];
   goalMs: number | null = null;
   private T = 0; private others = new Map<string, Follower>(); private flags = new Map<string, number>();
   private bots: BotSeat[] = []; private botT = 0; private berr = new Map<string, { e: number[]; at: number }>();
-  private rows = 0; private sentAt = -1e9; private toldAt = -1e9; private tookAt = -1e9; private spilt: Oil[] = []; private gone = new Set<number>(); private asleep = false;
+  private rows = 0; private sentAt = -1e9; private toldAt = -1e9; private tookAt = -1e9; private spilt: Oil[] = []; private gone = new Set<number>(); private wept = new Set<number>(); private zapped = -1; private asleep = false;
 
   constructor(private me: string, st: RunView, private out: RunOut, T: number) {
-    this.st = st; this.t = trackOf(st.s.track); this.race = raceNo(st); this.T = Math.max(0, T); const i = st.participants.indexOf(me);
+    this.st = st; this.t = trackOf(st.way); this.race = raceNo(st); this.T = Math.max(0, T); const i = st.participants.indexOf(me);
     if (i >= 0) {
       const g = gridSpot(i); this.k = newKart(this.t, g.S, g.d); const l = unpackLive(st.at[me], this.race, LIVE_UNITS);
       // 새로고침했거나 다시 들어온 폰: 심판이 마지막으로 아는 자리에서 잇는다
       if (l && T > 0) this.place(kartAhead(l.p, clamp(T - l.t, 0, 1_500))); this.rows = this.rowsAt(this.k.S); this.goalMs = st.goal[me] ?? null;
     }
-    this.sync(st, T);
+    for (const o of st.onions) this.wept.add(o.id); this.zapped = st.zap?.id ?? -1; this.sync(st, T);
   }
   private rowsAt(S: number): number { return S <= 0 ? 0 : Math.floor(S / this.t.len) * this.t.boxes.length + this.t.boxes.filter((b) => b * this.t.len <= onLap(this.t, S)).length; }
   private place(p: number[]): void { const k = this.k!; Object.assign(k, newKart(this.t, p[0], p[1])); k.v = p[3]; k.a = k.m = wrapA(spotAt(this.t, p[0]).a + p[2]); }
@@ -62,7 +64,10 @@ export class KartRun {
     const was = new Map(this.bots.map((b) => [b.id, this.botAt(b, T)])); const ids = st.participants.filter((x) => st.bot[x]);
     this.bots = ids.flatMap((id) => { const b = unpackBot(st.bot[id]); return b ? [{ id, n: st.participants.indexOf(id), level: this.out.level(id), b }] : []; }); this.botT = st.botT; this.roll(T);
     for (const b of this.bots) { const o = was.get(b.id) ?? (this.others.has(b.id) ? this.others.get(b.id)!.at(T) : null); const n = this.raw(b); this.berr.set(b.id, { e: o && Math.abs(o[0] - n[0]) < 25 ? [o[0] - n[0], o[1] - n[1], wrapA(o[2] - n[2])] : [0, 0, 0], at: T }); }
-    this.gone = new Set([...this.gone].filter((id) => st.oils.some((o) => o.id === id))); this.spilt = this.spilt.filter((o) => T - o.at < 1_500 && !st.oils.some((q) => q.by === this.me && Math.abs(q.at - o.at) < 1_500));
+    this.gone = new Set([...this.gone].filter((id) => st.oils.some((o) => o.id === id))); this.spilt = this.spilt.filter((o) => T - o.at < 1_500 && !st.oils.some((q) => q.by === this.me && q.k === o.k && Math.abs(q.at - o.at) < 1_500));
+    // 양파: 우산이 있으면 막고, 연을 타고 있어도 눈물은 난다. 맞힌 소식은 굴린 사람에게
+    if (this.k && this.goalMs === null) for (const o of st.onions) if (!this.wept.has(o.id)) { this.wept.add(o.id); if (o.to.includes(this.me) && T - o.at < ONION_MS) { this.who = o.by; if (this.k.sh > 0) { this.k.sh = 0; this.events.push('block'); } else { this.cryTo = T + ONION_MS; this.events.push('cry'); } } }
+    if (st.zap && st.zap.id !== this.zapped) { this.zapped = st.zap.id; if (st.zap.by === this.me) { this.who = st.zap.to; this.events.push('zap'); } }
     if (st.goal[this.me] !== undefined) this.goalMs = st.goal[this.me];
     // 자리를 비운 사이 NPC 가 몰고 있었다: 거기서 이어받는다
     const mine = this.bots.find((b) => b.id === this.me); if (mine && this.k && !this.asleep && this.goalMs === null && st.phase === 'race' && T - this.tookAt > 2_500) { this.tookAt = T; Object.assign(this.k, mine.b.k); this.T = T; this.rows = this.rowsAt(this.k.S); this.events.push('back'); this.tell(T, true); }
@@ -82,8 +87,8 @@ export class KartRun {
         this.T += DT; const S0 = k.S; const done = this.goalMs !== null; stepKart(this.t, k, done ? autoHands(this.t, k, 2) : this.hands, done ? 0.75 : 1, done || env.help === 'on', this.events as KartEvent[]); for (const o of near) yieldTo(this.t, k, o.S, o.d);
         if (done) continue;
         if (env.items === 'on') {
-          const row = this.rowsAt(k.S); if (row > this.rows) { this.rows = row; const i = BOX_AT.findIndex((b) => Math.abs(b - k.d) < BOX_R + 0.35); if (i >= 0) { this.taken = { row: (row - 1) % this.t.boxes.length, i, at: this.T }; if (!this.hold) this.hold = drawItem(this.st.seed, me, row, this.rank(this.T).indexOf(this.me) + 1, this.st.participants.length, env.hinder === 'on'); this.events.push('box'); } }
-          for (const o of this.oils()) if (o.by !== this.me && hitOil(this.t, k, o) && slip(k)) { this.gone.add(o.id); this.events.push('spin'); this.out.act({ type: 'slip', id: o.id }); }
+          const row = this.rowsAt(k.S); if (row > this.rows) { this.rows = row; const i = BOX_AT.findIndex((b) => Math.abs(b - k.d) < BOX_R + 0.35); if (i >= 0 && k.fly <= 0) { this.taken = { row: (row - 1) % this.t.boxes.length, i, at: this.T }; if (!this.hold) { this.hold = drawItem(this.st.seed, me, row, this.rank(this.T).indexOf(this.me) + 1, this.st.participants.length, env.hinder === 'on'); this.left = usesOf(this.hold); this.heldAt = this.T; } this.events.push('box'); } }
+          for (const o of this.oils()) if (o.by !== this.me && hitOil(this.t, k, o, this.T)) { const r = strike(k); if (!r) continue; this.gone.add(o.id); this.who = o.by; this.events.push(r === 'shield' ? 'block' : o.k ? 'bonk' : 'spin'); this.out.act({ type: 'slip', id: o.id, ...(r === 'shield' ? { ok: false } : {}) }); }
         }
         const lap = Math.floor(k.S / this.t.len); if (k.S > 1 && lap > Math.floor(S0 / this.t.len) && k.S < goal) this.events.push(lap === env.laps - 1 ? 'last' : 'lap');
         if (S0 < goal && k.S >= goal) { this.goalMs = Math.round(this.T + DT * ((goal - S0) / Math.max(1e-6, k.S - S0) - 1)); this.events.push('goal'); this.tell(this.T, true); this.out.act({ type: 'goal', ms: this.goalMs }); }
@@ -95,10 +100,18 @@ export class KartRun {
   /** 지금 내 카트를 NPC 가 몰고 있나 */
   driven(): boolean { return this.asleep && !!this.st.bot[this.me]; }
   use(): void {
-    const k = this.k; if (!k || !this.hold || isSpinning(k) || this.goalMs !== null || this.st.phase !== 'race' || this.T <= 0) return; const it = this.hold; this.hold = null;
-    if (it === 'soda') { boost(k, SODA_MS); this.events.push('soda'); } else { const o = { id: -1 - Math.round(this.T), by: this.me, S: onLap(this.t, k.S - 2.6), d: k.d, at: this.T }; this.spilt.push(o); this.out.act({ type: 'oil', S: Math.round(o.S * 10) / 10, d: Math.round(o.d * 10) / 10 }); this.events.push('drop'); }
+    const k = this.k; if (!k || !this.hold || isSpinning(k) || this.goalMs !== null || this.st.phase !== 'race' || this.T <= 0 || k.fly > 0) return; const it = this.hold; if (--this.left <= 0) this.hold = null;
+    if (it === 'soda') { boost(k, SODA_MS); this.events.push('soda'); }
+    else if (it === 'chili') { boost(k, CHILI_MS, 1); this.events.push('chili'); }
+    else if (it === 'umbrella') { k.sh = UMBRELLA_MS; this.events.push('open'); }
+    else if (it === 'kite') { takeOff(k); this.events.push('fly'); }
+    else if (it === 'onion') { this.out.act({ type: 'onion' }); this.events.push('chop'); }
+    else if (it === 'melon') { const o: Oil = { id: -1 - Math.round(this.T), by: this.me, S: onLap(this.t, k.S + 2.6), d: rollD(this.t, k.d), at: this.T, k: 1 }; this.spilt.push(o); this.out.act({ type: 'melon', S: Math.round(o.S * 10) / 10, d: Math.round(o.d * 10) / 10, ms: Math.round(this.T) }); this.events.push('roll'); }
+    else { const o = { id: -1 - Math.round(this.T), by: this.me, S: onLap(this.t, k.S - 2.6), d: k.d, at: this.T }; this.spilt.push(o); this.out.act({ type: 'oil', S: Math.round(o.S * 10) / 10, d: Math.round(o.d * 10) / 10 }); this.events.push('drop'); }
   }
   oils(): Oil[] { return [...this.st.oils.filter((o) => !this.gone.has(o.id)), ...this.spilt]; }
+  /** 뒤에서 굴러오는 수박까지의 거리 (없으면 null) */
+  danger(T: number): number | null { const k = this.k; if (!k || this.goalMs !== null) return null; let best: number | null = null; for (const o of this.oils()) if (o.k && o.by !== this.me && T >= o.at) { const gap = onLap(this.t, k.S - oilS(o, T)); if (gap < 32 && Math.abs(o.d - k.d) < 2.2 && (best === null || gap < best)) best = gap; } return best; }
 
   private tell(T: number, now = false): void {
     if (!this.k || this.st.phase !== 'race') return; const fast = this.out.fast(); const line = () => packLive(this.race, { t: T, p: liveOf(this.t, this.k!) }, LIVE_UNITS);
@@ -107,7 +120,7 @@ export class KartRun {
   }
   /** NPC 들을 T 까지 이어 굴린다 (심판과 같은 셈) */
   private roll(T: number): void {
-    if (this.st.phase !== 'race' || !this.bots.length) return; if (T - this.botT > 6_000) return; const env = { t: this.t, seed: this.st.seed, items: this.st.s.items === 'on', hinder: this.st.s.hinder === 'on', goal: goalOf(this.st) }; const oils = this.st.oils; let n = 0;
+    if (this.st.phase !== 'race' || !this.bots.length) return; if (T - this.botT > 6_000) return; const env = { t: this.t, seed: this.st.seed, items: this.st.s.items === 'on', hinder: this.st.s.hinder === 'on', goal: goalOf(this.st), onions: this.st.onions }; const oils = this.st.oils; let n = 0;
     while (this.botT + DT <= T && n++ < 400) { stepBots(env, this.bots, this.botT, oils); this.botT += DT; }
   }
   private raw(b: BotSeat): number[] { const k = b.b.k; return [k.S, k.d, wrapA(k.a - spotAt(this.t, k.S).a), k.v]; }
@@ -116,10 +129,10 @@ export class KartRun {
   /** 지금 보이는 모든 카트 */
   seen(T: number): Seen[] {
     const st = this.st; return st.participants.map((seat, i): Seen => {
-      if (seat === this.me && this.k && !this.driven()) { const k = this.k; return { seat, S: k.S, d: k.d, x: k.x, y: k.y, a: k.a, v: k.v, slide: k.dr, boost: k.bo > 0, spin: k.sp > 0, safe: k.safe > 0 }; }
+      if (seat === this.me && this.k && !this.driven()) { const k = this.k; return { seat, S: k.S, d: k.d, x: k.x, y: k.y, a: k.a, v: k.v, slide: k.dr, boost: k.bo > 0, hot: k.bk === 1, spin: k.sp > 0, safe: k.safe > 0, shield: k.sh > 0, fly: k.fly > 0, air: k.air > 0 }; }
       const b = this.bots.find((x) => x.id === seat); let p: number[]; let f = 0; let safe = false;
       if (b) { p = this.botAt(b, T); f = flagsOf(b.b.k); safe = b.b.k.safe > 0; } else { const o = this.others.get(seat); if (o) { p = o.at(T); f = T - o.heard < 2_500 ? this.flags.get(seat) ?? 0 : 0; } else { const g = gridSpot(i); p = [g.S, g.d, 0, 0]; } }
-      const slide = f & 1 ? 1 : f & 2 ? -1 : 0; const q = placeAt(this.t, p[0], p[1]); return { seat, S: p[0], d: p[1], x: q.x, y: q.y, a: q.a + p[2] + (b ? 0 : slide * 0.32), v: p[3], slide, boost: (f & 4) > 0, spin: (f & 8) > 0, safe };
+      const slide = f & 1 ? 1 : f & 2 ? -1 : 0; const q = placeAt(this.t, p[0], p[1]); return { seat, S: p[0], d: p[1], x: q.x, y: q.y, a: q.a + p[2] + (b ? 0 : slide * 0.32), v: p[3], slide, boost: (f & 4) > 0, hot: (f & 64) > 0, spin: (f & 8) > 0, safe, shield: (f & 16) > 0, fly: (f & 32) > 0, air: (f & 128) > 0 };
     });
   }
   /** 지금 순위 (1등부터) */

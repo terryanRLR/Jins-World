@@ -8,7 +8,6 @@ import { spotAt, trackOf, wrapA, clamp } from '../../src/engine/kart/track';
 import { Follower, LIVE_OK, packLive, unpackLive } from '../../src/engine/live';
 import { isError, type SeatInfo } from '../../src/engine/types';
 
-const t = trackOf('market');
 const seat = (id: string, o: Partial<SeatInfo> = {}): SeatInfo => ({ id, isNpc: false, role: 'player', awayMs: 0, brb: false, ...o });
 interface Phone { id: string; run: KartRun; lag: number; jit: number; live: boolean; off: boolean; look: number; skill: number }
 interface Opt { lag?: number[]; jit?: number; live?: boolean; npcs?: number; s?: Partial<KartSettings>; seed?: number }
@@ -18,7 +17,7 @@ class Party {
   now = 50_000; st: KartState; seats: SeatInfo[]; phones: Phone[] = []; post: { at: number; do: () => void }[] = []; rnd: () => number; bytes = { live: 0, state: 0, act: 0 }; writes = 0; dirty = false; tickAt = 0; race: number;
   constructor(n: number, public o: Opt = {}) {
     let q = (o.seed ?? 5) * 7919 + 1; this.rnd = () => (q = (q * 16807) % 2147483647) / 2147483647; const ids = Array.from({ length: n }, (_, i) => `p${i}`); this.seats = [...ids.map((x) => seat(x)), ...Array.from({ length: o.npcs ?? 0 }, (_, i) => seat(`N${i}`, { isNpc: true, npcLevel: 'normal' }))];
-    this.st = this.wash(kart.init({ laps: 2, ...o.s }, this.ctx(), o.seed ?? 5)); this.race = raceNo(this.st); ids.forEach((id, i) => this.join(id, i));
+    this.st = this.wash(kart.init({ track: 'market', laps: 2, ...o.s }, this.ctx(), o.seed ?? 5)); this.race = raceNo(this.st); ids.forEach((id, i) => this.join(id, i));
   }
   ctx() { return { now: this.now, seats: this.seats }; } get T() { return this.now - this.st.goAt; }
   wash(s: unknown) { return kart.normalize(JSON.parse(JSON.stringify(s))); } view(): RunView { return this.wash(kart.publicView(this.st)); }
@@ -27,7 +26,7 @@ class Party {
   toRef(p: Phone, a: KartAction) { if (p.off) return; this.bytes.act += JSON.stringify(a).length; this.post.push({ at: this.now + this.late(p), do: () => { const r = kart.apply(this.st, p.id, a, this.ctx()); if (isError(r)) throw new Error(r.error); this.st = this.wash(r); this.dirty = true; if (!kart.lazy!(a)) this.publish(); } }); }
   toAll(p: Phone, l: string) { if (p.off || !p.live) return; expect(LIVE_OK.test(l)).toBe(true); const up = this.late(p); for (const x of this.phones) if (x !== p && !x.off) { this.bytes.live += l.length; this.post.push({ at: this.now + up + this.late(x), do: () => x.run.hear(p.id, l, this.T) }); } }
   publish() { this.dirty = false; this.writes++; const v = this.view(); const size = JSON.stringify(v).length; for (const x of this.phones) if (!x.off) { this.bytes.state += size; this.post.push({ at: this.now + this.late(x), do: () => { if (!x.off) x.run.sync(v, this.T); } }); } }
-  hand(p: Phone) { const k = p.run.k; if (!k) return; const s = spotAt(t, k.S + p.look); const e = wrapA(Math.atan2(s.y - k.y, s.x - k.x) - k.a); const bend = Math.abs(spotAt(t, k.S + 9).k) > 1 / 40; p.run.hands = { steer: clamp(e * 3, -1, 1) * p.skill, slide: bend && (k.dr !== 0 || Math.abs(e) > 0.2) && k.ch < 1_000 }; if (p.run.hold && this.rnd() < 0.02) p.run.use(); }
+  hand(p: Phone) { const k = p.run.k; const t = p.run.t; if (!k) return; const s = spotAt(t, k.S + p.look); const e = wrapA(Math.atan2(s.y - k.y, s.x - k.x) - k.a); const bend = Math.abs(spotAt(t, k.S + 9).k) > 1 / 40; p.run.hands = { steer: clamp(e * 3, -1, 1) * p.skill, slide: bend && (k.dr !== 0 || Math.abs(e) > 0.2) && k.ch < 1_000 }; if (p.run.hold && this.rnd() < 0.02) p.run.use(); }
   /** ms 만큼 흐른다. 한 장면은 1/60초 */
   go(ms: number, look?: () => void) { for (let q = 0; q < ms; q += 1000 / 60) { this.now += 1000 / 60; const due = this.post.filter((x) => x.at <= this.now); if (due.length) { this.post = this.post.filter((x) => x.at > this.now); for (const x of due.sort((a, b) => a.at - b.at)) x.do(); } if (this.now >= this.tickAt) { this.tickAt = this.now + 500; const n = kart.tick(this.st, this.ctx()); if (n) { this.st = this.wash(n); this.publish(); } else if (this.dirty) this.publish(); } for (const p of this.phones) if (!p.off) { this.hand(p); p.run.step(this.T); p.run.events = []; } look?.(); } return this; }
   start() { while (this.st.phase !== 'race') this.go(100); return this; }
@@ -41,7 +40,7 @@ function watch(g: Party, a: string, b: string, ms: number) {
 }
 
 describe('남의 카트 이어 그리기', () => {
-  it('줄인 글자를 되살리고, 다른 판의 것은 버린다', () => { const k = newKart(t, 123.4, -1.5) as Kart; k.v = 19; const l = packLive(77, { t: 5_000, p: liveOf(t, k) }, LIVE_UNITS); expect(unpackLive(l, 77, LIVE_UNITS)!.p[0]).toBeCloseTo(123.4, 1); expect(unpackLive(l, 78, LIVE_UNITS)).toBeNull(); expect(unpackLive({ a: 1 }, 77, LIVE_UNITS)).toBeNull(); expect(unpackLive('77.<b>', 77, LIVE_UNITS)).toBeNull(); });
+  it('줄인 글자를 되살리고, 다른 판의 것은 버린다', () => { const t = trackOf('market'); const k = newKart(t, 123.4, -1.5) as Kart; k.v = 19; const l = packLive(77, { t: 5_000, p: liveOf(t, k) }, LIVE_UNITS); expect(unpackLive(l, 77, LIVE_UNITS)!.p[0]).toBeCloseTo(123.4, 1); expect(unpackLive(l, 78, LIVE_UNITS)).toBeNull(); expect(unpackLive({ a: 1 }, 77, LIVE_UNITS)).toBeNull(); expect(unpackLive('77.<b>', 77, LIVE_UNITS)).toBeNull(); });
   it('늦게 온 옛 소식은 안 듣고, 어긋난 것은 튀지 않게 없앤다', () => {
     const f = new Follower({ ahead: kartAhead }); f.feed({ t: 1_000, p: [10, 0, 0, 20, 0] }, 1_100); expect(f.at(1_100)[0]).toBeCloseTo(12, 5); expect(f.feed({ t: 900, p: [500, 0, 0, 20, 0] }, 1_100)).toBe(false);
     const b = f.at(1_200)[0]; f.feed({ t: 1_150, p: [15, 0, 0, 20, 0] }, 1_200); expect(f.at(1_200)[0]).toBeCloseTo(b, 5); expect(f.at(2_300)[0]).toBeCloseTo(15 + 20 * 1.15, 0); f.feed({ t: 3_000, p: [200, 0, 0, 20, 0] }, 3_000); expect(f.at(3_000)[0]).toBeCloseTo(200, 5);

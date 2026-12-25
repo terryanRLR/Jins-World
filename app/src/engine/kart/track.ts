@@ -11,6 +11,12 @@ export interface TrackDef {
   pts: [number, number][];
   /** 장바구니(아이템)가 놓인 곳: 한 바퀴에서의 자리 (0~1) */
   boxes: number[];
+  /** 바람 발판: 밟으면 잠깐 빨라진다 (한 바퀴에서의 자리, 옆 자리) · 뜀틀: 길을 가로질러 놓여서 누구나 붕 뜬다 */
+  pads: [number, number][];
+  jumps: number[];
+  /** 그림 (ui/kart/kartArt.ts 의 THEMES) · 고르는 곳에 나오는 한 줄 */
+  look: 'dawn' | 'spring' | 'night' | 'snow';
+  hint: string;
 }
 export interface Spot { x: number; y: number; a: number; /** 휜 정도 (1/반지름, 왼쪽으로 휘면 +) */ k: number }
 export interface Track extends TrackDef { len: number; step: number; n: number; xs: number[]; ys: number[]; as: number[]; ks: number[] }
@@ -25,7 +31,22 @@ export const TRACKS: TrackDef[] = [
   {
     id: 'market', name: '새벽시장 한 바퀴', half: 5.5, edge: 4.5,
     pts: [[0, 0], [40, 0], [74, 2], [106, 18], [114, 50], [92, 74], [60, 68], [38, 78], [30, 108], [4, 124], [-28, 114], [-38, 84], [-24, 58], [-40, 38], [-68, 30], [-68, 2], [-34, -2]],
-    boxes: [0.2, 0.52, 0.8],
+    boxes: [0.2, 0.52, 0.8], pads: [], jumps: [], look: 'dawn', hint: '짧고 쉬운 길',
+  },
+  {
+    id: 'river', name: '벚꽃 둑길', half: 6, edge: 4.5,
+    pts: [[0, 0], [45, 0], [90, 2], [122, 12], [130, 38], [112, 58], [82, 54], [50, 44], [20, 50], [-4, 74], [-32, 94], [-66, 96], [-88, 76], [-82, 48], [-62, 30], [-42, 14], [-20, 2]],
+    boxes: [0.17, 0.47, 0.78], pads: [[0.07, 2.6], [0.4, -2.6], [0.56, 0], [0.87, 2.6]], jumps: [], look: 'spring', hint: '시원하게 뻗은 길, 바람 발판 넷',
+  },
+  {
+    id: 'night', name: '달밤 야시장', half: 5.5, edge: 4,
+    pts: [[0, 0], [30, 0], [59, -3], [82, -20], [108, -25], [128, -8], [126, 20], [102, 34], [81, 25], [59, 32], [54, 57], [69, 79], [55, 102], [27, 102], [12, 82], [15, 55], [3, 35], [-22, 34], [-37, 52], [-62, 55], [-79, 35], [-71, 10], [-44, 0]],
+    boxes: [0.14, 0.43, 0.73], pads: [[0.345, 0], [0.93, 2.4]], jumps: [0.08, 0.6], look: 'night', hint: '꼬불꼬불한 길, 뜀틀 둘',
+  },
+  {
+    id: 'snow', name: '눈꽃 마을', half: 5.5, edge: 4.5,
+    pts: [[0, 0], [36, 0], [71, 0], [100, 12], [107, 41], [85, 60], [56, 54], [32, 41], [7, 48], [-2, 75], [19, 95], [49, 99], [71, 116], [65, 143], [34, 153], [-3, 146], [-36, 133], [-51, 105], [-48, 71], [-63, 44], [-65, 15], [-39, 0]],
+    boxes: [0.11, 0.4, 0.59, 0.95], pads: [[0.04, -2.4], [0.26, 2.2], [0.45, -2]], jumps: [0.63, 0.78], look: 'snow', hint: '길고 하얀 길, 뜀틀 둘',
   },
 ];
 
@@ -59,6 +80,8 @@ export function trackOf(id: string): Track {
   return t;
 }
 
+/** S0 에서 S 로 가는 사이에 한 바퀴의 at(0~1) 자리를 지났나 */
+export function passed(t: Track, S0: number, S: number, at: number): boolean { const go = S - S0; if (go <= 0 || go > 5) return false; const r = onLap(t, at * t.len - S0); return r > 0 && r <= go; }
 /** 거리 s 를 한 바퀴 안으로 */
 export const onLap = (t: Track, s: number): number => ((s % t.len) + t.len) % t.len;
 /** 길 가운데의 점 */

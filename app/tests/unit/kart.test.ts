@@ -19,7 +19,7 @@ const steady = (k: Kart): Hands => ({ steer: clamp(aim(k) * 3, -1, 1), slide: fa
 
 class Table {
   now = 10_000; st: KartState;
-  constructor(public seats: SeatInfo[], s: Partial<KartSettings> = {}, seed = 3) { this.st = wash(kart.init(s, this.ctx(), seed)); }
+  constructor(public seats: SeatInfo[], s: Partial<KartSettings> = {}, seed = 3) { this.st = wash(kart.init({ track: 'market', ...s }, this.ctx(), seed)); }
   ctx() { return { now: this.now, seats: this.seats }; }
   run(ms: number) { for (let q = 0; q < ms; q += 500) { this.now += 500; const n = kart.tick(this.st, this.ctx()); if (n) this.st = wash(n); } return this; }
   go() { while (this.st.phase === 'ready') this.run(500); return this; }
@@ -52,7 +52,7 @@ describe('달리기', () => {
     const k = newKart(t, 5, 0); for (let i = 0; i < 200; i++) stepKart(t, k, steady(k)); expect(slip(k)).toBe(true); expect(slip(k)).toBe(false); const out: KartEvent[] = []; for (let ms = 0; ms < SPIN_MS + DT; ms += DT) stepKart(t, k, steady(k), 1, true, out);
     expect(out).toContain('rise'); expect(k.bo).toBeGreaterThan(0); expect(slip(k)).toBe(false); for (let ms = 0; ms < SAFE_MS; ms += DT) stepKart(t, k, steady(k)); expect(slip(k)).toBe(true);
   });
-  it('글자로 줄였다 되살려도 거의 같다', () => { const k = newKart(t, 44, 1.2); for (let i = 0; i < 300; i++) stepKart(t, k, { steer: 0.7, slide: i > 100 }); const q = unpackKart(packKart(k))!; for (const x of Object.keys(k) as (keyof Kart)[]) expect(Math.abs(q[x] - k[x]), x).toBeLessThan(x === 'ch' || x === 'bo' || x === 'sp' || x === 'safe' ? 1 : 0.011); expect(packKart(k).length).toBeLessThan(64); expect(unpackKart('엉뚱')).toBeNull(); });
+  it('글자로 줄였다 되살려도 거의 같다', () => { const k = newKart(t, 44, 1.2); for (let i = 0; i < 300; i++) stepKart(t, k, { steer: 0.7, slide: i > 100 }); const q = unpackKart(packKart(k))!; for (const x of Object.keys(k) as (keyof Kart)[]) expect(Math.abs(q[x] - k[x]), x).toBeLessThan(x === 'ch' || x === 'bo' || x === 'sp' || x === 'safe' ? 1 : 0.011); expect(packKart(k).length).toBeLessThan(72); expect(unpackKart('엉뚱')).toBeNull(); });
 });
 
 describe('NPC', () => {
@@ -106,7 +106,7 @@ describe('규칙', () => {
 
 describe('폰 하나로 혼자', () => {
   it('한 명과 NPC 가 끝까지 달린다', () => {
-    const me = { id: 'L0', name: '나', face: '🐻', bg: '', color: '', isNpc: false }; let s = startLocal('kart', [me, { ...me, id: 'L1', isNpc: true, npcLevel: 'easy' }], { laps: 2 }, 5); const ph = () => (s.full as unknown as KartState).phase; const k = newKart(t, -5, 0); let ms = 0;
+    const me = { id: 'L0', name: '나', face: '🐻', bg: '', color: '', isNpc: false }; let s = startLocal('kart', [me, { ...me, id: 'L1', isNpc: true, npcLevel: 'easy' }], { track: 'market', laps: 2 }, 5); const ph = () => (s.full as unknown as KartState).phase; const k = newKart(t, -5, 0); let ms = 0;
     for (let i = 0; i < 3_000 && ph() !== 'final'; i++) { s = advance(s, 250); const st = s.full as unknown as KartState; if (st.phase !== 'race' || st.goal.L0 !== undefined) continue; const T = s.clock - st.goAt; while (ms + DT <= T) { stepKart(t, k, steady(k)); ms += DT; } const r = act(s, 'L0', { type: 'at', p: packLive(raceNo(st), { t: ms, p: liveOf(t, k) }, LIVE_UNITS) }); if (!('error' in r)) s = r; if (k.S >= goalOf(st)) { const q = act(s, 'L0', { type: 'goal', ms: Math.round(ms) }); if ('error' in q) throw new Error(q.error); s = q; } }
     expect(ph()).toBe('final'); expect((s.full as unknown as KartState).order[0]).toBe('L0');
   });

@@ -1,6 +1,6 @@
 // 장보기 카트의 움직임: 한 대를 1/60초씩 굴린다. 내 폰 · NPC · 시험이 모두 이 셈 하나를 쓴다. 순수 함수 (화면도 네트워크도 모른다).
 // 늘 저절로 달린다: 손은 방향과 「미끄럼」만. 울타리에 닿아도 튕겨 나가지 않고 따라 미끄러져서 아이도 멈추지 않는다.
-import { clamp, findOn, onLap, placeAt, spotAt, wrapA, type Track } from './track';
+import { clamp, findOn, onLap, passed, placeAt, spotAt, wrapA, type Track } from './track';
 
 // ═══ 달리는 느낌을 바꾸고 싶으면 여기만 ═══
 /** 셈 한 걸음 (ms) */
@@ -17,6 +17,8 @@ export const SODA_MS = 1_500;
 export const SPIN_MS = 950; export const SAFE_MS = 4_000;
 /** 넘어졌다 일어나면 받는 밀어 주기 */
 const RISE_MS = 700;
+/** 청양고추 한 번 · 우산이 막아 주는 시간 · 방패연을 타는 시간과 빠르기 · 바람 발판 · 뜀틀에서 떠 있는 시간 */
+export const CHILI_MS = 850; export const UMBRELLA_MS = 9_000; export const KITE_MS = 3_400; export const VKITE = 29; const PAD_MS = 900; export const PAD_R = 1.7; export const AIR_MS = 850;
 
 export interface Kart {
   x: number; y: number;
@@ -28,25 +30,37 @@ export interface Kart {
   dr: number; ch: number;
   /** 남은 시간 (ms): 빨라짐 · 빙글 · 안 넘어짐 */
   bo: number; sp: number; safe: number;
+  /** 남은 시간 (ms): 우산 · 방패연 · 뜀틀에서 떠 있음. bk 는 무엇으로 빨라졌나 (0 사이다 거품 · 1 고추 불꽃) */
+  sh: number; fly: number; air: number; bk: number;
 }
 export interface Hands { steer: number; slide: boolean }
-export type KartEvent = 'slide' | 'spark' | 'fire' | 'boost' | 'wall' | 'grass' | 'rise';
+export type KartEvent = 'slide' | 'spark' | 'fire' | 'boost' | 'wall' | 'grass' | 'rise' | 'pad' | 'jump' | 'land' | 'down';
 
 /** 출발 자리: 두 줄로 엇갈려 선다 */
 export const gridSpot = (i: number): { S: number; d: number } => ({ S: -5 - i * 3.6, d: i % 2 ? -2.4 : 2.4 });
 export function newKart(t: Track, S: number, d: number): Kart {
-  const p = placeAt(t, S, d); return { x: p.x, y: p.y, a: p.a, m: p.a, v: 0, w: 0, S, d, dr: 0, ch: 0, bo: 0, sp: 0, safe: 0 };
+  const p = placeAt(t, S, d); return { x: p.x, y: p.y, a: p.a, m: p.a, v: 0, w: 0, S, d, dr: 0, ch: 0, bo: 0, sp: 0, safe: 0, sh: 0, fly: 0, air: 0, bk: 0 };
 }
 /** 길에서 본 방향 (0 이면 길과 나란히, ±π 면 거꾸로) */
 export const headOf = (t: Track, k: Kart): number => wrapA(k.m - spotAt(t, k.S).a);
 export const isSpinning = (k: Kart): boolean => k.sp > 0;
-export function boost(k: Kart, ms: number): void { k.bo = Math.max(k.bo, ms); }
+export function boost(k: Kart, ms: number, kind = 0): void { if (ms >= k.bo) k.bk = kind; k.bo = Math.max(k.bo, ms); }
 /** 참기름을 밟았다. 막 넘어졌던 카트는 괜찮다 */
 export function slip(k: Kart): boolean { if (k.safe > 0 || k.sp > 0) return false; k.sp = SPIN_MS; k.safe = SPIN_MS + SAFE_MS; k.dr = 0; k.ch = 0; k.bo = 0; return true; }
 
+/** 참기름 · 수박에 닿았다: 우산이 있으면 우산이 대신 뒤집히고, 떠 있거나 막 넘어졌던 카트는 지나간다 */
+export function strike(k: Kart): 'slip' | 'shield' | null { if (k.fly > 0 || k.air > 0 || k.safe > 0 || k.sp > 0) return null; if (k.sh > 0) { k.sh = 0; k.safe = 1_200; return 'shield'; } return slip(k) ? 'slip' : null; }
+/** 방패연: 길을 따라 저절로 날아간다. 아무것도 안 밟고, 내리면서 한 번 밀어 준다 */
+export function takeOff(k: Kart): void { k.fly = KITE_MS; k.dr = 0; k.ch = 0; k.sp = 0; k.air = 0; }
+function glide(t: Track, k: Kart, out?: KartEvent[]): void {
+  const s = DT / 1000; k.v += (VKITE - k.v) * Math.min(1, 3 * s); k.S += k.v * s; k.d *= Math.exp(-1.6 * s); const p = placeAt(t, k.S, k.d); k.x = p.x; k.y = p.y; k.a = wrapA(k.a + wrapA(p.a - k.a) * Math.min(1, 9 * s)); k.m = p.a; k.w = 0;
+  k.bo = Math.max(0, k.bo - DT); k.safe = Math.max(0, k.safe - DT); k.sh = Math.max(0, k.sh - DT); k.fly = Math.max(0, k.fly - DT); if (k.fly === 0) { k.a = k.m; k.safe = Math.max(k.safe, 1_500); boost(k, RISE_MS); out?.push('down'); }
+}
+
 /** 한 걸음. top = 이 카트의 빠르기 배수, help = 손을 놓으면 길을 따라가 주기 */
 export function stepKart(t: Track, k: Kart, h: Hands, top = 1, help = true, out?: KartEvent[]): void {
-  const s = DT / 1000; const steer = k.sp > 0 ? 0 : clamp(h.steer, -1, 1); const spot = spotAt(t, k.S); const grass = Math.abs(k.d) > t.half;
+  if (k.fly > 0) return glide(t, k, out); const S0 = k.S;
+  const s = DT / 1000; const steer = k.sp > 0 ? 0 : clamp(h.steer, -1, 1); const grass = k.air <= 0 && Math.abs(k.d) > t.half;
   // 미끄럼 시작 · 끝
   if (h.slide && k.dr === 0 && Math.abs(steer) > 0.25 && k.v > 9 && k.sp <= 0) { k.dr = Math.sign(steer); k.ch = 0; out?.push('slide'); }
   else if (k.dr !== 0 && (!h.slide || k.v < 7 || k.sp > 0)) {
@@ -72,18 +86,23 @@ export function stepKart(t: Track, k: Kart, h: Hands, top = 1, help = true, out?
     const e = Math.sign(k.d); const q = placeAt(t, k.S, e * lim); k.x = q.x; k.y = q.y; k.d = e * lim; const into = Math.sin(wrapA(k.m - q.a)) * e;
     if (into > 0) { if (into > 0.25) { out?.push('wall'); k.v *= 1 - 0.35 * into; } const back = q.a - e * 0.06; k.m = wrapA(k.m + wrapA(back - k.m) * 0.5); k.a = wrapA(k.a + wrapA(back - k.a) * 0.22); }
   }
-  k.bo = Math.max(0, k.bo - DT); k.safe = Math.max(0, k.safe - DT); if (k.sp > 0) { k.sp = Math.max(0, k.sp - DT); if (k.sp === 0) { boost(k, RISE_MS); out?.push('rise'); } }
+  // 발판과 뜀틀 (느릿느릿 가면 안 뜬다)
+  if (k.air <= 0 && k.sp <= 0) {
+    for (const [at, d] of t.pads) if (Math.abs(k.d - d) < PAD_R && passed(t, S0, k.S, at)) { boost(k, PAD_MS); out?.push('pad'); }
+    if (k.v > 9) for (const at of t.jumps) if (passed(t, S0, k.S, at)) { k.air = AIR_MS + DT; boost(k, AIR_MS); out?.push('jump'); }
+  }
+  k.bo = Math.max(0, k.bo - DT); k.safe = Math.max(0, k.safe - DT); k.sh = Math.max(0, k.sh - DT); if (k.air > 0) { k.air = Math.max(0, k.air - DT); if (k.air === 0) out?.push('land'); } if (k.sp > 0) { k.sp = Math.max(0, k.sp - DT); if (k.sp === 0) { boost(k, RISE_MS); out?.push('rise'); } }
 }
 
 /** 옆 카트와 겹치면 살짝 옆으로 비킨다. 부딪혀 튕기지 않는다 */
 export function yieldTo(t: Track, k: Kart, S: number, d: number): void {
-  const ds = Math.abs(k.S - S); const dd = k.d - d; if (ds > 2.4 || Math.abs(dd) > 1.7) return;
+  if (k.fly > 0) return; const ds = Math.abs(k.S - S); const dd = k.d - d; if (ds > 2.4 || Math.abs(dd) > 1.7) return;
   const push = (1.7 - Math.abs(dd)) * (1 - ds / 2.4) * 2.6 * (DT / 1000) * (dd === 0 ? (k.S > S ? 1 : -1) : Math.sign(dd)); const a = spotAt(t, k.S).a; k.d += push; k.x -= Math.sin(a) * push; k.y += Math.cos(a) * push;
 }
 
 // ═══ 글자로 줄이기 ═══ 심판이 NPC 카트를 0.5초마다 적는다. 칸마다 정한 자릿수로 줄인다
-const KEYS: (keyof Kart)[] = ['x', 'y', 'a', 'm', 'v', 'w', 'S', 'd', 'dr', 'ch', 'bo', 'sp', 'safe'];
-const UNIT = [100, 100, 1000, 1000, 100, 1000, 100, 100, 1, 1, 1, 1, 1];
+const KEYS: (keyof Kart)[] = ['x', 'y', 'a', 'm', 'v', 'w', 'S', 'd', 'dr', 'ch', 'bo', 'sp', 'safe', 'sh', 'fly', 'air', 'bk'];
+const UNIT = [100, 100, 1000, 1000, 100, 1000, 100, 100, 1, 1, 1, 1, 1, 1, 1, 1, 1];
 export const packNums = (v: number[], unit: number[]): string => v.map((n, i) => Math.round(n * unit[i]).toString(36)).join('.');
 export const unpackNums = (s: string, unit: number[]): number[] | null => { const v = s.split('.').map((x, i) => parseInt(x, 36) / unit[i]); return v.length === unit.length && v.every(Number.isFinite) ? v : null; };
 export const packKart = (k: Kart): string => packNums(KEYS.map((x) => k[x]), UNIT);
