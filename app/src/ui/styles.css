@@ -2776,3 +2776,6 @@ html:not(.wide) .room-head .room-code b { letter-spacing: 0; }
 html:not(.wide) .rd-word { display: none; }
 @media (max-width: 430px) { html:not(.wide) .round-head:has(.rd-word) { gap: 4px; } html:not(.wide) .round-head:has(.rd-word) .head-right { gap: 4px; } html:not(.wide) .round-head:has(.rd-word) > b { letter-spacing: -.03em; } }
 @media (max-width: 380px) { html:not(.wide) .round-head:has(.rd-word) > b { font-size: .89em; letter-spacing: -.045em; } }
+/* 줄은 낱말 사이에서 바꾼다 (「가 / 장 작은 눈」 처럼 끊기지 않게). 낱말 하나가 자리보다 길 때만 중간에서 끊는다 */
+:is(.g-mid, .g-ctrl) :is(.hint, .roulette, .target-box, .result-line, .lc-claim) { word-break: keep-all; overflow-wrap: anywhere; }
+.roulette b, .target-box { text-wrap: balance; }
