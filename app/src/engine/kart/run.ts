@@ -1,7 +1,7 @@
 // 한 폰이 경주를 굴리는 일: 내 카트는 바로 움직이고, 남의 카트는 소식을 받아 이어 그리고, NPC 는 심판이 적은 자리에서 스스로 이어 간다.
 // 화면도 네트워크도 모른다 (보내기는 넘겨받은 함수로). 그래서 폰 여러 대를 흉내 내 시험할 수 있다 (tests/unit/kartNet.test.ts).
 import { Follower, packLive, unpackLive } from '../live';
-import { LIVE_UNITS, farOf, flagsOf, goalOf, kartAhead, liveOf, raceNo, rankOf, type KartAction, type KartState } from '../kart';
+import { LIVE_UNITS, farOf, flagsOf, goalOf, kartAhead, liveOf, raceNo, rankOf, rateOf, type KartAction, type KartState } from '../kart';
 import { BOX_AT, BOX_R, ONION_MS, drawItem, hitOil, oilS, rollD, stepBots, unpackBot, usesOf, type BotSeat, type Item, type Oil } from './bot';
 import { CHILI_MS, DT, SODA_MS, UMBRELLA_MS, boost, gridSpot, isSpinning, newKart, stepKart, strike, takeOff, yieldTo, type Hands, type Kart, type KartEvent } from './drive';
 import { clamp, onLap, placeAt, spotAt, trackOf, wrapA, type Track } from './track';
@@ -28,7 +28,7 @@ const LOST_MS = 1_500;
 export function autoHands(t: Track, k: Kart, d = 0): Hands { const p = placeAt(t, k.S + 8 + k.v * 0.45, d); return { steer: clamp(wrapA(Math.atan2(p.y - k.y, p.x - k.x) - k.a) * 3, -1, 1), slide: false }; }
 
 export class KartRun {
-  st: RunView; readonly t: Track; race: number;
+  st: RunView; readonly t: Track; race: number; /** 경주의 빠르기 */ readonly rate: number;
   /** 내 카트 (구경하는 폰이면 null) */
   k: Kart | null = null;
   hands: Hands = { steer: 0, slide: false };
@@ -44,7 +44,7 @@ export class KartRun {
   private rows = 0; private sentAt = -1e9; private toldAt = -1e9; private tookAt = -1e9; private spilt: Oil[] = []; private gone = new Set<number>(); private wept = new Set<number>(); private zapped = -1; private asleep = false;
 
   constructor(private me: string, st: RunView, private out: RunOut, T: number) {
-    this.st = st; this.t = trackOf(st.way); this.race = raceNo(st); this.T = Math.max(0, T); const i = st.participants.indexOf(me);
+    this.st = st; this.t = trackOf(st.way); this.rate = rateOf(st); this.race = raceNo(st); this.T = Math.max(0, T); const i = st.participants.indexOf(me);
     if (i >= 0) {
       const g = gridSpot(i); this.k = newKart(this.t, g.S, g.d); const l = unpackLive(st.at[me], this.race, LIVE_UNITS);
       // 새로고침했거나 다시 들어온 폰: 심판이 마지막으로 아는 자리에서 잇는다
@@ -53,7 +53,7 @@ export class KartRun {
     for (const o of st.onions) this.wept.add(o.id); this.zapped = st.zap?.id ?? -1; this.sync(st, T);
   }
   private rowsAt(S: number): number { return S <= 0 ? 0 : Math.floor(S / this.t.len) * this.t.boxes.length + this.t.boxes.filter((b) => b * this.t.len <= onLap(this.t, S)).length; }
-  private place(p: number[]): void { const k = this.k!; Object.assign(k, newKart(this.t, p[0], p[1])); k.v = p[3]; k.a = k.m = wrapA(spotAt(this.t, p[0]).a + p[2]); }
+  private place(p: number[]): void { const k = this.k!; Object.assign(k, newKart(this.t, p[0], p[1])); k.v = p[3] / this.rate; k.a = k.m = wrapA(spotAt(this.t, p[0]).a + p[2]); }
   get racing(): boolean { return this.st.phase === 'race' || this.st.phase === 'ready'; }
   /** 자리 비움을 누른 동안은 NPC 에게 맡긴다 */
   sleep(on: boolean): void { this.asleep = on; }
@@ -84,7 +84,7 @@ export class KartRun {
     if (this.k && this.st.phase === 'race' && !this.driven()) {
       const k = this.k; const env = this.st.s; const goal = goalOf(this.st); const near = this.seen(T).filter((x) => x.seat !== this.me); let n = 0;
       while (this.T + DT <= T && n++ < 120) {
-        this.T += DT; const S0 = k.S; const done = this.goalMs !== null; stepKart(this.t, k, done ? autoHands(this.t, k, 2) : this.hands, done ? 0.75 : 1, done || env.help === 'on', this.events as KartEvent[]); for (const o of near) yieldTo(this.t, k, o.S, o.d);
+        this.T += DT; const S0 = k.S; const done = this.goalMs !== null; stepKart(this.t, k, done ? autoHands(this.t, k, 2) : this.hands, done ? 0.75 : 1, done || env.help === 'on', this.events as KartEvent[], this.rate); for (const o of near) yieldTo(this.t, k, o.S, o.d);
         if (done) continue;
         if (env.items === 'on') {
           const row = this.rowsAt(k.S); if (row > this.rows) { this.rows = row; const i = BOX_AT.findIndex((b) => Math.abs(b - k.d) < BOX_R + 0.35); if (i >= 0 && k.fly <= 0) { this.taken = { row: (row - 1) % this.t.boxes.length, i, at: this.T }; if (!this.hold) { this.hold = drawItem(this.st.seed, me, row, this.rank(this.T).indexOf(this.me) + 1, this.st.participants.length, env.hinder === 'on'); this.left = usesOf(this.hold); this.heldAt = this.T; } this.events.push('box'); } }
@@ -106,7 +106,7 @@ export class KartRun {
     else if (it === 'umbrella') { k.sh = UMBRELLA_MS; this.events.push('open'); }
     else if (it === 'kite') { takeOff(k); this.events.push('fly'); }
     else if (it === 'onion') { this.out.act({ type: 'onion' }); this.events.push('chop'); }
-    else if (it === 'melon') { const o: Oil = { id: -1 - Math.round(this.T), by: this.me, S: onLap(this.t, k.S + 2.6), d: rollD(this.t, k.d), at: this.T, k: 1 }; this.spilt.push(o); this.out.act({ type: 'melon', S: Math.round(o.S * 10) / 10, d: Math.round(o.d * 10) / 10, ms: Math.round(this.T) }); this.events.push('roll'); }
+    else if (it === 'melon') { const o: Oil = { id: -1 - Math.round(this.T), by: this.me, S: onLap(this.t, k.S + 2.6), d: rollD(this.t, k.d), at: this.T, k: this.rate }; this.spilt.push(o); this.out.act({ type: 'melon', S: Math.round(o.S * 10) / 10, d: Math.round(o.d * 10) / 10, ms: Math.round(this.T) }); this.events.push('roll'); }
     else { const o = { id: -1 - Math.round(this.T), by: this.me, S: onLap(this.t, k.S - 2.6), d: k.d, at: this.T }; this.spilt.push(o); this.out.act({ type: 'oil', S: Math.round(o.S * 10) / 10, d: Math.round(o.d * 10) / 10 }); this.events.push('drop'); }
   }
   oils(): Oil[] { return [...this.st.oils.filter((o) => !this.gone.has(o.id)), ...this.spilt]; }
@@ -114,22 +114,22 @@ export class KartRun {
   danger(T: number): number | null { const k = this.k; if (!k || this.goalMs !== null) return null; let best: number | null = null; for (const o of this.oils()) if (o.k && o.by !== this.me && T >= o.at) { const gap = onLap(this.t, k.S - oilS(o, T)); if (gap < 32 && Math.abs(o.d - k.d) < 2.2 && (best === null || gap < best)) best = gap; } return best; }
 
   private tell(T: number, now = false): void {
-    if (!this.k || this.st.phase !== 'race') return; const fast = this.out.fast(); const line = () => packLive(this.race, { t: T, p: liveOf(this.t, this.k!) }, LIVE_UNITS);
+    if (!this.k || this.st.phase !== 'race') return; const fast = this.out.fast(); const line = () => packLive(this.race, { t: T, p: liveOf(this.t, this.k!, this.rate) }, LIVE_UNITS);
     if (now || T - this.sentAt >= SEND_MS) { this.sentAt = T; this.out.send(line()); }
     if (now || T - this.toldAt >= (fast ? TELL_MS : SLOW_MS)) { this.toldAt = T; this.out.act({ type: 'at', p: line() }); }
   }
   /** NPC 들을 T 까지 이어 굴린다 (심판과 같은 셈) */
   private roll(T: number): void {
-    if (this.st.phase !== 'race' || !this.bots.length) return; if (T - this.botT > 6_000) return; const env = { t: this.t, seed: this.st.seed, items: this.st.s.items === 'on', hinder: this.st.s.hinder === 'on', goal: goalOf(this.st), onions: this.st.onions }; const oils = this.st.oils; let n = 0;
+    if (this.st.phase !== 'race' || !this.bots.length) return; if (T - this.botT > 6_000) return; const env = { t: this.t, seed: this.st.seed, items: this.st.s.items === 'on', hinder: this.st.s.hinder === 'on', goal: goalOf(this.st), onions: this.st.onions, rate: this.rate }; const oils = this.st.oils; let n = 0;
     while (this.botT + DT <= T && n++ < 400) { stepBots(env, this.bots, this.botT, oils); this.botT += DT; }
   }
-  private raw(b: BotSeat): number[] { const k = b.b.k; return [k.S, k.d, wrapA(k.a - spotAt(this.t, k.S).a), k.v]; }
+  private raw(b: BotSeat): number[] { const k = b.b.k; return [k.S, k.d, wrapA(k.a - spotAt(this.t, k.S).a), k.v * this.rate]; }
   private botAt(b: BotSeat, T: number): number[] { const p = this.raw(b); const q = this.berr.get(b.id); if (q) { const e = Math.exp(-Math.max(0, T - q.at) / 200); for (let i = 0; i < 3; i++) p[i] += q.e[i] * e; } return p; }
 
   /** 지금 보이는 모든 카트 */
   seen(T: number): Seen[] {
     const st = this.st; return st.participants.map((seat, i): Seen => {
-      if (seat === this.me && this.k && !this.driven()) { const k = this.k; return { seat, S: k.S, d: k.d, x: k.x, y: k.y, a: k.a, v: k.v, slide: k.dr, boost: k.bo > 0, hot: k.bk === 1, spin: k.sp > 0, safe: k.safe > 0, shield: k.sh > 0, fly: k.fly > 0, air: k.air > 0 }; }
+      if (seat === this.me && this.k && !this.driven()) { const k = this.k; return { seat, S: k.S, d: k.d, x: k.x, y: k.y, a: k.a, v: k.v * this.rate, slide: k.dr, boost: k.bo > 0, hot: k.bk === 1, spin: k.sp > 0, safe: k.safe > 0, shield: k.sh > 0, fly: k.fly > 0, air: k.air > 0 }; }
       const b = this.bots.find((x) => x.id === seat); let p: number[]; let f = 0; let safe = false;
       if (b) { p = this.botAt(b, T); f = flagsOf(b.b.k); safe = b.b.k.safe > 0; } else { const o = this.others.get(seat); if (o) { p = o.at(T); f = T - o.heard < 2_500 ? this.flags.get(seat) ?? 0 : 0; } else { const g = gridSpot(i); p = [g.S, g.d, 0, 0]; } }
       const slide = f & 1 ? 1 : f & 2 ? -1 : 0; const q = placeAt(this.t, p[0], p[1]); return { seat, S: p[0], d: p[1], x: q.x, y: q.y, a: q.a + p[2] + (b ? 0 : slide * 0.32), v: p[3], slide, boost: (f & 4) > 0, hot: (f & 64) > 0, spin: (f & 8) > 0, safe, shield: (f & 16) > 0, fly: (f & 32) > 0, air: (f & 128) > 0 };

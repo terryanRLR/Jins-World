@@ -5,7 +5,7 @@ import { ITEMS, ITEM_IDS, usesOf, type Item } from '../engine/kart/bot';
 import { AIR_MS, CHARGE, SPIN_MS } from '../engine/kart/drive';
 import { KartRun, type RunEvent, type RunView, type Seen } from '../engine/kart/run';
 import { spotAt, trackOf, wrapA } from '../engine/kart/track';
-import { POINTS, raceNo, type KartAction } from '../engine/kart';
+import { POINTS, SPEEDS, raceNo, type KartAction } from '../engine/kart';
 import type { ChatMsg, Player } from '../net/room';
 import type { LiveLink, OpenLive } from '../net/live';
 import { buzz } from '../sound/sfx';
@@ -127,7 +127,7 @@ function Race(p: P & { onHelp: () => void }) {
     const lively = fullFx(); const mine = all.find((x) => x.seat === me) ?? all[0];
     for (const x of all) {
       let o = V.seen.get(x.seat); if (!o) { o = { spin: x.spin, boost: x.boost, fly: x.fly, air: x.air, shield: x.shield, airAt: V.ms, z: 0 }; V.seen.set(x.seat, o); } const near = !!mine && Math.abs(x.S - mine.S) < 70; const who = x.seat === me;
-      if (x.air && !o.air) o.airAt = V.ms; const q = who && R.k ? 1 - R.k.air / AIR_MS : Math.min(1, (V.ms - o.airAt) / AIR_MS); const to = x.fly ? 2.5 + 0.22 * Math.sin(V.ms / 300) : x.air ? airLift(Math.max(0, Math.min(1, q))) : rampLift(t, x.S); o.z = x.fly || (o.z > 0.7 && !x.air) ? o.z + (to - o.z) * Math.min(1, dt / 190) : to;
+      if (x.air && !o.air) o.airAt = V.ms; const q = who && R.k ? 1 - R.k.air / AIR_MS : Math.min(1, ((V.ms - o.airAt) * R.rate) / AIR_MS); const to = x.fly ? 2.5 + 0.22 * Math.sin(V.ms / 300) : x.air ? airLift(Math.max(0, Math.min(1, q))) : rampLift(t, x.S); o.z = x.fly || (o.z > 0.7 && !x.air) ? o.z + (to - o.z) * Math.min(1, dt / 190) : to;
       if (lively && near) {
         if (x.spin && !o.spin) { fx.word(x.x, x.y, 2.7, who ? '빙글~' : '쾅!', '#ff8787'); fx.burst(x.x, x.y, 0.8, ['#ff6b6b', '#ffd43b', '#69db7c', '#fff'], 22, 1.15); fx.ring(x.x, x.y, '#ffd43b'); }
         if (o.shield && !x.shield && x.safe) { fx.word(x.x, x.y, 2.9, '팅!', '#74c0fc'); fx.burst(x.x, x.y, 2, ['#74c0fc', '#fff', '#ff8787'], 16); }
@@ -197,7 +197,7 @@ function Race(p: P & { onHelp: () => void }) {
       {hud.note && <div class="kt-note" key={hud.note}>{hud.note}</div>}
       {hud.warn && drive && <div class="kt-warn" role="alert">🍉 뒤에서 굴러와요!</div>}
       {bubbles.length > 0 && <div class="kt-talk">{bubbles.map(([x, m]) => <div key={x}>{players[x]?.avatar.face} {m.text}</div>)}</div>}
-      {!hud.live && st.phase === 'ready' && inRace && <div class="kt-tip"><b class="kt-way">{th.emoji} {t.name}</b>{st.round > 1 ? `${st.round}판째! ` : ''}카트는 저절로 달려요<br /><small>⬅️ ➡️ 방향 · 굽은 길에서 💨 꾹 눌렀다 놓기</small></div>}
+      {!hud.live && st.phase === 'ready' && inRace && <div class="kt-tip"><b class="kt-way">{th.emoji} {t.name}</b>{st.s.speed !== 'normal' && <small>💨 {SPEEDS[st.s.speed].label}<br /></small>}{st.round > 1 ? `${st.round}판째! ` : ''}카트는 저절로 달려요<br /><small>⬅️ ➡️ 방향 · 굽은 길에서 💨 꾹 눌렀다 놓기</small></div>}
       {hud.goal !== null && st.phase === 'race' && <div class="kt-tip low">🏁 {hud.place}등으로 들어왔어요<br /><small>다른 사람을 기다려요</small></div>}
       {brb && <div class="kt-tip low">🚽 쉬는 동안 NPC가 몰고 있어요</div>}
       {!inRace && <div class="kt-tip low">다음 판부터 같이 달려요</div>}

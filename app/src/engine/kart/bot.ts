@@ -4,8 +4,8 @@ import type { NpcLevel } from '../types';
 import { CHILI_MS, DT, UMBRELLA_MS, boost, stepKart, strike, takeOff, yieldTo, SODA_MS, newKart, packKart, unpackKart, type Kart } from './drive';
 import { clamp, onLap, placeAt, spotAt, wrapA, type Track } from './track';
 
-/** 길에 놓인 것: 흘린 참기름, 또는 굴러가는 수박 (k = 1). 수박은 S 에서 떠나 길을 따라 구른다 */
-export interface Oil { id: number; by: string; S: number; d: number; at: number; k?: 1 }
+/** 길에 놓인 것: 흘린 참기름, 또는 굴러가는 수박 (k = 구르는 빠르기의 배수, 경주의 빠르기와 같다). 수박은 S 에서 떠나 길을 따라 구른다 */
+export interface Oil { id: number; by: string; S: number; d: number; at: number; k?: number }
 /** 양파를 썰었다: to 의 사람들이 눈물이 난다 */
 export interface Onion { id: number; by: string; at: number; to: string[] }
 export const OIL_R = 1.5; export const OIL_MS = 25_000; export const MELON_V = 33; export const MELON_MS = 3_600;
@@ -53,11 +53,11 @@ export function drawItem(seed: number, seat: number, row: number, place: number,
   for (let i = 0; i < w.length; i++) { r -= w[i]; if (r < 0) return ITEM_IDS[i]; } return 'soda';
 }
 /** 지금 있는 자리 (수박은 구른다) · 남아 있는 시간 */
-export const oilS = (o: Oil, T: number): number => (o.k ? o.S + (MELON_V * Math.max(0, T - o.at)) / 1000 : o.S);
+export const oilS = (o: Oil, T: number): number => (o.k ? o.S + (MELON_V * o.k * Math.max(0, T - o.at)) / 1000 : o.S);
 export const oilLife = (o: Oil): number => (o.k ? MELON_MS : OIL_MS);
 export const cries = (list: Onion[], id: string, T: number): boolean => list.some((o) => T >= o.at && T - o.at < ONION_MS && o.to.includes(id));
 
-export interface BotEnv { t: Track; seed: number; items: boolean; hinder: boolean; goal: number; onions: Onion[] }
+export interface BotEnv { t: Track; seed: number; items: boolean; hinder: boolean; goal: number; onions: Onion[]; /** 경주의 빠르기 */ rate: number }
 export interface BotSeat { id: string; n: number; level: NpcLevel; b: Bot }
 export interface BotNews { oils: Omit<Oil, 'id'>[]; onions: { by: string; at: number }[]; hits: { id: number; to: string; ok: boolean }[]; goals: Record<string, number> }
 
@@ -71,7 +71,7 @@ export function stepBots(env: BotEnv, list: BotSeat[], T: number, oils: Oil[], n
     let d = clamp(spot.k * 55, -2.6, 2.6) + sway + ((n % 4) - 1.5) * 0.5; for (const o of oils) if (!o.k) { const ds = o.S - onLap(t, k.S); const f = ds < -t.len / 2 ? ds + t.len : ds; if (f > 0 && f < 16 && Math.abs(o.d - k.d) < 2 && hash(seed, o.id, n) < (level === 'hard' ? 0.8 : level === 'normal' ? 0.55 : 0.25)) d = k.d + (k.d >= o.d ? 2.6 : -2.6); }
     d = clamp(d, -t.half + 0.8, t.half - 0.8); const p = placeAt(t, k.S + see, d); const e = wrapA(Math.atan2(p.y - k.y, p.x - k.x) - k.a); const bend = Math.abs(spotAt(t, k.S + 9).k) > 1 / 38;
     const slide = q.slide > 0 && bend && (k.dr !== 0 || hash(seed, n, lane, 5) < q.slide);
-    stepKart(t, k, { steer: clamp(e * 3.2, -1, 1), slide }, q.top * (0.97 + 0.06 * hash(seed, n, 3)) * b.pace * (cries(env.onions, id, T) ? 0.9 : 1));
+    stepKart(t, k, { steer: clamp(e * 3.2, -1, 1), slide }, q.top * (0.97 + 0.06 * hash(seed, n, 3)) * b.pace * (cries(env.onions, id, T) ? 0.9 : 1), true, undefined, env.rate);
     if (env.items) {
       const row = rowsPast(t, k.S); if (row > b.row) { b.row = row; if (!b.it && onBox(k.d) && k.fly <= 0) { const it = drawItem(seed, n, row, 1, 1, env.hinder); b.it = ITEM_IDS.indexOf(it) + 1 + (it === 'chili' ? 30 : 0); b.got = T; } }
       if (b.it && T - b.got > q.wait * (0.7 + 0.9 * hash(seed, n, b.row, 9)) && k.sp <= 0 && k.fly <= 0) switch (ITEM_IDS[(b.it % 10) - 1]) {
@@ -80,7 +80,7 @@ export function stepBots(env: BotEnv, list: BotSeat[], T: number, oils: Oil[], n
         case 'umbrella': k.sh = UMBRELLA_MS; b.it = 0; break;
         case 'kite': takeOff(k); b.it = 0; break;
         case 'oil': news?.oils.push({ by: id, S: onLap(t, k.S - 2.6), d: k.d, at: T }); b.it = 0; break;
-        case 'melon': if (!bend) { news?.oils.push({ by: id, S: onLap(t, k.S + 2.6), d: rollD(t, k.d), at: T, k: 1 }); b.it = 0; } break;
+        case 'melon': if (!bend) { news?.oils.push({ by: id, S: onLap(t, k.S + 2.6), d: rollD(t, k.d), at: T, k: env.rate }); b.it = 0; } break;
         case 'onion': news?.onions.push({ by: id, at: T }); b.it = 0; break;
         default: b.it = 0;
       }

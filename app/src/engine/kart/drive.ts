@@ -52,15 +52,16 @@ export function slip(k: Kart): boolean { if (k.safe > 0 || k.sp > 0) return fals
 export function strike(k: Kart): 'slip' | 'shield' | null { if (k.fly > 0 || k.air > 0 || k.safe > 0 || k.sp > 0) return null; if (k.sh > 0) { k.sh = 0; k.safe = 1_200; return 'shield'; } return slip(k) ? 'slip' : null; }
 /** 방패연: 길을 따라 저절로 날아간다. 아무것도 안 밟고, 내리면서 한 번 밀어 준다 */
 export function takeOff(k: Kart): void { k.fly = KITE_MS; k.dr = 0; k.ch = 0; k.sp = 0; k.air = 0; }
-function glide(t: Track, k: Kart, out?: KartEvent[]): void {
-  const s = DT / 1000; k.v += (VKITE - k.v) * Math.min(1, 3 * s); k.S += k.v * s; k.d *= Math.exp(-1.6 * s); const p = placeAt(t, k.S, k.d); k.x = p.x; k.y = p.y; k.a = wrapA(k.a + wrapA(p.a - k.a) * Math.min(1, 9 * s)); k.m = p.a; k.w = 0;
-  k.bo = Math.max(0, k.bo - DT); k.safe = Math.max(0, k.safe - DT); k.sh = Math.max(0, k.sh - DT); k.fly = Math.max(0, k.fly - DT); if (k.fly === 0) { k.a = k.m; k.safe = Math.max(k.safe, 1_500); boost(k, RISE_MS); out?.push('down'); }
+function glide(t: Track, k: Kart, dt: number, out?: KartEvent[]): void {
+  const s = dt / 1000; k.v += (VKITE - k.v) * Math.min(1, 3 * s); k.S += k.v * s; k.d *= Math.exp(-1.6 * s); const p = placeAt(t, k.S, k.d); k.x = p.x; k.y = p.y; k.a = wrapA(k.a + wrapA(p.a - k.a) * Math.min(1, 9 * s)); k.m = p.a; k.w = 0;
+  k.bo = Math.max(0, k.bo - dt); k.safe = Math.max(0, k.safe - DT); k.sh = Math.max(0, k.sh - DT); k.fly = Math.max(0, k.fly - dt); if (k.fly === 0) { k.a = k.m; k.safe = Math.max(k.safe, 1_500); boost(k, RISE_MS); out?.push('down'); }
 }
 
-/** 한 걸음. top = 이 카트의 빠르기 배수, help = 손을 놓으면 길을 따라가 주기 */
-export function stepKart(t: Track, k: Kart, h: Hands, top = 1, help = true, out?: KartEvent[]): void {
-  if (k.fly > 0) return glide(t, k, out); const S0 = k.S;
-  const s = DT / 1000; const steer = k.sp > 0 ? 0 : clamp(h.steer, -1, 1); const grass = k.air <= 0 && Math.abs(k.d) > t.half;
+/** 한 걸음. top = 이 카트의 빠르기 배수, help = 손을 놓으면 길을 따라가 주기.
+ * rate = 경주의 빠르기 (방 규칙): 시계를 그만큼 빨리 돌린다. 그래서 도는 크기 · 미끄럼 · 아이템으로 가는 거리는 그대로고 모든 것이 빨라진다. 막아 주는 시간(우산 · 안 넘어짐)만 진짜 시간으로 잰다 */
+export function stepKart(t: Track, k: Kart, h: Hands, top = 1, help = true, out?: KartEvent[], rate = 1): void {
+  const dt = DT * rate; if (k.fly > 0) return glide(t, k, dt, out); const S0 = k.S;
+  const s = dt / 1000; const steer = k.sp > 0 ? 0 : clamp(h.steer, -1, 1); const grass = k.air <= 0 && Math.abs(k.d) > t.half;
   // 미끄럼 시작 · 끝
   if (h.slide && k.dr === 0 && Math.abs(steer) > 0.25 && k.v > 9 && k.sp <= 0) { k.dr = Math.sign(steer); k.ch = 0; out?.push('slide'); }
   else if (k.dr !== 0 && (!h.slide || k.v < 7 || k.sp > 0)) {
@@ -72,7 +73,7 @@ export function stepKart(t: Track, k: Kart, h: Hands, top = 1, help = true, out?
   k.v += (want - k.v) * Math.min(1, (want > k.v ? (k.bo > 0 ? 3.2 : 1.15) : k.sp > 0 ? 3.5 : grass ? 1.9 : 1.3) * s);
   // 방향
   const grip = clamp(k.v / 7, 0, 1); let w = steer * TURN * grip;
-  if (k.dr) { w = k.dr * clamp(1.12 + 0.95 * steer * k.dr, 0.12, SLIDE) * grip; const was = k.ch; k.ch += DT * (0.55 + 0.45 * Math.max(0, steer * k.dr)); if (was < CHARGE[0] && k.ch >= CHARGE[0]) out?.push('spark'); if (was < CHARGE[1] && k.ch >= CHARGE[1]) out?.push('fire'); }
+  if (k.dr) { w = k.dr * clamp(1.12 + 0.95 * steer * k.dr, 0.12, SLIDE) * grip; const was = k.ch; k.ch += dt * (0.55 + 0.45 * Math.max(0, steer * k.dr)); if (was < CHARGE[0] && k.ch >= CHARGE[0]) out?.push('spark'); if (was < CHARGE[1] && k.ch >= CHARGE[1]) out?.push('fire'); }
   const ahead = spotAt(t, k.S + 3 + k.v * 0.25); const off = wrapA(ahead.a - k.a);
   // 도우미: 손을 놓으면 길을 따라간다. 거꾸로 가면 누구나 돌려세운다
   if (Math.abs(off) > 1.9) w = Math.sign(off) * 2.2; else if (help && !k.dr && k.sp <= 0) w += clamp(off * 2.6 - k.d * 0.03, -1.1, 1.1) * (1 - Math.min(1, Math.abs(steer) * 1.6)) * 0.8 * grip;
@@ -89,9 +90,9 @@ export function stepKart(t: Track, k: Kart, h: Hands, top = 1, help = true, out?
   // 발판과 뜀틀 (느릿느릿 가면 안 뜬다)
   if (k.air <= 0 && k.sp <= 0) {
     for (const [at, d] of t.pads) if (Math.abs(k.d - d) < PAD_R && passed(t, S0, k.S, at)) { boost(k, PAD_MS); out?.push('pad'); }
-    if (k.v > 9) for (const at of t.jumps) if (passed(t, S0, k.S, at)) { k.air = AIR_MS + DT; boost(k, AIR_MS); out?.push('jump'); }
+    if (k.v > 9) for (const at of t.jumps) if (passed(t, S0, k.S, at)) { k.air = AIR_MS + dt; boost(k, AIR_MS); out?.push('jump'); }
   }
-  k.bo = Math.max(0, k.bo - DT); k.safe = Math.max(0, k.safe - DT); k.sh = Math.max(0, k.sh - DT); if (k.air > 0) { k.air = Math.max(0, k.air - DT); if (k.air === 0) out?.push('land'); } if (k.sp > 0) { k.sp = Math.max(0, k.sp - DT); if (k.sp === 0) { boost(k, RISE_MS); out?.push('rise'); } }
+  k.bo = Math.max(0, k.bo - dt); k.safe = Math.max(0, k.safe - DT); k.sh = Math.max(0, k.sh - DT); if (k.air > 0) { k.air = Math.max(0, k.air - dt); if (k.air === 0) out?.push('land'); } if (k.sp > 0) { k.sp = Math.max(0, k.sp - dt); if (k.sp === 0) { boost(k, RISE_MS); out?.push('rise'); } }
 }
 
 /** 옆 카트와 겹치면 살짝 옆으로 비킨다. 부딪혀 튕기지 않는다 */

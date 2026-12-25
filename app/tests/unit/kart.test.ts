@@ -1,6 +1,6 @@
 // 🛒 장보기 카트: 길 · 달리는 셈 · NPC · 규칙 (심판). 여러 폰이 같이 달리는 것은 kartNet.test.ts
 import { describe, expect, it } from 'vitest';
-import { CAP_MS, LAST_MS, LIVE_UNITS, POINTS, READY_MS, RESULT_MS, farOf, goalOf, kart, liveOf, raceNo, type KartSettings, type KartState } from '../../src/engine/kart';
+import { CAP_MS, LAST_MS, LIVE_UNITS, POINTS, READY_MS, RESULT_MS, SPEEDS, type Speed, farOf, goalOf, kart, liveOf, raceNo, type KartSettings, type KartState } from '../../src/engine/kart';
 import { BOX_AT, ITEMS, ITEM_IDS, MELON_MS, MELON_V, ONION_MS, ONION_REST, drawItem, hitOil, oilS, packBot, unpackBot, type Oil } from '../../src/engine/kart/bot';
 import { AIR_MS, DT, KITE_MS, SAFE_MS, UMBRELLA_MS, SODA_MS, SPIN_MS, VBOOST, VMAX, boost, headOf, newKart, packKart, slip, stepKart, strike, takeOff, unpackKart, type Hands, type Kart, type KartEvent } from '../../src/engine/kart/drive';
 import { TRACKS, clamp, findOn, onLap, passed, placeAt, spotAt, trackOf, wrapA } from '../../src/engine/kart/track';
@@ -122,6 +122,14 @@ describe('규칙', () => {
   });
   it('돌아가며: 판마다 다른 길이 나온다', () => { for (let sd = 1; sd < 8; sd++) { const x = new Table([npc('N0', 'hard'), npc('N1')], { track: 'mix', rounds: 3, laps: 2 }, sd * 97); const ways: string[] = []; let r = 0; while (x.st.phase !== 'final') { if (x.st.round !== r) { r = x.st.round; ways.push(x.st.way); } x.run(500); } expect(ways).toHaveLength(3); expect(ways[0]).not.toBe(ways[1]); expect(ways[1]).not.toBe(ways[2]); for (const w of ways) expect(TRACKS.some((q) => q.id === w)).toBe(true); } });
   it('NPC 도 아이템을 고루 쓴다', () => { const seen = new Set<string>(); for (let sd = 1; sd < 7; sd++) { const x = new Table(Array.from({ length: 4 }, (_, i) => npc(`N${i}`, i % 2 ? 'hard' : 'normal')), { track: 'mix' }, sd * 31).go(); while (x.st.phase === 'race') { x.run(500); for (const o of x.st.oils) seen.add(o.k ? 'melon' : 'oil'); if (x.st.onions.length) seen.add('onion'); if (x.st.zap) seen.add('zap'); for (const v of Object.values(x.st.bot)) { const k = unpackBot(v)!.k; if (k.sh > 0) seen.add('umbrella'); if (k.fly > 0) seen.add('kite'); if (k.bo > 0 && k.bk === 1) seen.add('chili'); } } } expect([...seen].sort()).toEqual(['chili', 'kite', 'melon', 'oil', 'onion', 'umbrella', 'zap']); });
+  it.each(Object.entries(SPEEDS).map(([id, x]) => [x.label, id, x.rate] as [string, Speed, number]))('빠르기 「%s」: 도는 크기는 그대로고 걸리는 시간만 바뀐다', (_l, speed, rate) => {
+    const lap = (r: number) => { const k = newKart(t, -5, 0); let ms = 0; let far = 0; while (k.S < t.len) { stepKart(t, k, steady(k), 1, true, undefined, r); ms += DT; far = Math.max(far, Math.abs(k.d)); } return { ms, far }; }; const a = lap(1); const b = lap(rate); expect(b.ms * rate).toBeGreaterThan(a.ms * 0.97); expect(b.ms * rate).toBeLessThan(a.ms * 1.03); expect(Math.abs(b.far - a.far)).toBeLessThan(0.4);
+    const x = new Table([npc('N0', 'hard'), npc('N1'), npc('N2', 'easy')], { speed, laps: 2 }, 5).go(); while (x.st.phase === 'race') x.run(500); const y = new Table([npc('N0', 'hard'), npc('N1'), npc('N2', 'easy')], { laps: 2 }, 5).go(); while (y.st.phase === 'race') y.run(500); const best = (z: Table) => Math.min(...Object.values(z.st.goal)); expect(best(x) * rate).toBeGreaterThan(best(y) * 0.88); expect(best(x) * rate).toBeLessThan(best(y) * 1.12); expect(Object.keys(x.st.goal)).toHaveLength(3);
+  });
+  it('느긋하게 다섯 바퀴를 손 놓고 돌아도 시간이 모자라지 않고, 모르는 빠르기는 보통', () => {
+    const long = trackOf('snow'); const k = newKart(long, -5, 0); let ms = 0; while (k.S < long.len * 5) { stepKart(long, k, { steer: 0, slide: false }, 1, true, undefined, SPEEDS.slow.rate); ms += DT; } const x = new Table([seat('a')], { speed: 'slow', laps: 5, track: 'snow' }); expect(ms).toBeLessThan(x.st.endAt - x.st.goAt);
+    expect(wash({ ...x.st, s: { ...x.st.s, speed: undefined } }).s.speed).toBe('normal'); expect(new Table([seat('a')], { speed: '총알' as Speed }).st.s.speed).toBe('normal');
+  });
   it('자리 소식은 심판이 모아서 쓰고, 끝난 뒤에 늦게 온 것은 조용히 버린다', () => {
     const x = new Table([seat('a')]).go().run(1_000); expect(kart.lazy!({ type: 'at', p: '' })).toBe(true); expect(kart.lazy!({ type: 'goal', ms: 1 })).toBe(false); x.st = { ...x.st, phase: 'result', phaseAt: x.now }; expect(x.act('a', { type: 'at', p: '1.2.3' })).toBeNull(); expect(x.act('구경', { type: 'at', p: '1.2.3' })).toBeNull();
   });

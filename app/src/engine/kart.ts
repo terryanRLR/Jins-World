@@ -9,9 +9,14 @@ import { TRACKS, clamp, onLap, spotAt, trackOf, type Track } from './kart/track'
 import { rngInt, shuffle } from './rng';
 import { type BaseState, type Ctx, type GameRules, type LogEntry, type NpcLevel, type SettingDef, isSittingOut, needsProxy, pushLog } from './types';
 
+/** 카트 빠르기 (방 모두에게 똑같다). 바꾸고 싶으면 여기만: 보통이 1, 느낌은 그대로고 모든 것이 그만큼 빨라진다 */
+export const SPEEDS = { slow: { label: '느긋하게', rate: 0.8 }, normal: { label: '보통', rate: 1 }, fast: { label: '빠르게', rate: 1.25 }, turbo: { label: '아주 빠르게', rate: 1.5 } } as const;
+export type Speed = keyof typeof SPEEDS;
+export const fixSpeed = (v: unknown): Speed => (typeof v === 'string' && v in SPEEDS ? (v as Speed) : 'normal');
+export const rateOf = (st: { s: { speed: Speed } }): number => SPEEDS[st.s.speed].rate;
 /** track 은 길 이름, 또는 'mix' (판마다 다른 길) */
-export interface KartSettings { track: string; laps: 2 | 3 | 5; rounds: 1 | 3; items: 'on' | 'off'; hinder: Hinder; help: 'on' | 'off' }
-export const KART_DEFAULTS: KartSettings = { track: 'mix', laps: 3, rounds: 1, items: 'on', hinder: 'on', help: 'on' };
+export interface KartSettings { track: string; laps: 2 | 3 | 5; speed: Speed; rounds: 1 | 3; items: 'on' | 'off'; hinder: Hinder; help: 'on' | 'off' }
+export const KART_DEFAULTS: KartSettings = { track: 'mix', laps: 3, speed: 'normal', rounds: 1, items: 'on', hinder: 'on', help: 'on' };
 export const MAX_PLAYERS = 8;
 /** 출발 준비 (자리 보기 · 3 2 1) · 첫 사람이 들어온 뒤 남은 사람의 시간 · 아무도 못 들어와도 끝나는 시간 */
 export const READY_MS = 6_500; export const LAST_MS = 30_000; export const CAP_MS = 240_000;
@@ -22,7 +27,7 @@ const OIL_MAX = 10;
 // ═══ 폰이 보내는 자리 ═══ S 간 거리 · d 옆으로 · 길에서 본 방향 · 빠르기 · 하는 일 (1 미끄럼 왼쪽 · 2 오른쪽 · 4 빨라짐 · 8 빙글 · 16 우산 · 32 방패연 · 64 고추 · 128 뜀틀에서 떠 있음)
 export const LIVE_UNITS = [10, 10, 100, 10, 1];
 export const flagsOf = (k: Kart): number => (k.dr > 0 ? 1 : k.dr < 0 ? 2 : 0) + (k.bo > 0 ? 4 : 0) + (k.sp > 0 ? 8 : 0) + (k.sh > 0 ? 16 : 0) + (k.fly > 0 ? 32 : 0) + (k.bo > 0 && k.bk === 1 ? 64 : 0) + (k.air > 0 ? 128 : 0);
-export const liveOf = (t: Track, k: Kart): number[] => [k.S, k.d, headOf(t, k), k.v, flagsOf(k)];
+export const liveOf = (t: Track, k: Kart, rate = 1): number[] => [k.S, k.d, headOf(t, k), k.v * rate, flagsOf(k)];
 /** ms 뒤를 어림한다: 길을 따라 같은 빠르기로 가고, 방향은 곧 길과 나란해진다 */
 export function kartAhead(p: number[], ms: number): number[] {
   const s = ms / 1000; const [S, d, rel, v, f] = p; const R = 0.45; const e = 1 - Math.exp(-s / R); const side = v * Math.sin(rel) * R * e;
@@ -88,7 +93,7 @@ export function rankOf(seats: string[], goal: Record<string, number>, far: (seat
 /** 마지막으로 온 자리에서 NPC 가 이어받는다 */
 function takeWheel(st: KartState, seat: string, T: number): Bot {
   const t = trackOf(st.way); const g = gridSpot(st.participants.indexOf(seat)); const l = unpackLive(st.at[seat], raceNo(st), LIVE_UNITS); if (!l) return newBot(t, g.S, g.d);
-  const p = kartAhead(l.p, clamp(T - l.t, 0, 1_500)); const b = newBot(t, p[0], p[1]); b.k.v = p[3]; b.k.a = b.k.m = spotAt(t, p[0]).a + p[2]; return b;
+  const p = kartAhead(l.p, clamp(T - l.t, 0, 1_500)); const b = newBot(t, p[0], p[1]); b.k.v = p[3] / rateOf(st); b.k.a = b.k.m = spotAt(t, p[0]).a + p[2]; return b;
 }
 
 function startRound(st0: KartState, ctx: Ctx): KartState {
@@ -100,7 +105,7 @@ function startRound(st0: KartState, ctx: Ctx): KartState {
   const grid = [...mix.items].sort((a, b) => npc(a) - npc(b) || late(b) - late(a)); const round = st0.round + 1; const goAt = now + READY_MS;
   // 돌아가며: 앞 판과 다른 길을 뽑는다
   const ways = TRACKS.map((t) => t.id).filter((x) => x !== st0.way || TRACKS.length < 2); const pick = rngInt(sd.state, 0, ways.length - 1); const way = st0.s.track === 'mix' ? ways[pick.value] : trackOf(st0.s.track).id;
-  const st: KartState = { ...st0, way, round, phase: 'ready', phaseAt: now, goAt, endAt: goAt + CAP_MS, participants: grid, seed: sd.value, at: {}, bot: {}, botT: 0, goal: {}, oils: [], onions: [], zap: null, nextOil: 1, order: [], got: {}, proxy: {}, rng: pick.state, points: { ...Object.fromEntries(grid.map((x) => [x, 0])), ...st0.points }, log: pushLog(st0.log, { at: now, kind: 'round', n: round }) };
+  const st: KartState = { ...st0, way, round, phase: 'ready', phaseAt: now, goAt, endAt: goAt + Math.round(CAP_MS / Math.min(1, rateOf(st0))), participants: grid, seed: sd.value, at: {}, bot: {}, botT: 0, goal: {}, oils: [], onions: [], zap: null, nextOil: 1, order: [], got: {}, proxy: {}, rng: pick.state, points: { ...Object.fromEntries(grid.map((x) => [x, 0])), ...st0.points }, log: pushLog(st0.log, { at: now, kind: 'round', n: round }) };
   return st;
 }
 function finish(st: KartState, now: number): KartState {
@@ -128,7 +133,7 @@ function race(st0: KartState, ctx: Ctx): KartState | null {
     const list: BotSeat[] = seats.map((id) => ({ id, n: st.participants.indexOf(id), level: levelOf(ctx, id), b: unpackBot(st.bot[id]) ?? takeWheel(st, id, st.botT) }));
     // 앞선 사람과 너무 벌어지지 않게 NPC 만 조금 서두르거나 기다린다
     const people = st.participants.filter((x) => !st.bot[x]); if (people.length) { const lead = Math.max(...people.map((x) => { const l = unpackLive(st.at[x], raceNo(st), LIVE_UNITS); return l ? l.p[0] + l.p[3] * clamp((T - l.t) / 1000, 0, 1.5) : 0; })); for (const b of list) b.b.pace = 1 + clamp((lead - b.b.k.S) / 70, -1, 1) * 0.06; }
-    const news: BotNews = { oils: [], onions: [], hits: [], goals: {} }; const env = { t, seed: st.seed, items: st.s.items === 'on', hinder: st.s.hinder === 'on', goal, onions: st.onions }; const hit = (id: number) => news.hits.some((h) => h.id === id); let at = st.botT; let n = 0;
+    const news: BotNews = { oils: [], onions: [], hits: [], goals: {} }; const env = { t, seed: st.seed, items: st.s.items === 'on', hinder: st.s.hinder === 'on', goal, onions: st.onions, rate: rateOf(st) }; const hit = (id: number) => news.hits.some((h) => h.id === id); let at = st.botT; let n = 0;
     // 심판이 바뀌는 동안 비었던 몇 초도 이어 굴린다. 아주 길게 비었으면 그만큼은 건너뛴다
     if (T - at > 12_000) at = T - 12_000; while (at + DT <= T && n++ < 800) { stepBots(env, list, at, st.oils.filter((o) => !hit(o.id)), news); at += DT; }
     st = { ...st, bot: Object.fromEntries(list.map((x) => [x.id, packBot(x.b)])), botT: Math.round(at * 100) / 100 }; for (const h of news.hits) st = struck(st, h.id, h.to, h.ok, T);
@@ -153,7 +158,8 @@ export const kart: GameRules<KartState, KartAction, Partial<KartSettings>> = {
   defaultSettings: KART_DEFAULTS,
   settingsSchema: [
     { key: 'track', label: '길', help: '돌아가며: 판마다 다른 길이 나와요', options: [{ value: 'mix', label: '🎲 돌아가며' }, ...TRACKS.map((t) => ({ value: t.id, label: t.name }))] },
-    { key: 'laps', label: '바퀴', help: '한 바퀴에 25초에서 35초쯤 걸려요', options: opt([[3, '3바퀴'], [2, '2바퀴'], [5, '5바퀴']]) },
+    { key: 'speed', label: '카트 빠르기', help: '모두 똑같이 빨라져요. 빠를수록 굽은 길이 어려워요', options: (Object.keys(SPEEDS) as Speed[]).map((x) => ({ value: x, label: SPEEDS[x].label })) },
+    { key: 'laps', label: '바퀴', help: '보통 빠르기로 한 바퀴에 25초에서 35초쯤 걸려요', options: opt([[3, '3바퀴'], [2, '2바퀴'], [5, '5바퀴']]) },
     { key: 'rounds', label: '판 수', help: '세 판이면 점수를 더해서 겨뤄요', options: opt([[1, '1판'], [3, '3판']]) },
     { key: 'items', label: '장바구니 아이템', options: opt([['on', '켬'], ['off', '끔']]) },
     hinderSwitch(`끄면 ${Object.values(ITEMS).filter((x) => !x.rude).map((x) => x.emoji).join(' ')} 처럼 나만 빨라지는 것만 나와요`, (s) => s.items !== 'off'),
@@ -161,7 +167,7 @@ export const kart: GameRules<KartState, KartAction, Partial<KartSettings>> = {
   ] as SettingDef[],
 
   init(settings, ctx, seed) {
-    const raw = { ...KART_DEFAULTS, ...(settings ?? {}) }; const s: KartSettings = { ...raw, track: raw.track === 'mix' ? 'mix' : trackOf(raw.track).id, hinder: fixHinder(raw.hinder) };
+    const raw = { ...KART_DEFAULTS, ...(settings ?? {}) }; const s: KartSettings = { ...raw, track: raw.track === 'mix' ? 'mix' : trackOf(raw.track).id, speed: fixSpeed(raw.speed), hinder: fixHinder(raw.hinder) };
     return startRound({ game: 'kart', s, way: '', round: 0, phase: 'wait', phaseAt: ctx.now, goAt: 0, endAt: 0, participants: [], seed: 0, at: {}, bot: {}, botT: 0, goal: {}, oils: [], onions: [], zap: null, nextOil: 1, order: [], got: {}, points: {}, proxy: {}, rng: seed >>> 0, log: [] }, ctx);
   },
 
@@ -172,14 +178,14 @@ export const kart: GameRules<KartState, KartAction, Partial<KartSettings>> = {
     if (a?.type === 'at') {
       const n = unpackLive(a.p, race, LIVE_UNITS); if (!n || (old && n.t <= old.t) || n.t > T + 3_000) return st;
       // 말이 안 되게 멀리 뛴 자리는 안 받는다. NPC 가 대신 몰던 자리면 NPC 가 간 곳부터 잰다
-      const b = st.bot[seat] ? unpackBot(st.bot[seat]) : null; const from = b ? b.k.S : old ? old.p[0] : 0; const ms = b ? Math.max(0, n.t - st.botT) : n.t - (old?.t ?? 0); if (n.p[0] - from > (ms / 1000) * VBOOST * 1.15 + 14) return st;
+      const b = st.bot[seat] ? unpackBot(st.bot[seat]) : null; const from = b ? b.k.S : old ? old.p[0] : 0; const ms = b ? Math.max(0, n.t - st.botT) : n.t - (old?.t ?? 0); if (n.p[0] - from > (ms / 1000) * VBOOST * rateOf(st) * 1.15 + 14) return st;
       // 돌아온 폰이 비우기 전의 옛 자리를 보냈다: NPC 가 간 곳에서 이어받을 때까지(kart/run.ts) 안 받는다
       if (b && n.p[0] < b.k.S - 40) return st;
       const { [seat]: _b, ...bot } = st.bot; const { [seat]: _p, ...proxy } = st.proxy; return { ...st, at: { ...st.at, [seat]: a.p }, bot, proxy };
     }
     if (a?.type === 'goal') {
       const ms = Number(a.ms); if (st.goal[seat] !== undefined) return st;
-      if (!Number.isFinite(ms) || ms > T + 3_000 || ms < (goalOf(st) / VBOOST) * 900 || farOf(st, seat) < goalOf(st) - trackOf(st.way).len * 0.3) return { error: '아직 다 안 돌았어요' };
+      if (!Number.isFinite(ms) || ms > T + 3_000 || ms < (goalOf(st) / (VBOOST * rateOf(st))) * 900 || farOf(st, seat) < goalOf(st) - trackOf(st.way).len * 0.3) return { error: '아직 다 안 돌았어요' };
       return goalIn(st, seat, Math.round(ms), ctx.now);
     }
     if (a?.type === 'oil') {
@@ -188,7 +194,7 @@ export const kart: GameRules<KartState, KartAction, Partial<KartSettings>> = {
     }
     if (a?.type === 'melon') {
       if (st.s.hinder !== 'on' || st.s.items !== 'on' || ![a.S, a.d, a.ms].every(Number.isFinite) || st.oils.some((o) => o.k && o.by === seat && T - o.at < 1_500)) return st; const t = trackOf(st.way);
-      return putOil(st, { by: seat, S: Math.round(onLap(t, a.S) * 10) / 10, d: Math.round(rollD(t, a.d) * 10) / 10, at: Math.round(clamp(a.ms, T - 1_500, T)), k: 1 });
+      return putOil(st, { by: seat, S: Math.round(onLap(t, a.S) * 10) / 10, d: Math.round(rollD(t, a.d) * 10) / 10, at: Math.round(clamp(a.ms, T - 1_500, T)), k: rateOf(st) });
     }
     if (a?.type === 'onion') return st.s.hinder !== 'on' || st.s.items !== 'on' || st.onions.some((o) => o.by === seat && T - o.at < 1_500) ? st : chopOnion(st, seat, T);
     if (a?.type === 'slip') return struck(st, a.id, seat, a.ok !== false, T);
@@ -212,7 +218,7 @@ export const kart: GameRules<KartState, KartAction, Partial<KartSettings>> = {
   normalize(raw) {
     const r = (raw ?? {}) as Partial<KartState>;
     return {
-      game: 'kart', s: { ...KART_DEFAULTS, ...(r.s ?? {}), hinder: fixHinder(r.s?.hinder) }, way: trackOf(r.way ?? r.s?.track ?? '').id, round: r.round ?? 0, phase: r.phase ?? 'wait', phaseAt: r.phaseAt ?? 0, goAt: r.goAt ?? 0, endAt: r.endAt ?? 0, participants: r.participants ?? [], seed: r.seed ?? 0,
+      game: 'kart', s: { ...KART_DEFAULTS, ...(r.s ?? {}), speed: fixSpeed(r.s?.speed), hinder: fixHinder(r.s?.hinder) }, way: trackOf(r.way ?? r.s?.track ?? '').id, round: r.round ?? 0, phase: r.phase ?? 'wait', phaseAt: r.phaseAt ?? 0, goAt: r.goAt ?? 0, endAt: r.endAt ?? 0, participants: r.participants ?? [], seed: r.seed ?? 0,
       at: r.at ?? {}, bot: r.bot ?? {}, botT: r.botT ?? 0, goal: r.goal ?? {}, oils: Object.values(r.oils ?? {}), onions: Object.values(r.onions ?? {}).map((o) => ({ ...o, to: Object.values(o.to ?? {}) })), zap: r.zap ?? null, nextOil: r.nextOil ?? 1, order: r.order ?? [], got: r.got ?? {}, points: r.points ?? {}, proxy: r.proxy ?? {}, rng: r.rng ?? 0, log: r.log ?? [],
     };
   },
