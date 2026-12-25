@@ -5,6 +5,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { GAME_LIST, aboutOf, catOf, catsWithGames, type GameCat } from '../engine/registry';
 import { play } from '../sound/sfx';
 import { trialOn } from '../profile/store';
+import { GameIcon } from './GameIcon';
 import { AboutHint, AboutPane, AskButton, lookAt, useAbout } from './About';
 
 export function GamePicker(props: {
@@ -45,7 +46,7 @@ export function GamePicker(props: {
             <div key={g.id} class={`ab-cell${g.id === see.id && g.id !== props.value ? ' see' : ''}`} {...ab.cell(g.id)}>
               <button data-game={g.id} disabled={!g.ready} aria-pressed={g.id === props.value}
                 class={`game-tile${g.id === props.value ? ' on' : ''}`} onClick={() => pick(g.id)}>
-                <span class="game-emoji">{g.emoji}</span>
+                <span class="game-emoji"><GameIcon id={g.id} emoji={g.emoji} /></span>
                 <b>{g.title}</b>
                 <small>{g.ready ? g.blurb : '곧 나와요'}</small>
               </button>
@@ -54,7 +55,7 @@ export function GamePicker(props: {
           ))}
         </div>
       </div>
-      <AboutPane emoji={see.emoji} title={see.title} about={aboutOf(see.id)} on={see.id === props.value}
+      <AboutPane emoji={<GameIcon id={see.id} emoji={see.emoji} />} title={see.title} about={aboutOf(see.id)} on={see.id === props.value}
         idle={ab.over === null && ab.asked === null}
         onClose={ab.asked !== null ? () => ab.ask(null) : undefined}
         onPick={ab.asked !== null && see.ready ? () => pick(see.id) : undefined} />

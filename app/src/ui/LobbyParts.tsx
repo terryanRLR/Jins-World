@@ -5,6 +5,7 @@ import { GAME_LIST } from '../engine/registry';
 import type { SettingDef } from '../engine/types';
 import { play } from '../sound/sfx';
 import { AboutTiles } from './About';
+import { GameIcon } from './GameIcon';
 import { picksGame, type RuleRow } from './lobbyRules';
 
 /** 아래에서 올라오는 큰 판. 바깥을 누르거나 「다 됐어요」를 누르면 닫힌다 */
@@ -30,7 +31,7 @@ export function GameCard(props: { game: string; onChange?: () => void }) {
   const g = GAME_LIST.find((x) => x.id === props.game) ?? GAME_LIST[0];
   const body = (
     <>
-      <span class="lb-game-emoji">{g.emoji}</span>
+      <span class="lb-game-emoji"><GameIcon id={g.id} emoji={g.emoji} /></span>
       <span class="lb-game-text"><b>{g.title}</b><small>{g.blurb}</small></span>
     </>
   );

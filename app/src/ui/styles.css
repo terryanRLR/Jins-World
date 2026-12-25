@@ -2533,3 +2533,23 @@ html:not(.wide) .gs .scroll > .slim .gs-pts small { white-space: normal; text-al
 @media (prefers-reduced-motion: reduce) { .kt-big, .kt-item.on, .kt-place b, .kt-note, .kt-warn, .kt-reel > span { animation: none; } }
 /* 가로에서는 방 위 줄이 오른쪽 위에 얹힌다: 내 글자는 왼쪽에 모으고, 얹힌 단추는 하늘 위에서도 보이게 */
 .wide .kt-top { right: calc(var(--ctrl-w, 300px) + 12px); } .wide .kt-help { margin-left: 0; } .wide .fit:has(.kt) > .room-head .chip { background: rgba(25,22,38,.55); } .wide .fit:has(.kt) > .room-head .room-code { text-shadow: 0 1px 3px rgba(25,22,38,.9); }
+
+/* ── 게임 아이콘 그림 · 칭호 메달 (0.72.0) ── 그림은 gameIconArt.ts. 크기는 여기서만 정한다 */
+.g-icon { display: block; width: 1em; height: 1em; }
+.game-tile .game-emoji .g-icon { font-size: 60px; margin: 0 auto 4px; }
+.lb-sheet .game-tile .game-emoji .g-icon { font-size: 68px; }
+.lb-game-emoji .g-icon { font-size: 64px; }
+.short .lb-game-emoji .g-icon { font-size: 44px; }
+.short .lb-sheet .game-tile .game-emoji .g-icon { font-size: 52px; }
+.ab-head .ab-emoji .g-icon { font-size: 42px; }
+.wide.short .ab-head .ab-emoji .g-icon { font-size: 32px; }
+.medal { position: relative; flex: 0 0 56px; width: 56px; height: 56px; }
+.medal img { display: block; width: 100%; height: 100%; }
+/* 메달 앞면의 가운데는 위에서 44% 쯤 (아래는 리본) */
+.medal i { position: absolute; left: 0; right: 0; top: 44%; transform: translateY(-50%); font-style: normal; font-size: 24px; line-height: 1; text-align: center; }
+.ach-shelf { display: flex; flex-direction: column; gap: 8px; }
+.ach-shelf h3 { margin: 12px 4px 0; font-size: 18px; }
+.ach-shelf h3 small { font-size: 15px; color: var(--muted); font-weight: 700; }
+.ach .ach-item:disabled { opacity: 1; }
+.ach .ach-item:disabled .ach-body, .ach .ach-item:disabled .ach-count { opacity: .78; }
+.toast { word-break: keep-all; text-wrap: balance; }

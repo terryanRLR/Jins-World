@@ -1,9 +1,10 @@
 // 업적 · 칭호 화면과 방 안의 「해낸 일 세기」 (설계안 7-1)
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ACHIEVEMENTS, achById, newTracker, scan, titleText } from '../engine/achievements';
+import { ACHIEVEMENTS, ACH_SHELVES, achById, countOf, newTracker, scan, titleText, type AchDef } from '../engine/achievements';
 import { chooseTitle, enterCode, record, syncNow, useProgress } from '../profile/myProgress';
 import { formatCode } from '../profile/progress';
 import { play } from '../sound/sfx';
+import { Medal } from './GameIcon';
 import { LobbySheet } from './LobbyParts';
 
 /**
@@ -84,22 +85,32 @@ export function AchievementScreen(props: { onBack: () => void; online: boolean }
           <span class="ach-emoji">➖</span>
           <span class="ach-body"><b>칭호 안 붙이기</b></span>
         </button>
-        {ACHIEVEMENTS.map((a) => {
-          const got = progress.got[a.id] !== undefined;
-          const n = Math.min(a.need, progress.c[a.id] ?? 0);
+        {ACH_SHELVES.map((h) => {
+          const list = ACHIEVEMENTS.filter((a) => a.shelf === h.id);
+          const has = (a: AchDef) => progress.got[a.id] !== undefined;
           return (
-            <button key={a.id} class={`ach-item${got ? ' got' : ''}${progress.title === a.id ? ' picked' : ''}`}
-              disabled={!got} onClick={() => { play('tap'); chooseTitle(a.id); }}>
-              <span class="ach-emoji">{got ? a.emoji : '🔒'}</span>
-              <span class="ach-body">
-                <b>{a.title}</b>
-                <small>{a.how}</small>
-                {!got && a.need > 1 && (
-                  <span class="ach-bar"><span style={{ width: `${(n / a.need) * 100}%` }} /></span>
-                )}
-              </span>
-              <span class="ach-count">{got ? (progress.title === a.id ? '붙임' : '고르기') : `${n}/${a.need}`}</span>
-            </button>
+            <section key={h.id} class="ach-shelf" aria-label={h.title}>
+              <h3>{h.title} <small>{list.filter(has).length} / {list.length}</small></h3>
+              {/* 얻은 것을 앞에 */}
+              {[...list.filter(has), ...list.filter((a) => !has(a))].map((a) => {
+                const got = has(a);
+                const n = Math.min(a.need, countOf(a, progress));
+                return (
+                  <button key={a.id} data-ach={a.id} class={`ach-item${got ? ' got' : ''}${progress.title === a.id ? ' picked' : ''}`}
+                    disabled={!got} onClick={() => { play('tap'); chooseTitle(a.id); }}>
+                    <Medal a={a} got={got} />
+                    <span class="ach-body">
+                      <b>{a.title}</b>
+                      <small>{a.how}</small>
+                      {!got && a.need > 1 && (
+                        <span class="ach-bar"><span style={{ width: `${(n / a.need) * 100}%` }} /></span>
+                      )}
+                    </span>
+                    <span class="ach-count">{got ? (progress.title === a.id ? '붙임' : '고르기') : `${n}/${a.need}`}</span>
+                  </button>
+                );
+              })}
+            </section>
           );
         })}
       </div>

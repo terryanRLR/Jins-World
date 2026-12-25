@@ -1,6 +1,7 @@
 // 게임 설명 칸 (가족 피드백 2026-12-24: 「제목만으로는 잘 모르겠다」). 게임을 고르는 모든 화면이 같이 쓴다.
 // 컴퓨터: 칸 위에 마우스를 올리거나 Tab 으로 옮겨 가면 설명이 바뀐다.
 // 폰: 칸마다 있는 ❔ 를 누르면 설명만 나온다 (게임은 안 바뀐다). 읽고 나서 「이걸로 하기」로 바로 고를 수도 있다.
+import type { ComponentChildren } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import type { AboutLine, About } from '../data/gameAbout';
 import type { SettingDef } from '../engine/types';
@@ -50,7 +51,8 @@ export function AskButton(props: { title: string; open: boolean; onAsk: () => vo
 
 /** 설명 칸. 폰에서는 물어봤을 때만 보인다 (idle 은 styles.css 가 숨긴다) */
 export function AboutPane(props: {
-  emoji: string; title: string; about?: About;
+  /** 이모지나 게임 그림 */
+  emoji: ComponentChildren; title: string; about?: About;
   /** 아무것도 안 가리키고 있다 = 고른 게임의 설명 */
   idle: boolean;
   /** 지금 고른 게임인가 */

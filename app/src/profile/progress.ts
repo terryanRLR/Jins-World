@@ -1,7 +1,7 @@
 // 업적 기록과 「내 코드」 (설계안 7-1)
 // 기록은 이 폰에도 두고, 서버(profiles/{내 코드})에도 둔다. 코드를 다른 폰에 넣으면 기록이 이어진다.
 // 이 파일은 순수 계산과 폰 저장만 한다. 서버 읽기 · 쓰기는 net/profiles.ts.
-import { ACHIEVEMENTS } from '../engine/achievements';
+import { ACHIEVEMENTS, countOf } from '../engine/achievements';
 
 export const PROGRESS_VERSION = 1;
 
@@ -69,8 +69,9 @@ export function normalizeProgress(raw: unknown): Progress {
 export function settle(p: Progress, now: number): { p: Progress; fresh: string[] } {
   const got = { ...p.got };
   const fresh: string[] = [];
-  for (const a of ACHIEVEMENTS) {
-    if (got[a.id] === undefined && (p.c[a.id] ?? 0) >= a.need) {
+  // 「칭호 부자」 는 다른 칭호 수를 보므로 맨 끝에 다시 본다
+  for (const a of [...ACHIEVEMENTS.filter((x) => x.id !== 'rich'), ...ACHIEVEMENTS.filter((x) => x.id === 'rich')]) {
+    if (got[a.id] === undefined && countOf(a, { c: p.c, got }) >= a.need) {
       got[a.id] = now;
       fresh.push(a.id);
     }
