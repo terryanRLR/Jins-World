@@ -894,9 +894,8 @@ try {
   assert.ok(dtLines > 0);
   log(`땅따먹기: 긋기 · 끝 OK (사람이 그은 것 ${dtLines}번)`);
 
-  // ── 장보기 카트 (사람 둘 + NPC 둘, 두 바퀴). 시험 중인 게임이라 ?try 표시를 켠다. 손을 안 대도 도우미가 끝까지 데려간다 ──
+  // ── 장보기 카트 (사람 둘 + NPC 둘, 두 바퀴). 손을 안 대도 도우미가 끝까지 데려간다 ──
   await E.page.getByRole('button', { name: '대기실로' }).click();
-  await E.page.evaluate(() => localStorage.setItem('jw.try', 'true'));
   await pickGame(E.page, 'kart');
   await setRule(E.page, ['바퀴', '2바퀴']);
   await F.page.getByRole('button', { name: '준비 완료' }).click();
