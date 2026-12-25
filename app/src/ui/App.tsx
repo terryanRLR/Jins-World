@@ -11,6 +11,7 @@ import {
   inAppHintSeen, loadLast, loadProfile, markInAppHintSeen, randomProfile, saveLast, saveProfile, type Profile,
 } from '../profile/store';
 import { Home } from './Home';
+import { Guard } from './Guard';
 import { ProfileEditor } from './ProfileEditor';
 import { Room } from './Room';
 import { AchievementScreen } from './Achievements';
@@ -27,7 +28,7 @@ type View =
   | { k: 'busy'; text: string }
   | { k: 'reclaim'; code: string; gone: string[]; others: string[]; players: Record<string, R.Player>; presence: Record<string, Presence>; meta: R.Meta }
   | { k: 'waitClaim'; code: string; seat: string }
-  | { k: 'room'; code: string }
+  | { k: 'room'; code: string; /** 프로필을 고치는 중: 방은 뒤에서 그대로 돈다 */ edit?: boolean }
   | { k: 'local' }
   | { k: 'ach' };
 
@@ -172,7 +173,7 @@ export function App() {
         <ProfileEditor initial={profile ?? randomProfile()} quick={view.quick}
           submitLabel={view.after.k === 'join' ? '입장하기' : '저장'}
           onSubmit={(p) => saveAndGo(p, view.after)}
-          onCancel={profile ? () => (view.after.k === 'room' ? setView({ k: 'room', code: view.after.code }) : setView({ k: 'home' })) : undefined}
+          onCancel={profile ? () => setView({ k: 'home' }) : undefined}
         />
       );
       break;
@@ -232,7 +233,7 @@ export function App() {
     case 'room':
       body = (
         <Room code={view.code} uid={uid!} profile={profile!} onLeave={leave}
-          onEditProfile={() => setView({ k: 'profile', quick: false, after: { k: 'room', code: view.code } })} />
+          onEditProfile={() => setView({ k: 'room', code: view.code, edit: true })} />
       );
       break;
   }
@@ -245,7 +246,16 @@ export function App() {
           <button class="chip" onClick={() => { markInAppHintSeen(); setInApp(false); }}>알겠어</button>
         </div>
       )}
-      {body}
+      <Guard name={view.k} on={view.k}>
+        {body}
+        {/* 방 화면을 없애면 이 폰이 보던 심판까지 멈춰서 모두의 게임이 선다 → 방 위에 덮는다 */}
+        {view.k === 'room' && view.edit && profile && (
+          <div class="over-room">
+            <ProfileEditor initial={profile} submitLabel="저장" onSubmit={(p) => saveAndGo(p, { k: 'room', code: view.code })}
+              onCancel={() => setView({ k: 'room', code: view.code })} />
+          </div>
+        )}
+      </Guard>
       {msg && <div class="toast">{msg}</div>}
     </>
   );

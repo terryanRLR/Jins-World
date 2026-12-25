@@ -2676,3 +2676,8 @@ html:not(.wide) .gs .scroll > .slim .gs-pts small { white-space: normal; text-al
 @keyframes en-crown { 0% { opacity: 0; transform: translateY(-190px) rotate(-30deg); } 20% { opacity: 1; } 70% { transform: translateY(5px); } 85% { transform: translateY(-7px) rotate(5deg); } 100% { transform: none; } }
 .en--royal .en-name { animation-delay: 1.2s; }
 @media (prefers-reduced-motion: reduce) { .pf-light, .pf-hop, .bubble, .bubble::before { animation: none !important; } }
+
+/* 오류 막이 (Guard.tsx) · 방 위에 덮는 프로필 */
+.guard { display: flex; flex-direction: column; gap: 12px; max-width: 420px; margin: 18vh auto 0; padding: 22px 18px; border-radius: 22px; background: rgba(0,0,0,.35); text-align: center; word-break: keep-all; }
+.guard b { font-size: 22px; } .guard p { margin: 0; font-size: 17px; color: var(--muted); }
+.over-room { position: fixed; inset: 0; z-index: 90; overflow: auto; background: radial-gradient(ellipse at 50% 30%, var(--felt) 0%, var(--felt-dark) 85%); }

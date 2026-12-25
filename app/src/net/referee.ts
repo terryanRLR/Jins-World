@@ -52,6 +52,7 @@ export class Referee {
   private timers: ReturnType<typeof setInterval>[] = [];
   private stopped = false;
   private lastActiveAt = 0;
+  private lastChatAt = 0;
   /** 오늘의 기록 (설계안 7-3). 바뀌면 housekeeping 때 쓴다 */
   private rec: DayRecord | null = null;
   private recDirty = false;
@@ -181,7 +182,9 @@ export class Referee {
     // 눈치게임은 서버가 찍은 시각(받은 순서가 아니라 누른 순서)으로 판정한다 (설계안 1-5)
     // 열 만들기 종은 이 시각을 넘는 거짓 시각을 거르는 데, 그림 맞히기는 맞힌 때를 재는 데 쓴다
     const withAt = TIMED.includes(action.type) && typeof at === 'number' ? { ...action, at } : action;
-    const res = rules.apply(this.full, a.seat, withAt, { ...this.ctx(), ...(typeof at === 'number' ? { at } : {}) });
+    let res: ReturnType<AnyRules['apply']>;
+    // 규칙 코드가 터져도 그 행동만 버린다. 안 그러면 행동이 남아서 심판이 바뀔 때마다 다시 터진다
+    try { res = rules.apply(this.full, a.seat, withAt, { ...this.ctx(), ...(typeof at === 'number' ? { at } : {}) }); } catch (e) { console.error('[심판] 행동', a.type, e); return fail('그건 할 수 없어요'); }
     if (isError(res)) return fail(res.error);
     if (rules.lazy?.(action, this.full, res)) {
       this.full = rules.normalize(clean(res));
@@ -250,13 +253,12 @@ export class Referee {
     oldFx.forEach((c) => {
       jobs.push(remove(c.ref));
     });
-    const chat = await get(query(ref(db, `${this.base}/chat`), orderByKey()));
-    const extra = chat.size - 50;
-    if (extra > 0) {
-      let i = 0;
-      chat.forEach((c) => {
-        if (i++ < extra) jobs.push(remove(c.ref));
-      });
+    // 채팅은 통째로 받아야 셀 수 있다: 3초마다 말고 30초마다 (폰 데이터를 아낀다)
+    if (now - this.lastChatAt > 30_000) {
+      this.lastChatAt = now;
+      const chat = await get(query(ref(db, `${this.base}/chat`), orderByKey()));
+      let extra = chat.size - 50;
+      chat.forEach((c) => { if (extra-- > 0) jobs.push(remove(c.ref)); });
     }
     if (now - this.lastActiveAt > 60_000) {
       this.lastActiveAt = now;

@@ -42,6 +42,7 @@ import { courseMs, type CourseKind } from '../engine/miniCourse';
 import { KIND_INFO, howOf, type MiniKind, type MiniLevel } from '../engine/miniMath';
 import { RuleBadge, RuleCardPick } from './RuleCards';
 import type { CardFields } from '../engine/ruleCards';
+import { Guard } from './Guard';
 import { Avatar } from './Avatar';
 import { FIT_GAMES, oppCols } from './Table';
 import { FinalExtra } from './FinalBoard';
@@ -382,21 +383,20 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
       <div class="room-head">
         <b>📱 폰 하나 모드</b>
         {st.phase !== 'final' && <button class="chip ghost rest-chip" aria-label="쉬는 시간" onClick={() => { play('tap'); setRestOpen(true); }}>⏸ 쉬기</button>}
-        <button class="chip ghost" onClick={props.onSetup}>그만하기</button>
+        <button class="chip ghost" onClick={() => { if (st.phase === 'final' || confirm('하던 게임을 그만둘까요?')) props.onSetup(); }}>그만하기</button>
       </div>
       {st.phase !== 'final' && <RuleBadge id={st.ruleCard} />}
-      {!ended ? view : (
+      <Guard name={sess.game} on={`${st.phase}:${(state as { round?: number }).round}:${me}`}>{!ended ? view : (
         <main class="room-main">
           <FinalExtra.Provider value={(
             <RuleCardPick offer={st.cardOffer} names={names} mySeat={me}
               onPick={(id) => { const r = act(ref.current, st.cardOffer!.picker, { type: 'card', id }); if (!('error' in r)) setSess(r); }} />
           )}>{view}</FinalExtra.Provider>
         </main>
-      )}
+      )}</Guard>
       {!cover && !me && st.phase !== 'final' && <p class="hint center-line">NPC 가 하는 중이에요…</p>}
       {cover && <Cover seat={seatOf(want)} onOk={() => setViewer(want)} />}
-      {!rest && <MomentLayer now={moments} players={players} names={names} me={me} />}
-      {!rest && <WinLayer />}
+      {!rest && <Guard name="연출" quiet on={`${(state as { round?: number }).round}`}><MomentLayer now={moments} players={players} names={names} me={me} /><WinLayer /></Guard>}
       {restOpen && !rest && <RestSheet p={NO_PAUSE} me="" names={names} alone onRest={stopFor} onCancel={() => {}} onClose={() => setRestOpen(false)} />}
       {rest && <RestScreen p={restView(rest)} now={0} me="" names={{}} players={{}} away={{}} onBack={goOn} />}
       {toast && <div class="toast">{toast}</div>}
