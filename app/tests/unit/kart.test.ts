@@ -1,9 +1,9 @@
 // 🛒 장보기 카트: 길 · 달리는 셈 · NPC · 규칙 (심판). 여러 폰이 같이 달리는 것은 kartNet.test.ts
 import { describe, expect, it } from 'vitest';
 import { CAP_MS, LAST_MS, LIVE_UNITS, POINTS, READY_MS, RESULT_MS, farOf, goalOf, kart, liveOf, raceNo, type KartSettings, type KartState } from '../../src/engine/kart';
-import { BOX_AT, drawItem, hitOil, unpackBot } from '../../src/engine/kart/bot';
-import { DT, SAFE_MS, SODA_MS, SPIN_MS, VBOOST, VMAX, boost, headOf, newKart, packKart, slip, stepKart, unpackKart, type Hands, type Kart, type KartEvent } from '../../src/engine/kart/drive';
-import { TRACKS, clamp, findOn, onLap, placeAt, spotAt, trackOf, wrapA } from '../../src/engine/kart/track';
+import { BOX_AT, ITEMS, ITEM_IDS, MELON_MS, MELON_V, ONION_MS, ONION_REST, drawItem, hitOil, oilS, packBot, unpackBot, type Oil } from '../../src/engine/kart/bot';
+import { AIR_MS, DT, KITE_MS, SAFE_MS, UMBRELLA_MS, SODA_MS, SPIN_MS, VBOOST, VMAX, boost, headOf, newKart, packKart, slip, stepKart, strike, takeOff, unpackKart, type Hands, type Kart, type KartEvent } from '../../src/engine/kart/drive';
+import { TRACKS, clamp, findOn, onLap, passed, placeAt, spotAt, trackOf, wrapA } from '../../src/engine/kart/track';
 import { packLive } from '../../src/engine/live';
 import { act, advance, startLocal } from '../../src/local/session';
 import { isError, type NpcLevel, type SeatInfo } from '../../src/engine/types';
@@ -55,6 +55,19 @@ describe('달리기', () => {
   it('글자로 줄였다 되살려도 거의 같다', () => { const k = newKart(t, 44, 1.2); for (let i = 0; i < 300; i++) stepKart(t, k, { steer: 0.7, slide: i > 100 }); const q = unpackKart(packKart(k))!; for (const x of Object.keys(k) as (keyof Kart)[]) expect(Math.abs(q[x] - k[x]), x).toBeLessThan(x === 'ch' || x === 'bo' || x === 'sp' || x === 'safe' ? 1 : 0.011); expect(packKart(k).length).toBeLessThan(72); expect(unpackKart('엉뚱')).toBeNull(); });
 });
 
+describe('새 아이템과 발판', () => {
+  const fast = (q = t, S = 5, d = 0) => { const k = newKart(q, S, d); for (let i = 0; i < 200; i++) stepKart(q, k, { steer: 0, slide: false }); return k; };
+  it('우산은 한 번 막아 주고 사라진다. 시간이 지나도 사라진다', () => { const k = fast(); k.sh = UMBRELLA_MS; expect(strike(k)).toBe('shield'); expect(k.sh).toBe(0); expect(k.sp).toBe(0); expect(strike(k)).toBeNull(); for (let i = 0; i < 90; i++) stepKart(t, k, steady(k)); expect(strike(k)).toBe('slip'); const o = fast(); o.sh = UMBRELLA_MS; for (let ms = 0; ms <= UMBRELLA_MS; ms += DT) stepKart(t, o, steady(o)); expect(o.sh).toBe(0); });
+  it.each(TRACKS.map((x) => [x.name, x.id]))('%s: 방패연은 길 가운데로 날아가고 아무것도 안 밟는다', (_n, id) => { const q = trackOf(id); for (const S of [0, 0.3, 0.6, 0.9]) { const k = fast(q, S * q.len, 4); const S0 = k.S; takeOff(k); const out: KartEvent[] = []; for (let ms = 0; ms < KITE_MS + DT; ms += DT) { stepKart(q, k, { steer: 1, slide: true }, 1, true, out); if (k.fly > 0) expect(strike(k)).toBeNull(); } expect(out[0]).toBe('down'); expect(k.S - S0).toBeGreaterThan(75); expect(Math.abs(k.d)).toBeLessThan(1.2); expect(Math.hypot(k.x - placeAt(q, k.S, k.d).x, k.y - placeAt(q, k.S, k.d).y)).toBeLessThan(0.5); for (let i = 0; i < 60; i++) stepKart(q, k, { steer: 0, slide: false }); expect(Math.abs(headOf(q, k))).toBeLessThan(0.6); } });
+  it('수박은 길을 따라 굴러 앞사람을 따라잡고, 굴린 때부터 제 시간만 산다', () => { const o: Oil = { id: 1, by: 'a', S: t.len - 10, d: 1, at: 1_000, k: 1 }; expect(oilS(o, 2_000) - o.S).toBeCloseTo(MELON_V, 5); const k = newKart(t, 23, 1); expect(hitOil(t, k, o, 2_000)).toBe(true); expect(hitOil(t, k, o, 1_200)).toBe(false); expect(hitOil(t, k, o, 1_000 + MELON_MS + 1)).toBe(false); expect(MELON_V).toBeGreaterThan(VBOOST); });
+  it('바람 발판은 빨라지고, 뜀틀은 떠서 아무것도 안 밟다가 내려온다', () => {
+    for (const x of TRACKS) { const q = trackOf(x.id); for (const [at, d] of q.pads) { expect(Math.abs(d)).toBeLessThan(q.half - 1); const k = newKart(q, at * q.len - 12, d); k.v = 18; const out: KartEvent[] = []; for (let i = 0; i < 70; i++) stepKart(q, k, { steer: 0, slide: false }, 1, true, out); expect(out, `${x.name} ${at}`).toContain('pad'); expect(k.v).toBeGreaterThan(VMAX); }
+      for (const at of q.jumps) { const k = newKart(q, at * q.len - 12, 0); k.v = 18; const out: KartEvent[] = []; let up = 0; for (let i = 0; i < 150; i++) { stepKart(q, k, { steer: 0, slide: false }, 1, true, out); if (k.air > 0) { up += DT; expect(strike(k)).toBeNull(); } } expect(out.filter((e) => e === 'jump')).toHaveLength(1); expect(out).toContain('land'); expect(up).toBeGreaterThan(AIR_MS - 40); expect(up).toBeLessThan(AIR_MS + 40); } }
+    expect(passed(t, -1, 0.5, 0)).toBe(true); expect(passed(t, t.len - 0.2, t.len + 0.2, 0)).toBe(true); expect(passed(t, 5, 5.3, 0)).toBe(false); expect(passed(t, 5.3, 5, 5.1 / t.len)).toBe(false);
+  });
+  it.each(TRACKS.map((x) => [x.name, x.id]))('%s: 손을 놓아도, 마구 눌러도 끝까지 간다', (_n, id) => { const q = trackOf(id); for (const wild of [false, true]) { const k = newKart(q, -5, 0); let ms = 0; let r = 7; while (k.S < q.len && ms < 200_000) { if (Math.round(ms) % 500 < 17) r = (r * 16807) % 2147483647; stepKart(q, k, wild ? { steer: (r % 3) - 1, slide: r % 5 === 0 } : { steer: 0, slide: false }, 1, !wild); ms += DT; } expect(ms / 1000).toBeLessThan(wild ? 90 : 45); } });
+});
+
 describe('NPC', () => {
   it('솜씨 순서대로 이기고, 가끔은 뒤집힌다', () => {
     const lv: NpcLevel[] = ['easy', 'normal', 'hard', 'easy', 'normal', 'hard']; const pts = { easy: 0, normal: 0, hard: 0 }; let upset = 0;
@@ -65,8 +78,9 @@ describe('NPC', () => {
     const a = new Table([npc('N0', 'hard'), npc('N1')], {}, 9).go(); const b = new Table([npc('N0', 'hard'), npc('N1')], {}, 9).go(); a.run(20_000); b.now += 5_000; b.st = wash(kart.tick(b.st, b.ctx())); b.run(15_000);
     for (const x of ['N0', 'N1']) expect(Math.abs(farOf(a.st, x) - farOf(b.st, x))).toBeLessThan(1.5);
   });
-  it('뒤처진 사람은 사이다, 앞선 사람은 참기름이 잘 나온다. 방해를 끄면 사이다만', () => {
-    const oil = (place: number, on = true) => Array.from({ length: 400 }, (_, i) => drawItem(i * 31 + 7, 1, i % 9, place, 6, on)).filter((x) => x === 'oil').length; expect(oil(1)).toBeGreaterThan(oil(6) * 1.8); expect(oil(6)).toBeGreaterThan(20); expect(oil(1, false)).toBe(0);
+  it('앞선 사람은 막고 흘리는 것, 뒤처진 사람은 따라잡는 것이 잘 나온다. 방해를 끄면 나만 빨라지는 것만', () => {
+    const got = (place: number, on = true) => { const n = Object.fromEntries(ITEM_IDS.map((x) => [x, 0])); for (let i = 0; i < 2_000; i++) n[drawItem(i * 31 + 7, 1, i % 9, place, 6, on)]++; return n; }; const first = got(1); const last = got(6); const calm = got(5, false);
+    expect(first.oil).toBeGreaterThan(last.oil * 1.8); expect(first.umbrella).toBeGreaterThan(last.umbrella * 2); expect(first.kite + first.onion).toBe(0); for (const x of ITEM_IDS) expect(last[x], x).toBeGreaterThan(30); expect(last.kite + last.chili + last.soda).toBeGreaterThan(900); for (const x of ITEM_IDS) if (ITEMS[x].rude) expect(calm[x], x).toBe(0); else expect(calm[x], x).toBeGreaterThan(100);
   });
 });
 
@@ -97,6 +111,17 @@ describe('규칙', () => {
     for (const s of [{ hinder: 'off' }, { items: 'off' }] as const) { const y = new Table([seat('a'), seat('b')], s).go().run(5_000); y.act('a', { type: 'oil', S: 60, d: 1 }); expect(y.st.oils).toEqual([]); }
     const z = new Table([npc('N0', 'hard'), npc('N1', 'hard'), npc('N2')], { hinder: 'off' }, 4).go(); while (z.st.phase === 'race') { z.run(500); expect(z.st.oils).toEqual([]); }
   });
+  it('수박: 굴린 때부터 구르고, 맞으면 없어지고 굴린 사람에게 알려 준다. 우산이 막으면 안 알린다', () => {
+    const x = new Table([seat('a'), seat('b')]).go().run(5_000); x.act('a', { type: 'melon', S: 60, d: 7, ms: x.T - 300 }); const o = x.st.oils[0]; expect(o.k).toBe(1); expect(o.at).toBeCloseTo(x.T - 300, 0); expect(o.d).toBeLessThan(t.half); x.act('a', { type: 'melon', S: 60, d: 0, ms: x.T }); expect(x.st.oils).toHaveLength(1); x.act('a', { type: 'oil', S: 50, d: 0 }); expect(x.st.oils).toHaveLength(2);
+    x.act('b', { type: 'slip', id: o.id }); expect(x.st.oils).toHaveLength(1); expect(x.st.zap).toMatchObject({ by: 'a', to: 'b', id: o.id }); const z = x.st.zap; x.act('b', { type: 'slip', id: x.st.oils[0].id, ok: false }); expect(x.st.oils).toEqual([]); expect(x.st.zap).toEqual(z); x.run(1_000); x.act('a', { type: 'melon', S: 60, d: 0, ms: NaN }); expect(x.st.oils).toEqual([]); x.act('a', { type: 'melon', S: 60, d: 0, ms: x.T }); expect(x.st.oils).toHaveLength(1); x.run(MELON_MS + 500); expect(x.st.oils).toEqual([]);
+  });
+  it('양파: 앞선 사람만 울고, 막 운 사람은 얼마 동안 또 안 운다. NPC 의 우산은 뒤집힌다', () => {
+    const x = new Table([seat('a'), seat('b'), seat('c')]).go().run(8_000); x.at('a', 140); x.at('b', 120); x.at('c', 90); x.act('b', { type: 'onion' }); expect(x.st.onions[0].to).toEqual(['a']); x.act('c', { type: 'onion' }); expect(x.st.onions[1].to).toEqual(['b']); x.act('a', { type: 'onion' }); expect(x.st.onions[2].to).toEqual([]); x.run(ONION_MS); x.at('a', 200); x.at('b', 180); x.at('c', 150); x.act('c', { type: 'onion' }); expect(x.st.onions.at(-1)!.to).toEqual([]);
+    x.run(ONION_REST); x.at('a', 380); x.at('b', 360); x.at('c', 330); x.act('c', { type: 'onion' }); expect(x.st.onions.at(-1)!.to.sort()).toEqual(['a', 'b']); for (const s of [{ hinder: 'off' }, { items: 'off' }] as const) { const y = new Table([seat('a'), seat('b')], s).go().run(5_000); y.act('a', { type: 'onion' }); y.act('a', { type: 'melon', S: 1, d: 0, ms: y.T }); expect(y.st.onions).toEqual([]); expect(y.st.oils).toEqual([]); }
+    const n = new Table([seat('a'), npc('N0')]).go().run(6_000); const b = unpackBot(n.st.bot.N0)!; b.k.sh = 5_000; n.st = { ...n.st, bot: { N0: packBot(b) } }; n.act('a', { type: 'onion' }); expect(n.st.onions[0].to).toEqual([]); expect(unpackBot(n.st.bot.N0)!.k.sh).toBe(0);
+  });
+  it('돌아가며: 판마다 다른 길이 나온다', () => { for (let sd = 1; sd < 8; sd++) { const x = new Table([npc('N0', 'hard'), npc('N1')], { track: 'mix', rounds: 3, laps: 2 }, sd * 97); const ways: string[] = []; let r = 0; while (x.st.phase !== 'final') { if (x.st.round !== r) { r = x.st.round; ways.push(x.st.way); } x.run(500); } expect(ways).toHaveLength(3); expect(ways[0]).not.toBe(ways[1]); expect(ways[1]).not.toBe(ways[2]); for (const w of ways) expect(TRACKS.some((q) => q.id === w)).toBe(true); } });
+  it('NPC 도 아이템을 고루 쓴다', () => { const seen = new Set<string>(); for (let sd = 1; sd < 7; sd++) { const x = new Table(Array.from({ length: 4 }, (_, i) => npc(`N${i}`, i % 2 ? 'hard' : 'normal')), { track: 'mix' }, sd * 31).go(); while (x.st.phase === 'race') { x.run(500); for (const o of x.st.oils) seen.add(o.k ? 'melon' : 'oil'); if (x.st.onions.length) seen.add('onion'); if (x.st.zap) seen.add('zap'); for (const v of Object.values(x.st.bot)) { const k = unpackBot(v)!.k; if (k.sh > 0) seen.add('umbrella'); if (k.fly > 0) seen.add('kite'); if (k.bo > 0 && k.bk === 1) seen.add('chili'); } } } expect([...seen].sort()).toEqual(['chili', 'kite', 'melon', 'oil', 'onion', 'umbrella', 'zap']); });
   it('자리 소식은 심판이 모아서 쓰고, 끝난 뒤에 늦게 온 것은 조용히 버린다', () => {
     const x = new Table([seat('a')]).go().run(1_000); expect(kart.lazy!({ type: 'at', p: '' })).toBe(true); expect(kart.lazy!({ type: 'goal', ms: 1 })).toBe(false); x.st = { ...x.st, phase: 'result', phaseAt: x.now }; expect(x.act('a', { type: 'at', p: '1.2.3' })).toBeNull(); expect(x.act('구경', { type: 'at', p: '1.2.3' })).toBeNull();
   });

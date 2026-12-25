@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { LIVE_UNITS, kart, kartAhead, liveOf, raceNo, type KartAction, type KartSettings, type KartState } from '../../src/engine/kart';
 import { newKart, type Kart } from '../../src/engine/kart/drive';
 import { KartRun, type RunView, type Seen } from '../../src/engine/kart/run';
-import { spotAt, trackOf, wrapA, clamp } from '../../src/engine/kart/track';
+import { placeAt, spotAt, trackOf, wrapA, clamp } from '../../src/engine/kart/track';
 import { Follower, LIVE_OK, packLive, unpackLive } from '../../src/engine/live';
 import { isError, type SeatInfo } from '../../src/engine/types';
 
@@ -66,6 +66,13 @@ describe('폰 여러 대로 한 판', () => {
   it('잠깐 끊긴 폰은 이어서 달리고, 남의 화면에서 엉뚱한 데로 안 간다', () => { const g = new Party(2, { s: { laps: 3 } }).start().go(6_000); const p = g.phones[1]; p.live = false; const act = g.toRef.bind(g); g.toRef = (q, a) => { if (q !== p) act(q, a); }; g.go(3_500); g.toRef = act; p.live = true; g.go(1_500); expect(Math.abs(p.run.k!.S - g.phones[0].run.seen(g.T).find((x) => x.seat === 'p1')!.S)).toBeLessThan(4); });
   it('자리 비움을 누르면 NPC 에게 맡기고 구경한다', () => { const g = new Party(2).start().go(5_000); const p = g.phones[0]; p.run.sleep(true); g.seats = g.seats.map((x) => (x.id === 'p0' ? { ...x, brb: true } : x)); g.go(8_000); expect(g.st.proxy.p0).toBe(true); expect(p.run.driven()).toBe(true); const k = p.run.seen(g.T).find((x) => x.seat === 'p0')!; const o = g.phones[1].run.seen(g.T).find((x) => x.seat === 'p0')!; expect(Math.abs(k.S - o.S)).toBeLessThan(2.5); });
   it('구경하는 폰도 달리는 것을 본다', () => { const g = new Party(2).start().go(3_000); const w = g.join('구경', 2); g.go(3_000); expect(w.run.k).toBeNull(); expect(Math.abs(w.run.seen(g.T).find((x) => x.seat === 'p0')!.S - g.phones[0].run.k!.S)).toBeLessThan(3); });
+  it.each(['river', 'night', 'snow'])('새 길 %s 도 여러 폰이 끝까지 달리고 기록이 같다', (track) => { const g = new Party(4, { lag: [40, 90, 160, 60], jit: 40, npcs: 2, s: { track } }).start().finish(); expect(g.st.phase).toBe('result'); g.go(1_500); for (const p of g.phones) { expect(p.run.st.order).toEqual(g.st.order); expect(p.run.goalMs).toBe(g.st.goal[p.id]); } expect(Object.keys(g.st.goal)).toHaveLength(6); });
+  it('굴린 수박이 다른 폰의 카트에 맞고, 굴린 폰에 명중이 뜬다. 우산이 있으면 막는다', () => {
+    for (const shield of [false, true]) { const g = new Party(2, { lag: [60, 80], s: { laps: 3 } }).start().go(6_000); const [a, b] = g.phones; const put = (p: Phone, S: number) => { Object.assign(p.run.k!, newKart(p.run.t, S, 0)); p.run.k!.v = 19; }; put(a, 20); put(b, 34); g.go(400); const ev: string[] = []; const step = (p: Phone) => { const f = p.run.step.bind(p.run); p.run.step = (T) => { f(T); ev.push(...p.run.events.map((e) => p.id + e)); }; }; step(a); step(b); g.hand = (p) => { p.run.hands = { steer: 0, slide: false }; p.run.k!.d = 0; const q = placeAt(p.run.t, p.run.k!.S, 0); p.run.k!.x = q.x; p.run.k!.y = q.y; }; if (shield) b.run.k!.sh = 9_000; a.run.hold = 'melon'; a.run.left = 1; a.run.use(); let warn = false; g.go(2_500, () => { warn ||= b.run.danger(g.T) !== null; });
+      expect(warn).toBe(true); expect(ev).toContain(shield ? 'p1block' : 'p1bonk'); expect(ev.includes('p0zap')).toBe(!shield); expect(g.st.oils.filter((o) => o.k)).toEqual([]); }
+  });
+  it('양파를 썰면 앞선 폰에 눈물이 난다', () => { const g = new Party(3, { lag: [50, 70, 90], s: { laps: 3 } }).start().go(9_000); const order = g.phones[0].run.rank(g.T); const last = g.phones.find((p) => p.id === order[2])!; last.run.hold = 'onion'; last.run.left = 1; last.run.use(); g.go(500); for (const p of g.phones) expect(p.run.cryTo > g.T).toBe(p !== last); g.go(3_500); for (const p of g.phones) expect(p.run.cryTo > g.T).toBe(false); });
+  it('고추는 세 번 쓴다', () => { const g = new Party(1, { s: { laps: 3 } }).start().go(3_000); const r = g.phones[0].run; g.hand = () => {}; r.hold = 'chili'; r.left = 3; for (let i = 0; i < 3; i++) { expect(r.hold).toBe('chili'); r.use(); expect(r.k!.bk).toBe(1); g.go(300); } expect(r.hold).toBeNull(); });
   it('여덟이 한 판을 해도 받는 양이 작다 (한 달 10기가의 천분의 일쯤)', () => {
     const g = new Party(8, { lag: [40, 60, 80, 50, 70, 90, 45, 65], s: { laps: 3 } }).start(); const T0 = g.now; g.finish(); const sec = (g.now - T0) / 1000; const live = g.bytes.live / sec; const lines = live / 30;
     // 한 줄마다 Firebase 가 덧붙이는 주소와 껍데기를 110바이트로 잡는다

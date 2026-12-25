@@ -105,7 +105,7 @@ export const GAME_LIST: GameTile[] = [
   { id: 'mywords', title: '내 낱말을 그려 줘', emoji: '🤫', ready: true, cat: 'party', blurb: '저마다 몰래 낸 낱말을 섞어 그리고, 빨리 맞히기! (3명부터, 온라인만)' },
   { id: 'dots', title: '땅따먹기', emoji: '🏡', ready: true, cat: 'board', blurb: '선을 하나씩 그어서 네모를 닫으면 내 땅' },
   { id: 'minigames', title: '미니게임 마당', emoji: '⚡', ready: true, cat: 'mini', blurb: '짧은 게임 모음. 섞어서 하거나 하나만 골라요' },
-  { id: 'kart', title: '장보기 카트', emoji: '🛒', ready: true, cat: 'mini', blurb: '장바구니 수레로 시장 세 바퀴! 미끄러지고 사이다 터뜨리기', trial: true },
+  { id: 'kart', title: '장보기 카트', emoji: '🛒', ready: true, cat: 'mini', blurb: '장바구니 수레로 네 가지 길을 달리기! 사이다 터뜨리고 수박 굴리기', trial: true },
 ];
 
 /** 고르기 전에 보는 설명 (무엇을 하나 · 어떻게 이기나) */
