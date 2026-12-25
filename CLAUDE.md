@@ -23,6 +23,7 @@
 ```
 app/src/engine/   규칙 코드 (types.ts 의 GameRules) · registry.ts 에 게임 등록
 app/src/net/      Firebase · 방(room.ts) · 숨은 방장(referee.ts) · 넘겨받기(takeover.ts) · 접속 표시(presence.ts)
+app/src/net/live.ts 실시간 자리 나누기 (심판을 안 거치는 빠른 길) · 셈은 engine/live.ts
 app/src/ui/       화면 (Preact)
 app/src/profile/  이름 조합 · 폰에 저장하는 것 · 업적 기록과 내 코드
 app/src/sound/    합성 효과음 · 진동

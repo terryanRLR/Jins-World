@@ -120,6 +120,14 @@ const rules = {
           $seat: { '.validate': "newData.child('n').isNumber() && newData.child('debt').isNumber()" },
         },
         state: { '.read': M, '.write': REF },
+        // 실시간 자리 (장보기 카트, 앱 net/live.ts): 게임 중에 제 자리 한 줄만 덮어쓴다. 짧은 글자만. 남의 줄은 못 고치고, 심판은 지우기만 한다
+        live: {
+          '.read': M,
+          $seat: {
+            '.write': `(${M} && ${R}.child('players').child($seat).child('uid').val() === auth.uid && ${R}.child('meta/status').val() === 'playing') || (${REF} && !newData.exists())`,
+            '.validate': 'newData.isString() && newData.val().length <= 64 && newData.val().matches(/^[0-9a-z.-]+$/)',
+          },
+        },
         // 오늘의 기록 (설계안 7-3): 심판이 적고 방 사람이 본다
         record: { '.read': M, '.write': REF },
         private: {

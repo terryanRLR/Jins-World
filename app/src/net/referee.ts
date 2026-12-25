@@ -171,6 +171,8 @@ export class Referee {
     const fail = (msg: string) =>
       update(ref(getDb(), this.base), { ...drop, [`errors/${a.seat}`]: { msg, at: serverTimestamp() } });
 
+    // 실시간 게임의 자리 소식은 늦게 와도 알림 없이 버린다 (대기실로 돌아간 다음에 몇 개가 더 온다)
+    if (a.type === 'at' && (meta?.status !== 'playing' || !this.full || this.session !== meta.session)) return void (await update(ref(getDb(), this.base), drop));
     if (!player || player.uid !== a.uid) return fail('이 자리의 주인이 아니에요');
     if (!meta || meta.status !== 'playing' || !rules || !this.full || this.session !== meta.session) {
       return fail('지금은 게임 중이 아니에요');

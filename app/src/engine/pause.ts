@@ -155,6 +155,8 @@ export function spotOf(st: Any): Spot {
     case 'bingo': return at(phase === 'set' || phase === 'play', phase === 'play' ? turn : '', phase === 'play' ? ((st.called ?? []) as unknown[]).length : 's');
     case 'seotda': return at(phase === 'bet', turn, st.redo, st.street, turn);
     case 'dots': return at(phase === 'play', turn, turn);
+    // 장보기 카트는 달리는 가운데는 안 멈춘다: 다음 판 출발 준비 때
+    case 'kart': return at(phase === 'ready');
     // 고스톱은 새 사람 차례가 막 열린 때 (고르거나 고 · 스톱을 정하는 가운데는 안 멈춘다)
     case 'gostop': return at(phase === 'play', turn, turn);
     // 이어 그리기는 책을 막 넘겨받았을 때, 다 그린 뒤에는 새 책을 막 펼쳤을 때

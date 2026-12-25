@@ -23,6 +23,7 @@ import { relay } from './relay';
 import { mywords } from './mywords';
 import { mafia } from './mafia';
 import { dots } from './dots';
+import { kart } from './kart';
 import { GAME_ABOUT, type About } from '../data/gameAbout';
 import type { BaseState, GameRules } from './types';
 import { withRuleCards } from './ruleCards';
@@ -59,6 +60,7 @@ export const GAMES: Record<string, AnyRules> = {
   mywords: wrap(mywords),
   mafia: wrap(mafia),
   dots: wrap(dots),
+  kart: wrap(kart),
   practice: withPause(practice) as unknown as AnyRules,
 };
 
@@ -75,8 +77,9 @@ export const GAME_CATS: { id: GameCat; title: string; emoji: string }[] = [
   { id: 'board', title: '보드', emoji: '🧩' },
 ];
 
+export interface GameTile { id: string; title: string; emoji: string; ready: boolean; cat: GameCat; blurb: string; /** 시험 중: 주소 끝에 ?try 를 붙여 연 폰에만 보인다 (profile/store.ts 의 trialOn) */ trial?: boolean }
 /** 대기실 게임 목록. ready 가 false 면 「곧 나와요」로 보인다. blurb 는 칸 밑 한 줄, 자세한 설명은 data/gameAbout.ts */
-export const GAME_LIST: { id: string; title: string; emoji: string; ready: boolean; cat: GameCat; blurb: string }[] = [
+export const GAME_LIST: GameTile[] = [
   { id: 'dice', title: '주사위 마당', emoji: '🎲', ready: true, cat: 'dice', blurb: '주사위 놀이 여섯 가지 모음' },
   { id: 'yacht', title: '요트 주사위', emoji: '⛵', ready: true, cat: 'dice', blurb: '세 번 굴려 점수표 12칸 채우기' },
   { id: 'chuiniu', title: '추이니우', emoji: '🥤', ready: true, cat: 'dice', blurb: '컵 속 주사위로 거짓말 겨루기' },
@@ -102,6 +105,7 @@ export const GAME_LIST: { id: string; title: string; emoji: string; ready: boole
   { id: 'mywords', title: '내 낱말을 그려 줘', emoji: '🤫', ready: true, cat: 'party', blurb: '저마다 몰래 낸 낱말을 섞어 그리고, 빨리 맞히기! (3명부터, 온라인만)' },
   { id: 'dots', title: '땅따먹기', emoji: '🏡', ready: true, cat: 'board', blurb: '선을 하나씩 그어서 네모를 닫으면 내 땅' },
   { id: 'minigames', title: '미니게임 마당', emoji: '⚡', ready: true, cat: 'mini', blurb: '짧은 게임 모음. 섞어서 하거나 하나만 골라요' },
+  { id: 'kart', title: '장보기 카트', emoji: '🛒', ready: true, cat: 'mini', blurb: '장바구니 수레로 시장 세 바퀴! 미끄러지고 사이다 터뜨리기', trial: true },
 ];
 
 /** 고르기 전에 보는 설명 (무엇을 하나 · 어떻게 이기나) */
@@ -111,8 +115,8 @@ export const aboutOf = (id: string): About | undefined => GAME_ABOUT[id];
 export const catOf = (id: string): GameCat => GAME_LIST.find((g) => g.id === id)?.cat ?? 'dice';
 
 /** 보일 묶음 (게임이 하나라도 있는 것만). only 를 주면 그 게임들만 센다 */
-export function catsWithGames(only?: string[]): typeof GAME_CATS {
-  return GAME_CATS.filter((c) => GAME_LIST.some((g) => g.cat === c.id && (!only || only.includes(g.id))));
+export function catsWithGames(only?: string[], trial = false): typeof GAME_CATS {
+  return GAME_CATS.filter((c) => GAME_LIST.some((g) => g.cat === c.id && (trial || !g.trial) && (!only || only.includes(g.id))));
 }
 
 /** 「🎲 주사위 마당」 같은 게임 이름 (모르는 id 면 그대로) */

@@ -49,7 +49,8 @@ describe('오늘의 기록', () => {
   it('네 게임을 NPC 끼리 끝까지 하면 판마다 한 줄씩 쌓이고, 배틀칩 합이 맞다', () => {
     const rec = emptyRecord(0);
     // 라이어 찾기는 사람이 셋 있어야 해서 따로 (liarfind.test.ts). 달밤 마피아는 넷부터라 아래에서
-    const games = LOCAL_GAMES.filter((g) => g !== 'liarfind' && g !== 'mafia');
+    // 장보기 카트는 배틀칩이 없어서 판을 안 적는다
+    const games = LOCAL_GAMES.filter((g) => g !== 'liarfind' && g !== 'mafia' && g !== 'kart');
     games.forEach((g, i) => playAndRecord(g, 7 + i, rec, `s${i}`));
     expect(Object.keys(rec.games)).toHaveLength(games.length);
     for (const g of Object.values(rec.games)) {
