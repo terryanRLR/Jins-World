@@ -1,7 +1,7 @@
 // 고스톱 화면: 가운데가 바닥, 아래가 내가 먹은 패와 손패. 손패를 누르면 가져올 바닥 패가 빛나고, 한 번 더 누르거나 「내기」로 낸다.
 // 남의 손패는 장수만 보인다. 먹은 패는 모두에게 보이고, 상대 칸의 숫자를 누르면 크게 펼쳐 본다.
 import { GameMark } from './GameIcon';
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import { needOf, turnsLeft, type GostopAction, type GostopState } from '../engine/gostop';
 import { CHEONGDAN, CHODAN, GODORI, HONGDAN, SSANGPI, alike, hwaLabel, kindOf, monthOf, scoreOf, type Hwa, type HwaKind } from '../engine/gostopMath';
 import type { ChatMsg, Player } from '../net/room';
@@ -78,7 +78,8 @@ export function GostopGame(props: {
   const { state: st, players, names, mySeat, now } = props;
   const [help, setHelp] = useState(false); const [table, setTable] = useState(false); const [look, setLook] = useState(''); const [sel, setSel] = useState(-1); const [pick, setPick] = useState(-1); const [sent, setSent] = useState('');
   const key = st ? `${st.round}:${st.phase}:${st.turn}:${st.last?.at ?? 0}:${st.phaseAt}` : ''; const mine = !!st && st.turn === mySeat && (st.phase === 'play' || st.phase === 'pick' || st.phase === 'go');
-  useEffect(() => { setSel(-1); setPick(-1); }, [key, mySeat]);
+  // 고른 것 비우기는 화면이 그려지기 전에: 그린 뒤에 하면 그 사이에 누른 카드가 지워진다
+  useLayoutEffect(() => { setSel(-1); setPick(-1); }, [key, mySeat]);
   useEffect(() => { if (mine) { play('ding'); buzz([30, 50, 30]); } }, [mine, st?.phase === 'go']);
 
   if (!st || st.game !== 'gostop') return <div class="center hint">게임을 준비하고 있어요…</div>;

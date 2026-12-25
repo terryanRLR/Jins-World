@@ -605,8 +605,8 @@ game('거짓말 카드', async () => {
       if (await send.isVisible() && await cards.count() > 0) {
         const truth = p.page.locator('.oc-hand button.card.can');
         await (await truth.count() > 0 ? truth.first() : cards.first()).click({ position: CORNER });
-        await send.click();
-        lcPlays++;
+        // 누르기 직전에 차례가 끝날 수도 있다 (고른 카드가 지워지던 버그는 0.74.0 에서 고침)
+        if (await send.click({ timeout: 5000 }).then(() => true, () => false)) lcPlays++; else assert.ok(!(await send.isVisible()), '카드를 골랐는데 내기 단추가 안 켜진다');
       }
     }
     await sleep(300);
@@ -641,7 +641,7 @@ game('훌라', async () => {
       const find = pg.getByRole('button', { name: /묶음 찾아 주기/ });
       if (await find.isVisible()) {
         // 등록할 수 있으면 등록, 아니면 첫 카드를 버린다
-        await find.click();
+        if (!(await find.click({ timeout: 2000 }).then(() => true, () => false))) continue; // 누르기 직전에 차례가 끝났다
         const meld = pg.getByRole('button', { name: /등록$/ });
         if (await usable(meld)) { await meld.click(); hlMelds++; if (hlMelds === 1) await pg.screenshot({ path: `${SHOTS}/22h2-훌라-등록.png` }); continue; }
         // 차례 시간이 끝나면 손패가 다시 그려져서 사라질 수 있다 → 짧게만 기다린다

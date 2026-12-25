@@ -1,7 +1,7 @@
 // 빙고 화면: 가운데에 내 판이 꽉 차게, 아래에 큰 단추. 내 판은 privateView 로만 받는다.
 // 꾸미기: 두 칸을 차례로 누르면 자리가 바뀐다. 부르기: 칸을 누르고 「부르기」 (잘못 누르면 다른 칸을 누르면 된다).
 import { GameMark } from './GameIcon';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { goalOf, type BingoAction, type BingoState } from '../engine/bingo';
 import { doneLines, labelOf } from '../engine/bingoMath';
 import type { ChatMsg, Player } from '../net/room';
@@ -54,7 +54,8 @@ export function BingoGame(props: {
   const board = (setting || st?.phase === 'set') && draft?.key === key ? draft.board : served;
   const act = useRef(props.onAction); act.current = props.onAction; const save = useRef<ReturnType<typeof setTimeout> | 0>(0);
   const stopSave = () => { if (save.current) clearTimeout(save.current); save.current = 0; };
-  useEffect(() => { setSel(-1); return stopSave; }, [key, st?.phase, st?.called.length]);
+  // 고른 것 비우기는 화면이 그려지기 전에: 그린 뒤에 하면 그 사이에 누른 카드가 지워진다
+  useLayoutEffect(() => { setSel(-1); return stopSave; }, [key, st?.phase, st?.called.length]);
   useEffect(() => { setPeek(''); }, [st?.round, st?.phase]);
   const myTurn = st?.phase === 'play' && st.turn === mySeat; const turnKey = `${st?.round}:${st?.called.length}`;
   useEffect(() => { if (myTurn) { play('ding'); buzz([30, 50, 30]); } }, [myTurn, turnKey]);

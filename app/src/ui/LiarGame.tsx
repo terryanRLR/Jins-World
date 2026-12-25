@@ -2,7 +2,7 @@
 // 내 손패는 privateView 로 받은 것만 보인다. 남은 장수만 보이고, 더미 카드는 「거짓말!」로 뒤집힐 때만 보인다.
 import { iga } from '../engine/josa';
 import { GameMark } from './GameIcon';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import type { LiarAction, LiarState } from '../engine/liar';
 import { RANK_NAME, REVEAL_MS, callersOf } from '../engine/liar';
 import { MAX_PLAY, isTrue } from '../engine/liarMath';
@@ -57,9 +57,10 @@ export function LiarGame(props: {
   const [sel, setSel] = useState<Card[]>([]);
   const myTurn = !!st && st.phase === 'play' && st.turn === mySeat;
   const canCall = !!st && st.phase === 'call' && callersOf(st).includes(mySeat) && !st.passed.includes(mySeat);
+  // 고른 것 비우기는 화면이 그려지기 전에: 그린 뒤에 하면 그 사이에 누른 카드가 지워진다
+  useLayoutEffect(() => { setSel([]); }, [myTurn, st?.plays, st?.round]);
   useEffect(() => {
     if (myTurn) { play('ding'); buzz([30, 50, 30]); }
-    setSel([]);
   }, [myTurn, st?.plays, st?.round]);
   useEffect(() => {
     if (!st?.reveal?.at) return;

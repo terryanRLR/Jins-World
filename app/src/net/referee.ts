@@ -1,6 +1,7 @@
 // 숨은 방장(심판) (설계안 2-2).
 // 심판 폰만 이 코드를 돌린다: 행동을 읽어 규칙 코드에 넣고, 결과를 state(모두) · private(본인) · secret(심판만)에 나눠 쓴다.
 // 게임 상태가 전부 Firebase 에 있어서, 심판 폰이 바뀌어도 새 심판이 secret 을 읽고 그대로 이어 간다.
+import { tagPriv } from './privTag';
 import {
   get, onChildAdded, orderByChild, orderByKey, endAt, query, ref, remove,
   serverTimestamp, set, startAt, update, type Unsubscribe,
@@ -148,7 +149,7 @@ export class Referee {
     for (const seat of Object.keys(this.view().players)) {
       const pv = rules.privateView(full, seat);
       // 쉬는 시간에는 손패도 폰에 안 남게 지운다. 다시 시작할 때 같이 돌려준다
-      if (pv !== null || isHidden(pauseOf(full))) updates[`private/${seat}`] = clean(pv);
+      if (pv !== null || isHidden(pauseOf(full))) updates[`private/${seat}`] = clean(tagPriv(pv, this.session));
     }
     await update(ref(getDb(), this.base), updates);
     this.held = this.held.filter((k) => !held.includes(k));

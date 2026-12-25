@@ -1,5 +1,5 @@
 // 주사위 마당 화면 (설계안 1-1, 3-2)
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import type { DiceAction, DiceState, GuessQ } from '../engine/dice';
 import { MODE_INFO, diceCount, guessChoices, guessLine } from '../engine/dice';
 import { OP_LABEL, OPS, evalExpr, handOf, opValue, type Op, type Tok } from '../engine/diceMath';
@@ -106,7 +106,8 @@ export function DiceGame(props: {
   const [reroll, setReroll] = useState<boolean[]>([]);
   const [help, setHelp] = useState(false);
   const me = st?.players[mySeat];
-  useEffect(() => setReroll([]), [st?.round, me?.dice?.join(',')]);
+  // 고른 것 비우기는 화면이 그려지기 전에: 그린 뒤에 하면 그 사이에 누른 카드가 지워진다
+  useLayoutEffect(() => setReroll([]), [st?.round, me?.dice?.join(',')]);
 
   if (!st || st.game !== 'dice') return <div class="center hint">게임을 준비하고 있어요…</div>;
   const info = MODE_INFO[st.s.mode];

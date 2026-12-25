@@ -1,7 +1,7 @@
 // 세븐 포커 화면
 // 내 카드는 privateView 로 받은 것만 보인다. 남은 보인 카드와 뒷면 장수만 보인다.
 import { GameMark } from './GameIcon';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import type { SevenAction, SevenState } from '../engine/sevenpoker';
 import { TOTAL, alive, optsOf } from '../engine/sevenpoker';
 import { CAT_NAME, evalHand, valueOf, type BetKind, type HandOpts } from '../engine/pokerMath';
@@ -85,7 +85,8 @@ export function SevenPokerGame(props: {
   useEffect(() => {
     if (myTurn) { play('ding'); buzz([30, 50, 30]); }
   }, [myTurn, st?.street, st?.last?.at]);
-  useEffect(() => { setChoice(NO_PICK); }, [st?.round]);
+  // 고른 것 비우기는 화면이 그려지기 전에: 그린 뒤에 하면 그 사이에 누른 카드가 지워진다
+  useLayoutEffect(() => { setChoice(NO_PICK); }, [st?.round]);
 
   if (!st || st.game !== 'sevenpoker') return <div class="center hint">게임을 준비하고 있어요…</div>;
   const iPlay = st.participants.includes(mySeat);

@@ -2,7 +2,7 @@
 // 선마다 마름모꼴 자리가 있어서 조금 빗나가도 가장 가까운 선이 잡힌다. 숨길 것이 없는 게임이라 privateView 는 없다.
 import { GameMark } from './GameIcon';
 import { faceUri } from './faces';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import type { DotsAction, DotsState } from '../engine/dots';
 import { closedBy, lineAt, lineCount } from '../engine/dotsMath';
 import type { ChatMsg, Player } from '../net/room';
@@ -79,7 +79,8 @@ export function DotsGame(props: {
 }) {
   const { state: st, players, names, mySeat, now } = props; const [help, setHelp] = useState(false); const [sel, setSel] = useState(-1); const [sent, setSent] = useState('');
   const count = st?.lines.length ?? 0; const key = `${st?.round}:${count}`; const myTurn = !!st && st.phase === 'play' && st.turn === mySeat; const again = myTurn && st!.last?.seat === mySeat && (st!.last?.boxes.length ?? 0) > 0;
-  useEffect(() => { setSel(-1); }, [key]);
+  // 고른 것 비우기는 화면이 그려지기 전에: 그린 뒤에 하면 그 사이에 누른 카드가 지워진다
+  useLayoutEffect(() => { setSel(-1); }, [key]);
   useEffect(() => { if (myTurn && !again) { play('ding'); buzz([30, 50, 30]); } }, [myTurn, st?.round]);
 
   if (!st || st.game !== 'dots') return <div class="center hint">게임을 준비하고 있어요…</div>;

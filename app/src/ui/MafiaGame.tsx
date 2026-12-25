@@ -1,7 +1,7 @@
 // 🌙 달밤 마피아 화면
 // 내가 맡은 일은 privateView 로만 받는다. 옆 사람이 볼까 봐 카드를 톡 누르면 가려진다.
 // 이야기는 입으로 하고, NPC 가 알아듣게 하고 싶은 말만 단추로 한다 (의심돼요 · 믿어요 · 나 경찰인데).
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { BONUS, MIN_SEATS, ROLES, SAY_MAX, WIN_CITIZEN, WIN_MAFIA, isGone, living, pickError, saidToday, type MafiaAction, type MafiaState, type Role, type Say } from '../engine/mafia';
 import type { ChatMsg, Player } from '../net/room';
 import { WinPlate } from './WinShow';
@@ -74,7 +74,10 @@ export function MafiaGame(props: {
   onLobby: () => void;
 }) {
   const { state: st, players, names, mySeat, now } = props; const [help, setHelp] = useState(false); const [hide, setHide] = useState(false); const [aim, setAim] = useState(''); const feed = useRef<HTMLDivElement>(null);
-  const phase = st?.phase; useEffect(() => { setAim(''); if (phase === 'vote' || phase === 'night') { play('ding'); buzz([30, 50, 30]); } if (phase === 'role') setHide(false); }, [phase, st?.day, st?.round]);
+  const phase = st?.phase;
+  // 고른 것 비우기는 화면이 그려지기 전에: 그린 뒤에 하면 그 사이에 누른 카드가 지워진다
+  useLayoutEffect(() => { setAim(''); }, [phase, st?.day, st?.round]);
+  useEffect(() => { if (phase === 'vote' || phase === 'night') { play('ding'); buzz([30, 50, 30]); } if (phase === 'role') setHide(false); }, [phase, st?.day, st?.round]);
   const saysN = st?.says.length ?? 0; useEffect(() => { const el = feed.current; if (el) el.scrollTop = el.scrollHeight; if (saysN && phase === 'day') play('tap'); }, [saysN]);
   if (!st || st.game !== 'mafia') return <div class="center hint">게임을 준비하고 있어요…</div>;
 

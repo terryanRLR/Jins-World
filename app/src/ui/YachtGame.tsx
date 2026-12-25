@@ -2,7 +2,7 @@
 // 모두 동시에: 내 주사위 다섯 개를 굴리고, 남길 주사위를 눌러 고정하고, 세 번 안에 점수표 칸을 고른다.
 // 이번 차례의 남의 주사위와 칸은 모두 고를 때까지 가려져 오고, 다 고르면 「지난번」 줄로 함께 열린다.
 import { GameMark } from './GameIcon';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import type { YachtAction, YachtState } from '../engine/yacht';
 import { MAX_ROLLS, TURNS, totalWith } from '../engine/yacht';
 import { BONUS, BONUS_AT, CATS, CAT_HELP, CAT_LABEL, type Cat, openCats, scoreOf, upperSum } from '../engine/yachtMath';
@@ -82,7 +82,8 @@ export function YachtGame(props: {
   const [keep, setKeep] = useState<boolean[]>([false, false, false, false, false]);
   const me = st?.players?.[mySeat];
   // 새 차례면 남김을 비운다. 굴릴 때마다 서버가 알려 준 남김으로 맞춘다
-  useEffect(() => { setKeep(me?.held ?? [false, false, false, false, false]); }, [st?.turn, me?.rolls]);
+  // 고른 것 비우기는 화면이 그려지기 전에: 그린 뒤에 하면 그 사이에 누른 카드가 지워진다
+  useLayoutEffect(() => { setKeep(me?.held ?? [false, false, false, false, false]); }, [st?.turn, me?.rolls]);
   useEffect(() => { if (st?.phase === 'play' && me && !me.done && me.rolls === 0) { play('ding'); buzz([30, 50, 30]); } }, [st?.turn]);
 
   if (!st || st.game !== 'yacht') return <div class="center hint">게임을 준비하고 있어요…</div>;

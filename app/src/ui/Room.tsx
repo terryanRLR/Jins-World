@@ -1,4 +1,5 @@
 // 방 화면: 대기실 / 게임 + 채팅 · 리액션 + 빠른 복귀 장치 (설계안 2-2, 2-5, 3장, 5장)
+import { privOf } from '../net/privTag';
 import { igaOf } from '../engine/josa';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useRoom } from '../net/useRoom';
@@ -262,14 +263,16 @@ export function Room(props: {
   // ── 소리: 내 차례 · 결과 · 남의 채팅/리액션 ──
   // Firebase 는 빈 목록을 지워서 보내므로, 규칙 코드의 normalize 로 빈칸을 채운 뒤 화면에 넘긴다.
   // 공개 화면에만 있는 값(원카드 손패 장수 · 블랙잭 남은 카드 같은 것)은 normalize 가 모르니 그대로 둔다
+  // 손패는 지금 판의 것만 (net/privTag.ts)
+  const priv = useMemo(() => privOf(d.priv, (d.state as { session?: number } | null)?.session), [d.priv, d.state]);
   const st = useMemo(() => {
     if (!d.state || !d.meta || isHidden(pz)) return null;
     const rules = GAMES[d.meta.game];
     if (!rules || (d.state as { game?: string }).game !== d.meta.game) return null;
     const view = { ...(d.state as object), ...(rules.normalize(d.state) as GameView), session: (d.state as { session?: number }).session };
     // 모두 동시에 하는 게임은 남의 것이 가려져 온다. 내 것만 도로 합친다
-    return mySeat && rules.withMine ? (rules.withMine(view, d.priv, mySeat) as typeof view) : view;
-  }, [d.state, d.meta?.game, d.priv, mySeat, pz]);
+    return mySeat && rules.withMine ? (rules.withMine(view, priv, mySeat) as typeof view) : view;
+  }, [d.state, d.meta?.game, priv, mySeat, pz]);
   // 폰에서 혼자 도는 미니게임도 같이 세운다
   // 하던 중에 멈추면 서기 바로 전 시각에 맞추고, 멈춘 뒤에 들어온 폰은 선 시계에 맞춘다
   const ran = useRef(false);
@@ -480,11 +483,11 @@ export function Room(props: {
             <FinalExtra.Provider value={ended ? finalExtra : null}>
             {d.meta.game === 'dice' ? (
               <DiceGame
-                state={st as Omit<DiceState, 'rng'> | null} priv={d.priv as never} {...table}
+                state={st as Omit<DiceState, 'rng'> | null} priv={priv as never} {...table}
               />
             ) : d.meta.game === 'chuiniu' ? (
               <ChuiniuGame
-                state={st as Omit<ChuiniuState, 'rng'> | null} priv={d.priv as never} {...table}
+                state={st as Omit<ChuiniuState, 'rng'> | null} priv={priv as never} {...table}
               />
             ) : d.meta.game === 'blackjack' ? (
               <BlackjackGame
@@ -492,43 +495,43 @@ export function Room(props: {
               />
             ) : d.meta.game === 'onecard' ? (
               <OnecardGame
-                state={st as OnecardView | null} priv={d.priv as never} {...table}
+                state={st as OnecardView | null} priv={priv as never} {...table}
               />
             ) : d.meta.game === 'thief' ? (
               <ThiefGame
-                state={st as ThiefView | null} priv={d.priv as never} {...table}
+                state={st as ThiefView | null} priv={priv as never} {...table}
               />
             ) : d.meta.game === 'liar' ? (
               <LiarGame
-                state={st as LiarView | null} priv={d.priv as never} {...table}
+                state={st as LiarView | null} priv={priv as never} {...table}
               />
             ) : d.meta.game === 'hula' ? (
               <HulaGame
-                state={st as HulaView | null} priv={d.priv as never} {...table}
+                state={st as HulaView | null} priv={priv as never} {...table}
               />
             ) : d.meta.game === 'sevenpoker' ? (
               <SevenPokerGame
-                state={st as SevenView | null} priv={d.priv as never} {...table}
+                state={st as SevenView | null} priv={priv as never} {...table}
               />
             ) : d.meta.game === 'holdem' ? (
               <HoldemGame
-                state={st as HoldemView | null} priv={d.priv as never} {...table}
+                state={st as HoldemView | null} priv={priv as never} {...table}
               />
             ) : d.meta.game === 'indian' ? (
               <IndianGame
-                state={st as IndianView | null} priv={d.priv as never} {...table}
+                state={st as IndianView | null} priv={priv as never} {...table}
               />
             ) : d.meta.game === 'liarfind' ? (
               <LiarFindGame
-                state={st as LiarFindView | null} priv={d.priv as never} {...table}
+                state={st as LiarFindView | null} priv={priv as never} {...table}
               />
             ) : d.meta.game === 'tycoon' ? (
               <TycoonGame
-                state={st as TycoonView | null} priv={d.priv as never} {...table}
+                state={st as TycoonView | null} priv={priv as never} {...table}
               />
             ) : d.meta.game === 'sevens' ? (
               <SevensGame
-                state={st as SevensView | null} priv={d.priv as never} {...table}
+                state={st as SevensView | null} priv={priv as never} {...table}
               />
             ) : d.meta.game === 'yut' ? (
               <YutGame
@@ -536,31 +539,31 @@ export function Room(props: {
               />
             ) : d.meta.game === 'chosung' ? (
               <ChosungGame
-                state={st as ChosungView | null} priv={d.priv as never} {...table}
+                state={st as ChosungView | null} priv={priv as never} {...table}
               />
             ) : d.meta.game === 'bingo' ? (
               <BingoGame
-                state={st as BingoView | null} priv={d.priv as never} {...table}
+                state={st as BingoView | null} priv={priv as never} {...table}
               />
             ) : d.meta.game === 'seotda' ? (
               <SeotdaGame
-                state={st as SeotdaView | null} priv={d.priv as never} {...table}
+                state={st as SeotdaView | null} priv={priv as never} {...table}
               />
             ) : d.meta.game === 'gostop' ? (
               <GostopGame
-                state={st as GostopView | null} priv={d.priv as never} {...table}
+                state={st as GostopView | null} priv={priv as never} {...table}
               />
             ) : d.meta.game === 'relay' ? (
               <RelayGame
-                state={st as RelayView | null} priv={d.priv as never} {...table}
+                state={st as RelayView | null} priv={priv as never} {...table}
               />
             ) : d.meta.game === 'mywords' ? (
               <MyWordsGame
-                state={st as MyWordsView | null} priv={d.priv as never} {...table}
+                state={st as MyWordsView | null} priv={priv as never} {...table}
               />
             ) : d.meta.game === 'mafia' ? (
               <MafiaGame
-                state={st as MafiaView | null} priv={d.priv as never} {...table}
+                state={st as MafiaView | null} priv={priv as never} {...table}
               />
             ) : d.meta.game === 'kart' ? (
               // 자리는 자주 보내서 떨림 없이. 화면 시계는 쉬는 시간을 뺀 게임 시계
@@ -580,7 +583,7 @@ export function Room(props: {
               />
             ) : d.meta.game === 'minigames' ? (
               <MiniGame clock={() => gameClock(pzRef.current, serverNow())}
-                state={st as MiniView | null} priv={d.priv as never} {...table}
+                state={st as MiniView | null} priv={priv as never} {...table}
               />
             ) : (
               <PracticeGame

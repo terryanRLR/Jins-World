@@ -1,7 +1,7 @@
 // 윷놀이 화면: 가운데 조각보 말판(캔버스)과 윷가락 접시, 아래에 큰 버튼.
 // 던지기는 버튼이나 판을 톡. 말은 번호 버튼이나 판 위의 빛나는 자리를 톡. 숨길 것이 없는 게임이라 privateView 는 안 쓴다.
 import { GameMark } from './GameIcon';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { YutAction, YutState } from '../engine/yut';
 import { optionsOf, sideOf } from '../engine/yut';
 import { CAST_NAME, HOME, OUT, MID, type Man, type Move } from '../engine/yutMath';
@@ -110,7 +110,9 @@ export function YutGame(props: {
   // 그림이 끝날 때까지 버튼을 기다리게 한다. 폰 하나 모드는 사람 차례에 게임 시계가 서서, 폰의 시계로 센다
   const key = st ? `${st.round}:${st.turnNo}:${st.acts}:${st.phase}` : ''; const [open, setOpen] = useState('');
   const wait = st ? Math.max(0, st.readyAt - now) : 0;
-  useEffect(() => { setSel(-1); if (wait <= 0) { setOpen(key); return; } const id = setTimeout(() => setOpen(key), Math.min(4000, wait)); return () => clearTimeout(id); }, [key]);
+  // 고른 것 비우기는 화면이 그려지기 전에: 그린 뒤에 하면 그 사이에 누른 카드가 지워진다
+  useLayoutEffect(() => { setSel(-1); }, [key]);
+  useEffect(() => { if (wait <= 0) { setOpen(key); return; } const id = setTimeout(() => setOpen(key), Math.min(4000, wait)); return () => clearTimeout(id); }, [key]);
   const ready = open === key || wait <= 0;
   const myTurn = !!st && (st.phase === 'throw' || st.phase === 'move') && st.turn === mySeat;
   useEffect(() => { if (myTurn && st!.acts === 0) { play('ding'); buzz([30, 50, 30]); } }, [myTurn, st?.turnNo]);

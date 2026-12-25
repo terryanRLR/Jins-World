@@ -1,7 +1,7 @@
 // 훌라 화면 (확장안 3-4)
 // 내 손패는 privateView 로 받은 것만 보인다. 버린 더미 · 등록 묶음 · 남의 손패 장수는 공개.
 import { GameMark } from './GameIcon';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import type { HulaAction, HulaState } from '../engine/hula';
 import { THANKS_MS, rulesOf } from '../engine/hula';
 import { bestMelds, canAttach, handPoints, isMeld, usesOf, type UseCard } from '../engine/hulaMath';
@@ -62,9 +62,10 @@ export function HulaGame(props: {
   const [help, setHelp] = useState(false);
   const [sel, setSel] = useState<Card[]>([]);
   const myTurn = !!st && (st.phase === 'draw' || st.phase === 'meld') && st.turn === mySeat;
+  // 고른 것 비우기는 화면이 그려지기 전에: 그린 뒤에 하면 그 사이에 누른 카드가 지워진다
+  useLayoutEffect(() => { setSel([]); }, [myTurn, st?.phase, st?.turns, st?.round]);
   useEffect(() => {
     if (myTurn && st?.phase === 'draw') { play('ding'); buzz([30, 50, 30]); }
-    setSel([]);
   }, [myTurn, st?.phase, st?.turns, st?.round]);
 
   if (!st || st.game !== 'hula') return <div class="center hint">게임을 준비하고 있어요…</div>;

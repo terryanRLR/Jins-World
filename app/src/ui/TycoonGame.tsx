@@ -1,7 +1,7 @@
 // 대부호 화면
 // 내 손패는 privateView 로만. 판 위 묶음 · 남은 장수 · 계급은 모두에게 보인다.
 import { GameMark } from './GameIcon';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import type { TycoonAction, TycoonState } from '../engine/tycoon';
 import { TITLE_NAME, active, tablePlay } from '../engine/tycoon';
 import { beats, playOf } from '../engine/tycoonMath';
@@ -53,7 +53,8 @@ export function TycoonGame(props: {
   const [sel, setSel] = useState<Card[]>([]);
   const myTurn = !!st && st.phase === 'play' && st.turn === mySeat;
   useEffect(() => { if (myTurn) { play('ding'); buzz([30, 50, 30]); } }, [myTurn, st?.table?.cards.join()]);
-  useEffect(() => { setSel([]); }, [st?.round, st?.phase, st?.turn, st?.table?.cards.join()]);
+  // 고른 것 비우기는 화면이 그려지기 전에: 그린 뒤에 하면 그 사이에 누른 카드가 지워진다
+  useLayoutEffect(() => { setSel([]); }, [st?.round, st?.phase, st?.turn, st?.table?.cards.join()]);
 
   if (!st || st.game !== 'tycoon') return <div class="center hint">게임을 준비하고 있어요…</div>;
   const iPlay = st.participants.includes(mySeat);
