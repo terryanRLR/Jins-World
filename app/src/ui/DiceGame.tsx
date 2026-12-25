@@ -1,4 +1,5 @@
 // 주사위 마당 화면 (설계안 1-1, 3-2)
+import { GameLabel } from './GameIcon';
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import type { DiceAction, DiceState, GuessQ } from '../engine/dice';
 import { MODE_INFO, diceCount, guessChoices, guessLine } from '../engine/dice';
@@ -283,7 +284,7 @@ export function DiceGame(props: {
   return (
     <div class="dice-game fit-game">
       <div class="round-head g-head">
-        <b>{greed ? `${st.round}라운드` : `${st.round}/${st.s.rounds}라운드`} · {info.emoji} {info.title}</b>
+        <b>{greed ? st.round : `${st.round}/${st.s.rounds}`}<span class="rd-word">라운드</span> · <GameLabel text={`${info.emoji} ${info.title}`} /></b>
         <span class="head-right">
           {(st.phase === 'play' || st.phase === 'tiebreak') && <span class="pill-pot">🪙 {pot}</span>}
           {st.phase === 'play' && <span class={`timer${left <= 5 ? ' hurry' : ''}`}>⏱ {left}</span>}
