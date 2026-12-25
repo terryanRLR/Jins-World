@@ -144,10 +144,10 @@ function play(st0: BloomState, ctx: Ctx): BloomState | null {
   }
   if (now >= st.endAt + (st.s.mode === 'field' ? LAG + 250 : 0)) return finish(st, ctx); return moved ? st : null;
 }
-/** 순위: 끝까지 남기는 늦게 나간 차례 (남았으면 하트 · 맞힌 수), 꽃밭 넓히기는 꽃이 많은 차례 */
+/** 순위: 끝까지 남기는 늦게 나간 차례 (여럿이 남았으면 하트 · 맞힌 수 · 피운 꽃), 꽃밭 넓히기는 꽃이 많은 차례 */
 export function rankOf(st: Pick<BloomState, 'participants' | 's' | 'w' | 'out' | 'hp' | 'ko'>): { order: string[]; place: Record<string, number> } {
   const P = st.participants; const field = st.s.mode === 'field'; const n = (x: string) => count(st.w.paint, P.indexOf(x)); const cmp = (a: string, b: string): number => {
-    if (field) return n(b) - n(a); const A = st.out[a] ?? Infinity; const B = st.out[b] ?? Infinity; if (A !== B && Math.abs(A - B) > TIE) return B - A; return A === Infinity && B === Infinity ? st.hp[b] - st.hp[a] || (st.ko[b] ?? 0) - (st.ko[a] ?? 0) : 0;
+    if (field) return n(b) - n(a); const A = st.out[a] ?? Infinity; const B = st.out[b] ?? Infinity; if (A !== B && Math.abs(A - B) > TIE) return B - A; return A === Infinity && B === Infinity ? st.hp[b] - st.hp[a] || (st.ko[b] ?? 0) - (st.ko[a] ?? 0) || n(b) - n(a) : 0;
   };
   const order = [...P].sort((a, b) => cmp(a, b) || P.indexOf(a) - P.indexOf(b)); const place: Record<string, number> = {}; order.forEach((x, i) => { place[x] = i > 0 && cmp(order[i - 1], x) === 0 ? place[order[i - 1]] : i; }); return { order, place };
 }

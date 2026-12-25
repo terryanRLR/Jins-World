@@ -13,7 +13,7 @@ import type { Player } from '../net/room';
 import type { Profile } from '../profile/store';
 import { composeName } from '../profile/name';
 import {
-  LOCAL_GAMES, act, advance, pendingHumans, startLocal, viewOf, type LocalSeat, type LocalSession,
+  LOCAL_GAMES, REALTIME_GAMES, act, advance, pendingHumans, startLocal, viewOf, type LocalSeat, type LocalSession,
 } from '../local/session';
 import { newSeed } from '../engine/rng';
 import { DiceGame } from './DiceGame';
@@ -37,6 +37,7 @@ import { RelayGame } from './RelayGame';
 import { GostopGame } from './GostopGame';
 import { DotsGame } from './DotsGame';
 import { KartGame } from './KartGame';
+import { BloomGame } from './BloomGame';
 import { YachtGame } from './YachtGame';
 import { MiniGame, askSensor } from './MiniGame';
 import { courseMs, type CourseKind } from '../engine/miniCourse';
@@ -114,8 +115,8 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
   // 이어 그리기는 넘길 사람이 있어야 해서 NPC 까지 셋
   // 달밤 마피아는 NPC 까지 넷
   const needSeats = game === 'mafia' ? 4 : game === 'relay' ? 3 : 2;
-  // 장보기 카트는 저마다 폰으로 달린다. 폰 하나로는 한 명과 NPC 만
-  const alone = game === 'kart' && humans > 1; const can = seats.length >= needSeats && humans >= needHumans && !alone;
+  // 장보기 카트와 펑펑 꽃밭은 저마다 폰으로 한다. 폰 하나로는 한 명과 NPC 만
+  const alone = REALTIME_GAMES.includes(game) && humans > 1; const can = seats.length >= needSeats && humans >= needHumans && !alone;
   const full = seats.length >= 8;
   const empties = full ? 0 : Math.max(1, 4 - seats.length);
   const slots = seats.length + empties;
@@ -186,6 +187,7 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
               : game === 'chosung' ? '폰을 가운데 놓고, 아는 사람이 먼저 외쳐요!'
               : game === 'relay' ? '한 명씩 몰래 그리거나 쓰고 다음 사람에게 건네요. 펼쳐 볼 때는 다 같이!'
               : game === 'kart' ? '폰 하나로는 한 명이 NPC와 달려요. 다 같이 하려면 방을 만들어요.'
+              : game === 'bloom' ? '폰 하나로는 한 명이 NPC와 겨뤄요. 다 같이 하려면 방을 만들어요.'
               : game === 'dots' ? '폰을 가운데 놓고, 차례인 사람이 선을 그어요.'
               : '차례가 오면 「○○ 차례예요」가 나와요. 그 사람에게 폰을 건네주세요.'}</p>
             <div class="actions">
@@ -276,8 +278,8 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
   useEffect(() => {
     if (rest) return;
     beat.current = Date.now();
-    // 장보기 카트는 폰의 시계와 나란히 가야 한다: 정해진 박자가 아니라 진짜 지난 시간만큼
-    const id = setInterval(() => { const t = Date.now(); const dt = Math.min(5_000, t - beat.current); beat.current = t; setSess((s) => advance(s, s.game === 'kart' ? dt : TICK_MS)); }, TICK_MS);
+    // 장보기 카트와 펑펑 꽃밭은 폰의 시계와 나란히 가야 한다: 정해진 박자가 아니라 진짜 지난 시간만큼
+    const id = setInterval(() => { const t = Date.now(); const dt = Math.min(5_000, t - beat.current); beat.current = t; setSess((s) => advance(s, REALTIME_GAMES.includes(s.game) ? dt : TICK_MS)); }, TICK_MS);
     return () => clearInterval(id);
   }, [rest]);
 
@@ -288,7 +290,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
   // 욕심 주사위는 숨길 것이 없다: 가림 화면 없이 차례인 사람 버튼만 바로 (확장안 2-2 폰 하나 모드)
   // 윷놀이도 모두 보이는 판이라 폰을 가운데 놓고 한다. 사람 차례가 아닐 때도 마지막 사람 자리를 그대로 둬서 판이 안 흔들리게
   // 초성 퀴즈는 폰을 가운데 놓고 다 같이 외친다. 땅따먹기도 숨길 것이 없다. 이어 그리기는 그림책을 펼쳐 볼 때만 다 같이 본다
-  const board = sess.game === 'yut' || sess.game === 'chosung' || sess.game === 'dots' || sess.game === 'kart' || (sess.game === 'relay' && ['show', 'final'].includes((sess.full as unknown as { phase: string }).phase)); const held = useRef('');
+  const board = sess.game === 'yut' || sess.game === 'chosung' || sess.game === 'dots' || REALTIME_GAMES.includes(sess.game) || (sess.game === 'relay' && ['show', 'final'].includes((sess.full as unknown as { phase: string }).phase)); const held = useRef('');
   if (want) held.current = want;
   const open = board || sess.game === 'dice' && (sess.full as unknown as { s?: { mode?: string } }).s?.mode === 'greed';
   const cover = !open && want !== '' && want !== viewer && humans.length > 1;
@@ -364,6 +366,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
           : sess.game === 'gostop' ? <GostopGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'relay' ? <RelayGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'kart' ? <KartGame {...common} state={state as never} clock={() => ref.current.clock + (rest ? 0 : Date.now() - beat.current)} />
+          : sess.game === 'bloom' ? <BloomGame {...common} state={state as never} clock={() => ref.current.clock + (rest ? 0 : Date.now() - beat.current)} />
           : sess.game === 'dots' ? <DotsGame {...common} state={state as never} />
           : sess.game === 'yacht' ? <YachtGame {...common} state={state as never} />
             : soloTurn && !turnOn && kindInfo ? (

@@ -76,6 +76,8 @@ export const RULE_CARDS: RuleCard[] = [
   { id: 'mf-first', emoji: '😱', title: '첫날 밤부터', text: '첫날 밤에도 한 사람이 떠나요', games: ['mafia'], apply: set({ first: 'on' }) },
   { id: 'kt-two', emoji: '⏩', title: '두 바퀴만', text: '이번 경주는 두 바퀴예요', games: ['kart'], apply: (s) => (s.laps === 2 ? null : { ...s, laps: 2 }) },
   { id: 'kt-soda', emoji: '🕊️', title: '평화로운 장보기', text: '남을 방해하는 아이템이 안 나와요', games: ['kart'], apply: (s) => (s.items === 'off' || s.hinder === 'off' ? null : { ...s, hinder: 'off' }) },
+  { id: 'bl-one', emoji: '💔', title: '하트 하나', text: '이번 게임은 한 번만 맞아도 나가요', games: ['bloom'], apply: (s) => (s.mode === 'field' || s.hearts === 1 ? null : { ...s, hearts: 1 }) },
+  { id: 'bl-hurry', emoji: '🏺', title: '성급한 장독', text: '꽃밭이 1분 만에 좁아지기 시작해요', games: ['bloom'], apply: (s) => (s.mode === 'field' || s.time === 60 ? null : { ...s, time: 60 }) },
   { id: 'dt-star', emoji: '⭐', title: '별 땅', text: '별이 있는 땅은 2점이에요', games: ['dots'], apply: set({ star: 'on' }) },
   { id: 'yc-nobonus', emoji: '🚫', title: '위쪽 보너스 없음', text: '1~6 칸 합이 63 넘어도 보너스가 없어요', games: ['yacht'], apply: set({ bonus: 'off' }) },
   // ── 주사위 마당 ──
@@ -138,7 +140,7 @@ export function standings(st: Any): Record<string, number> {
     for (const [x, v] of Object.entries((st.total ?? {}) as Record<string, number>)) out[x] = v;
     return out;
   }
-  if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay' || st.game === 'mywords' || st.game === 'mafia' || st.game === 'kart') {
+  if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay' || st.game === 'mywords' || st.game === 'mafia' || st.game === 'kart' || st.game === 'bloom') {
     for (const [x, v] of Object.entries((st.points ?? {}) as Record<string, number>)) out[x] = v;
     return out;
   }

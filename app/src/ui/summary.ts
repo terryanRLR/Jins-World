@@ -148,6 +148,10 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return `🗳 ${e.n}일째 투표는 표가 갈렸어요`;
     case 'kartgoal':
       return `🏁 ${who} ${e.n}번째로 골인`;
+    case 'blout':
+      return e.seats?.[1] ? `🌸 ${names[e.seats[0]] ?? '?'} 나감 (${names[e.seats[1]] ?? '?'}의 꽃잎)` : `🌸 ${who} 나감`;
+    case 'blwin':
+      return `💐 ${who} 1등!`;
     case 'kartwin':
       return `🛒 ${who} 1등!`;
     case 'mfgood':

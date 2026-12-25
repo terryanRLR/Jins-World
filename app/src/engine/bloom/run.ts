@@ -24,7 +24,7 @@ export const SEND_MS = 200; export const IDLE_MS = 900; export const TELL_MS = 1
 /** 알게 된 지 이만큼도 안 돼서 터진 남의 꽃망울에는 안 맞는다 */
 export const NOTICE = 600;
 /** 심판이 아직 모르는 것을 이만큼 들고 있는다 */
-const HOLD = 1_600; const LOST_MS = 1_500; const DT = 1000 / 60;
+const HOLD = 1_600; const LOST_MS = 1_500; const DT = 1000 / 60; const NEVER = -1e9;
 
 export class BloomRun {
   st: BloomView; readonly race: number; w: World;
@@ -35,7 +35,7 @@ export class BloomRun {
   events: BloomEvent[] = [];
   private env: Env; private T = 0; private others = new Map<string, Follower>(); private face = new Map<string, { d: number; v: number }>(); private plans = new Map<string, Step[]>(); private ease = new Map<string, { x: number; y: number; at: number }>();
   private extra = new Map<string, Bud>(); private kicks = new Map<string, { d: Dir; n: number; at: number }>(); private taken = new Map<number, number>(); private known = new Map<string, number>(); private popped = new Set<string>(); /** 내가 보기에 나는 나갔다 (심판의 답을 기다린다) */ private deadAt: number | null = null; private jars = 0;
-  private hidden: string; private safeTo = -1; private stunTo = -1; private hitId = ''; private hitSeen = ''; private last: Bud | null = null; private sentAt = -1e9; private toldAt = -1e9; private sig = ''; private tookAt = -1e9; private asleep = false; private kickAt = -1e9;
+  private hidden: string; private safeTo = NEVER; private stunTo = NEVER; private hitId = ''; private hitSeen = ''; private last: Bud | null = null; private sentAt = -1e9; private toldAt = -1e9; private sig = ''; private tookAt = -1e9; private asleep = false; private kickAt = -1e9;
 
   constructor(private id: string, st: BloomView, private out: BloomOut, T: number) {
     this.st = st; this.env = envOf(st); this.race = raceNo(st); this.T = Math.max(0, T); this.hidden = hideLoot(st.seed, makeField(st.seed, st.participants.length), st.s.items === 'on'); this.w = copyWorld(st.w);
@@ -47,7 +47,7 @@ export class BloomRun {
   get playing(): boolean { return this.st.phase === 'play'; }
   /** 지금 심을 수 있는 수 */
   left(): number { const g = this.st.gear[this.id]; return g ? Math.max(0, g.s - this.w.buds.filter((b) => b.by === this.id && b.x === undefined).length) : 0; }
-  stunned(T = this.T): boolean { return T < Math.max(this.stunTo, this.st.stun[this.id] ?? -1); }
+  stunned(T = this.T): boolean { return T < Math.max(this.stunTo, this.st.stun[this.id] ?? NEVER); }
   sleep(on: boolean): void { this.asleep = on; }
   /** 지금 나를 NPC 가 맡고 있나 */
   driven(): boolean { return this.asleep && !!this.st.bot[this.id]; }
@@ -97,7 +97,7 @@ export class BloomRun {
       const dt = Math.min(DT, T - this.T); this.T += dt; const now = this.T; this.roll(now); this.push(me);
       if (!this.stunned(now)) { const dist = (speedOf(g, this.st.s) * dt) / 1000; if (this.want.length) { if (g.k > 0) this.tryKick(me, now); walk(me, this.want, dist, (c) => blockOf(this.w, c, now)); } else me.go = false; } else me.go = false;
       const c = cellOf(me); if (jarTime(c, this.env) <= now) { this.deadAt = now; this.events.push({ k: 'ouch' }); this.out.act({ type: 'hit', id: 'jar', ms: Math.round(now) }); this.tell(now, true); return; }
-      if (now >= Math.max(this.safeTo, this.st.safe[this.id] ?? -1)) { const b = flameAt(this.w, c, now, LETHAL); if (b && b.id !== this.hitId && hurts(this.st.s, b.by, this.id) && (b.by === this.id || b.x! - (this.known.get(b.id) ?? -1e9) >= NOTICE)) this.struck(b, now); if (!this.alive) return; }
+      if (now >= Math.max(this.safeTo, this.st.safe[this.id] ?? NEVER)) { const b = flameAt(this.w, c, now, LETHAL); if (b && b.id !== this.hitId && hurts(this.st.s, b.by, this.id) && (b.by === this.id || b.x! - (this.known.get(b.id) ?? -1e9) >= NOTICE)) this.struck(b, now); if (!this.alive) return; }
       if (lootAt(this.w, c, now) && !this.taken.has(c)) { const l = lootAt(this.w, c, now) as Loot; this.taken.set(c, now); this.w.loot = put(this.w.loot, c, '.'); this.events.push({ k: 'item', l }); this.out.act({ type: 'take', c, ms: Math.round(now) }); }
     }
     this.tell(T);
@@ -127,7 +127,7 @@ export class BloomRun {
   /** 지금 보이는 모든 사람 */
   seen(T: number): Seen[] {
     const st = this.st; return st.participants.map((seat, i): Seen => {
-      const mine = seat === this.id && this.me && !this.driven(); const base = { seat, out: st.out[seat] !== undefined || (seat === this.id && !this.alive), stun: T < (seat === this.id ? Math.max(this.stunTo, st.stun[seat] ?? -1) : st.stun[seat] ?? -1), hat: (st.gear[seat]?.h ?? 0) > 0 && !(seat === this.id && T < this.safeTo), safe: T < Math.max(st.safe[seat] ?? -1, seat === this.id ? this.safeTo : -1) };
+      const mine = seat === this.id && this.me && !this.driven(); const base = { seat, out: st.out[seat] !== undefined || (seat === this.id && !this.alive), stun: T < (seat === this.id ? Math.max(this.stunTo, st.stun[seat] ?? NEVER) : st.stun[seat] ?? NEVER), hat: (st.gear[seat]?.h ?? 0) > 0 && !(seat === this.id && T < this.safeTo), safe: T < Math.max(st.safe[seat] ?? NEVER, seat === this.id ? this.safeTo : NEVER) };
       if (mine) return { ...base, x: this.me!.x, y: this.me!.y, d: this.me!.d, go: this.me!.go }; const plan = this.plans.get(seat);
       // NPC 가 꽃잎 위에 있으면 심판이 알려 주기 전에 먼저 반짝인다 (같은 셈이라 곧 같은 답이 온다)
       if (plan) { const p = this.botAt(seat, plan, T); const f = !base.out && T > 0 && flameAt(this.w, cellOf(p), T, LETHAL); return { ...base, ...p, safe: base.safe || (!!f && hurts(st.s, f.by, seat)) }; }

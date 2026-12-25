@@ -2,13 +2,16 @@
 import { GAMES, GAME_LIST } from '../engine/registry';
 import type { AchDef } from '../engine/achievements';
 import { DICE_ICON_ART, GAME_ICON_ART, MEDAL_ART, MINI_ICON_ART } from './gameIconArt';
+import { MORE_ICON_ART } from './moreIconArt';
+
+const GAME_ART: Record<string, string> = { ...MORE_ICON_ART, ...GAME_ICON_ART };
 
 const uris = new Map<string, string>();
 const uri = (svg: string) => { let u = uris.get(svg); if (!u) { u = `data:image/svg+xml,${encodeURIComponent(svg)}`; uris.set(svg, u); } return u; };
 
 /** 게임 그림. 아직 그림이 없는 게임이면 이모지로 */
 export function GameIcon(props: { id: string; emoji: string }) {
-  const art = GAME_ICON_ART[props.id];
+  const art = GAME_ART[props.id];
   return art ? <img class="g-icon" src={uri(art)} alt="" draggable={false} /> : <>{props.emoji}</>;
 }
 
@@ -31,7 +34,7 @@ export function pickIcon(label: string) {
 
 /** 글 앞에 붙는 작은 게임 그림 (글자 크기를 따라간다) */
 export function GameMark(props: { id: string; mini?: boolean }) {
-  const art = (props.mini ? MINI_ICON_ART : GAME_ICON_ART)[props.id];
+  const art = (props.mini ? MINI_ICON_ART : GAME_ART)[props.id];
   return art ? <img class="g-mark" src={uri(art)} alt="" draggable={false} /> : null;
 }
 

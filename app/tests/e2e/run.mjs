@@ -57,7 +57,7 @@ async function newPhone(name) {
 }
 
 /** 게임 고르기: 묶음 탭을 누르고 게임 칸을 누른다 (registry 의 GAME_LIST cat 과 같게) */
-const GAME_CAT = { kart: 'mini', dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', tycoon: 'card', liarfind: 'party', mafia: 'party', sevens: 'card', yut: 'board', chosung: 'party', bingo: 'board', seotda: 'card', gostop: 'card', relay: 'party', mywords: 'party', dots: 'board', minigames: 'mini' };
+const GAME_CAT = { kart: 'mini', bloom: 'mini', dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', tycoon: 'card', liarfind: 'party', mafia: 'party', sevens: 'card', yut: 'board', chosung: 'party', bingo: 'board', seotda: 'card', gostop: 'card', relay: 'party', mywords: 'party', dots: 'board', minigames: 'mini' };
 async function pickGame(page, id) {
   // 게임 고르기는 큰 판에서 (0.37.0). 고르면 판이 저절로 닫힌다
   const open = page.locator('button.lb-game');
@@ -1006,6 +1006,24 @@ game('장보기 카트', async () => {
   await E.page.locator('.kt-result').waitFor({ timeout: 120_000 });
   await E.page.locator('.ranking').waitFor({ timeout: 20_000 });
   log('장보기 카트: 달리기 · 골인 · 끝 OK');
+});
+
+// ── 펑펑 꽃밭 (사람 둘 + NPC 둘, 하트 하나). 시험 중인 게임이라 ?try 로 연 폰처럼 켜 두고 고른다 ──
+game('펑펑 꽃밭', async () => {
+  await home();
+  await E.page.evaluate(() => localStorage.setItem('jw.try', 'true')); await E.page.reload(); await E.page.locator('.lb-game').waitFor({ timeout: 15_000 });
+  await pickGame(E.page, 'bloom');
+  await setRule(E.page, ['하트', '1개'], ['시간', '1분']);
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  await E.page.locator('.bl-plant').waitFor({ timeout: 8000 });
+  await sleep(6_000);
+  await F.page.keyboard.press('Space'); await F.page.keyboard.down('ArrowRight'); await sleep(500); await F.page.keyboard.up('ArrowRight');
+  await F.page.screenshot({ path: `${SHOTS}/22hj-펑펑꽃밭.png` });
+  assert.deepEqual(await E.page.locator('.bl-who li').count(), 4);
+  await E.page.locator('.kt-result').waitFor({ timeout: 130_000 });
+  await E.page.locator('.ranking').waitFor({ timeout: 20_000 });
+  log('펑펑 꽃밭: 심기 · 끝 OK');
 });
 
 // ── 이어 그리기 (사람 둘 + NPC 둘, 네 번) ──

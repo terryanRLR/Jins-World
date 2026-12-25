@@ -157,6 +157,8 @@ export function spotOf(st: Any): Spot {
     case 'dots': return at(phase === 'play', turn, turn);
     // 장보기 카트는 달리는 가운데는 안 멈춘다: 다음 판 출발 준비 때
     case 'kart': return at(phase === 'ready');
+    // 펑펑 꽃밭도 터지는 가운데는 안 멈춘다
+    case 'bloom': return at(phase === 'ready');
     // 고스톱은 새 사람 차례가 막 열린 때 (고르거나 고 · 스톱을 정하는 가운데는 안 멈춘다)
     case 'gostop': return at(phase === 'play', turn, turn);
     // 이어 그리기는 책을 막 넘겨받았을 때, 다 그린 뒤에는 새 책을 막 펼쳤을 때

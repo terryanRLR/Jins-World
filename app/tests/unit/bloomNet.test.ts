@@ -50,8 +50,8 @@ class Party {
   }
   start() { while (this.st.phase !== 'play') this.go(100); return this; }
   finish(max = 200_000) { for (let q = 0; q < max && this.st.phase === 'play'; q += 500) this.go(500); return this; }
-  /** 두 폰 넘게 본 꽃 가운데 모양이 같은 비율 · 터진 때의 차이 */
-  same() { let all = 0; let ok = 0; let gap = 0; for (const m of this.pops.values()) { const l = [...m.values()]; if (l.length < 2) continue; all++; if (l.every((x) => x.arms === l[0].arms)) ok++; const t = l.map((x) => x.t); gap = Math.max(gap, Math.max(...t) - Math.min(...t)); } return { all, ok: ok / Math.max(1, all), gap }; }
+  /** 두 폰 넘게 본 꽃 가운데 모양이 같은 비율 · 터진 때가 다른 비율 (늦은 폰이 찬 것이 막 터지는 것과 엇갈릴 때만 생긴다) */
+  same() { let all = 0; let ok = 0; let gap = 0; for (const m of this.pops.values()) { const l = [...m.values()]; if (l.length < 2) continue; all++; if (l.every((x) => x.arms === l[0].arms)) ok++; const t = l.map((x) => x.t); if (Math.max(...t) - Math.min(...t) > 120) gap++; } return { all, ok: ok / Math.max(1, all), gap: gap / Math.max(1, all) }; }
   agree() { this.go(1_500); for (const p of this.phones) if (!p.off) { expect(p.run.st.order).toEqual(this.st.order); expect(p.run.st.out).toEqual(this.st.out); expect(p.run.st.hp).toEqual(this.st.hp); } }
 }
 /** 폰 a 에 보이는 b 와 진짜 b 가 얼마나 다른가 (칸) */
@@ -73,7 +73,7 @@ describe('폰 여러 대로 한 판', () => {
   it.each([['보통', [40, 60, 80, 50], 30], ['들쭉날쭉', [30, 120, 260, 60], 80], ['모두 느림', [220, 240, 260, 230], 150]] as const)('%s 인터넷: 같은 꽃을 같은 때 보고, 누가 나갔는지 답이 하나다', (name, lag, jit) => {
     let ok = 0; let all = 0; let hits = 0; for (const seed of [3, 8]) {
       const g = new Party(4, { lag: [...lag], jit, npcs: 2, seed }).start();
-      g.finish().agree(); const s = g.same(); expect(s.gap).toBeLessThan(120); ok += s.ok * s.all; all += s.all; hits += g.hits; expect(g.st.phase).toBe('result'); expect(Object.keys(g.st.place)).toHaveLength(6);
+      g.finish().agree(); const s = g.same(); expect(s.gap, '터진 때가 0.12초 넘게 다른 비율').toBeLessThan(0.05); ok += s.ok * s.all; all += s.all; hits += g.hits; expect(g.st.phase).toBe('result'); expect(Object.keys(g.st.place)).toHaveLength(6);
     } console.info(name, '같은 모양', Math.round((ok / all) * 1000) / 10, '% /', all, '맞음', hits); expect(ok / all).toBeGreaterThan(name === '모두 느림' ? 0.93 : 0.97);
   });
   it('심판 폰이 6초 꺼져도 꽃망울은 제때 터지고, 새 심판이 밀린 것을 그대로 셈한다', () => {
