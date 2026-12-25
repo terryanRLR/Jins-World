@@ -75,7 +75,7 @@ export const RULE_CARDS: RuleCard[] = [
   { id: 'mf-dark', emoji: '🌑', title: '비밀 마을', text: '떠난 사람이 누구였는지 안 알려 줘요', games: ['mafia'], apply: set({ reveal: 'off' }) },
   { id: 'mf-first', emoji: '😱', title: '첫날 밤부터', text: '첫날 밤에도 한 사람이 떠나요', games: ['mafia'], apply: set({ first: 'on' }) },
   { id: 'kt-two', emoji: '⏩', title: '두 바퀴만', text: '이번 경주는 두 바퀴예요', games: ['kart'], apply: (s) => (s.laps === 2 ? null : { ...s, laps: 2 }) },
-  { id: 'kt-soda', emoji: '🥤', title: '사이다만', text: '바구니에서 사이다만 나와요', games: ['kart'], apply: (s) => (s.items === 'off' || s.hinder === 'off' ? null : { ...s, hinder: 'off' }) },
+  { id: 'kt-soda', emoji: '🕊️', title: '평화로운 장보기', text: '남을 방해하는 아이템이 안 나와요', games: ['kart'], apply: (s) => (s.items === 'off' || s.hinder === 'off' ? null : { ...s, hinder: 'off' }) },
   { id: 'dt-star', emoji: '⭐', title: '별 땅', text: '별이 있는 땅은 2점이에요', games: ['dots'], apply: set({ star: 'on' }) },
   { id: 'yc-nobonus', emoji: '🚫', title: '위쪽 보너스 없음', text: '1~6 칸 합이 63 넘어도 보너스가 없어요', games: ['yacht'], apply: set({ bonus: 'off' }) },
   // ── 주사위 마당 ──
