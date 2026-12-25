@@ -1,5 +1,7 @@
 // 라이어 찾기 화면
 // 내 낱말은 privateView 로만 받는다. 설명은 입으로 하고, 화면은 차례 · 시간 · 투표 · 결과만.
+import { iga } from '../engine/josa';
+import { GameMark } from './GameIcon';
 import { useEffect, useState } from 'preact/hooks';
 import type { LiarFindAction, LiarFindState } from '../engine/liarfind';
 import { CITIZEN_WIN, LIAR_WIN, MIN_PLAYERS, speakerOf, topicOf } from '../engine/liarfind';
@@ -131,7 +133,7 @@ export function LiarFindGame(props: {
           {st.choices.map((w) => <button key={w} class="btn big" onClick={() => send({ type: 'guess', word: w })}>{w}</button>)}
         </div>
       </div>
-    ) : <div class="lc-claim">🕵️ {names[st.liar] ?? '?'} 이(가) 라이어! 낱말을 맞히는 중…</div>;
+    ) : <div class="lc-claim">🕵️ {iga(names[st.liar] ?? '?')} 라이어! 낱말을 맞히는 중…</div>;
   } else if (!iPlay && st.phase !== 'result') {
     controls = <div class="hint">다음 판부터 같이 해요</div>;
   }
@@ -163,7 +165,7 @@ export function LiarFindGame(props: {
   return (
     <div class="dice-game fit-game liarfind">
       <div class="round-head g-head">
-        <b>{st.round}/{st.s.rounds}판 · 🕵️ 라이어 찾기</b>
+        <b>{st.round}/{st.s.rounds}판 · <GameMark id="liarfind" />라이어 찾기</b>
         <span class="head-right">
           {st.phase !== 'wait' && st.phase !== 'result' && <span class={`timer${left <= 5 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>

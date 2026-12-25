@@ -1,6 +1,8 @@
 // 도둑잡기 화면 (확장안 3-3)
 // 내 손패는 privateView 로 받은 것만 보인다. 뽑을 때는 앞사람 카드가 뒷면으로 보이고,
 // 짝 없이 방금 들어온 카드에는 작은 표시가 붙는다 (앉아서 하면 누구나 보는 것). 판이 끝나면 도둑 손이 공개된다.
+import { iga } from '../engine/josa';
+import { GameMark } from './GameIcon';
 import { useEffect, useState } from 'preact/hooks';
 import type { ThiefAction, ThiefState } from '../engine/thief';
 import { type Card } from '../engine/cards';
@@ -155,9 +157,9 @@ export function ThiefGame(props: {
   } else if (st.phase === 'play' && iPlay && hand.length === 0) {
     controls = <div class="hint">다 털었어요! 🎉 구경하며 응원해요</div>;
   } else if (st.phase === 'play' && beingDrawn) {
-    controls = <div class="hint th-drawn">{names[st.turn] ?? '?'}이(가) 내 카드를 뽑는 중…{peek && st.aim >= 0 ? ' 👆 손가락이 올라갔어요!' : ''}</div>;
+    controls = <div class="hint th-drawn">{iga(names[st.turn] ?? '?')} 내 카드를 뽑는 중…{peek && st.aim >= 0 ? ' 👆 손가락이 올라갔어요!' : ''}</div>;
   } else if (st.phase === 'play' && iPlay) {
-    controls = <div class="hint">{names[st.turn] ?? '?'}이(가) {names[st.from] ?? '?'}의 카드를 뽑는 중…</div>;
+    controls = <div class="hint">{iga(names[st.turn] ?? '?')} {names[st.from] ?? '?'}의 카드를 뽑는 중…</div>;
   } else if (st.phase === 'play' || (st.phase === 'wait' && !iPlay)) {
     controls = <div class="hint">다음 판부터 같이 해요</div>;
   }
@@ -195,7 +197,7 @@ export function ThiefGame(props: {
   return (
     <div class="dice-game thief fit-game">
       <div class="round-head g-head">
-        <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}🦹 도둑잡기</b>
+        <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}<GameMark id="thief" />도둑잡기</b>
         <span class="head-right">
           {st.phase === 'play' && <span class={`timer${left <= 5 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>
@@ -224,7 +226,7 @@ export function ThiefGame(props: {
         )}
       </div>
       <div class="g-ctrl">
-        {beingDrawn && peek && st.aim >= 0 && <div class="hint">👆 {names[st.turn] ?? '?'}이(가) 내 카드에 손가락을 올렸어요</div>}
+        {beingDrawn && peek && st.aim >= 0 && <div class="hint">👆 {iga(names[st.turn] ?? '?')} 내 카드에 손가락을 올렸어요</div>}
         {controls}
         <WinPlate />
         {iPlay && hand.length > 1 && st.phase === 'play' && (

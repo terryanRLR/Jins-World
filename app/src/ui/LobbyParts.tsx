@@ -5,7 +5,7 @@ import { GAME_LIST } from '../engine/registry';
 import type { SettingDef } from '../engine/types';
 import { play } from '../sound/sfx';
 import { AboutTiles } from './About';
-import { GameIcon } from './GameIcon';
+import { GameIcon, GameLabel } from './GameIcon';
 import { picksGame, type RuleRow } from './lobbyRules';
 
 /** 아래에서 올라오는 큰 판. 바깥을 누르거나 「다 됐어요」를 누르면 닫힌다 */
@@ -16,7 +16,7 @@ export function LobbySheet(props: { title: string; done?: string; tall?: boolean
     <div class="sheet-backdrop" onClick={props.onClose}>
       <div class={`sheet lb-sheet${props.tall ? ' tall' : ''}`} role="dialog" aria-label={props.title} onClick={(e) => e.stopPropagation()}>
         <div class="sheet-head">
-          <b>{props.title}</b>
+          <b><GameLabel text={props.title} /></b>
           <button class="chip ghost" aria-label="닫기" onClick={close}>✕</button>
         </div>
         <div class="lb-sheet-body">{props.children}</div>

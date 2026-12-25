@@ -1,5 +1,6 @@
 // 이어 그리기 화면: 그리기(InkPad) → 쓰기 → … → 그림책을 한 장씩 펼쳐 보기 → 👏 → 다음 책.
 // 손에 든 책의 앞 장은 privateView 로만 온다. 시간이 다 되면 이 폰이 그리던 것 · 쓰던 것을 알아서 낸다.
+import { GameMark } from './GameIcon';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { RELAY_INK, TEXT_MAX, cleanText, kindAt, type OpenBook, type Page, type RelayAction, type RelayState, type RelayTask } from '../engine/relay';
 import { plain } from '../engine/mini/draw';
@@ -160,7 +161,7 @@ export function RelayGame(props: {
   return (
     <div class={`dice-game fit-game rl ${st.phase}${task && !done && sent !== id ? ` ${task.kind}` : ''}`}>
       <div class="round-head g-head">
-        <b>🖍️ 이어 그리기{st.phase === 'work' ? ` · ${st.step + 1}/${st.total}장` : seen ? ` · ${st.book + 1}/${st.order.length}권` : ''}</b>
+        <b><GameMark id="relay" />이어 그리기{st.phase === 'work' ? ` · ${st.step + 1}/${st.total}장` : seen ? ` · ${st.book + 1}/${st.order.length}권` : ''}</b>
         <span class="head-right">
           {timed && <span class={`timer${left <= 5 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>

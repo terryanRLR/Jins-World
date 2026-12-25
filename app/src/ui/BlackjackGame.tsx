@@ -1,5 +1,6 @@
 // 블랙잭 화면 (설계안 1-3, 3-2)
 // 모두 같은 딜러와 동시에 한다. 딜러 두 번째 카드는 딜러 차례까지 엎어 둔 채로 받는다 (publicView 가 가린다).
+import { GameMark } from './GameIcon';
 import { useEffect, useState } from 'preact/hooks';
 import type { BjHand, BjPlayer, BlackjackAction, BlackjackState, Outcome } from '../engine/blackjack';
 import { isNatural, moveOptions } from '../engine/blackjack';
@@ -180,11 +181,11 @@ export function BlackjackGame(props: {
             : ps?.hands.length && variant === 'pod' ? ps.hands.map((h, i) => (
               <HandView key={i} hand={h} active={st.phase === 'play' && ps.hands.length > 1 && i === ps.active && !h.done} showOutcome={showResult} />
             ))
-              : ps?.hands.length ? null : ps?.bet ? <span>🪙 {ps.bet} 걸었음</span> : <span class="hint" aria-label="거는 중">{variant === 'pod' ? '⏳' : '거는 중…'}</span>}
+              : ps?.hands.length ? null : ps?.bet ? variant === 'pod' ? <b role="img" aria-label="걸었어요">✔</b> : <span>🪙 {ps.bet} 걸었음</span> : <span class="hint" aria-label="거는 중">{variant === 'pod' ? '⏳' : '거는 중…'}</span>}
           {ps?.proxy && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
         </div>
         <div class="score">
-          🪙 {st.bank[seat]?.n ?? '—'}{ps?.bet ? ` · 걸음 ${ps.hands.reduce((a, h) => a + h.bet, 0) || ps.bet}` : ''}
+          <span>🪙 {st.bank[seat]?.n ?? '—'}</span>{ps?.bet ? <span class="bj-put">걸음 {ps.hands.reduce((a, h) => a + h.bet, 0) || ps.bet}</span> : null}
           {showResult && ps && ps.net !== 0 && <b class={ps.net > 0 ? 'plus' : 'minus'}> {ps.net > 0 ? '+' : ''}{ps.net}</b>}
         </div>
         {showResult && ps && ps.net > 0 && <div class="crown">🏆</div>}
@@ -197,7 +198,7 @@ export function BlackjackGame(props: {
   return (
     <div class="dice-game bj-game fit-game">
       <div class="round-head g-head">
-        <b>{timed ? `${st.round}판 · 15분` : `${st.round}/${st.s.rounds}판`} · 🂡 블랙잭</b>
+        <b>{timed ? `${st.round}판 · 15분` : `${st.round}/${st.s.rounds}판`} · <GameMark id="blackjack" />블랙잭</b>
         <span class="head-right">
           {(st.phase === 'bet' || st.phase === 'insurance' || st.phase === 'play') && <span class={`timer${left <= 5 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>

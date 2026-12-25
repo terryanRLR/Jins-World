@@ -1,4 +1,5 @@
 // 룰 카드 화면 (설계안 7-2): 끝난 화면 밑에 꼴찌가 고를 카드 3장, 게임 중에는 붙은 카드 띠
+import { iga } from '../engine/josa';
 import { useEffect, useRef } from 'preact/hooks';
 import { cardById, type CardOffer } from '../engine/ruleCards';
 import { buzz, play } from '../sound/sfx';
@@ -31,9 +32,9 @@ export function RuleCardPick(props: {
     <div class="rule-pick" ref={box}>
       <b>🃏 룰 카드</b>
       <div class="hint">
-        {picked ? `${who} 이(가) 골랐어요. 한 판 더 하면 붙어요 (게임을 바꾸면 공통 카드만)`
+        {picked ? `${iga(who)} 골랐어요. 한 판 더 하면 붙어요 (게임을 바꾸면 공통 카드만)`
           : mine ? `꼴찌${o.roulette ? ' (룰렛 당첨)' : ''}! 다음 판 규칙을 하나 골라요`
-            : `꼴찌${o.roulette ? ' (룰렛 당첨)' : ''} ${who} 이(가) 다음 판 규칙을 고르는 중…`}
+            : `꼴찌${o.roulette ? ' (룰렛 당첨)' : ''} ${iga(who)} 다음 판 규칙을 고르는 중…`}
       </div>
       <div class="rule-cards">
         {o.offers.map((id) => {

@@ -1,5 +1,6 @@
 // 빙고 화면: 가운데에 내 판이 꽉 차게, 아래에 큰 단추. 내 판은 privateView 로만 받는다.
 // 꾸미기: 두 칸을 차례로 누르면 자리가 바뀐다. 부르기: 칸을 누르고 「부르기」 (잘못 누르면 다른 칸을 누르면 된다).
+import { GameMark } from './GameIcon';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { goalOf, type BingoAction, type BingoState } from '../engine/bingo';
 import { doneLines, labelOf } from '../engine/bingoMath';
@@ -120,7 +121,7 @@ export function BingoGame(props: {
   return (
     <div class="dice-game fit-game bg">
       <div class="round-head g-head">
-        <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}🎱 빙고 · {goal}줄 먼저</b>
+        <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}<GameMark id="bingo" />빙고 · {goal}줄 먼저</b>
         <span class="head-right">
           {(live || (st.phase === 'set' && iPlay)) && now >= (live ? st.readyAt : 0) && <span class={`timer${left <= 5 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>

@@ -53,7 +53,7 @@ describe('연승 불꽃', () => {
     const fun = Object.fromEntries(funStats(rec).map((f) => [f.key, f]));
     expect(fun.best).toMatchObject({ seat: 'a', n: 3 });
     expect(fun.putout).toMatchObject({ seat: 'c', n: 1 });
-    expect(rec.hl.some((h) => h.t === '🧯 진이(가) 아빠의 3연승을 끊음')).toBe(true);
+    expect(rec.hl.some((h) => h.t === '🧯 진이 아빠의 3연승을 끊음')).toBe(true);
   });
 
   it('1연승은 최고 연승 통계에 안 나온다', () => {

@@ -1,4 +1,5 @@
 // 게임 아이콘과 칭호 메달 그림. 그림은 gameIconArt.ts (Design 저장소에서 만든 것) 에 들어 있어서 인터넷이 없어도 나온다.
+import { GAME_LIST } from '../engine/registry';
 import type { AchDef } from '../engine/achievements';
 import { GAME_ICON_ART, MEDAL_ART } from './gameIconArt';
 
@@ -9,6 +10,18 @@ const uri = (svg: string) => { let u = uris.get(svg); if (!u) { u = `data:image/
 export function GameIcon(props: { id: string; emoji: string }) {
   const art = GAME_ICON_ART[props.id];
   return art ? <img class="g-icon" src={uri(art)} alt="" draggable={false} /> : <>{props.emoji}</>;
+}
+
+/** 글 앞에 붙는 작은 게임 그림 (글자 크기를 따라간다) */
+export function GameMark(props: { id: string }) {
+  const art = GAME_ICON_ART[props.id];
+  return art ? <img class="g-mark" src={uri(art)} alt="" draggable={false} /> : null;
+}
+
+/** 「🃏 원카드 …」 처럼 게임 이름으로 시작하는 글이면 이모지 대신 그림으로. 아니면 글 그대로 */
+export function GameLabel(props: { text: string }) {
+  const g = GAME_LIST.find((x) => props.text.startsWith(`${x.emoji} ${x.title}`));
+  return g ? <><GameMark id={g.id} />{props.text.slice(g.emoji.length + 1)}</> : <>{props.text}</>;
 }
 
 const TIER_NAME = { 1: '동메달', 2: '은메달', 3: '금메달' } as const;

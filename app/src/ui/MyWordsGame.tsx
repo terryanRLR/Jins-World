@@ -1,5 +1,6 @@
 // 🤫 내 낱말을 그려 줘 화면: 주제 고르기 → 낱말 쓰기 → 그리고 맞히기 (그림 맞히기 화면을 빌려 쓴다) → 다음 주제.
 // 낱말은 낸 사람 · 그리는 사람 · 맞힌 사람의 폰에만 온다 (privateView).
+import { GameMark } from './GameIcon';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { READY_MS, TOPIC_MAX, WORD_MAX, cleanWord, drawable, wordOk, type MywordsAction, type MywordsState } from '../engine/mywords';
 import { canDoodle } from '../engine/mini/draw';
@@ -113,7 +114,7 @@ export function MyWordsGame(props: {
   return (
     <div class={`dice-game fit-game mg mw ${st.phase}`}>
       <div class="round-head g-head">
-        <b>{st.round}/{st.s.rounds} · 🤫 {st.phase === 'turn' ? st.title : '내 낱말을 그려 줘'}</b>
+        <b>{st.round}/{st.s.rounds} · <GameMark id="mywords" />{st.phase === 'turn' ? st.title : '내 낱말을 그려 줘'}</b>
         <span class="head-right">
           {(st.phase === 'topic' || st.phase === 'write') && <span class={`timer${left <= 5 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>

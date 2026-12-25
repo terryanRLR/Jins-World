@@ -1,5 +1,6 @@
 // 인디언 포커 화면
 // 남의 카드는 privateView 의 others 로 받는다. 내 카드는 판이 끝날 때까지 안 보인다 (뒷면 + 🙈).
+import { GameMark } from './GameIcon';
 import { useEffect, useState } from 'preact/hooks';
 import type { IndianAction, IndianBet, IndianState } from '../engine/indian';
 import { PENALTY_X, raiseTo } from '../engine/indian';
@@ -164,7 +165,7 @@ export function IndianGame(props: {
   return (
     <div class="dice-game indian fit-game">
       <div class="round-head g-head">
-        <b>{st.round}/{st.s.rounds}판 · 🙈 인디언 포커</b>
+        <b>{st.round}/{st.s.rounds}판 · <GameMark id="indian" />인디언 포커</b>
         <span class="head-right">
           {live && <span class={`timer${left <= 3 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>

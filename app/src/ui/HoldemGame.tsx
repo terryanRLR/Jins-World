@@ -1,5 +1,6 @@
 // 텍사스 홀덤 화면
 // 내 카드 2장은 privateView 로 받은 것만 보인다. 가운데 카드 · 판돈 · 건 돈은 모두에게 보인다.
+import { GameMark } from './GameIcon';
 import { useEffect, useState } from 'preact/hooks';
 import type { HoldemAction, HoldemBet, HoldemState } from '../engine/holdem';
 import { STREET_NAME, alive, optsOf, raiseTo, smallBlind } from '../engine/holdem';
@@ -198,7 +199,7 @@ export function HoldemGame(props: {
   return (
     <div class="dice-game holdem fit-game">
       <div class="round-head g-head">
-        <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}♦️ 텍사스 홀덤</b>
+        <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}<GameMark id="holdem" />텍사스 홀덤</b>
         <span class="head-right">
           {live && <span class={`timer${left <= 3 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>

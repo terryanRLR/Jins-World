@@ -1,5 +1,8 @@
 // 브라우저 여러 개로 0단계를 시험한다 (설계안 11장 0단계 기준, 2-5 시험 기준).
-//   npm run test:e2e   (Firebase 에뮬레이터 + vite 개발 서버를 띄우고 돌린다)
+//   npm run test:e2e               (Firebase 에뮬레이터 + vite 개발 서버를 띄우고 처음부터 끝까지)
+//   PART=2/4 npm run test:e2e      네 조각 가운데 둘째만 (포트가 같아서 한 컴퓨터에서 조각을 같이 돌리려면 VITE_URL 로 서버 하나를 나눠 쓴다)
+//   ONLY=고스톱,섯다 npm run test:e2e   이름에 그 말이 든 것만
+// 게임 하나가 실패해도 다음 게임으로 넘어가고, 화면에서 오류(pageerror · 막음)가 하나라도 나면 그 게임은 실패다.
 // 브라우저 하나하나가 저장 공간이 따로라서, 서로 다른 폰처럼 움직인다.
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
@@ -10,7 +13,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const PORT = 5180;
-const BASE = `http://127.0.0.1:${PORT}/`;
+const BASE = process.env.VITE_URL || `http://127.0.0.1:${PORT}/`;
 const SHOTS = process.env.SHOTS_DIR || 'test-results';
 mkdirSync(SHOTS, { recursive: true });
 
@@ -30,9 +33,12 @@ async function startVite() {
   return p;
 }
 
-const vite = await startVite();
+const vite = process.env.VITE_URL ? null : await startVite();
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
+
+/** 화면에서 난 오류. 게임마다 비우고 본다 */
+const broken = [];
 
 async function newPhone(name) {
   const ctx = await browser.newContext(phone);
@@ -44,8 +50,9 @@ async function newPhone(name) {
     document.head.appendChild(st);
   }));
   const page = await ctx.newPage();
-  page.on('pageerror', (e) => console.error(`[${name}] 페이지 오류:`, e.message));
-  page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('permission_denied')) console.error(`[${name}]`, m.text()); });
+  page.on('pageerror', (e) => { broken.push(`${name}: ${e.message}`); console.error(`[${name}] 페이지 오류:`, e.message); });
+  page.on('dialog', (d) => { void d.accept(); }); // 「모두 대기실로 갈까요?」 같은 확인
+  page.on('console', (m) => { if (m.type() !== 'error' || m.text().includes('permission_denied')) return; if (m.text().includes('[막음]')) broken.push(`${name}: ${m.text().slice(0, 200)}`); console.error(`[${name}]`, m.text()); });
   return { ctx, page, name };
 }
 
@@ -57,7 +64,8 @@ async function pickGame(page, id) {
   if (await open.count() > 0) await open.click();
   const tab = page.locator(`.game-tab[data-cat="${GAME_CAT[id]}"]`);
   if (await tab.count() > 0) await tab.click();
-  await page.locator(`.game-tile[data-game="${id}"]`).click();
+  // 폰처럼 손가락으로 누른다. 마우스로 누르면 설명 칸이 떠서 아래쪽 칸을 가린다
+  await page.locator(`.game-tile[data-game="${id}"]`).tap();
 }
 
 /** 규칙 바꾸기: 큰 판을 열고 · 누르고 · 닫는다. picks 는 단추 이름들 (줄 이름을 주면 그 줄에서만) */
@@ -86,8 +94,24 @@ async function hideFor(page, ms) {
 // 부채꼴로 겹친 손패는 카드 왼쪽 위 모서리만 보인다 → 사람처럼 모서리를 누른다
 const CORNER = { x: 10, y: 16 };
 
-let failed = false;
-try {
+
+const want = (process.env.ONLY ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+const [part, parts] = (process.env.PART ?? '1/1').split('/').map(Number);
+const passed = []; const failed = [];
+/** 게임 하나. 실패하면 두 폰의 화면을 남기고 다음으로 */
+async function section(name, run, phones = () => []) {
+  const t = Date.now(); broken.length = 0;
+  try {
+    await run();
+    if (broken.length) throw new Error(`화면에서 오류 ${broken.length}번: ${broken.slice(0, 3).join(' / ')}`);
+    passed.push(name); log(`✔ ${name} (${Math.round((Date.now() - t) / 1000)}초)`);
+  } catch (e) {
+    failed.push(name); console.error(`✗ ${name}:`, e);
+    for (const [i, p] of phones().entries()) await p.page.screenshot({ path: `${SHOTS}/실패-${name.replace(/[^가-힣a-z0-9]/gi, '')}-${i + 1}.png` }).catch(() => {});
+  }
+}
+
+if (part === 1 && !want.length) await section('바탕: 방 · 자리 · 다시 연결', async () => {
   // 1) 엄마: 프로필 → 방 만들기
   const A = await newPhone('엄마');
   await A.page.goto(BASE);
@@ -212,31 +236,47 @@ try {
   await B.page.screenshot({ path: `${SHOTS}/5-게임중.png` });
   log('방장 표시 확인 OK');
   for (const p of [B, C, D]) await p.ctx.close();
+});
 
-  // ── 1단계: 주사위 마당 ──
-  const E = await newPhone('이모');
-  await E.page.goto(BASE);
-  await E.page.getByRole('button', { name: '이모', exact: true }).click();
-  await E.page.getByRole('button', { name: '저장' }).click();
-  await E.page.getByRole('button', { name: /방 만들기/ }).click();
-  await E.page.locator('.room-code b').waitFor();
-  const code2 = (await E.page.locator('.room-code b').textContent()).trim();
-  const F = await newPhone('삼촌');
-  await F.page.goto(`${BASE}?방=${code2}`);
-  await F.page.getByRole('button', { name: '삼촌', exact: true }).click();
-  await F.page.getByRole('button', { name: '입장하기' }).click();
-  await F.page.locator('.lobby').waitFor();
-  await E.page.locator('.add-npc').click();
-  await E.page.locator('.npc-level-pick').getByRole('button', { name: '🌱 쉬움' }).click();
-  await E.page.getByText('느긋한 거북이').waitFor();
-  await E.page.locator('.add-npc').click();
-  await E.page.locator('.npc-level-pick').getByRole('button', { name: '🔥 어려움' }).click();
-  await E.page.getByText('허풍 여우').waitFor(); // 어려움은 어울리는 성격(여우)이 먼저
-  await F.page.getByRole('button', { name: /NPC 어려움/ }).click(); // 작은 칸을 누르면 그 사람 창
-  await F.page.locator('.person', { hasText: '어려움' }).waitFor(); // 방장 아닌 사람에게는 글로 보인다
-  await F.page.getByRole('button', { name: '다 됐어요' }).click();
-  await setRule(E.page, ['라운드', '3']); // 라운드 3
-  await fact(F.page, '라운드', '3').waitFor(); // 방장 아닌 사람에게도 보인다
+// ── 여기부터 게임마다: 이모(세로 폰, 방장)와 삼촌(세로 폰), NPC 둘 ──
+const E = await newPhone('이모');
+await E.page.goto(BASE);
+await E.page.getByRole('button', { name: '이모', exact: true }).click();
+await E.page.getByRole('button', { name: '저장' }).click();
+await E.page.getByRole('button', { name: /방 만들기/ }).click();
+await E.page.locator('.room-code b').waitFor();
+const code2 = (await E.page.locator('.room-code b').textContent()).trim();
+const F = await newPhone('삼촌');
+await F.page.goto(`${BASE}?방=${code2}`);
+await F.page.getByRole('button', { name: '삼촌', exact: true }).click();
+await F.page.getByRole('button', { name: '입장하기' }).click();
+await F.page.locator('.lobby').waitFor();
+await E.page.locator('.add-npc').click();
+await E.page.locator('.npc-level-pick').getByRole('button', { name: '🌱 쉬움' }).click();
+await E.page.getByText('느긋한 거북이').waitFor();
+await E.page.locator('.add-npc').click();
+await E.page.locator('.npc-level-pick').getByRole('button', { name: '🔥 어려움' }).click();
+await E.page.getByText('허풍 여우').waitFor(); // 어려움은 어울리는 성격(여우)이 먼저
+await F.page.getByRole('button', { name: /NPC 어려움/ }).click(); // 작은 칸을 누르면 그 사람 창
+await F.page.locator('.person', { hasText: '어려움' }).waitFor(); // 방장 아닌 사람에게는 글로 보인다
+await F.page.getByRole('button', { name: '다 됐어요' }).click();
+await setRule(E.page, ['라운드', '3']); // 라운드 3
+await fact(F.page, '라운드', '3').waitFor(); // 방장 아닌 사람에게도 보인다
+
+/** 어디에 있든 대기실로 (앞 게임이 중간에 실패했어도) */
+async function home() {
+  for (let i = 0; i < 12; i++) {
+    if (await E.page.locator('.lobby').isVisible()) return;
+    const b = E.page.getByRole('button', { name: '대기실로' }).first();
+    if (await b.isVisible()) await b.click({ timeout: 2000 }).catch(() => {});
+    await sleep(500);
+  }
+}
+const GAMES = [];
+const game = (name, run) => GAMES.push([name, run]);
+
+// ── 1단계: 주사위 마당 ──
+game('주사위 마당', async () => {
   await F.page.getByRole('button', { name: '준비 완료' }).click();
   await E.page.screenshot({ path: `${SHOTS}/6-주사위마당-대기실.png` });
 
@@ -266,7 +306,7 @@ try {
   log('3라운드 끝 → 최종 순위 OK');
 
   // 목표 숫자 만들기
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await home();
   await setRule(E.page, ['모드', '🎯 목표 숫자 만들기']);
   await F.page.getByRole('button', { name: '준비 완료' }).click();
   await E.page.getByRole('button', { name: '▶ 시작' }).click();
@@ -283,7 +323,7 @@ try {
   log('목표 숫자 만들기: 식 내기 · 결과 OK');
 
   // 맞히기 (주사위 1개 · 눈 하나)
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await home();
   await setRule(E.page, ['모드', '🔮 맞히기'], ['주사위 개수', '1개'], ['질문', '눈 하나']);
   await F.page.getByRole('button', { name: '준비 완료' }).click();
   await E.page.getByRole('button', { name: '▶ 시작' }).click();
@@ -292,7 +332,7 @@ try {
   log('맞히기 (주사위 1개): 고르기 · 결과 OK');
 
   // 한 방 대결
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await home();
   await setRule(E.page, ['모드', '⚡ 한 방 대결']);
   await F.page.getByRole('button', { name: '준비 완료' }).click();
   await E.page.getByRole('button', { name: '▶ 시작' }).click();
@@ -301,7 +341,7 @@ try {
   log('한 방 대결: 굴리기 · 결과 OK');
 
   // 다 같이 욕심 주사위: 한 사람은 멈추고, 한 사람은 계속 (라운드 결과까지)
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+  await home();
   await setRule(E.page, ['모드', '🐷 다 같이 욕심 주사위']);
   await F.page.getByRole('button', { name: '준비 완료' }).click();
   await E.page.getByRole('button', { name: '▶ 시작' }).click();
@@ -309,9 +349,29 @@ try {
   if (await E.page.getByRole('button', { name: '✋ 멈춤' }).isVisible()) await E.page.getByRole('button', { name: '✋ 멈춤' }).click();
   await E.page.locator('.win-plate').waitFor({ timeout: 150000 }); // 안 고르면 5초마다 계속: 꽝이 나올 때까지
   log('다 같이 욕심 주사위: 멈춤 · 라운드 결과 OK');
+});
 
-  // ── 2단계: 추이니우 (사람 둘 + NPC 둘) ──
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+// ── 심판 폰이 프로필을 꾸며도 게임은 간다 (0.73.0: 방 화면이 사라져 심판까지 멈췄다) ──
+game('꾸미는 동안에도 심판', async () => {
+  await home();
+  await pickGame(E.page, 'practice');
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  const roll = F.page.getByRole('button', { name: /굴리기/ }).first();
+  await roll.waitFor({ timeout: 8000 });
+  await E.page.getByRole('button', { name: '설정' }).click();
+  await E.page.getByRole('button', { name: /내 프로필 바꾸기/ }).click();
+  await E.page.locator('.pf-stage').waitFor();
+  await roll.click();
+  await roll.waitFor({ state: 'hidden', timeout: 5000 }); // 심판이 받아 주면 단추가 사라진다
+  await E.page.locator('.pf-act').getByRole('button', { name: '저장' }).click();
+  await E.page.locator('.pf-stage').waitFor({ state: 'detached' });
+  await E.page.getByRole('button', { name: '대기실로' }).first().click();
+});
+
+// ── 2단계: 추이니우 (사람 둘 + NPC 둘) ──
+game('추이니우', async () => {
+  await home();
   await pickGame(E.page, 'chuiniu');
   await setRule(E.page, ['판 수', '3']);
   await fact(F.page, '판 수', '3').waitFor();
@@ -361,9 +421,11 @@ try {
   assert.equal(await E.page.locator('.ranking li').count(), 4);
   await E.page.screenshot({ path: `${SHOTS}/13-추이니우-끝.png` });
   log(`추이니우: 부르기 · 카이 · 컵 열기 · 3판 끝 OK (사람 행동 ${acts.get(E) + acts.get(F)}번, 처음 내 컵 ${eDice?.replace(/\s+/g, ' ')})`);
+});
 
-  // ── 3단계: 블랙잭 (사람 둘 + NPC 둘, 5판) ──
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+// ── 3단계: 블랙잭 (사람 둘 + NPC 둘, 5판) ──
+game('블랙잭', async () => {
+  await home();
   await pickGame(E.page, 'blackjack');
   await setRule(E.page, ['판 수', '5']);
   await fact(F.page, '판 수', '5').waitFor();
@@ -411,9 +473,11 @@ try {
   assert.equal(await E.page.locator('.ranking li').count(), 4);
   await E.page.screenshot({ path: `${SHOTS}/18-블랙잭-끝.png` });
   log(`블랙잭: 걸기 · 딜러 카드 엎음 · 히트/스탠드 · 결과 · 5판 끝 OK (히트 ${hits}번)`);
+});
 
-  // ── 4단계: 원카드 (사람 둘 + NPC 둘, 1판) ──
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+// ── 4단계: 원카드 (사람 둘 + NPC 둘, 1판) ──
+game('원카드', async () => {
+  await home();
   await pickGame(E.page, 'onecard');
   await setRule(E.page, ['제한시간', '10초']);
   await fact(F.page, '제한시간', '10초').waitFor();
@@ -461,9 +525,11 @@ try {
   assert.equal(await E.page.locator('.ranking li').count(), 4);
   await E.page.screenshot({ path: `${SHOTS}/22-원카드-끝.png` });
   log(`원카드: 내기 · 먹기 · 원카드 · 결과 · 끝 OK (사람이 낸 것 ${ocPlays}번, 먹은 것 ${ocDraws}번)`);
+});
 
-  // ── 확장안: 도둑잡기 (사람 둘 + NPC 둘, 1판) ──
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+// ── 확장안: 도둑잡기 (사람 둘 + NPC 둘, 1판) ──
+game('도둑잡기', async () => {
+  await home();
   await pickGame(E.page, 'thief');
   await F.page.getByText('손가락 올리기').first().waitFor();
   await F.page.getByRole('button', { name: '준비 완료' }).click();
@@ -502,9 +568,11 @@ try {
   assert.equal(await E.page.locator('.ranking li').count(), 4);
   await E.page.screenshot({ path: `${SHOTS}/22d-도둑잡기-끝.png` });
   log(`도둑잡기: 내 손패만 보임 · 손가락 올리고 뽑기 · 도둑 공개 · 끝 OK (사람이 뽑은 것 ${thDraws}번)`);
+});
 
-  // ── 확장안: 거짓말 카드 (사람 둘 + NPC 둘, 1판) ──
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+// ── 확장안: 거짓말 카드 (사람 둘 + NPC 둘, 1판) ──
+game('거짓말 카드', async () => {
+  await home();
   await pickGame(E.page, 'liar');
   await F.page.getByText('거짓말! 받는 시간').first().waitFor();
   await F.page.getByRole('button', { name: '준비 완료' }).click();
@@ -545,9 +613,11 @@ try {
   assert.equal(await E.page.locator('.ranking li').count(), 4);
   await E.page.screenshot({ path: `${SHOTS}/22g-거짓말카드-끝.png` });
   log(`거짓말 카드: 내기 · 거짓말! · 넘어가기 · 끝 OK (사람이 낸 것 ${lcPlays}번, 뒤집기 봄: ${sawLcReveal})`);
+});
 
-  // ── 확장안: 훌라 (사람 둘 + NPC 둘, 1판) ──
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+// ── 확장안: 훌라 (사람 둘 + NPC 둘, 1판) ──
+game('훌라', async () => {
+  await home();
   await pickGame(E.page, 'hula');
   await F.page.getByText('처음 등록 최소 점수').first().waitFor();
   await F.page.getByRole('button', { name: '준비 완료' }).click();
@@ -583,9 +653,11 @@ try {
   assert.ok(hlTurns > 0);
   await E.page.screenshot({ path: `${SHOTS}/22h3-훌라-끝.png` });
   log(`훌라: 가져오기 · 등록 · 버리기 · 끝 OK (사람 차례 ${hlTurns}번, 등록 ${hlMelds}번)`);
+});
 
-  // ── 세븐 포커 (사람 둘 + NPC 둘, 1판) ──
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+// ── 세븐 포커 (사람 둘 + NPC 둘, 1판) ──
+game('세븐 포커', async () => {
+  await home();
   await pickGame(E.page, 'sevenpoker');
   await setRule(E.page, ['판 수', '1판']);
   await F.page.getByText('기본 판돈').first().waitFor();
@@ -623,9 +695,11 @@ try {
   assert.ok(spBets > 0);
   await E.page.screenshot({ path: `${SHOTS}/22h6-세븐포커-끝.png` });
   log(`세븐 포커: 고르기 · 체크 · 콜 · 족보 비교 · 끝 OK (사람이 건 것 ${spBets}번)`);
+});
 
-  // ── 텍사스 홀덤 (사람 둘 + NPC 둘, 한 판 결과까지) ──
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+// ── 텍사스 홀덤 (사람 둘 + NPC 둘, 한 판 결과까지) ──
+game('텍사스 홀덤', async () => {
+  await home();
   await pickGame(E.page, 'holdem');
   await setRule(E.page, ['판 수', '3판']);
   await F.page.getByText('빅 블라인드').first().waitFor();
@@ -650,9 +724,11 @@ try {
   await E.page.locator('.ranking').waitFor({ timeout: 10000 });
   assert.ok(hdBets > 0 && hdResult);
   log(`텍사스 홀덤: 블라인드 · 체크 · 콜 · 가운데 카드 · 족보 비교 · 3판 끝 OK (사람이 건 것 ${hdBets}번)`);
+});
 
-  // ── 인디언 포커 (사람 둘 + NPC 둘, 5판) ──
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+// ── 인디언 포커 (사람 둘 + NPC 둘, 5판) ──
+game('인디언 포커', async () => {
+  await home();
   await pickGame(E.page, 'indian');
   await setRule(E.page, ['판 수', '5판']);
   await F.page.getByText('가장 높은 카드 폴드 벌금').first().waitFor();
@@ -679,9 +755,11 @@ try {
   await E.page.locator('.ranking').waitFor({ timeout: 10000 });
   assert.ok(inBets > 0);
   log(`인디언 포커: 내 카드만 안 보임 · 체크 · 콜 · 5판 끝 OK (사람이 건 것 ${inBets}번)`);
+});
 
-  // ── 대부호 (사람 둘 + NPC 둘, 1판) ──
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+// ── 대부호 (사람 둘 + NPC 둘, 1판) ──
+game('대부호', async () => {
+  await home();
   await pickGame(E.page, 'tycoon');
   await setRule(E.page, ['판 수', '1판']);
   await F.page.getByText('카드 바치기').first().waitFor();
@@ -716,9 +794,11 @@ try {
   await E.page.locator('.ranking').waitFor({ timeout: 10000 });
   assert.ok(dfMoves > 0);
   log(`대부호: 내기 · 패스 · 계급 · 끝 OK (사람이 둔 것 ${dfMoves}번)`);
+});
 
-  // ── 세븐 · 7 늘어놓기 (사람 둘 + NPC 둘, 1판) ──
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+// ── 세븐 · 7 늘어놓기 (사람 둘 + NPC 둘, 1판) ──
+game('세븐 · 7 늘어놓기', async () => {
+  await home();
   await pickGame(E.page, 'sevens');
   await F.page.getByText('순위 하나당').first().waitFor();
   await F.page.getByRole('button', { name: '준비 완료' }).click();
@@ -742,9 +822,11 @@ try {
   assert.ok(svPlays > 0);
   await E.page.screenshot({ path: `${SHOTS}/22h8-세븐-끝.png` });
   log(`세븐: 이어 내기 · 패스 · 순위 OK (사람이 낸 것 ${svPlays}번)`);
+});
 
-  // ── 윷놀이 (사람 둘 + NPC 둘, 두 편, 말 2개, 1판) ──
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+// ── 윷놀이 (사람 둘 + NPC 둘, 두 편, 말 2개, 1판) ──
+game('윷놀이', async () => {
+  await home();
   await pickGame(E.page, 'yut');
   await setRule(E.page, ['편', '🤝 두 편'], ['말', '2개 (빠른 판)']);
   await fact(F.page, '말', '2개 (빠른 판)').waitFor();
@@ -768,9 +850,11 @@ try {
   assert.ok(yuThrows > 0);
   await E.page.screenshot({ path: `${SHOTS}/22hb-윷놀이-끝.png` });
   log(`윷놀이: 던지기 · 말 옮기기 · 두 편 · 끝 OK (사람이 던진 것 ${yuThrows}번, 옮긴 것 ${yuMoves}번)`);
+});
 
-  // ── 초성 퀴즈 (사람 둘 + NPC 둘, 5문제). 답은 몰라도 된다: 틀린 답 하나를 보내고 끝까지 간다 ──
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+// ── 초성 퀴즈 (사람 둘 + NPC 둘, 5문제). 답은 몰라도 된다: 틀린 답 하나를 보내고 끝까지 간다 ──
+game('초성 퀴즈', async () => {
+  await home();
   await pickGame(E.page, 'chosung');
   await setRule(E.page, ['문제 수', '5문제'], ['제한시간', '15초']);
   await fact(F.page, '문제 수', '5문제').waitFor();
@@ -786,9 +870,11 @@ try {
   await F.page.screenshot({ path: `${SHOTS}/22hd-초성-정답.png` });
   await E.page.locator('.ranking').waitFor({ timeout: 150_000 });
   log('초성 퀴즈: 글자 수 알림 · 정답 보기 · 순위 OK');
+});
 
-  // ── 빙고 (사람 둘 + NPC 둘, 3 × 3, 한 줄) ──
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+// ── 빙고 (사람 둘 + NPC 둘, 3 × 3, 한 줄) ──
+game('빙고', async () => {
+  await home();
   await pickGame(E.page, 'bingo');
   await setRule(E.page, ['작을수록 빨리', '3 × 3 (빠른 판)'], ['몇 줄', '1줄']);
   await fact(F.page, '몇 줄', '1줄').waitFor();
@@ -814,9 +900,11 @@ try {
   await E.page.locator('.win-plate, .ranking').first().waitFor({ timeout: 10000 });
   await E.page.screenshot({ path: `${SHOTS}/22he-빙고-끝.png` });
   log('빙고: 판 꾸미기 · 부르기 · 끝 OK');
+});
 
-  // ── 섯다 (사람 둘 + NPC 둘, 5판, 한 장씩 두 번) ──
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+// ── 섯다 (사람 둘 + NPC 둘, 5판, 한 장씩 두 번) ──
+game('섯다', async () => {
+  await home();
   await pickGame(E.page, 'seotda');
   await setRule(E.page, ['판 수', '5판'], ['패 받기', '한 장씩 두 번']);
   await fact(F.page, '판 수', '5판').waitFor();
@@ -840,9 +928,11 @@ try {
   await E.page.locator('.ranking').waitFor({ timeout: 10000 });
   assert.ok(sdBets > 0);
   log(`섯다: 족보 · 걸기 · 끝 OK (사람이 건 것 ${sdBets}번)`);
+});
 
-  // ── 고스톱 (사람 둘 + NPC 둘, 3판: 셋씩 돌아가며 친다) ──
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+// ── 고스톱 (사람 둘 + NPC 둘, 3판: 셋씩 돌아가며 친다) ──
+game('고스톱', async () => {
+  await home();
   await pickGame(E.page, 'gostop');
   await setRule(E.page, ['판 수', '3판']);
   await fact(F.page, '판 수', '3판').waitFor();
@@ -869,9 +959,11 @@ try {
   await E.page.locator('.ranking').waitFor({ timeout: 10000 });
   assert.ok(gsPlays > 0);
   log(`고스톱: 점수표 · 치기 · 끝 OK (사람이 친 것 ${gsPlays}번)`);
+});
 
-  // ── 땅따먹기 (사람 둘 + NPC 둘, 4 × 4) ──
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+// ── 땅따먹기 (사람 둘 + NPC 둘, 4 × 4) ──
+game('땅따먹기', async () => {
+  await home();
   await pickGame(E.page, 'dots');
   await setRule(E.page, ['작을수록 빨리', '4 × 4 (빠른 판)']);
   await F.page.getByRole('button', { name: '준비 완료' }).click();
@@ -893,9 +985,11 @@ try {
   await E.page.locator('.ranking').waitFor({ timeout: 10000 });
   assert.ok(dtLines > 0);
   log(`땅따먹기: 긋기 · 끝 OK (사람이 그은 것 ${dtLines}번)`);
+});
 
-  // ── 장보기 카트 (사람 둘 + NPC 둘, 두 바퀴). 손을 안 대도 도우미가 끝까지 데려간다 ──
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+// ── 장보기 카트 (사람 둘 + NPC 둘, 두 바퀴). 손을 안 대도 도우미가 끝까지 데려간다 ──
+game('장보기 카트', async () => {
+  await home();
   await pickGame(E.page, 'kart');
   await setRule(E.page, ['바퀴', '2바퀴']);
   await F.page.getByRole('button', { name: '준비 완료' }).click();
@@ -908,9 +1002,11 @@ try {
   await E.page.locator('.kt-result').waitFor({ timeout: 120_000 });
   await E.page.locator('.ranking').waitFor({ timeout: 20_000 });
   log('장보기 카트: 달리기 · 골인 · 끝 OK');
+});
 
-  // ── 이어 그리기 (사람 둘 + NPC 둘, 네 번) ──
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+// ── 이어 그리기 (사람 둘 + NPC 둘, 네 번) ──
+game('이어 그리기', async () => {
+  await home();
   await pickGame(E.page, 'relay');
   await setRule(E.page, ['이어 가기', '네 번 (짧게)'], ['그리는 시간', '45초']);
   await F.page.getByRole('button', { name: '준비 완료' }).click();
@@ -939,9 +1035,11 @@ try {
   await E.page.screenshot({ path: `${SHOTS}/22hj-이어-그림책.png`, fullPage: true });
   assert.ok(rlDraws > 0 && rlTexts > 0);
   log(`이어 그리기: 그리기 ${rlDraws} · 쓰기 ${rlTexts} · 그림책 OK`);
+});
 
-  // ── 확장안: 요트 주사위 (사람 둘 + NPC 둘, 12차례) ──
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+// ── 확장안: 요트 주사위 (사람 둘 + NPC 둘, 12차례) ──
+game('요트 주사위', async () => {
+  await home();
   await pickGame(E.page, 'yacht');
   await F.page.getByText('위쪽 보너스').first().waitFor();
   await F.page.getByRole('button', { name: '준비 완료' }).click();
@@ -969,10 +1067,12 @@ try {
   assert.equal(await E.page.locator('.ranking li').count(), 4);
   await E.page.screenshot({ path: `${SHOTS}/22i-요트-끝.png` });
   log(`요트 주사위: 굴리기 · 칸 고르기 · 12차례 · 끝 OK (사람이 고른 칸 ${ycTurns}번)`);
+});
 
-  // ── 5단계: 미니게임 마당 (사람 둘 + NPC 둘, 연속 모드 3판) ──
-  await E.page.getByRole('button', { name: '대기실로' }).click();
+game('미니게임 마당 · 룰 카드', async () => {
+  await home();
   // 게임 설명 (0.60.0): 마우스를 올리면 바뀌고, ❔ 는 설명만 보이고 게임은 안 바꾼다
+  const before = await E.page.locator('.lb-game b').first().textContent();
   await E.page.locator('button.lb-game').click();
   await E.page.locator('.game-tab[data-cat="board"]').click();
   const about = E.page.locator('.ab-head b');
@@ -980,7 +1080,7 @@ try {
   await about.getByText('윷놀이', { exact: true }).waitFor({ timeout: 3000 });
   await E.page.getByRole('button', { name: '땅따먹기 설명 보기' }).click();
   await about.getByText('땅따먹기', { exact: true }).waitFor({ timeout: 3000 });
-  assert.equal(await E.page.locator('.lb-game b').first().textContent(), '요트 주사위');
+  assert.equal(await E.page.locator('.lb-game b').first().textContent(), before);
   await E.page.screenshot({ path: `${SHOTS}/22j-게임-설명.png` });
   await E.page.locator('.sheet-head').getByRole('button', { name: '닫기' }).click();
   await pickGame(E.page, 'minigames');
@@ -1068,7 +1168,7 @@ try {
   assert.ok(await E.page.getByText(/은행 보너스/).count() >= 1);
   await E.page.screenshot({ path: `${SHOTS}/26-미니게임-끝.png` });
 
-  // ── 6단계: 룰 카드 (끝난 화면에 꼴찌가 고를 카드 3장) ──
+  // ── 룰 카드 ──
   await E.page.locator('.rule-pick').waitFor({ timeout: 8000 });
   assert.equal(await E.page.locator('.rule-card').count(), 3);
   for (const p of [E, F]) {
@@ -1081,8 +1181,10 @@ try {
   await E.page.locator('.rule-badge').waitFor({ timeout: 10000 });
   log('룰 카드: 꼴찌가 고르기 · 다음 판에 붙기 OK');
   log(`미니게임 마당: 연속 3판 · 보너스 OK (본 게임: ${[...seen].join(', ')})`);
+});
 
-  // ── 폰 하나 모드: 인터넷을 끊고 폰 한 대로 원카드 한 판 (설계안 2-6, 11장 6단계 기준) ──
+// ── 폰 하나 모드: 인터넷을 끊고 폰 한 대로 원카드 한 판 (설계안 2-6, 11장 6단계 기준) ──
+game('폰 하나 모드: 인터넷을 끊고 폰 한 대로 원카드 한 판', async () => {
   const L = await newPhone('폰하나');
   await L.page.goto(BASE);
   // 새 폰은 프로필 만들기가 먼저 나온다
@@ -1121,11 +1223,14 @@ try {
   assert.ok(covers >= 2, '차례가 바뀔 때 가림 화면이 나온다');
   await L.page.screenshot({ path: `${SHOTS}/30-폰하나-끝.png` });
   log(`폰 하나 모드: 인터넷 끊고 원카드 한 판 OK (가림 화면 ${covers}번, 낸 카드 ${localPlays}장)`);
-} catch (e) {
-  failed = true;
-  console.error('✗ 실패:', e);
-} finally {
-  await browser.close();
-  try { process.kill(-vite.pid, 'SIGTERM'); } catch { vite.kill(); }
+});
+
+for (const [i, [name, run]] of GAMES.entries()) {
+  if (want.length ? !want.some((w) => name.includes(w)) : i % parts !== part - 1) continue;
+  await section(name, async () => { await home(); await run(); }, () => [E, F]);
 }
-process.exit(failed ? 1 : 0);
+
+await browser.close();
+if (vite) { try { process.kill(-vite.pid, 'SIGTERM'); } catch { vite.kill(); } }
+console.log(`\n통과 ${passed.length} · 실패 ${failed.length}${failed.length ? `: ${failed.join(' / ')}` : ''}`);
+process.exit(failed.length ? 1 : 0);

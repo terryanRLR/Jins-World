@@ -1,5 +1,6 @@
 // 섯다 화면: 가운데에 판돈, 아래에 내 화투 두 장과 족보 이름. 남의 패는 끝까지 남았을 때만 펼쳐진다.
 // 둘째 장은 엎어서 준다: 톡 누르면 뒤집힌다 (쪼는 맛). 내 차례가 오면 저절로 뒤집힌다.
+import { GameMark } from './GameIcon';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { raiseTo, type SeotdaAction, type SeotdaState } from '../engine/seotda';
 import { R, RANK_TABLE, SPECIAL_NAME, SPECIAL_TABLE, handOf, hwatuLabel, monthOf, type Hwatu, type Special } from '../engine/seotdaMath';
@@ -139,7 +140,7 @@ export function SeotdaGame(props: {
   return (
     <div class="dice-game fit-game seotda">
       <div class="round-head g-head">
-        <b>{st.round}/{st.s.rounds}판 · 🎴 섯다</b>
+        <b>{st.round}/{st.s.rounds}판 · <GameMark id="seotda" />섯다</b>
         <span class="head-right">
           {live && <span class={`timer${left <= 3 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => { play('tap'); setRanks(true); }}>📜 족보</button>

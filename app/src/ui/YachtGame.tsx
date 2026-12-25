@@ -1,6 +1,7 @@
 // 요트 주사위 화면 (확장안 2-3)
 // 모두 동시에: 내 주사위 다섯 개를 굴리고, 남길 주사위를 눌러 고정하고, 세 번 안에 점수표 칸을 고른다.
 // 이번 차례의 남의 주사위와 칸은 모두 고를 때까지 가려져 오고, 다 고르면 「지난번」 줄로 함께 열린다.
+import { GameMark } from './GameIcon';
 import { useEffect, useState } from 'preact/hooks';
 import type { YachtAction, YachtState } from '../engine/yacht';
 import { MAX_ROLLS, TURNS, totalWith } from '../engine/yacht';
@@ -195,7 +196,7 @@ export function YachtGame(props: {
   return (
     <div class="dice-game yacht fit-game">
       <div class="round-head g-head">
-        <b>⛵ 요트 주사위 · {st.turn}/{TURNS}</b>
+        <b><GameMark id="yacht" />요트 주사위 · {st.turn}/{TURNS}</b>
         <span class="head-right">
           {st.phase === 'play' && <span class={`timer${left <= 10 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setTable(true)} aria-label="점수표 보기">📋</button>

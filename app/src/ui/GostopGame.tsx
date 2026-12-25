@@ -1,5 +1,6 @@
 // 고스톱 화면: 가운데가 바닥, 아래가 내가 먹은 패와 손패. 손패를 누르면 가져올 바닥 패가 빛나고, 한 번 더 누르거나 「내기」로 낸다.
 // 남의 손패는 장수만 보인다. 먹은 패는 모두에게 보이고, 상대 칸의 숫자를 누르면 크게 펼쳐 본다.
+import { GameMark } from './GameIcon';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { needOf, turnsLeft, type GostopAction, type GostopState } from '../engine/gostop';
 import { CHEONGDAN, CHODAN, GODORI, HONGDAN, SSANGPI, alike, hwaLabel, kindOf, monthOf, scoreOf, type Hwa, type HwaKind } from '../engine/gostopMath';
@@ -163,7 +164,7 @@ export function GostopGame(props: {
   return (
     <div class="dice-game fit-game gs">
       <div class="round-head g-head">
-        <b>{st.round}/{st.s.rounds}판 · 🎴 {duo ? '맞고' : '고스톱'}{live ? ` · ${need}점부터` : ''}</b>
+        <b>{st.round}/{st.s.rounds}판 · <GameMark id="gostop" />{duo ? '맞고' : '고스톱'}{live ? <span class="head-more"> · {need}점부터</span> : ''}</b>
         <span class="head-right">
           {live && now >= st.readyAt && <span class={`timer${left <= 5 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => { play('tap'); setTable(true); }}>📜 점수</button>

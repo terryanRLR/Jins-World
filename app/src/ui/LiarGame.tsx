@@ -1,5 +1,7 @@
 // 거짓말 카드 화면 (확장안 3-2)
 // 내 손패는 privateView 로 받은 것만 보인다. 남은 장수만 보이고, 더미 카드는 「거짓말!」로 뒤집힐 때만 보인다.
+import { iga } from '../engine/josa';
+import { GameMark } from './GameIcon';
 import { useEffect, useState } from 'preact/hooks';
 import type { LiarAction, LiarState } from '../engine/liar';
 import { RANK_NAME, REVEAL_MS, callersOf } from '../engine/liar';
@@ -119,7 +121,7 @@ export function LiarGame(props: {
     <div class={`lc-reveal${rv.lie ? ' lie' : ' truth'}`}>
       <div>{names[rv.caller] ?? '?'}: 🤥 거짓말!</div>
       <span class="cards">{rv.cards.map((c, i) => <PlayingCard key={i} card={c} can={isTrue(c, rv.rank)} />)}</span>
-      <b>{rv.lie ? `들켰다! ${names[rv.taker] ?? '?'}이(가) ${rv.n}장 가져가요` : `진짜였다! ${names[rv.taker] ?? '?'}이(가) ${rv.n}장 가져가요`}</b>
+      <b>{rv.lie ? `들켰다! ${iga(names[rv.taker] ?? '?')} ${rv.n}장 가져가요` : `진짜였다! ${iga(names[rv.taker] ?? '?')} ${rv.n}장 가져가요`}</b>
     </div>
   ) : null;
 
@@ -182,7 +184,7 @@ export function LiarGame(props: {
   return (
     <div class="dice-game liar fit-game">
       <div class="round-head g-head">
-        <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}🤥 거짓말 카드</b>
+        <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}<GameMark id="liar" />거짓말 카드</b>
         <span class="head-right">
           {live && <span class={`timer${left <= 3 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>

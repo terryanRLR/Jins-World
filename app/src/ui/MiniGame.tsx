@@ -1,6 +1,8 @@
 // 미니게임 마당 화면 (설계안 1-5)
 // 한 명씩 하는 게임은 ui/mini/ 에 하나씩 있다 (COURSE_VIEW). 여기는 같이 하는 게임(눈치 · 폭탄 · 투표)과 소개 · 결과.
 // 시각은 모두 서버 시각을 이 폰 시계로 바꿔 쓴다 (ui/mini/common.tsx).
+import { iga, roOf } from '../engine/josa';
+import { GameLabel } from './GameIcon';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentType } from 'preact';
 import { INTRO_MS, QUESTION_MAX, WORD_MAX } from '../engine/minigames';
@@ -99,8 +101,8 @@ function WordBomb(props: { st: View; me: string; names: Record<string, string>; 
   return (
     <div class="mini-box">
       <BombArt st={st} mine={mine} />
-      <div class="mini-question">{chain ? (lastChar ? `끝말잇기: 「${lastChar}」(으)로 시작` : '끝말잇기: 아무 낱말이나') : `주제: ${st.topic}`}</div>
-      <div class="hint">{mine ? '내가 들고 있어요! 빨리 써요' : `${props.names[st.holder] ?? '?'} 이(가) 들고 있어요`} · 넘긴 횟수 {st.passes}</div>
+      <div class="mini-question">{chain ? (lastChar ? `끝말잇기: 「${lastChar}」${roOf(lastChar)} 시작` : '끝말잇기: 아무 낱말이나') : `주제: ${st.topic}`}</div>
+      <div class="hint">{mine ? '내가 들고 있어요! 빨리 써요' : `${iga(props.names[st.holder] ?? '?')} 들고 있어요`} · 넘긴 횟수 {st.passes}</div>
       {st.word ? (
         <>
           <div class="mini-word">「{st.word}」</div>
@@ -114,7 +116,7 @@ function WordBomb(props: { st: View; me: string; names: Record<string, string>; 
         </>
       ) : mine ? (
         <form class="mini-ask" onSubmit={submit}>
-          <input value={text} maxLength={WORD_MAX} placeholder={chain && lastChar ? `「${lastChar}」(으)로 시작하는 말` : `${st.topic} 하나`} aria-label="낱말 쓰기"
+          <input value={text} maxLength={WORD_MAX} placeholder={chain && lastChar ? `「${lastChar}」${roOf(lastChar)} 시작하는 말` : `${st.topic} 하나`} aria-label="낱말 쓰기"
             onInput={(e) => setText((e.target as HTMLInputElement).value)} autoFocus />
           <button class="btn primary" type="submit" disabled={!text.trim()}>던지기 🧨</button>
         </form>
@@ -190,7 +192,7 @@ function Bomb(props: { st: View; me: string; names: Record<string, string>; onAc
   return (
     <div class="mini-box full">
       <BombArt st={st} mine={mine} />
-      <div class={`hint strong${mine ? ' bb-mine' : ''}`}>{mine ? '내가 들고 있어요! 빨리 맞혀요' : `${props.names[st.holder] ?? '?'} 이(가) 들고 있어요`} · {st.passes}번 넘김</div>
+      <div class={`hint strong${mine ? ' bb-mine' : ''}`}>{mine ? '내가 들고 있어요! 빨리 맞혀요' : `${iga(props.names[st.holder] ?? '?')} 들고 있어요`} · {st.passes}번 넘김</div>
       <div class="mt-board" ref={board} key={quizText(st.quiz)}>{quizText(st.quiz)}</div>
       {mine && (
         <div class="mini-choices">
@@ -417,7 +419,7 @@ export function MiniGame(props: {
   return (
     <div class="dice-game fit-game mg">
       <div class="round-head g-head">
-        <b>{st.round}/{st.s.rounds}판 · {info ? `${info.emoji} ${info.title}` : '⚡ 미니게임 마당'}</b>
+        <b>{st.round}/{st.s.rounds}판 · {info ? `${info.emoji} ${info.title}` : <GameLabel text="⚡ 미니게임 마당" />}</b>
         <span class="head-right">
           {(st.phase === 'go' || st.phase === 'ask') && st.deadline > 0 && !isCourse(kind) && !isBattle(kind) && kind !== 'bomb' && kind !== 'wordbomb' && kind !== 'bell' && kind !== 'tangram' && kind !== 'draw' && (
             <span class="timer">⏱ {Math.max(0, Math.ceil((st.deadline - now) / 1000))}</span>

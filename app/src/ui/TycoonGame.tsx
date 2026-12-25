@@ -1,5 +1,6 @@
 // 대부호 화면
 // 내 손패는 privateView 로만. 판 위 묶음 · 남은 장수 · 계급은 모두에게 보인다.
+import { GameMark } from './GameIcon';
 import { useEffect, useState } from 'preact/hooks';
 import type { TycoonAction, TycoonState } from '../engine/tycoon';
 import { TITLE_NAME, active, tablePlay } from '../engine/tycoon';
@@ -154,7 +155,7 @@ export function TycoonGame(props: {
   return (
     <div class="dice-game tycoon fit-game">
       <div class="round-head g-head">
-        <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}👑 대부호</b>
+        <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}<GameMark id="tycoon" />대부호</b>
         <span class="head-right">
           {live && <span class={`timer${left <= 3 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>

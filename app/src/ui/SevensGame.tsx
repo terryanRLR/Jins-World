@@ -1,5 +1,6 @@
 // 세븐 (7 늘어놓기) 화면
 // 판(모양마다 A~K 한 줄)은 모두에게 보인다. 내 손패는 privateView 로 받은 것만.
+import { GameMark } from './GameIcon';
 import { useEffect, useState } from 'preact/hooks';
 import type { SevensAction, SevensState } from '../engine/sevens';
 import { active, passLeft } from '../engine/sevens';
@@ -157,7 +158,7 @@ export function SevensGame(props: {
   return (
     <div class="dice-game sevens fit-game">
       <div class="round-head g-head">
-        <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}7️⃣ 세븐</b>
+        <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}<GameMark id="sevens" />세븐</b>
         <span class="head-right">
           {live && <span class={`timer${left <= 3 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>

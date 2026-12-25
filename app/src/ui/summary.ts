@@ -1,4 +1,5 @@
 // 「놓친 일 요약」(설계안 2-5의 1번): 자리 비운 동안 게임 기록을 사람 말로 바꾼다.
+import { iga } from '../engine/josa';
 import type { LogEntry } from '../engine/types';
 import { RULE_CARDS } from '../engine/ruleCards';
 
@@ -48,7 +49,7 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
     case 'ocall':
       return `☝️ ${who} 원카드!`;
     case 'ocatch':
-      return `🫵 ${names[e.seats?.[0] ?? ''] ?? '?'}이(가) ${names[e.seats?.[1] ?? ''] ?? '?'} 원카드를 잡음 (1장 벌칙)`;
+      return `🫵 ${iga(names[e.seats?.[0] ?? ''] ?? '?')} ${names[e.seats?.[1] ?? ''] ?? '?'} 원카드를 잡음 (1장 벌칙)`;
     case 'obust':
       return `💥 ${who} 파산 (${e.n}장)`;
     case 'owin':
@@ -98,7 +99,7 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
     case 'ubig':
       return `🐴 ${who} ${e.n === 5 ? '모' : '윷'}!`;
     case 'ucatch':
-      return `⚔️ ${names[e.seats?.[0] ?? ''] ?? '?'}이(가) ${(e.seats ?? []).slice(1).map((x) => names[x] ?? '?').join(' · ')} 말 ${e.n}개를 잡음`;
+      return `⚔️ ${iga(names[e.seats?.[0] ?? ''] ?? '?')} ${(e.seats ?? []).slice(1).map((x) => names[x] ?? '?').join(' · ')} 말 ${e.n}개를 잡음`;
     case 'uout':
       return `🏁 ${who} 말 ${e.n}개 났다`;
     case 'unak':
@@ -106,11 +107,11 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
     case 'cqround':
       return null;
     case 'cq':
-      return who ? `💡 ${e.n}번 문제: ${who}이(가) 먼저 맞힘` : `💡 ${e.n}번 문제: 아무도 못 맞힘`;
+      return who ? `💡 ${e.n}번 문제: ${iga(who)} 먼저 맞힘` : `💡 ${e.n}번 문제: 아무도 못 맞힘`;
     case 'cqwin':
       return who ? `🏆 ${who} 초성 퀴즈 1등 (${e.n}점)` : null;
     case 'mw':
-      return who ? `🤫 ${who}이(가) 가장 먼저 맞힘 (모두 ${e.n}명)` : '🤫 아무도 못 맞힌 그림';
+      return who ? `🤫 ${iga(who)} 가장 먼저 맞힘 (모두 ${e.n}명)` : '🤫 아무도 못 맞힌 그림';
     case 'mwwin':
       return who ? `🏆 ${who} 내 낱말을 그려 줘 1등 (${e.n}점)` : null;
     case 'bgnear':

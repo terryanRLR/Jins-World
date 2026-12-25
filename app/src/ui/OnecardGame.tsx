@@ -1,5 +1,6 @@
 // 원카드 화면 (설계안 1-4, 3-2)
 // 내 손패는 privateView 로 받은 것만 보인다. 남의 것은 장수만. 판이 끝나면 모두 공개된다.
+import { GameMark } from './GameIcon';
 import { useEffect, useState } from 'preact/hooks';
 import type { OnecardAction, OnecardState } from '../engine/onecard';
 import { ATK, CALL_MS, playableCards } from '../engine/onecard';
@@ -220,7 +221,7 @@ export function OnecardGame(props: {
   return (
     <div class="dice-game onecard fit-game">
       <div class="round-head g-head">
-        <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}🃏 원카드</b>
+        <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}<GameMark id="onecard" />원카드</b>
         <span class="head-right">
           {st.phase === 'play' && <span class={`timer${left <= 5 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>

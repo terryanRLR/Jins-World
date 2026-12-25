@@ -1,5 +1,6 @@
 // 훌라 화면 (확장안 3-4)
 // 내 손패는 privateView 로 받은 것만 보인다. 버린 더미 · 등록 묶음 · 남의 손패 장수는 공개.
+import { GameMark } from './GameIcon';
 import { useEffect, useState } from 'preact/hooks';
 import type { HulaAction, HulaState } from '../engine/hula';
 import { THANKS_MS, rulesOf } from '../engine/hula';
@@ -232,7 +233,7 @@ export function HulaGame(props: {
   return (
     <div class="dice-game hula fit-game">
       <div class="round-head g-head">
-        <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}🀄 훌라</b>
+        <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}<GameMark id="hula" />훌라</b>
         <span class="head-right">
           {live && <span class={`timer${left <= 3 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>

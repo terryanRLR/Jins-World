@@ -1,4 +1,5 @@
 // 방 화면: 대기실 / 게임 + 채팅 · 리액션 + 빠른 복귀 장치 (설계안 2-2, 2-5, 3장, 5장)
+import { igaOf } from '../engine/josa';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useRoom } from '../net/useRoom';
 import { startPresence } from '../net/presence';
@@ -677,7 +678,7 @@ export function Room(props: {
       {claim && claim.uid !== uid && (
         <div class="modal-backdrop">
           <div class="modal">
-            <p><b>{claim.name}</b>(이)가 다른 폰에서 이 자리로 돌아오려고 해요. 자리를 넘겨줄까요?</p>
+            <p><b>{claim.name}</b>{igaOf(claim.name)} 다른 폰에서 이 자리로 돌아오려고 해요. 자리를 넘겨줄까요?</p>
             <div class="actions">
               <button class="btn ghost" onClick={() => R.answerClaim(code, mySeat, claim.uid, false)}>아니요</button>
               <button class="btn primary" onClick={() => R.answerClaim(code, mySeat, claim.uid, true)}>넘겨주기</button>

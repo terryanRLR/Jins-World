@@ -1,5 +1,6 @@
 // 윷놀이 화면: 가운데 조각보 말판(캔버스)과 윷가락 접시, 아래에 큰 버튼.
 // 던지기는 버튼이나 판을 톡. 말은 번호 버튼이나 판 위의 빛나는 자리를 톡. 숨길 것이 없는 게임이라 privateView 는 안 쓴다.
+import { GameMark } from './GameIcon';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { YutAction, YutState } from '../engine/yut';
 import { optionsOf, sideOf } from '../engine/yut';
@@ -176,7 +177,7 @@ export function YutGame(props: {
   return (
     <div class="dice-game yut fit-game">
       <div class="round-head g-head">
-        <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}🐴 윷놀이{team ? ' · 두 편' : ''}</b>
+        <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}<GameMark id="yut" />윷놀이{team ? ' · 두 편' : ''}</b>
         <span class="head-right">
           {live && now >= st.readyAt && <span class={`timer${left <= 3 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>

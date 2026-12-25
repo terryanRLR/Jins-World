@@ -2681,3 +2681,82 @@ html:not(.wide) .gs .scroll > .slim .gs-pts small { white-space: normal; text-al
 .guard { display: flex; flex-direction: column; gap: 12px; max-width: 420px; margin: 18vh auto 0; padding: 22px 18px; border-radius: 22px; background: rgba(0,0,0,.35); text-align: center; word-break: keep-all; }
 .guard b { font-size: 22px; } .guard p { margin: 0; font-size: 17px; color: var(--muted); }
 .over-room { position: fixed; inset: 0; z-index: 90; overflow: auto; background: radial-gradient(ellipse at 50% 30%, var(--felt) 0%, var(--felt-dark) 85%); }
+
+/* ── 리뷰하며 고친 것 (0.73.0) ── */
+.g-mark { width: 1.45em; height: 1.45em; margin-right: .32em; vertical-align: -.36em; }
+.fb-title .g-mark { width: 1.7em; height: 1.7em; vertical-align: -.45em; }
+/* 블랙잭 상대 칸: 배틀칩과 건 돈은 두 줄, 카드와 합은 칸 폭을 다 쓴다. 옆 칸을 덮지 않게 */
+.bj-game .bj-put { margin-left: 6px; color: var(--gold); }
+.bj-game .seat.bar .bj-seat { flex-direction: row; min-height: 0; justify-content: center; }
+html:not(.wide) .bj-game .g-opps > .seat { overflow: hidden; }
+html:not(.wide) .bj-game .g-opps > .seat > .score { display: flex; flex-direction: column; justify-content: center; min-height: calc(var(--av) + 1px); }
+html:not(.wide) .bj-game .g-opps .bj-put { margin-left: 0; }
+html:not(.wide) .bj-game.fit-game .g-opps:not(.slim) > .seat > .bj-seat { order: 4; flex: 0 0 calc(100% + var(--av) + 5px); margin-left: calc(-5px - var(--av)); justify-content: center; text-align: center; }
+html:not(.wide) .bj-game .g-opps .bj-hand { flex-direction: column; flex-wrap: nowrap; }
+html:not(.wide) .bj-game .g-opps .bj-hand .cards { display: flex; flex-wrap: nowrap; }
+html:not(.wide) .bj-game .g-opps .bj-hand .cards:has(> :nth-child(5)) .card + .card { margin-left: -12px; }
+html:not(.wide) .bj-game .g-opps .bj-total, html:not(.wide) .bj-game .g-opps .bj-out { font-size: 13px; white-space: nowrap; }
+/* 손패가 열 장을 넘으면 뒷면 그림을 빼고 장수만 (좁은 폰에서 칸 밖으로 나가던 것) */
+@media (max-width: 380px) { html:not(.wide) .g-opps .pod .oc-count .mini-backs { display: none; } }
+html:not(.wide) .bj-game .g-opps .bj-seat > span:not(.proxy) { white-space: nowrap; }
+.fit-game .pk-hand .pk-name { margin-left: 8px; }
+@media (max-width: 380px) { html:not(.wide) .fit-game .g-opps:not(.slim) > .seat > .score { font-size: 11px; letter-spacing: -.4px; } }
+/* 세로의 작은 상대 칸: 얼굴 테두리가 이름에 닿지 않게 */
+html:not(.wide) .slim.narrow:not(.crowd) .seat { row-gap: 4px; }
+/* 고스톱 상대 칸: 먹은 장 수를 두 줄로 접어 옆 칸을 덮지 않게 */
+html:not(.wide) .gs .g-opps .gs-pts { max-width: 100%; padding: 2px 4px; }
+html:not(.wide) .gs .g-opps .gs-pts small { white-space: normal; word-break: keep-all; text-align: center; line-height: 1.25; }
+@media (max-width: 430px) { html:not(.wide) .head-more { display: none; } }
+/* 블랙잭 가로: 상대 칸이 길어져 딜러 자리를 누르지 않게 카드 · 합 · 결과를 한 줄로 */
+.wide .bj-game .g-opps .bj-hand { flex-direction: row; gap: 6px; }
+.gs-last small:only-child { max-width: none; }
+/* 미니게임: 좁거나 낮은 폰에서 넘치던 것 */
+.sn-act { white-space: nowrap; padding: 6px 4px; }
+html:not(.wide) .tn > .pt-row { gap: 6px; }
+html:not(.wide) .tn > .pt-row .btn { flex: 1 1 0; width: auto; min-width: 0; padding: 6px 3px; font-size: 16px; white-space: nowrap; }
+html:not(.wide) .mg .g-opps .seat > :is(.dice, .score) { white-space: nowrap; letter-spacing: -.3px; }
+@media (max-width: 380px) { .sg-hud .mh-main { font-size: 20px; } .sg-hud .mh-main small { font-size: 12px; white-space: nowrap; } }
+@media (max-height: 700px) {
+  html:not(.wide) .sn-foes:is(.n3, .n4, .n5, .n6, .n7) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  html:not(.wide) .sn-foes.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html:not(.wide) .sn-card { min-height: 92px; padding: 5px 2px; } html:not(.wide) .sn-card.me { min-height: 0; }
+  html:not(.wide) .sn-card .avatar { width: 34px !important; height: 34px !important; }
+  html:not(.wide) .sn-name { font-size: 14px; } html:not(.wide) .sn-card .bt-hearts { font-size: 12px; } html:not(.wide) .sn-ammo i { width: 12px; height: 12px; }
+  html:not(.wide) .sn-act { min-height: 72px; font-size: 17px; } html:not(.wide) .sn-act span { font-size: 24px; }
+}
+html:not(.wide) .tn > .pt-row .btn:last-child { flex: 1.25 1 0; white-space: normal; word-break: keep-all; line-height: 1.15; }
+html:not(.wide) .tn > .pt-row .btn small { display: inline-block; white-space: nowrap; }
+.sg-fine small { white-space: nowrap; } @media (max-width: 380px) { .sg-fine small { font-size: 11px; } .sg-fine b { font-size: 17px; } }
+.bj-put { white-space: nowrap; }
+/* 여덟 명이 꽉 찬 방 */
+.g-opps .pod > .dice > .hint { white-space: nowrap; font-size: 12px; }
+.wide .gs .g-opps.crowd .gs-pts { max-width: 100%; padding: 2px 3px; }
+.wide .gs .g-opps.crowd .gs-pts small { white-space: normal; word-break: keep-all; text-align: center; line-height: 1.2; font-size: 11px; }
+.wide .bj-game .g-opps.crowd > .seat > .score { display: flex; flex-direction: column; align-items: center; line-height: 1.25; }
+.wide .bj-game .g-opps.crowd .bj-put { margin-left: 0; }
+.wide .bj-game .g-opps.crowd .bj-hand { flex-direction: column; gap: 0; }
+.wide.short .bj-bet .bet-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.wide.short .bj-bet .bet-chip { min-width: 0; width: 100%; padding: 6px 2px; }
+@media (max-height: 700px) {
+  html:not(.wide) .sevenpoker .g-opps.crowd { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  html:not(.wide) .sevenpoker .g-opps.crowd .sp-open .small-cards { --cw: 15px; }
+}
+:root:not(.wide) .yut > .g-opps.crowd:not(.slim) > .seat > .seat-avatar { position: relative; left: auto; top: auto; margin: 0; }
+:root:not(.wide) .yut > .g-opps.crowd:not(.slim) > .seat > :is(.seat-name, .dice) { grid-column: 2; margin: 0; min-width: 0; max-width: 100%; }
+:root:not(.wide) .yut > .strip-wrap > .g-opps.crowd:not(.slim) > .seat > .seat-name, :root:not(.wide) .yut > .g-opps.crowd:not(.slim) > .seat > .seat-name { overflow: hidden; text-overflow: ellipsis; text-align: left; font-size: 12px; }
+.g-opps.crowd .bj-hand .cards:has(> :nth-child(3)) .card + .card { margin-left: -8px; }
+.g-opps.crowd .bj-hand .cards:has(> :nth-child(5)) .card + .card { margin-left: -13px; }
+.sg-hud .mh-main { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sn-name { flex: none; }
+.wide.short .gs .g-opps.crowd .gs-pts small { display: none; }
+@media (max-height: 700px) {
+  html:not(.wide) .bj-game .g-opps.crowd .bj-hand .cards { display: none !important; }
+  html:not(.wide) .sn-foes:is(.n5, .n6, .n7) .sn-card { min-height: 78px; padding: 3px 2px; gap: 1px; }
+  html:not(.wide) .sn-foes:is(.n5, .n6, .n7) .avatar { width: 28px !important; height: 28px !important; }
+}
+@media (max-height: 700px) {
+  html:not(.wide) .bj-game .g-opps.crowd > .seat > .bj-seat { min-height: 0; }
+  html:not(.wide) .bj-game .g-opps.crowd ~ .g-me .bj-mine-hands { --cwb: 44px; }
+  html:not(.wide) .bj-game .g-opps.crowd ~ .g-mid { min-height: 118px; }
+  html:not(.wide) .bj-game .g-opps.crowd ~ .g-ctrl .btn.big { min-height: 44px; }
+}

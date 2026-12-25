@@ -1,5 +1,6 @@
 // 세븐 포커 화면
 // 내 카드는 privateView 로 받은 것만 보인다. 남은 보인 카드와 뒷면 장수만 보인다.
+import { GameMark } from './GameIcon';
 import { useEffect, useState } from 'preact/hooks';
 import type { SevenAction, SevenState } from '../engine/sevenpoker';
 import { TOTAL, alive, optsOf } from '../engine/sevenpoker';
@@ -247,7 +248,7 @@ export function SevenPokerGame(props: {
   return (
     <div class="dice-game sevenpoker fit-game">
       <div class="round-head g-head">
-        <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}♠️ 세븐 포커</b>
+        <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}<GameMark id="sevenpoker" />세븐 포커</b>
         <span class="head-right">
           {live && <span class={`timer${left <= 3 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>

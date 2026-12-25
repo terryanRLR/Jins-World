@@ -1,4 +1,5 @@
 // 연승 불꽃 화면 (설계안 7-5): 아바타 위 🔥, 연승이 끊기면 🧯
+import { iga } from '../engine/josa';
 import { seatBox } from './seatSpot';
 import { createContext } from 'preact';
 import { useContext, useEffect, useRef, useState } from 'preact/hooks';
@@ -49,7 +50,7 @@ export function FireOutLayer(props: { fire: FireOut | null; names: Record<string
     }
     const who = f.by.map((s) => props.names[s] ?? '?').join(', ');
     const out = props.names[f.out] ?? '?';
-    props.onText(who ? `🧯 ${who}이(가) ${out}의 ${f.n}연승 불을 껐어요!` : `🧯 ${out}의 ${f.n}연승이 끝났어요`);
+    props.onText(who ? `🧯 ${iga(who)} ${out}의 ${f.n}연승 불을 껐어요!` : `🧯 ${out}의 ${f.n}연승이 끝났어요`);
     play('splash');
   }, [props.fire?.at]);
   if (!show) return null;

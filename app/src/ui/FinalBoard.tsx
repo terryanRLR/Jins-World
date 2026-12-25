@@ -4,6 +4,7 @@ import { createContext, type ComponentChildren } from 'preact';
 import { useContext } from 'preact/hooks';
 import type { Player } from '../net/room';
 import type { Chips } from '../engine/types';
+import { GameLabel } from './GameIcon';
 import { Avatar } from './Avatar';
 import { WinCtx } from './WinShow';
 
@@ -63,7 +64,7 @@ export function FinalBoard(props: {
     <div class="dice-game final fb">
       <div class="fb-scroll">
         <div class="fb-left">
-          <h2 class="fb-title">🏁 {props.title} 끝!</h2>
+          <h2 class="fb-title"><GameLabel text={props.title} /> 끝!</h2>
           <ol class="ranking">
             {rows.map((r, i) => {
               const place = r.place ?? i + 1;

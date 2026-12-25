@@ -1,6 +1,7 @@
 // 오늘의 기록 (설계안 7-3): 방에서 오늘 한 게임 · MVP · 명장면 · 웃긴 통계
 // 순수 코드: 심판이 상태가 바뀔 때마다 새 기록 줄을 세고, 게임이 끝나면 한 판을 적는다.
 // 저장은 net/referee.ts 가 rooms/{방}/record 에 한다.
+import { iga } from './josa';
 import type { BaseState, Chips, LogEntry } from './types';
 import { describe } from '../ui/summary';
 import { type FireOut, applyRound, fixFire, roundWinners } from './streak';
@@ -155,7 +156,7 @@ export function tally(rec: DayRecord, lines: LogEntry[], st: BaseState & Record<
         rec.fire = f;
         for (const b of f.by) bump(rec, b, 'putout');
         const who = f.by.map((b) => names[b] ?? rec.names[b] ?? '?').join(', ');
-        const t = who ? `🧯 ${who}이(가) ${names[f.out] ?? rec.names[f.out] ?? '?'}의 ${f.n}연승을 끊음` : `🧯 ${names[f.out] ?? '?'}의 ${f.n}연승이 끝남`;
+        const t = who ? `🧯 ${iga(who)} ${names[f.out] ?? rec.names[f.out] ?? '?'}의 ${f.n}연승을 끊음` : `🧯 ${names[f.out] ?? '?'}의 ${f.n}연승이 끝남`;
         rec.hl = [...rec.hl, { at: e.at, t, s: Math.min(5, f.n) }].sort((a, b) => b.s - a.s || b.at - a.at).slice(0, HL_KEEP);
       }
       changed = true;

@@ -1,5 +1,7 @@
 // 추이니우 화면 (설계안 1-2, 3-3)
 // 내 컵은 privateView 로 받은 것만 보인다. 카이가 나오면 컵을 하나씩 열며 센다.
+import { iga, igaOf } from '../engine/josa';
+import { GameMark } from './GameIcon';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { ChuiniuAction, ChuiniuState } from '../engine/chuiniu';
 import { REVEAL_STEP_MS, bidRules, lastBid } from '../engine/chuiniu';
@@ -210,13 +212,13 @@ export function ChuiniuGame(props: {
   } else if (st.phase === 'pi') {
     controls = st.bidder === mySeat ? (
       <div class="pi-box">
-        <div><b>{names[st.caller]}</b>이(가) 피! 벌칙 2배를 걸었어요</div>
+        <div><b>{names[st.caller]}</b>{igaOf(names[st.caller] ?? '')} 피! 벌칙 2배를 걸었어요</div>
         <div class="actions">
           <button class="btn big" onClick={() => { play('tap'); props.onAction({ type: 'fanpi', yes: false }); }}>그냥 열기 ×2</button>
           <button class="btn big primary" onClick={() => { play('tap'); buzz([40, 30, 40]); props.onAction({ type: 'fanpi', yes: true }); }}>판피! ×4</button>
         </div>
       </div>
-    ) : <div class="hint">🔥 피! {names[st.bidder]}이(가) 판피할지 고르는 중…</div>;
+    ) : <div class="hint">🔥 피! {iga(names[st.bidder] ?? '?')} 판피할지 고르는 중…</div>;
   } else if (st.phase === 'play' || (st.phase === 'wait' && !iPlay)) {
     controls = <div class="hint">{diceMode && st.round > 0 ? '구경하는 중이에요' : '다음 판부터 같이 해요'}</div>;
   }
@@ -260,7 +262,7 @@ export function ChuiniuGame(props: {
   return (
     <div class="dice-game chuiniu fit-game">
       <div class="round-head g-head">
-        <b>{diceMode ? `${st.round}판 · 주사위 빼기` : `${st.round}/${st.s.rounds}판`} · 🥤 추이니우</b>
+        <b>{diceMode ? `${st.round}판 · 주사위 빼기` : `${st.round}/${st.s.rounds}판`} · <GameMark id="chuiniu" />추이니우</b>
         <span class="head-right">
           {(st.phase === 'play' || st.phase === 'pi') && <span class={`timer${left <= 5 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>

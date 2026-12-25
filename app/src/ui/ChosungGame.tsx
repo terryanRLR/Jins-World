@@ -1,6 +1,7 @@
 // 초성 퀴즈 화면: 가운데에 주제와 큰 초성 칸, 그 밑에 답 쓰는 칸. 자판이 올라오면 문제와 답 쓰는 칸만 남긴다 (keyboardRoom).
 // 정답인지는 심판이 정한다. 초성이 다른 답은 보내기 전에 이 폰에서 먼저 거른다.
 // 폰 하나 모드는 폰을 가운데 놓고 입으로 외친다: 외친 사람 얼굴 → 정답 → 맞았어요 · 틀렸어요.
+import { GameMark } from './GameIcon';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { POINTS, TEXT_MAX, fits, plain, ranked, type ChosungAction, type ChosungState } from '../engine/chosung';
 import { CHO_TOPICS } from '../data/chosungWords';
@@ -153,7 +154,7 @@ export function ChosungGame(props: {
   return (
     <div class={`dice-game fit-game cq${one ? ' one' : ''}`}>
       <div class="round-head g-head">
-        <b>{st.round}/{st.s.rounds}문제 · 💡 초성 퀴즈</b>
+        <b>{st.round}/{st.s.rounds}문제 · <GameMark id="chosung" />초성 퀴즈</b>
         <span class="head-right">
           {live && <span class={`timer${sec <= 5 ? ' hurry' : ''}`}>⏱ {sec}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>

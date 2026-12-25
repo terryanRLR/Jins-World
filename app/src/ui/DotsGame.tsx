@@ -1,5 +1,6 @@
 // 땅따먹기 화면: 가운데에 점판(SVG)이 꽉 차고, 선을 톡 누르면 미리 보이고 「긋기」나 한 번 더 누르면 그어진다.
 // 선마다 마름모꼴 자리가 있어서 조금 빗나가도 가장 가까운 선이 잡힌다. 숨길 것이 없는 게임이라 privateView 는 없다.
+import { GameMark } from './GameIcon';
 import { faceUri } from './faces';
 import { useEffect, useState } from 'preact/hooks';
 import type { DotsAction, DotsState } from '../engine/dots';
@@ -123,7 +124,7 @@ export function DotsGame(props: {
   return (
     <div class="dice-game fit-game dt">
       <div class="round-head g-head">
-        <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}🏡 땅따먹기{st.phase !== 'wait' ? ` · 남은 땅 ${rest}` : ''}</b>
+        <b>{st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 · ` : ''}<GameMark id="dots" />땅따먹기{st.phase !== 'wait' ? ` · 남은 땅 ${rest}` : ''}</b>
         <span class="head-right">
           {live && now >= st.readyAt && <span class={`timer${left <= 5 ? ' hurry' : ''}`}>⏱ {left}</span>}
           <button class="chip ghost" onClick={() => setHelp(true)} aria-label="규칙 보기">?</button>
