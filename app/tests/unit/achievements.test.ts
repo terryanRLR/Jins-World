@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ACHIEVEMENTS, ACH_SHELVES, FLASH_MS, PLAY_GAMES, achById, countOf, newTracker, playedKey, scan, titleText } from '../../src/engine/achievements';
 import { GAMES } from '../../src/engine/registry';
 import type { BaseState, SeatInfo } from '../../src/engine/types';
-import { MEDAL_ART, GAME_ICON_ART } from '../../src/ui/gameIconArt';
+import { MEDAL_ART, GAME_ICON_ART, MINI_ICON_ART } from '../../src/ui/gameIconArt';
 import { COLOR_JOKER } from '../../src/engine/onecardMath';
 import {
   CODE_ALPHABET, addCounts, cleanCode, emptyProgress, formatCode, mergeProgress, newCode,
@@ -205,6 +205,9 @@ describe('새 칭호 (0.72.0)', () => {
     expect(new Set(keys).size).toBe(keys.length); for (const k of keys) expect(k).toMatch(/^[a-z0-9]{1,12}$/);
     expect([...PLAY_GAMES, 'practice'].sort()).toEqual(Object.keys(GAMES).sort());
     for (const g of Object.keys(GAMES)) expect(GAME_ICON_ART[g], g).toMatch(/^<svg /);
+    // 미니게임 고르기의 칸(미니게임 · 섞기)마다 그림이 하나씩. 남는 그림도 없다
+    const minis = GAMES.minigames.settingsSchema!.find((d) => d.key === 'pick')!.options.map((o) => String(o.value));
+    expect(Object.keys(MINI_ICON_ART).sort()).toEqual([...minis].sort()); expect(new Set(Object.values(MINI_ICON_ART)).size).toBe(minis.length);
     for (const a of ACHIEVEMENTS) { expect(MEDAL_ART[a.tier]).toBeDefined(); expect(MEDAL_ART[-a.tier]).toBeDefined(); expect(ACH_SHELVES.some((h) => h.id === a.shelf), a.id).toBe(true); }
   });
 });

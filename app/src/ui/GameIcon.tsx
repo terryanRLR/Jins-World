@@ -1,7 +1,7 @@
 // 게임 아이콘과 칭호 메달 그림. 그림은 gameIconArt.ts (Design 저장소에서 만든 것) 에 들어 있어서 인터넷이 없어도 나온다.
-import { GAME_LIST } from '../engine/registry';
+import { GAMES, GAME_LIST } from '../engine/registry';
 import type { AchDef } from '../engine/achievements';
-import { GAME_ICON_ART, MEDAL_ART } from './gameIconArt';
+import { GAME_ICON_ART, MEDAL_ART, MINI_ICON_ART } from './gameIconArt';
 
 const uris = new Map<string, string>();
 const uri = (svg: string) => { let u = uris.get(svg); if (!u) { u = `data:image/svg+xml,${encodeURIComponent(svg)}`; uris.set(svg, u); } return u; };
@@ -12,16 +12,29 @@ export function GameIcon(props: { id: string; emoji: string }) {
   return art ? <img class="g-icon" src={uri(art)} alt="" draggable={false} /> : <>{props.emoji}</>;
 }
 
+/** 미니게임 그림 (미니게임 37 + 섞기 셋). 큰 게임과 이름이 겹칠 수 있어서 따로 둔다 */
+export function MiniIcon(props: { id: string; emoji: string }) {
+  const art = MINI_ICON_ART[props.id];
+  return art ? <img class="g-icon" src={uri(art)} alt="" draggable={false} /> : <>{props.emoji}</>;
+}
+
+/** 미니게임 고르는 스위치의 칸들: 「🚩 청기 백기」 → flags */
+const MINI_LABELS = (GAMES.minigames?.settingsSchema?.find((d) => d.key === 'pick')?.options ?? []).map((o) => ({ id: String(o.value), label: o.label }));
+/** 이 글이 어느 미니게임 이름으로 시작하나 */
+export const miniOf = (text: string) => MINI_LABELS.find((x) => text.startsWith(x.label) && MINI_ICON_ART[x.id]);
+
 /** 글 앞에 붙는 작은 게임 그림 (글자 크기를 따라간다) */
-export function GameMark(props: { id: string }) {
-  const art = GAME_ICON_ART[props.id];
+export function GameMark(props: { id: string; mini?: boolean }) {
+  const art = (props.mini ? MINI_ICON_ART : GAME_ICON_ART)[props.id];
   return art ? <img class="g-mark" src={uri(art)} alt="" draggable={false} /> : null;
 }
 
-/** 「🃏 원카드 …」 처럼 게임 이름으로 시작하는 글이면 이모지 대신 그림으로. 아니면 글 그대로 */
+/** 「🃏 원카드 …」 · 「🚩 청기 백기 …」 처럼 게임 이름으로 시작하는 글이면 이모지 대신 그림으로. 아니면 글 그대로 */
 export function GameLabel(props: { text: string }) {
   const g = GAME_LIST.find((x) => props.text.startsWith(`${x.emoji} ${x.title}`));
-  return g ? <><GameMark id={g.id} />{props.text.slice(g.emoji.length + 1)}</> : <>{props.text}</>;
+  if (g) return <><GameMark id={g.id} />{props.text.slice(g.emoji.length + 1)}</>;
+  const m = miniOf(props.text);
+  return m ? <><GameMark id={m.id} mini />{props.text.slice(m.label.indexOf(' ') + 1)}</> : <>{props.text}</>;
 }
 
 const TIER_NAME = { 1: '동메달', 2: '은메달', 3: '금메달' } as const;

@@ -1,5 +1,6 @@
 // 폰 하나 돌려 쓰기 화면 (설계안 2-6): 인터넷 없이 폰 한 대를 돌려 가며 논다.
 // 차례가 바뀌면 가림 화면 「아빠 차례예요. 폰을 받고 눌러 주세요」 → 남의 손패를 못 보게.
+import { MiniIcon } from './GameIcon';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { gameTitleOf } from '../engine/registry';
 import { GamePicker } from './GamePicker';
@@ -367,7 +368,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
           : sess.game === 'yacht' ? <YachtGame {...common} state={state as never} />
             : soloTurn && !turnOn && kindInfo ? (
               <div class="mini-intro">
-                <div class="mini-emoji">{kindInfo.emoji}</div>
+                <div class="mini-emoji"><MiniIcon id={full.kind as string} emoji={kindInfo.emoji} /></div>
                 <h2>{names[me]} 차례! {kindInfo.title}</h2>
                 <p>{howOf(full.kind as MiniKind, full.s?.level ?? 'normal')}</p>
                 <button class="btn primary huge" onClick={() => { void startTurn(); }}>준비됐어요, 시작! ▶</button>

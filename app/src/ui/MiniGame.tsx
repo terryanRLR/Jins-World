@@ -2,7 +2,7 @@
 // 한 명씩 하는 게임은 ui/mini/ 에 하나씩 있다 (COURSE_VIEW). 여기는 같이 하는 게임(눈치 · 폭탄 · 투표)과 소개 · 결과.
 // 시각은 모두 서버 시각을 이 폰 시계로 바꿔 쓴다 (ui/mini/common.tsx).
 import { iga, roOf } from '../engine/josa';
-import { GameLabel } from './GameIcon';
+import { GameLabel, GameMark, MiniIcon } from './GameIcon';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentType } from 'preact';
 import { INTRO_MS, QUESTION_MAX, WORD_MAX } from '../engine/minigames';
@@ -322,7 +322,7 @@ export function MiniGame(props: {
     return (
       <FinalBoard title="⚡ 미니게임 마당" rows={rows} players={players} names={names} mySeat={mySeat}
         isHost={props.isHost} onAgain={props.onAgain} onLobby={props.onLobby}>
-        <p class="hint">한 게임: {st.kinds.map((k) => KIND_INFO[k].emoji).join(' ')}</p>
+        <p class="hint">한 게임: {st.kinds.map((k, i) => <span key={i} role="img" aria-label={KIND_INFO[k].title} title={KIND_INFO[k].title}><GameMark id={k} mini /></span>)}</p>
       </FinalBoard>
     );
   }
@@ -334,7 +334,7 @@ export function MiniGame(props: {
     const left = Math.max(1, Math.ceil((st.phaseAt + INTRO_MS - clockNow()) / 1000));
     body = (
       <div class="mini-intro" key={st.round}>
-        <div class="mini-emoji">{info.emoji}</div>
+        <div class="mini-emoji"><MiniIcon id={kind} emoji={info.emoji} /></div>
         <h2>{info.title}</h2>
         <span class={`mini-lv ${st.s.level}`}>{LEVEL_NAME[st.s.level]}</span>
         <p>{howOf(kind, st.s.level, st.s)}</p>
@@ -419,7 +419,7 @@ export function MiniGame(props: {
   return (
     <div class="dice-game fit-game mg">
       <div class="round-head g-head">
-        <b>{st.round}/{st.s.rounds}판 · {info ? `${info.emoji} ${info.title}` : <GameLabel text="⚡ 미니게임 마당" />}</b>
+        <b>{st.round}/{st.s.rounds}판 · <GameLabel text={info ? `${info.emoji} ${info.title}` : '⚡ 미니게임 마당'} /></b>
         <span class="head-right">
           {(st.phase === 'go' || st.phase === 'ask') && st.deadline > 0 && !isCourse(kind) && !isBattle(kind) && kind !== 'bomb' && kind !== 'wordbomb' && kind !== 'bell' && kind !== 'tangram' && kind !== 'draw' && (
             <span class="timer">⏱ {Math.max(0, Math.ceil((st.deadline - now) / 1000))}</span>

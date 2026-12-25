@@ -2763,3 +2763,12 @@ html:not(.wide) .tn > .pt-row .btn small { display: inline-block; white-space: n
 /* 세로에서 방 번호 끝자리가 「카톡 부르기」 에 가리지 않게 */
 html:not(.wide) .room-head .room-code b { letter-spacing: 0; }
 @media (max-width: 430px) { html:not(.wide) .screen.room:not(.fit) > .room-head .room-code { font-size: 15px; } html:not(.wide) .screen.room:not(.fit) > .room-head .room-code b { font-size: 19px; } }
+/* ── 미니게임 아이콘 (0.74.0) ── */
+.ab-row > .ab-emoji .g-icon { font-size: 44px; }
+.ab-row > .ab-emoji:has(.g-icon) { flex-basis: 44px; }
+.mini-emoji { line-height: 1; }
+.mini-emoji .g-icon { font-size: 1.5em; margin: 0 auto 4px; }
+.rule-text .g-mark { width: 1.6em; height: 1.6em; }
+.hint > span > .g-mark { width: 26px; height: 26px; margin: 0 2px; }
+/* 가로 폰: 긴 설명은 칸 안에서 밀어 읽는다 */
+.wide.short .lb-sheet.tall .ab-pane { max-height: calc(100dvh - 180px); overflow-y: auto; }

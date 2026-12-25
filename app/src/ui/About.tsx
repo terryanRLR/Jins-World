@@ -6,6 +6,7 @@ import { useRef, useState } from 'preact/hooks';
 import type { AboutLine, About } from '../data/gameAbout';
 import type { SettingDef } from '../engine/types';
 import { play } from '../sound/sfx';
+import { MiniIcon, miniOf } from './GameIcon';
 
 /** 지금 보일 설명: 마우스 · 키보드가 있는 칸 → ❔ 로 물어본 칸 → 고른 칸 */
 export const lookAt = (over: string | null, asked: string | null, value: string): string => over ?? asked ?? value;
@@ -83,7 +84,7 @@ export function AboutPane(props: {
 export const AboutHint = () => <p class="ab-hint"><i aria-hidden="true">?</i> 를 누르면 어떤 게임인지 알려 줘요</p>;
 
 type Option = SettingDef['options'][number];
-const split = (o: Option) => { const i = o.label.indexOf(' '); return { emoji: o.label.slice(0, i), title: o.label.slice(i + 1), about: o.about as AboutLine }; };
+const split = (o: Option) => { const i = o.label.indexOf(' '), m = miniOf(o.label), e = o.label.slice(0, i); return { emoji: m ? <MiniIcon id={m.id} emoji={e} /> : e, title: o.label.slice(i + 1), about: o.about as AboutLine }; };
 
 /** 게임을 고르는 스위치(미니게임 · 주사위 마당 모드): 단추마다 한 줄 설명, 자세한 것은 설명 칸에 */
 export function AboutTiles(props: { value: string; shelves: [string, Option[]][]; onPick: (v: Option['value']) => void }) {

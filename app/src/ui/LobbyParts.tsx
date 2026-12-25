@@ -59,7 +59,7 @@ export function RulesCard(props: { rows: RuleRow[]; extra?: string[]; canEdit: b
       <div class="lb-facts">
         {(props.extra ?? []).map((t) => <span key={t} class="lb-fact changed">{t}</span>)}
         {rows.map((r) => (
-          <span key={r.def.key} class={`lb-fact${r.changed ? ' changed' : ''}`}>{r.def.label} <b>{r.text}</b></span>
+          <span key={r.def.key} class={`lb-fact${r.changed ? ' changed' : ''}`}>{r.def.label} <b><GameLabel text={r.text} /></b></span>
         ))}
         {rows.length === 0 && !props.extra?.length && <span class="hint">바꿀 규칙이 없는 게임이에요</span>}
       </div>

@@ -5,6 +5,7 @@ import { getDb } from '../net/firebase';
 import { dayCard, fileName } from '../engine/shareCard';
 import { SharePhoto } from './SharePhoto';
 import { serverNow } from '../net/time';
+import { GameLabel } from './GameIcon';
 import { gameTitleOf as gameTitle } from '../engine/registry';
 import {
   type DayRecord, funStats, mvp, normalizeRecord, standings, topHighlights,
@@ -91,7 +92,7 @@ export function DayRecordSheet(props: { code: string; names: Record<string, stri
             <ul class="rec-list">
               {games.map((g) => (
                 <li key={g.at}>
-                  <span class="rec-time">{clock(g.at)}</span> {gameTitle(g.game)}
+                  <span class="rec-time">{clock(g.at)}</span> <GameLabel text={gameTitle(g.game)} />
                   {' · '}{g.win.length > 0 ? `🏆 ${g.win.map(nameOf).join(', ')}` : '아무도 못 벌었어요'}
                 </li>
               ))}
