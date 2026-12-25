@@ -3,7 +3,7 @@
 // 저장은 net/referee.ts 가 rooms/{방}/record 에 한다.
 import type { BaseState, Chips, LogEntry } from './types';
 import { describe } from '../ui/summary';
-import { type FireOut, applyRound, roundWinners } from './streak';
+import { type FireOut, applyRound, fixFire, roundWinners } from './streak';
 
 export interface GameEntry {
   game: string;
@@ -51,6 +51,7 @@ export const emptyRecord = (now: number): DayRecord => ({ v: RECORD_VERSION, sin
 export function normalizeRecord(raw: unknown, now: number): DayRecord {
   const r = (raw ?? {}) as Partial<DayRecord>;
   if (!r || typeof r !== 'object' || r.v !== RECORD_VERSION) return emptyRecord(now);
+  const fire = fixFire(r.fire);
   const games: Record<string, GameEntry> = {};
   for (const [k, g] of Object.entries(r.games ?? {})) {
     if (!g || typeof g.game !== 'string') continue;
@@ -64,7 +65,7 @@ export function normalizeRecord(raw: unknown, now: number): DayRecord {
     hl: Array.isArray(r.hl) ? r.hl.filter((h) => h && typeof h.t === 'string') : Object.values(r.hl ?? {}),
     names: r.names ?? {},
     streak: r.streak ?? {},
-    ...(r.fire && typeof r.fire.out === 'string' ? { fire: { at: r.fire.at ?? 0, out: r.fire.out, n: r.fire.n ?? 0, by: r.fire.by ?? [] } } : {}),
+    ...(fire ? { fire } : {}),
   };
 }
 

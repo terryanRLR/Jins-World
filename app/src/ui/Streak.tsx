@@ -4,7 +4,7 @@ import { createContext } from 'preact';
 import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { onValue, ref } from 'firebase/database';
 import { getDb } from '../net/firebase';
-import { type FireOut, fireLevel } from '../engine/streak';
+import { type FireOut, fireLevel, fixFire } from '../engine/streak';
 import { play } from '../sound/sfx';
 
 export const StreakCtx = createContext<Record<string, number>>({});
@@ -18,7 +18,7 @@ export function useStreak(code: string, enabled: boolean): { streak: Record<stri
     const db = getDb();
     const offs = [
       onValue(ref(db, `rooms/${code}/record/streak`), (s) => setStreak(s.val() ?? {}), () => {}),
-      onValue(ref(db, `rooms/${code}/record/fire`), (s) => setFire(s.val() ?? null), () => {}),
+      onValue(ref(db, `rooms/${code}/record/fire`), (s) => setFire(fixFire(s.val())), () => {}),
     ];
     return () => offs.forEach((o) => o());
   }, [code, enabled]);

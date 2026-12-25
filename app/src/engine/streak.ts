@@ -13,6 +13,12 @@ export interface FireOut {
   by: string[];
 }
 
+/** Firebase 에서 읽은 것을 안전한 모양으로. 아무도 안 끊은 판은 by 가 빈 목록이라 저장할 때 통째로 사라진다 */
+export function fixFire(raw: unknown): FireOut | null {
+  const f = raw as Partial<FireOut> | null | undefined;
+  return f && typeof f.out === 'string' ? { at: f.at ?? 0, out: f.out, n: f.n ?? 0, by: f.by ?? [] } : null;
+}
+
 /** 🔥 가 붙는 연승 */
 export const FIRE_FROM = 2;
 

@@ -1,6 +1,6 @@
 // 연승 불꽃 (설계안 7-5)
 import { describe, expect, it } from 'vitest';
-import { applyRound, fireLevel, roundWinners } from '../../src/engine/streak';
+import { applyRound, fireLevel, roundWinners, fixFire } from '../../src/engine/streak';
 import { emptyRecord, funStats, tally } from '../../src/engine/record';
 import type { BaseState } from '../../src/engine/types';
 
@@ -31,6 +31,12 @@ describe('연승 불꽃', () => {
     expect(s.b).toBe(2);
     // 아무도 못 이긴 판 (딜러 승 · 이월)
     expect(applyRound(s, [], ['b', 'c'], 5)).toEqual([{ at: 5, out: 'b', n: 2, by: [] }]);
+  });
+
+  it('아무도 안 끊은 일은 Firebase 가 빈 목록을 지워서 온다: 그래도 화면이 읽을 수 있는 모양으로', () => {
+    expect(fixFire({ at: 5, out: 'b', n: 2 })).toEqual({ at: 5, out: 'b', n: 2, by: [] });
+    expect(fixFire({ at: 5, out: 'b', n: 2, by: ['a'] })?.by).toEqual(['a']);
+    expect(fixFire(null)).toBeNull(); expect(fixFire(undefined)).toBeNull();
   });
 
   it('불 크기: 2연승 작게 · 3~4 중간 · 5부터 크게', () => {
