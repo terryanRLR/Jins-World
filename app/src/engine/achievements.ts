@@ -36,7 +36,7 @@ export const playedKey = (game: string) => `p${game}`;
 /** 서로 다른 게임을 몇 가지 끝까지 해 봤나 */
 export const playedKinds = (p: Counted, games: string[]) => games.filter((g) => (p.c[playedKey(g)] ?? 0) > 0).length;
 /** 끝이 있는 게임들 (연습 주사위는 끝이 없어서 뺀다). registry.ts 와 맞는지는 시험이 본다 */
-export const PLAY_GAMES = ['dice', 'yacht', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'indian', 'tycoon', 'sevens', 'seotda', 'gostop', 'yut', 'bingo', 'dots', 'liarfind', 'chosung', 'relay', 'mafia', 'mywords', 'minigames', 'kart'];
+export const PLAY_GAMES = ['dice', 'yacht', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'indian', 'tycoon', 'sevens', 'seotda', 'gostop', 'yut', 'bingo', 'dots', 'liarfind', 'chosung', 'relay', 'mafia', 'mywords', 'minigames', 'kart', 'bloom'];
 
 // id 는 서버에 저장된다: 한 번 내보낸 id 는 바꾸거나 다른 뜻으로 쓰지 않는다
 export const ACHIEVEMENTS: AchDef[] = [
@@ -85,6 +85,7 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'boomer', title: '폭탄 수집가', emoji: '💣', how: '폭탄 돌리기 · 폭탄 낱말에서 펑! 5번', need: 5, tier: 1, shelf: 'mini' },
   { id: 'flash', title: '번개손', emoji: '⚡', how: '반응속도 평균 230ms 미만', need: 1, tier: 2, shelf: 'mini' },
   { id: 'racer', title: '골목 레이서', emoji: '🏁', how: '장보기 카트에서 1등 3번', need: 3, tier: 2, shelf: 'mini' },
+  { id: 'gardener', title: '꽃밭 대장', emoji: '🌷', how: '펑펑 꽃밭에서 1등 3번', need: 3, tier: 2, shelf: 'mini' },
   { id: 'minichamp', title: '미니게임 대장', emoji: '🎮', how: '미니게임에서 1등 30판', need: 30, tier: 3, shelf: 'mini' },
 ];
 
@@ -155,6 +156,7 @@ function byLine(e: LogEntry, me: string): string | null {
     case 'mboom': return first ? 'boomer' : null;
     case 'mres': return mine ? 'minichamp' : null;
     case 'kartwin': return first ? 'racer' : null;
+    case 'blwin': return mine ? 'gardener' : null;
     default: return null;
   }
 }

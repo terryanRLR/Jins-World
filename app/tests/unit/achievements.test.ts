@@ -234,7 +234,7 @@ describe('진짜 게임을 돌려도 칭호가 세어진다 (NPC 끼리)', () =>
     ['dice', { mode: 'greed' }, []], ['yacht', {}, []], ['chuiniu', {}, ['liedet']], ['blackjack', {}, []], ['onecard', {}, []], ['thief', {}, ['thiefreg']],
     ['liar', {}, ['wolfboy']], ['hula', {}, []], ['sevenpoker', {}, ['pokerface']], ['holdem', {}, ['pokerface']], ['indian', {}, ['dosa']], ['tycoon', {}, ['jaebeol']], ['sevens', {}, ['lucky7']],
     ['seotda', {}, ['ddaeng']], ['gostop', {}, ['broom']], ['yut', {}, ['mo', 'hunter']], ['bingo', {}, ['bingo']], ['dots', {}, ['landlord']], ['chosung', {}, ['sejong']],
-    ['relay', {}, ['telepath']], ['mafia', {}, ['guard', 'shadow']], ['mywords', {}, ['insider']], ['minigames', { pick: 'mash', rounds: 3 }, ['minichamp']], ['kart', {}, ['racer']],
+    ['relay', {}, ['telepath']], ['mafia', {}, ['guard', 'shadow']], ['mywords', {}, ['insider']], ['minigames', { pick: 'mash', rounds: 3 }, ['minichamp']], ['kart', {}, ['racer']], ['bloom', {}, ['gardener']],
   ];
   it.each(CASES)('%s', (game, settings, want) => {
     const seen = new Set<string>();
