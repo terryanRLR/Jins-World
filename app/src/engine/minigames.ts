@@ -108,6 +108,8 @@ export interface MiniState extends BaseState {
   goAt: number;
   endAt: number;
   seed: number;
+  /** 판이나 대장이 셋인 게임: 지난번에 나온 것 (이어서 하면 돌아가며 나온다) */
+  trio: Record<string, number>;
   /** 눈치게임: 누른 것 (서버 시각) */
   presses: Press[];
   /** 폭탄 */
@@ -258,6 +260,12 @@ function startRound(st0: MiniState, ctx: Ctx): MiniState {
   };
 }
 
+/** 핀볼의 판 · 종이비행기의 대장은 씨앗을 셋으로 나눈 나머지다. 한 게임에서 또 나오면 지난번 다음 것이 되게 씨앗을 조금 민다 */
+export function nextSeed(st: MiniState, seed: number): { seed: number; trio: Record<string, number> } {
+  if (st.kind !== 'sky' && st.kind !== 'pinball') return { seed, trio: st.trio };
+  const was = st.trio[st.kind]; const now = was === undefined ? seed : seed + ((was + 1 - (seed % 3) + 3) % 3); return { seed: now, trio: { ...st.trio, [st.kind]: now % 3 } };
+}
+
 /** 소개가 끝나면 게임마다 시작 */
 function startGo(st0: MiniState, ctx: Ctx): MiniState {
   const now = ctx.now;
@@ -271,16 +279,17 @@ function startGo(st0: MiniState, ctx: Ctx): MiniState {
     // 같은 시드 코스: 모두 같은 문제를 각자 폰에서 하고 결과 숫자만 낸다
     const kind = st.kind;
     const lv = st.s.level;
-    const sd = rngInt(rng, 1, 2 ** 31 - 1);
+    const sd = rngInt(rng, 1, 2 ** 31 - 4);
     rng = sd.state;
+    const { seed, trio } = nextSeed(st, sd.value);
     for (const x of autoSeats) {
-      const r = npcCourse(kind, autoOf(ctx, x).level, rng, sd.value, lv);
+      const r = npcCourse(kind, autoOf(ctx, x).level, rng, seed, lv);
       rng = r.rng;
       npcDue[x] = now + r.at;
       res[`~${x}`] = r.v; // 숨겨 둔 NPC 결과 (publicView 에서 뺀다)
     }
-    const endAt = now + courseMs(kind, sd.value, lv);
-    return { ...st, rng, seed: sd.value, endAt, deadline: endAt + GRACE_MS, npcDue, res };
+    const endAt = now + courseMs(kind, seed, lv);
+    return { ...st, rng, seed, trio, endAt, deadline: endAt + GRACE_MS, npcDue, res };
   }
   if (isBattle(st.kind)) return startBattle({ ...st, rng }, st.kind, ctx);
   if (st.kind === 'tangram') return openTan({ ...st, rng, seed: picker(rng).int(1, 2 ** 31 - 2), tg: EMPTY_TG, endAt: now + TG_MAX_MS(st.s.level) }, ctx, 0);
@@ -344,8 +353,8 @@ function startBattle(st: MiniState, kind: BattleKind, ctx: Ctx): MiniState {
     return { ...st, seed, bt: zooStart(P, lv, zooSc(st)), zoos, npcDue, endAt: ctx.now + zooMs(zooSc(st)), deadline: ctx.now + zooMs(zooSc(st)) + GRACE_MS, rng: p.state() };
   }
   if (isScored(kind)) {
-    const seed = p.int(1, 2 ** 31 - 2); const npcDue: Record<string, number> = {}; for (const x of P) if (autoOf(ctx, x).auto) { npcDue[x] = ctx.now + p.int(1_500, 3_500); npcDue[`s:${x}`] = ctx.now + SCORED[kind].send(autoOf(ctx, x).level, p); }
-    return { ...st, seed, bt: pinStart(P), npcDue, endAt: ctx.now + SCORED[kind].ms, deadline: ctx.now + SCORED[kind].ms + GRACE_MS, rng: p.state() };
+    const { seed, trio } = nextSeed(st, p.int(1, 2 ** 31 - 4)); const npcDue: Record<string, number> = {}; for (const x of P) if (autoOf(ctx, x).auto) { npcDue[x] = ctx.now + p.int(1_500, 3_500); npcDue[`s:${x}`] = ctx.now + SCORED[kind].send(autoOf(ctx, x).level, p); }
+    return { ...st, seed, trio, bt: pinStart(P), npcDue, endAt: ctx.now + SCORED[kind].ms, deadline: ctx.now + SCORED[kind].ms + GRACE_MS, rng: p.state() };
   }
   const bt = kind === 'ice' ? iceStart(P, lv, p) : kind === 'siege' ? siegeStart(P, lv, p) : kind === 'flick' ? flickStart(P, lv, p) : snowStart(P, lv);
   return openTurn({ ...st, bt, rng: p.state() }, ctx);
@@ -487,7 +496,7 @@ function tickPin(st0: MiniState, ctx: Ctx): MiniState | null {
     const a = autoOf(ctx, x); if (!a.auto) { if (due[x] !== undefined) { delete due[x]; delete due[`s:${x}`]; changed = true; } continue; }
     changed = true; if (due[x] === undefined) { due[x] = now + 1_500; due[`s:${x}`] = now + G.send(a.level, p); st = markProxy(st, x, now); }
     let score = bt.score[x] ?? 0; let when = now - due[x] > 5_000 ? now : due[x]; const jam = boxesOf(P, bt.box).some((b) => b.to === x && at - b.at < JAM_MS);
-    while (when <= now) { score += G.gain(st.s.level, a.level, when - st.goAt, jam ? 1 : 0, p); when += Math.round(G.step * p.num(0.7, 1.3)); } due[x] = when; bt = { ...bt, score: { ...bt.score, [x]: Math.min(PB_SCORE_MAX, score) } };
+    while (when <= now) { score += G.gain(st.s.level, a.level, when - st.goAt, jam ? 1 : 0, p, st.seed); when += Math.round(G.step * p.num(0.7, 1.3)); } due[x] = when; bt = { ...bt, score: { ...bt.score, [x]: Math.min(PB_SCORE_MAX, score) } };
     if (now >= due[`s:${x}`]) { due[`s:${x}`] = now + G.send(a.level, p); if (!calm(st) && at < G.ms - JAM_LAST_MS) bt = shipTo(bt, P, x, p.int(1, 3), at, p); }
   }
   return changed ? { ...st, bt, npcDue: { ...due, '~': now + DUEL_BEAT_MS }, rng: p.state() } : null;
@@ -772,7 +781,7 @@ const setOpts = (opts: SettingDef['options']) => opts;
 export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> = {
   id: 'minigames',
   title: '미니게임 마당',
-  rulesVersion: 17,
+  rulesVersion: 18,
   defaultSettings: MINI_DEFAULTS,
   settingsSchema: [
     { key: 'pick', label: '게임', help: '경쟁은 기록 내기, 배틀은 맞붙기예요. 섞기는 무작위로 이어 해요', options: setOpts([
@@ -801,7 +810,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
       game: 'minigames', s, round: 0, kinds: [], kind: '', phase: 'wait', phaseAt: ctx.now, deadline: 0,
       participants: [], res: {}, proxy: {}, goAt: 0, endAt: 0, seed: 0, presses: [], holder: '', quiz: EMPTY_QUIZ, passes: 0,
       explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {}, bt: EMPTY_BATTLE, bots: {}, zoos: {}, tg: EMPTY_TG, bell: EMPTY_BELL, bellX: EMPTY_BELLX, pic: EMPTY_PIC, picX: EMPTY_PICX,
-      rank: {}, pts: {}, total: {}, bonus: {}, bank, startNet, rng: seed >>> 0, log: [],
+      trio: {}, rank: {}, pts: {}, total: {}, bonus: {}, bank, startNet, rng: seed >>> 0, log: [],
     };
     return startRound(st, ctx);
   },
@@ -1120,6 +1129,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
       goAt: r.goAt ?? 0,
       endAt: r.endAt ?? 0,
       seed: r.seed ?? 0,
+      trio: r.trio ?? {},
       presses: (r.presses ?? []).map((p) => ({ seat: p.seat, at: p.at })),
       holder: r.holder ?? '',
       quiz: { ...EMPTY_QUIZ, ...q, choices: q.choices ?? [] },

@@ -1,7 +1,7 @@
 // 🛩️ 종이비행기 대작전 그림: 색종이로 접은 친구들과 겹겹이 오려 붙인 종이 풍경. 모두 코드로 직접 그린다 (남의 그림 없음).
 // 접힌 면마다 밝기를 달리한 다각형(면)이라 종이접기처럼 보인다. 한 번 그린 것은 기억해 두고 돌려쓴다.
 import {
-  BOSS_AT, FOE, PLANE_R, POWER_MAX, SKY_H, SKY_W, foeAt, skyPlan, type FoeKind, type Live, type SkyCourse, type SkyItem, type SkyRun,
+  BOSS_AT, FOE, PLANE_R, POWER_MAX, SKY_H, SKY_W, TIGER, foeAt, skyPlan, tigerAt, type FoeKind, type Live, type SkyCourse, type SkyItem, type SkyRun,
 } from '../../engine/mini/sky';
 import type { MiniLevel } from '../../engine/miniMath';
 import type { Particles } from './particles';
@@ -130,6 +130,52 @@ function dragon(g: G, q: Live, t: number, mad: number, mk: MakeCanvas, full: boo
   g.restore();
 }
 
+// ── 대장 종이문어: 둥근 머리 · 다리 여덟 ──
+const OCTO: Face[] = [
+  [2, -0.98, -0.28, -0.36, -0.22, -0.3, 0.5, -0.76, 0.42], [2, 0.98, -0.28, 0.36, -0.22, 0.3, 0.5, 0.76, 0.42], [0, 0, -1.2, -0.66, -0.98, -0.98, -0.28, -0.36, -0.22], [1, 0, -1.2, 0.66, -0.98, 0.98, -0.28, 0.36, -0.22], [1, 0, -1.2, -0.36, -0.22, 0, -0.1], [2, 0, -1.2, 0.36, -0.22, 0, -0.1],
+  [0, -0.36, -0.22, 0, -0.1, 0, 0.62, -0.3, 0.5], [1, 0.36, -0.22, 0, -0.1, 0, 0.62, 0.3, 0.5], [0, -0.52, -0.86, -0.34, -0.94, -0.4, -0.7], [0, 0.5, -0.8, 0.66, -0.7, 0.52, -0.58],
+];
+/** 문어 색: 보라 · 빨강 · 파랑 */
+const OCTO_C = [5, 0, 4];
+function octopus(g: G, q: Live, t: number, mad: number, mk: MakeCanvas, full: boolean) {
+  const c = OCTO_C[q.f.c % 3]; const r = FOE.boss.r; const n = full ? 6 : 4; g.save(); g.translate(q.x, q.y);
+  // 다리: 뿌리에서 끝으로 갈수록 작은 색종이가 이어져 흐느적거린다
+  for (let i = 0; i < 8; i++) { const u = (i - 3.5) / 3.5; const a0 = Math.PI / 2 - u * 1.25; let x = u * 8.5; let y = 5.5 - Math.abs(u) * 1.5; let a = a0; for (let j = 0; j < n; j++) { const z = 3.7 - j * (full ? 0.42 : 0.6); a += Math.sin(t / (mad > 1 ? 190 : 330) - j * 0.8 + i * 1.3) * 0.26 - u * 0.05; x += Math.cos(a) * z * 1.12; y += Math.sin(a) * z * 1.12; g.save(); g.translate(x, y); g.rotate(a - Math.PI / 2); put(g, sticker(mk, `leg${c}${j % 2}`, FIN, j % 2 ? mod(c) : WHITE), z); g.restore(); } }
+  g.rotate(Math.sin(t / 620) * 0.07); if (mad) g.translate(Math.sin(t / 26) * 0.5 * mad, 0); const puff = 1 + 0.035 * Math.sin(t / 260); g.scale(puff, 2 - puff); put(g, sticker(mk, `octo${c}`, OCTO, mod(c)), r);
+  for (const s of [-1, 1]) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(s * 10.2, 0.4); g.lineTo(s * 6.2, -3.8); g.lineTo(s * 2, 0.4); g.lineTo(s * 6.2, 4.2); g.closePath(); g.fill(); g.fillStyle = mad > 1 ? '#ff0000' : mad ? '#e8590c' : '#212529'; g.beginPath(); g.arc(s * 5.6, 0.7, 1.9, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(s * 5.6 - 0.6, 0, 0.6, 0, TAU); g.fill(); if (mad) { g.strokeStyle = '#212529'; g.lineWidth = 1.2; g.lineCap = 'round'; g.beginPath(); g.moveTo(s * 9.6, -5.4); g.lineTo(s * 3, -3); g.stroke(); } }
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 6.6, 2.5, 0, TAU); g.fill(); g.fillStyle = '#2b1040'; g.beginPath(); g.arc(0, 6.8, 1.5, 0, TAU); g.fill(); g.restore();
+}
+
+// ── 대장 종이호랑이: 이마의 王 무늬 · 줄무늬 꼬리 · 앞발 ──
+const K = '#212529';
+const TIGER_HEAD: Face[] = [
+  [2, -0.42, -0.72, -0.96, -1.16, -1.02, -0.44], [2, 0.42, -0.72, 0.96, -1.16, 1.02, -0.44], ['#ffc9d9', -0.58, -0.74, -0.88, -0.98, -0.92, -0.6], ['#ffc9d9', 0.58, -0.74, 0.88, -0.98, 0.92, -0.6],
+  [0, 0, -0.92, -0.62, -0.8, -1.08, -0.18, 0, 0.1], [1, 0, -0.92, 0.62, -0.8, 1.08, -0.18, 0, 0.1], [1, -1.08, -0.18, 0, 0.1, -0.3, 0.7, -0.86, 0.5], [2, 1.08, -0.18, 0, 0.1, 0.3, 0.7, 0.86, 0.5],
+  ['#fffaf0', 0, 0.1, -0.6, 0.36, -0.42, 0.88, 0, 1], ['#e9e0cc', 0, 0.1, 0.6, 0.36, 0.42, 0.88, 0, 1], ['#e64980', -0.2, 0.16, 0.2, 0.16, 0, 0.4],
+  [K, -0.2, -0.84, 0.2, -0.84, 0.18, -0.77, -0.18, -0.77], [K, -0.16, -0.68, 0.16, -0.68, 0.14, -0.61, -0.14, -0.61], [K, -0.22, -0.52, 0.22, -0.52, 0.2, -0.45, -0.2, -0.45], [K, -0.045, -0.84, 0.045, -0.84, 0.045, -0.45, -0.045, -0.45],
+  ...[-1, 1].flatMap((d): Face[] => [[K, d * 0.4, -0.84, d * 0.54, -0.82, d * 0.42, -0.5], [K, d * 1.06, -0.2, d * 0.98, -0.3, d * 0.66, -0.06], [K, d * 1.0, 0.04, d * 0.97, 0.16, d * 0.64, 0.14], [K, d * 0.92, 0.32, d * 0.88, 0.44, d * 0.62, 0.32]]),
+];
+const PAW: Face[] = [[0, -0.8, -0.7, 0, -1, 0, 0.9, -0.85, 0.5], [1, 0.8, -0.7, 0, -1, 0, 0.9, 0.85, 0.5], [K, -0.8, -0.5, -0.2, -0.36, -0.82, -0.2], [K, 0.8, -0.5, 0.2, -0.36, 0.82, -0.2], ['#fffaf0', -0.5, 0.62, -0.28, 0.5, -0.36, 1.1], ['#fffaf0', -0.1, 0.8, 0.12, 0.8, 0, 1.24], ['#fffaf0', 0.5, 0.62, 0.28, 0.5, 0.36, 1.1]];
+/** 호랑이 색: 주황 · 흰 호랑이 · 금빛 */
+const furOf = (c: number) => (c === 1 ? WHITE : PAPER[c === 0 ? 1 : 2]);
+function tigerSpot(g: G, q: Live, t: number) { // 뛰어내릴 자리: 웅크릴 때부터 바닥에 발자국 과녁이 뜬다
+  const { step, k } = tigerAt(q.f, t); if (step !== 'crouch' && step !== 'leap') return; const p = step === 'leap' ? 1 : k; const y = TIGER.floor; g.save(); g.translate(q.x, y); g.globalAlpha = 0.35 + 0.4 * Math.abs(Math.sin(t / 70)); g.fillStyle = 'rgba(255,70,70,.45)'; g.beginPath(); g.arc(0, 0, 13, 0, TAU); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.beginPath(); g.arc(0, 0, 13 + 14 * (1 - p), 0, TAU); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.ellipse(0, 2.4, 4.2, 3.4, 0, 0, TAU); for (const [u, v] of [[-5, -1.6], [-1.8, -4.4], [1.8, -4.4], [5, -1.6]]) { g.moveTo(u + 1.6, v); g.arc(u, v, 1.6, 0, TAU); } g.fill(); g.restore();
+}
+function tigerBoss(g: G, q: Live, t: number, mad: number, mk: MakeCanvas, full: boolean) {
+  const id = q.f.c % 3; const fur = furOf(id); const r = FOE.boss.r; const { step, k } = tigerAt(q.f, t); const low = step === 'crouch' ? Math.sin(k * Math.PI * 0.5) : 0; const out = step === 'leap' || step === 'land' ? 1 : step === 'climb' ? 1 - k : 0;
+  g.save(); g.translate(q.x, q.y); const n = full ? 8 : 5;
+  // 꼬리와 등: 주황과 검정이 번갈아
+  for (let i = n; i >= 1; i--) { const w = Math.sin(t / 340 - i * 0.55); g.save(); g.translate(8 + i * 1.9 + w * (1 + i * 0.35), -6 - i * 3.3); g.rotate(0.5 + w * 0.3); put(g, sticker(mk, `tail${id}${i % 2}`, FIN, i % 2 ? (['#495057', '#343a40', '#212529'] as const) : fur), 4.3 - i * 0.22); g.restore(); }
+  g.save(); g.translate(0, -9 + low * 2); g.scale(1.05, 0.8); put(g, sticker(mk, `back${id}`, [[2, 0, -1, -1, 0, 0, 0.9], [2, 0, -1, 1, 0, 0, 0.9], [K, -0.7, -0.3, -0.5, -0.52, -0.3, -0.1], [K, 0.7, -0.3, 0.5, -0.52, 0.3, -0.1], [K, -0.16, -0.86, 0.16, -0.86, 0, -0.3]], fur), r); g.restore();
+  g.save(); g.rotate(Math.sin(t / 520) * 0.07); if (mad) g.translate(Math.sin(t / 26) * 0.45 * mad, 0); g.translate(0, low * 2.4); g.scale(1 + low * 0.06, 1 - low * 0.08); put(g, sticker(mk, `tig${id}`, TIGER_HEAD, fur), r);
+  for (const s of [-1, 1]) { g.fillStyle = mad ? '#ffe066' : '#fff9db'; g.beginPath(); g.moveTo(s * 11.4, -4.6); g.lineTo(s * 4, -1); g.lineTo(s * 9.4, 1.4); g.closePath(); g.fill(); g.fillStyle = mad > 1 ? '#ff0000' : mad ? '#e8590c' : K; g.beginPath(); g.arc(s * 8.1, -1.2, 1.5, 0, TAU); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 0.7; g.lineCap = 'round'; for (const o of [0, 2.4]) { g.beginPath(); g.moveTo(s * 7, 6 + o); g.lineTo(s * 17, 4.6 + o * 1.7 + Math.sin(t / 200 + o) * 0.6); g.stroke(); } }
+  const open = Math.max(out, low, mad > 1 ? 0.6 : 0.2); g.fillStyle = '#5c1020'; g.beginPath(); g.ellipse(0, 9.6, 3.6, 0.8 + 3.2 * open, 0, 0, TAU); g.fill(); g.fillStyle = '#fff'; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 3, 8.8 - open); g.lineTo(s * 1.3, 8.6 - open); g.lineTo(s * 2.1, 10.4 + open); g.fill(); } g.restore();
+  // 앞발: 웅크리면 들고, 뛰면 앞으로 뻗는다
+  for (const s of [-1, 1]) { g.save(); g.translate(s * (13 - out * 4 + low), 10 - low * 7 + out * 6 + Math.sin(t / 300 + s) * 0.8); g.rotate(s * (-0.25 - low * 0.5)); put(g, sticker(mk, `paw${id}`, PAW, fur), 5.2 + out * 0.8); g.restore(); }
+  g.restore();
+}
+const BOSS_ART = { 0: dragon, 1: octopus, 2: tigerBoss } as const;
+
 function inkDot(mk: MakeCanvas, c: number): HTMLCanvasElement { // 어떤 풍경 위에서도 보이게: 흰 테 · 진한 색 · 까만 속
   return cached(`ink${c}`, () => { const e = mk(48, 48); const g = e.getContext('2d') as G; const ring = (r: number, col: string) => { g.fillStyle = col; g.beginPath(); g.arc(24, 24, r, 0, TAU); g.fill(); }; ring(22, 'rgba(20,10,50,.45)'); ring(19.5, '#ffffff'); ring(15.5, ['#e6007e', '#7a00e6', '#0b4fa8'][c]); ring(8.5, '#1a0b2e'); g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(18, 17, 3, 0, TAU); g.fill(); return e; });
 }
@@ -160,7 +206,7 @@ export function drawSky(g: G, w: number, h: number, c: SkyCourse, run: SkyRun, l
   const order: Record<FoeKind, number> = { boss: 0, wheel: 1, boat: 2, frog: 3, lamp: 4, crane: 5, moth: 6 };
   for (const q of [...run.live].sort((a, z) => order[a.f.k] - order[z.f.k])) {
     const { f } = q; const r = FOE[f.k].r; const age = t - f.t;
-    if (f.k === 'boss') { const left = q.hp / skyPlan(lv).boss; dragon(g, q, t, left > 0.66 ? 0 : left > 0.33 ? 1 : 2, mk, fx.ps.full); }
+    if (f.k === 'boss') { const left = q.hp / skyPlan(lv).boss; if (f.b === 2) tigerSpot(g, q, t); BOSS_ART[f.b ?? 0](g, q, t, left > 0.66 ? 0 : left > 0.33 ? 1 : 2, mk, fx.ps.full); }
     else {
       g.save(); g.translate(q.x, q.y);
       if (f.k === 'moth') { const wing = 0.35 + 0.65 * Math.abs(Math.cos(age / 90 + f.id)); const e = sticker(mk, `moth${f.c % 6}`, [...MOTH, ...MOTH.map((z) => flip(z, z[0] === 0 ? 1 : 2)), ['#343a40', -0.08, -0.5, 0.08, -0.5, 0.05, 0.6, -0.05, 0.6]], mod(f.c)); g.scale(wing, 1); put(g, e, r * 1.15); }

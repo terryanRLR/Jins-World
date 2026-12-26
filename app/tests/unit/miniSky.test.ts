@@ -1,7 +1,7 @@
 // 🛩️ 종이비행기 대작전의 셈: 모두 같은 코스 · 폰이 느려도 같은 결과 · 맞고 다시 날기 · 대장 · 말이 안 되는 결과 자르기.
 import { describe, expect, it } from 'vitest';
 import {
-  BOSS_AT, CHAIN_STEP, DOWN_MS, FOE, PLANE_START, POWER_MAX, SAFE_MS, SKY_H, SKY_MS, SKY_W, chainMult, foeAt, makeSky, skipSky, skyCourse, skyMax, skyPack, skyPlan, startSky, stepSky,
+  BOSSES, BOSS_AT, CHAIN_STEP, DOWN_MS, FOE, PLANE_START, POWER_MAX, SAFE_MS, SKY_H, SKY_MS, SKY_W, TIGER, bossOf, chainMult, foeAt, makeSky, skipSky, skyCourse, skyMax, skyPack, skyPlan, startSky, stepSky, tigerAt,
   type Foe, type SkyCourse, type SkyRun,
 } from '../../src/engine/mini/sky';
 import { clampResult, courseDetail, courseValue, npcCourse } from '../../src/engine/miniCourse';
@@ -78,6 +78,24 @@ describe('🛩️ 종이비행기 대작전', () => {
     for (let i = 0; i < 4; i++) { r.shots = []; r.fireAt = 0; stepSky(r, c, 'normal', PLANE_START, r.t + 16); n.push(r.shots.length); r.drops = [{ k: 'power', x: r.x, y: r.y, vx: 0, vy: 0 }]; stepSky(r, c, 'normal', PLANE_START, r.t + 16); }
     expect(n).toEqual([2, 3, 5, 7]); expect(r.power).toBe(POWER_MAX); expect(r.score).toBe(50);
   });
+  it('대장은 셋이고 씨앗으로 정해진다. 나타난다는 글도 그 대장 이름이다', () => {
+    for (const b of [0, 1, 2] as const) { const c = makeSky(30 + b, 'normal'); expect(bossOf(30 + b)).toBe(b); expect(c.foes.find((f) => f.k === 'boss')!.b).toBe(b); expect(c.waves.at(-1)!.name).toContain(BOSSES[b].name); } expect(makeSky(31, 'normal').waves.at(-1)!.name).toBe('대장 종이문어가 나타났다!');
+  });
+  it('세 대장 모두 다른 길로 움직이고, 뚝 끊기지 않고, 판 밖으로 안 나간다', () => {
+    const path = (b: number) => { const f = makeSky(30 + b, 'normal').foes.find((x) => x.k === 'boss')!; const list: { x: number; y: number }[] = []; for (let t = BOSS_AT + 1_200; t < SKY_MS; t += 16) { const p = foeAt(f, t)!; expect(p.x).toBeGreaterThan(8); expect(p.x).toBeLessThan(92); expect(p.y).toBeGreaterThan(8); expect(p.y).toBeLessThan(TIGER.floor + 1); const q = list.at(-1); if (q) expect(Math.hypot(p.x - q.x, p.y - q.y), `${b} ${t}`).toBeLessThan(6); list.push(p); } return list; };
+    const [d, o, t] = [0, 1, 2].map(path); const high = (l: { y: number }[]) => Math.max(...l.map((p) => p.y)); expect(high(d)).toBeLessThan(35); expect(high(o)).toBeGreaterThan(38); expect(high(t)).toBeGreaterThan(TIGER.floor - 1);
+  });
+  it('종이호랑이는 웅크린 자리로 그대로 뛰어내린다. 그 자리만 피하면 안 부딪힌다', () => {
+    const f = makeSky(32, 'normal').foes.find((x) => x.k === 'boss')!; let spot = -1; let leaps = 0; for (let t = BOSS_AT; t < SKY_MS; t += 16) { const s = tigerAt(f, t).step; const p = foeAt(f, t)!; if (s === 'crouch') { if (spot < 0) { spot = p.x; leaps++; } expect(p.x).toBeCloseTo(spot, 5); } else if (s === 'leap' || s === 'land') expect(p.x).toBeCloseTo(spot, 5); else if (s === 'prowl') spot = -1; } expect(leaps).toBeGreaterThanOrEqual(2); expect(TIGER.crouch - TIGER.prowl).toBeGreaterThanOrEqual(0.8);
+  });
+  it('종이문어의 먹물 커튼에는 비행기가 지나갈 틈이 꼭 하나 있다. 큰 방울은 흩어진다', () => {
+    for (const lv of MINI_LEVELS) { const c = course(foe({ k: 'boss', b: 1, m: 'hold', y: -18, vy: 32, stay: 99 })); const r = startSky(lv); r.fireAt = 1e9; const rows: number[][] = []; let was = 0; for (let t = 16; t < 14_000; t += 16) { r.safe = t + 500; stepSky(r, c, lv, PLANE_START, t); const top = r.ink.filter((b) => b.y < 2.2 && b.vx < 1 && b.vx > -1).map((b) => b.x); if (top.length > 3 && !was) rows.push(top); was = top.length > 3 ? 1 : 0; }
+      expect(rows.length, lv).toBeGreaterThan(3); for (const row of rows) { const all = [-5, ...row.sort((a, b) => a - b), 105]; const gaps = all.slice(1).map((x, i) => x - all[i]).filter((g) => g > 12); expect(gaps, lv).toHaveLength(1); expect(gaps[0]).toBeGreaterThan(18); }
+      const q = r.live[0]; q.hp = skyPlan(lv).boss * 0.5; const ev: string[] = []; for (let t = 14_000; t < 20_000; t += 16) { r.safe = t + 500; ev.push(...stepSky(r, c, lv, PLANE_START, t).map((e) => e.type)); } expect(ev, lv).toContain('split'); }
+  });
+  it('세 대장이 비슷하게 어렵다 (어느 대장이 나와도 점수가 크게 다르지 않다)', () => {
+    for (const lv of MINI_LEVELS) { const mean = [0, 1, 2].map((b) => { let v = 0; for (let s = 0; s < 8; s++) v += fly(300 + s * 3 + b, lv).score; return v / 8; }); expect(Math.max(...mean) / Math.min(...mean), lv).toBeLessThan(1.3); }
+  }, 60_000);
   it('대장을 이기면 먹물이 사라지고 축하 손님이 오는데, 쏘지 않고 부딪혀도 안 다친다', () => {
     const r = fly(3, 'easy'); expect(r.boss).toBe('down'); expect(r.over).toBe(true); expect(skyPack(r) % 2).toBe(1); expect(r.ink).toEqual([]);
     const c = course(foe({ party: true, y: PLANE_START.y })); const q = startSky('normal'); q.boss = 'down'; q.fireAt = 1e9; expect(stepSky(q, c, 'normal', PLANE_START, 800).some((e) => e.type === 'hurt')).toBe(false);
