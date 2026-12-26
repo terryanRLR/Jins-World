@@ -5,7 +5,7 @@ import type { NpcLevel } from './types';
 
 export type MiniKind = 'reaction' | 'nunchi' | 'mash' | 'shake' | 'bomb' | 'vote' | 'balance' | 'stopwatch' | 'touch' | 'flags' | 'colors'
   | 'oddcolor' | 'mathrace' | 'meteor' | 'stack' | 'wordbomb' | 'bricks' | 'dishes' | 'sudoku' | 'sky' | 'patch'
-  | 'sling' | 'golf' | 'pairs' | 'sachun' | 'ice' | 'snow' | 'siege' | 'flick' | 'war' | 'duel' | 'zoo' | 'pinball' | 'bubble' | 'tangram' | 'bell' | 'draw';
+  | 'rhythm' | 'sling' | 'golf' | 'pairs' | 'sachun' | 'ice' | 'snow' | 'siege' | 'flick' | 'war' | 'duel' | 'zoo' | 'pinball' | 'bubble' | 'tangram' | 'bell' | 'draw';
 
 /** 난이도 스위치: 코스를 만드는 모든 게임이 따른다. 쉬움은 아이 · 어르신도 편하게 */
 export type MiniLevel = 'easy' | 'normal' | 'hard';
@@ -13,13 +13,13 @@ export const MINI_LEVELS: MiniLevel[] = ['easy', 'normal', 'hard'];
 
 export const KINDS: MiniKind[] = [
   'reaction', 'nunchi', 'mash', 'shake', 'bomb', 'vote', 'balance', 'stopwatch', 'touch', 'flags', 'colors',
-  'oddcolor', 'mathrace', 'meteor', 'stack', 'wordbomb', 'bricks', 'dishes', 'sudoku', 'sky', 'patch', 'golf', 'pairs', 'sachun', 'sling',
+  'oddcolor', 'mathrace', 'meteor', 'stack', 'wordbomb', 'bricks', 'dishes', 'sudoku', 'sky', 'patch', 'golf', 'pairs', 'sachun', 'sling', 'rhythm',
   'ice', 'snow', 'siege', 'flick', 'war', 'duel', 'zoo', 'pinball', 'bubble', 'tangram', 'bell', 'draw',
 ];
 /** NPC 가 끼지 않는 게임 (가족 이야기 · 낱말을 가족이 심사해서, 설계안 1-5) */
 export const HUMAN_ONLY: MiniKind[] = ['vote', 'balance', 'wordbomb'];
 /** 한 명씩 해도 되는 게임 (폰 하나 모드, 설계안 2-6: 반응속도 · 연타 · 흔들기 + 같은 시드 코스) */
-export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch', 'touch', 'flags', 'colors', 'oddcolor', 'mathrace', 'meteor', 'stack', 'bricks', 'dishes', 'sudoku', 'sky', 'patch', 'golf', 'pairs', 'sachun', 'sling'];
+export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch', 'touch', 'flags', 'colors', 'oddcolor', 'mathrace', 'meteor', 'stack', 'bricks', 'dishes', 'sudoku', 'sky', 'patch', 'golf', 'pairs', 'sachun', 'sling', 'rhythm'];
 
 /**
  * 갈래 (오빠 요청 2026-12-22): 경쟁 = 각자 해서 기록을 겨룬다 (가장 빠르게 · 오래 · 많이), 배틀 = 서로 맞붙어서 살아남는다, 이야기 = 가족 생각을 고른다.
@@ -29,7 +29,7 @@ export type MiniGroup = 'race' | 'battle' | 'talk';
 export const KIND_SHELVES: { group: MiniGroup; title: string; list: MiniKind[] }[] = [
   { group: 'race', title: '🏁 경쟁: 오락실', list: ['sling', 'golf', 'sky', 'meteor', 'bricks', 'stack'] },
   { group: 'race', title: '🏁 경쟁: 머리 쓰기', list: ['sachun', 'pairs', 'patch', 'dishes', 'sudoku', 'mathrace', 'touch', 'oddcolor', 'colors'] },
-  { group: 'race', title: '🏁 경쟁: 순발력', list: ['reaction', 'flags', 'stopwatch', 'mash', 'shake'] },
+  { group: 'race', title: '🏁 경쟁: 순발력', list: ['rhythm', 'reaction', 'flags', 'stopwatch', 'mash', 'shake'] },
   { group: 'battle', title: '⚔️ 배틀: 끝까지 살아남기', list: ['zoo', 'pinball', 'bubble', 'tangram', 'flick', 'bell', 'siege', 'duel', 'ice', 'snow', 'war', 'nunchi', 'bomb', 'wordbomb'] },
   { group: 'talk', title: '💬 가족 이야기', list: ['draw', 'vote', 'balance'] },
 ];
@@ -87,8 +87,8 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: Ho
     hard: '처음부터 6칸! 가로, 세로, 굵은 네모 안에 1부터 6까지 한 번씩. 100초, 틀리면 −5점.' } },
   sky: { title: '종이비행기 대작전', emoji: '🛩️', how: {
     easy: '손가락으로 비행기를 움직여요. 총알은 저절로! 종이접기 친구들을 날리고, 위험하면 폭죽이 저절로 지켜 줘요. 60초 점수 내기!',
-    normal: '손가락으로 비행기를 움직여요. 총알은 저절로! 이어서 맞히면 점수가 5배까지. 위험하면 🎆 폭죽! 마지막엔 대장 종이용이 나와요.',
-    hard: '먹물이 비처럼 쏟아져요! 틈으로 빠져나가고, 스치면 점수를 더 줘요. 이어서 맞히면 5배까지, 위험하면 🎆 폭죽! 대장 종이용을 이겨요.' } },
+    normal: '손가락으로 비행기를 움직여요. 총알은 저절로! 이어서 맞히면 점수가 5배까지. 위험하면 🎆 폭죽! 마지막엔 종이용, 종이문어, 종이호랑이 가운데 대장 하나가 나와요!',
+    hard: '먹물이 비처럼 쏟아져요! 틈으로 빠져나가고, 스치면 점수를 더 줘요. 이어서 맞히면 5배까지, 위험하면 🎆 폭죽! 대장 셋 가운데 하나가 나와요. 이겨 봐요!' } },
   patch: { title: '조각보 맞추기', emoji: '🧵', how: {
     easy: '천 조각을 끌어다 빈 모양을 빈틈없이 덮어요! 가까이 가면 착 붙어요. 90초 동안 많이 만들어요. 막히면 💡 도와줘!',
     normal: '천 조각을 끌어다 빈 모양을 빈틈없이 덮어요! 톡 누르면 조각이 돌아가요. 90초 동안 많이 만들어요. 막히면 💡 도와줘!',
@@ -97,6 +97,10 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: Ho
     easy: '아무 데나 누르고 뒤로 당겼다 놓으면 감자가 날아가요! 탑을 와르르 무너뜨려 꼬마 도깨비를 쫓아내요. 모두 같은 탑으로 100초 점수 내기!',
     normal: '뒤로 당겼다 놓아서 쏴요! 도깨비는 100점, 무너진 조각은 10점. 감자를 아끼면 하나에 50점 더. 모두 같은 탑으로 100초 점수 내기!',
     hard: '감자는 적고 미리 보이는 길은 짧아요! 무거운 호박, 누르면 터지는 뻥튀기를 잘 써서 도깨비를 쫓아내요. 모두 같은 탑으로 100초 점수 내기!' } },
+  rhythm: { title: '리듬 장단', emoji: '🥁', how: {
+    easy: '상모 꼬리가 빙글빙글 돌아요. 꼬리 끝이 동그라미에 닿는 순간 아무 데나 톡! 처음 네 박은 듣고, 그다음 네 박은 몸풀기예요. 1분쯤 점수 내기!',
+    normal: '상모 꼬리 끝이 닿는 순간 북을 쳐요! 빨강 「쿵」은 왼쪽, 파랑 「덕」은 오른쪽, 노랑 「덩」은 둘 다. 노란 띠에서는 마구 두드려요. 이어서 칠수록 점수가 커지고, 헛손질하면 깎여요.',
+    hard: '빠르고 촘촘한 가락이에요! 빨강 「쿵」은 왼쪽, 파랑 「덕」은 오른쪽, 노랑 「덩」은 둘 다. 노란 띠에서는 마구 두드려요. 마지막 휘모리는 정신없이 몰아쳐요.' } },
   golf: { title: '미니 골프', emoji: '⛳', how: {
     easy: '아무 데나 누르고 뒤로 당겼다 놓으면 공이 굴러가요. 벽에 튕겨서 구멍에 넣어요! 네 홀을 적게 치고 넣은 사람이 이겨요.',
     normal: '뒤로 당겼다 놓아서 공을 굴려요. 벽에 튕기고, 풍차를 피하고, 연못을 조심해요! 다섯 홀을 적게 치고 넣은 사람이 이겨요.',
@@ -135,9 +139,9 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: Ho
     normal: '같은 동물 셋을 맞춰 톡! 이어서 터뜨리면 남의 숲에 밤송이가 떨어져요. 나에게 오는 밤송이는 크게 터뜨려서 막아요. 밤송이가 가득 차면 하트를 잃어요.',
     hard: '동물이 일곱 가지! 넷이면 폭죽, 다섯이면 무지개가 나와요. 이어서 크게 터뜨려 밤송이를 보내고, 오는 밤송이는 터뜨려서 막아요. 하트는 둘뿐!' } },
   pinball: { title: '달나라 핀볼', emoji: '🌕', how: {
-    easy: '화면 왼쪽과 오른쪽을 눌러 방망이로 공을 쳐요! 90초 동안 점수를 많이 모아요. 별 다섯이나 ㄷㅏㄹ 길을 다 채우면 다른 사람 판에 구름이나 회오리가 날아가요.',
-    normal: '왼쪽, 오른쪽을 눌러 방망이로 공을 쳐요! 90초 점수 내기예요. 별 다섯이나 ㄷㅏㄹ 길을 채우면 남의 판에 방해가 날아가요. 방해를 받는 동안은 점수가 1.5배! 마구 치면 방망이가 지쳐요.',
-    hard: '공이 빠르고 방망이가 짧아요! 90초 동안 점수를 모아요. 별 다섯이나 ㄷㅏㄹ 길을 채우면 남의 판에 방해가 날아가요. 마지막 15초 보름달에는 두 배!' } },
+    easy: '화면 왼쪽과 오른쪽을 눌러 방망이로 공을 쳐요! 90초 동안 점수를 많이 모아요. 별 다섯이나 위쪽 글자 셋을 다 채우면 다른 사람 판에 구름이나 회오리가 날아가요.',
+    normal: '왼쪽, 오른쪽을 눌러 방망이로 공을 쳐요! 90초 점수 내기예요. 별 다섯이나 위쪽 글자 셋을 채우면 남의 판에 방해가 날아가요. 방해를 받는 동안은 점수가 1.5배! 마구 치면 방망이가 지쳐요.',
+    hard: '공이 빠르고 방망이가 짧아요! 90초 동안 점수를 모아요. 별 다섯이나 위쪽 글자 셋을 채우면 남의 판에 방해가 날아가요. 마지막 15초 보름달에는 두 배!' } },
   bubble: { title: '방울방울 개구리', emoji: '🐸', how: {
     easy: '손가락으로 겨누고 떼면 방울을 쏴요! 같은 색 셋이 붙으면 톡 터지고, 매달린 방울은 우수수 떨어져요. 90초 동안 점수를 많이 모아요. 많이 떨어뜨리면 다른 사람에게 방해가 가요.',
     normal: '방울을 쏘아 같은 색 셋을 붙이면 톡! 90초 점수 내기예요. 여섯 개 넘게 떨어뜨리거나 네 번 이어서 터뜨리면 남의 판에 방해가 가요. 방해를 받는 동안은 점수가 1.5배!',
@@ -166,7 +170,7 @@ const ZOO_SCORE_HOW: Record<MiniLevel, string> = {
 const CALM_HOW: Partial<Record<MiniKind, How>> = {
   zoo: '같은 동물 셋을 맞춰 톡! 28초부터 가시바람이 모두에게 똑같이 밤송이를 떨어뜨려요. 옆에서 터뜨려 깨고, 크게 터뜨려 막으면서 끝까지 버텨요.',
   duel: '상자를 돌리고 옮겨서 가로 한 줄을 꽉 채우면 발송! 45초부터 명절 대목이라 모두에게 똑같이 반품이 와요. 줄을 채워서 막고, 창고가 넘치지 않게 버텨요.',
-  pinball: '왼쪽, 오른쪽을 눌러 방망이로 공을 쳐요! 90초 동안 점수를 많이 모아요. 별 다섯과 ㄷㅏㄹ 길을 채우면 점수가 커져요. 마구 치면 방망이가 지쳐요. 마지막 15초는 두 배!',
+  pinball: '왼쪽, 오른쪽을 눌러 방망이로 공을 쳐요! 90초 동안 점수를 많이 모아요. 별 다섯과 위쪽 글자 셋을 채우면 점수가 커져요. 마구 치면 방망이가 지쳐요. 마지막 15초는 두 배!',
   bubble: '손가락으로 겨누고 떼면 방울을 쏴요! 같은 색 셋이 붙으면 톡 터지고, 매달린 방울은 우수수 떨어져요. 90초 동안 점수를 많이 모아요. 이어서 터뜨리면 점수가 커져요.',
   war: '운석을 피해 끝까지 살아남아요! 별 셋을 먹으면 보호막이 생겨요. 서로 운석을 던지지는 않아요.',
 };

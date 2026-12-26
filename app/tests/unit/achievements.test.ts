@@ -4,7 +4,7 @@ import { ACHIEVEMENTS, ACH_SHELVES, FLASH_MS, PLAY_GAMES, achById, countOf, newT
 import { GAMES, GAME_LIST } from '../../src/engine/registry';
 import type { BaseState, SeatInfo } from '../../src/engine/types';
 import { DICE_ICON_ART, MEDAL_ART, GAME_ICON_ART, MINI_ICON_ART } from '../../src/ui/gameIconArt';
-import { MORE_ICON_ART } from '../../src/ui/moreIconArt';
+import { MORE_ICON_ART, MORE_MINI_ART } from '../../src/ui/moreIconArt';
 import { COLOR_JOKER } from '../../src/engine/onecardMath';
 import {
   CODE_ALPHABET, addCounts, cleanCode, emptyProgress, formatCode, mergeProgress, newCode,
@@ -209,7 +209,7 @@ describe('새 칭호 (0.72.0)', () => {
     for (const g of Object.keys(GAMES)) expect(GAME_ICON_ART[g] ?? MORE_ICON_ART[g], g).toMatch(/^<svg /);
     // 미니게임 고르기의 칸(미니게임 · 섞기)마다 그림이 하나씩. 남는 그림도 없다
     const minis = GAMES.minigames.settingsSchema!.find((d) => d.key === 'pick')!.options.map((o) => String(o.value));
-    expect(Object.keys(MINI_ICON_ART).sort()).toEqual([...minis].sort()); expect(new Set(Object.values(MINI_ICON_ART)).size).toBe(minis.length);
+    const miniArt = { ...MORE_MINI_ART, ...MINI_ICON_ART }; expect(Object.keys(miniArt).sort()).toEqual([...minis].sort()); expect(new Set(Object.values(miniArt)).size).toBe(minis.length);
     // 주사위 마당의 모드도
     expect(Object.keys(DICE_ICON_ART).sort()).toEqual(GAMES.dice.settingsSchema!.find((d) => d.key === 'mode')!.options.map((o) => String(o.value)).sort());
     for (const a of ACHIEVEMENTS) { expect(MEDAL_ART[a.tier]).toBeDefined(); expect(MEDAL_ART[-a.tier]).toBeDefined(); expect(ACH_SHELVES.some((h) => h.id === a.shelf), a.id).toBe(true); }
@@ -234,7 +234,7 @@ describe('진짜 게임을 돌려도 칭호가 세어진다 (NPC 끼리)', () =>
     ['dice', { mode: 'greed' }, []], ['yacht', {}, []], ['chuiniu', {}, ['liedet']], ['blackjack', {}, []], ['onecard', {}, []], ['thief', {}, ['thiefreg']],
     ['liar', {}, ['wolfboy']], ['hula', {}, []], ['sevenpoker', {}, ['pokerface']], ['holdem', {}, ['pokerface']], ['indian', {}, ['dosa']], ['tycoon', {}, ['jaebeol']], ['sevens', {}, ['lucky7']],
     ['seotda', {}, ['ddaeng']], ['gostop', {}, ['broom']], ['yut', {}, ['mo', 'hunter']], ['bingo', {}, ['bingo']], ['dots', {}, ['landlord']], ['chosung', {}, ['sejong']],
-    ['relay', {}, ['telepath']], ['mafia', {}, ['guard', 'shadow']], ['mywords', {}, ['insider']], ['minigames', { pick: 'mash', rounds: 3 }, ['minichamp']], ['kart', {}, ['racer']],
+    ['relay', {}, ['telepath']], ['mafia', {}, ['guard', 'shadow']], ['mywords', {}, ['insider']], ['minigames', { pick: 'mash', rounds: 3 }, ['minichamp']], ['kart', {}, ['racer']], ['bunsik', {}, ['boss']], ['bloom', {}, ['gardener']],
   ];
   it.each(CASES)('%s', (game, settings, want) => {
     const seen = new Set<string>();
@@ -245,7 +245,8 @@ describe('진짜 게임을 돌려도 칭호가 세어진다 (NPC 끼리)', () =>
       if (seed >= 2 && want.every((x) => seen.has(x))) break;
     }
     expect(want.filter((x) => !seen.has(x))).toEqual([]);
-    if (game !== 'mywords') expect(seen.has('champ')).toBe(true);
+    // 우당탕 분식집은 온 가족이 한편이라 이긴 판으로 안 센다
+    if (game !== 'mywords' && game !== 'bunsik') expect(seen.has('champ')).toBe(true);
   }, 60_000);
 });
 

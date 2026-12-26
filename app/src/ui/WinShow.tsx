@@ -130,6 +130,7 @@ export function plateText(w: WinShow, me: string, names: Record<string, string>)
   const list = w.stars.length > 2 ? `${w.stars.length}명` : w.stars.map((x) => (x === me ? '나' : name(x))).join(' · ');
   let title = '';
   if (w.kind === 'none') title = w.why;
+  else if (w.team) title = '다 같이 해냈어요!';
   else if (w.kind === 'caught') title = w.stars.length === 1 && iStar ? '내가 도둑이었어요!' : `도둑은 ${list}!`;
   else if (w.stars.length === 1) title = iStar ? '내가 이겼어요!' : `${name(w.stars[0])} 승리!`;
   else if (w.stars.length > 2) title = iStar ? `나랑 ${w.stars.length - 1}명 승리!` : `${w.stars.length}명 승리!`;
@@ -272,7 +273,7 @@ export function WinLayer() {
   }, [on, w?.key]);
 
   if (!on || !w) return null;
-  const text = w.kind === 'final' ? '우승!' : stepOf(w.level).word;
+  const text = w.team ? '해냈다!' : w.kind === 'final' ? '우승!' : stepOf(w.level).word;
   const size = word ? Math.min(word.height * 0.86, (word.width * 0.8) / text.length, 84) : 0;
   return (
     <div class="fx-layer win-layer" aria-hidden="true">
