@@ -1045,6 +1045,26 @@ game('우당탕 분식집', async () => {
   log('우당탕 분식집: 집기 · 하루 끝 · 칭찬 OK');
 });
 
+// ── 콩알총 대소동 (사람 둘 + NPC 둘, 첫 물결만). 들판은 그림판이라 방향키로 걷는다 ──
+game('콩알총 대소동', async () => {
+  await home();
+  await pickGame(E.page, 'kong');
+  await setRule(E.page, ['매운맛', '순한맛'], ['길이', '물결 5 (6분쯤)']);
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  for (const p of [E, F]) { await p.page.locator('.kg-card').first().waitFor({ timeout: 8000 }); assert.equal(await p.page.locator('.kg-card').count(), 3); }
+  await E.page.screenshot({ path: `${SHOTS}/22hm-콩알총-카드.png` });
+  for (const p of [E, F]) await p.page.locator('.kg-card').first().click();
+  await E.page.locator('.kg-intro').waitFor({ timeout: 10_000 });
+  await E.page.locator('.kg-intro').waitFor({ state: 'detached', timeout: 10_000 });
+  await E.page.keyboard.down('ArrowRight'); await E.page.waitForTimeout(4_000); await E.page.keyboard.up('ArrowRight');
+  await E.page.screenshot({ path: `${SHOTS}/22hn-콩알총.png` });
+  // 물결 하나를 넘기면 카드를 다시 고른다. 두 폰의 잡은 수가 거의 같다
+  const kills = async (p) => Number((await p.page.locator('.kg-kills').innerText()).replace(/\D/g, '')); const [a, b] = [await kills(E), await kills(F)]; assert.ok(Math.abs(a - b) < 25, `잡은 수 ${a} · ${b}`);
+  await E.page.locator('.kg-card').first().waitFor({ timeout: 90_000 });
+  log('콩알총 대소동: 카드 · 걷기 · 첫 물결 OK');
+});
+
 // ── 이어 그리기 (사람 둘 + NPC 둘, 네 번) ──
 game('이어 그리기', async () => {
   await home();

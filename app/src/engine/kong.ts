@@ -127,7 +127,7 @@ export const kong: GameRules<KongState, KongAction, Partial<KongSettings>> = {
   rulesVersion: 1,
   defaultSettings: KONG_DEFAULTS,
   settingsSchema: [
-    { key: 'taste', label: '매운맛', help: '순한맛은 하트가 많고 먹깨비가 약해요. 매운맛은 다 쓰러지면 바로 끝나요', options: opt([['normal', '보통맛'], ['mild', '순한맛'], ['hot', '매운맛']]) },
+    { key: 'taste', label: '매운맛', help: '순한맛은 하트가 많고 먹깨비가 약해요. 매운맛은 많이 나오고 하트가 적어요', options: opt([['normal', '보통맛'], ['mild', '순한맛'], ['hot', '매운맛']]) },
     { key: 'len', label: '길이', help: '물결마다 카드를 골라 무기를 키워요', options: opt([['normal', '물결 6 (7분쯤)'], ['short', '물결 5 (6분쯤)'], ['long', '물결 8 (10분쯤)']]) },
     { key: 'field', label: '들판', options: opt([['tour', '돌아가며'], ['bean', '한낮 콩밭'], ['market', '노을 장터'], ['moon', '달밤 논두렁']]) },
   ] as SettingDef[],

@@ -224,7 +224,7 @@ function Arena(p: P & { onHelp: () => void }) {
     g.restore(); if (V.pad >= 0) { g.fillStyle = 'rgba(255,255,255,.16)'; g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 3; g.beginPath(); g.arc(V.ox, V.oy, 56, 0, TAU); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.arc(V.ox + V.dx, V.oy + V.dy, 25, 0, TAU); g.fill(); }
     if (V.look.size > 900) V.look.clear(); if (V.hot.size > 400) for (const [k, v] of V.hot) if (ms - v > 200) V.hot.delete(k); now.current.onFrame?.(V.slam, V.cost + performance.now() - t0, w.ne);
   };
-  const g = st.gear[me]; const hearts = g ? TASTES[st.s.taste].hearts + modsOf(g).hearts : 0; const crew = hud.crew ? hud.crew.split(' ') : []; const bubbles = Object.entries(p.bubbles).filter(([x, m]) => x !== me && m?.text).slice(-2); const fresh = newFoes(st); const can = mine >= 0 && !brb;
+  const g = st.gear[me]; const hearts = g ? TASTES[st.s.taste].hearts + modsOf(g).hearts : 0; const crew = hud.crew ? hud.crew.split(' ') : []; const bubbles = Object.entries(p.bubbles).filter(([x, m]) => x !== me && m?.text).slice(-2); const fresh = newFoes(st); const can = mine >= 0 && !brb; const intro = !hud.live && st.phase === 'ready';
   return (
     <div class="bs-root kg-root">
       <Stage label="콩밭. 누른 채 밀면 걷고, 총은 저절로 나가요" class="kong" step={step} draw={draw} onPointer={press} />
@@ -234,10 +234,10 @@ function Arena(p: P & { onHelp: () => void }) {
         {hud.boss >= 0 && <div class="kg-boss" role="img" aria-label={`${FOES[wave.boss]?.name} 힘 ${hud.boss}%`}><i style={{ width: `${Math.min(100, hud.boss)}%` }} /><b>{FOES[wave.boss]?.name}</b></div>}
       </div>
       {st.participants.length > 1 && <ol class={`kg-team${st.participants.length > 5 ? ' many' : ''}`} aria-label="식구들">{st.participants.map((x, i) => players[x] && x !== me && <li key={x} id={`seat-${x}`} class={crew[i] === 'x' ? 'out' : ''} style={{ '--c': colorOf(i) }}><span class="seat-avatar"><Face face={players[x].avatar.face} /></span><b>{p.away[x] ? '💤' : crew[i] === 'x' ? '🆘' : `♥${crew[i] ?? ''}`}</b></li>)}</ol>}
-      {hud.big && <div class="kt-big kg-big" key={hud.big} aria-live="assertive">{hud.big}</div>}
+      {hud.big && !(intro && /^\d$/.test(hud.big)) && <div class="kt-big kg-big" key={hud.big} aria-live="assertive">{hud.big}</div>}
       {hud.note && <div class={`kt-note kg-note${hud.bad ? '' : ' ok'}`} key={hud.note} role="status">{hud.note}</div>}
       {bubbles.length > 0 && <div class="kt-talk kg-talk">{bubbles.map(([x, m]) => <div key={x}>{players[x] && <Face face={players[x].avatar.face} />} {m.text}</div>)}</div>}
-      {!hud.live && st.phase === 'ready' && <div class="kg-intro"><small>물결 {st.round} · {FIELD_NAME[field]}</small><h2>{wave.line}</h2>{fresh.length > 0 && <ul>{fresh.map((k) => <li key={k}><FoePic k={k} size={46} /><span><b>{FOES[k].name}</b><small>{FOES[k].text}</small></span></li>)}</ul>}<p>누른 채 밀면 걸어요. 총은 저절로 나가요!</p></div>}
+      {intro && <div class="kg-intro">{/^\d$/.test(hud.big) && <span class="bs-count" key={hud.big} aria-live="assertive">{hud.big}</span>}<small>물결 {st.round} · {FIELD_NAME[field]}</small><h2>{wave.line}</h2>{fresh.length > 0 && <ul>{fresh.map((k) => <li key={k}><FoePic k={k} size={46} /><span><b>{FOES[k].name}</b><small>{FOES[k].text}</small></span></li>)}</ul>}<p>누른 채 밀면 걸어요. 총은 저절로 나가요!</p></div>}
       {hud.wait && <div class="kt-tip">싸움터로 달려가는 중…</div>}
       {!can && st.phase === 'play' && <div class="kt-tip low">{brb ? '🚽 쉬는 동안 NPC가 맡고 있어요' : '👀 다음 물결부터 같이 해요'}</div>}
       {hud.down && can && <div class="kt-tip low kg-low">{st.participants.length > 1 ? '식구가 옆에 서 있으면 일어나요' : '조금만 기다려요'}</div>}
