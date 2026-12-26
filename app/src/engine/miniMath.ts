@@ -5,7 +5,7 @@ import type { NpcLevel } from './types';
 
 export type MiniKind = 'reaction' | 'nunchi' | 'mash' | 'shake' | 'bomb' | 'vote' | 'balance' | 'stopwatch' | 'touch' | 'flags' | 'colors'
   | 'oddcolor' | 'mathrace' | 'meteor' | 'stack' | 'wordbomb' | 'bricks' | 'dishes' | 'sudoku' | 'sky' | 'patch'
-  | 'sling' | 'golf' | 'pairs' | 'sachun' | 'ice' | 'snow' | 'siege' | 'flick' | 'war' | 'duel' | 'zoo' | 'pinball' | 'bubble' | 'tangram' | 'bell' | 'draw';
+  | 'rhythm' | 'sling' | 'golf' | 'pairs' | 'sachun' | 'ice' | 'snow' | 'siege' | 'flick' | 'war' | 'duel' | 'zoo' | 'pinball' | 'bubble' | 'tangram' | 'bell' | 'draw';
 
 /** 난이도 스위치: 코스를 만드는 모든 게임이 따른다. 쉬움은 아이 · 어르신도 편하게 */
 export type MiniLevel = 'easy' | 'normal' | 'hard';
@@ -13,13 +13,13 @@ export const MINI_LEVELS: MiniLevel[] = ['easy', 'normal', 'hard'];
 
 export const KINDS: MiniKind[] = [
   'reaction', 'nunchi', 'mash', 'shake', 'bomb', 'vote', 'balance', 'stopwatch', 'touch', 'flags', 'colors',
-  'oddcolor', 'mathrace', 'meteor', 'stack', 'wordbomb', 'bricks', 'dishes', 'sudoku', 'sky', 'patch', 'golf', 'pairs', 'sachun', 'sling',
+  'oddcolor', 'mathrace', 'meteor', 'stack', 'wordbomb', 'bricks', 'dishes', 'sudoku', 'sky', 'patch', 'golf', 'pairs', 'sachun', 'sling', 'rhythm',
   'ice', 'snow', 'siege', 'flick', 'war', 'duel', 'zoo', 'pinball', 'bubble', 'tangram', 'bell', 'draw',
 ];
 /** NPC 가 끼지 않는 게임 (가족 이야기 · 낱말을 가족이 심사해서, 설계안 1-5) */
 export const HUMAN_ONLY: MiniKind[] = ['vote', 'balance', 'wordbomb'];
 /** 한 명씩 해도 되는 게임 (폰 하나 모드, 설계안 2-6: 반응속도 · 연타 · 흔들기 + 같은 시드 코스) */
-export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch', 'touch', 'flags', 'colors', 'oddcolor', 'mathrace', 'meteor', 'stack', 'bricks', 'dishes', 'sudoku', 'sky', 'patch', 'golf', 'pairs', 'sachun', 'sling'];
+export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch', 'touch', 'flags', 'colors', 'oddcolor', 'mathrace', 'meteor', 'stack', 'bricks', 'dishes', 'sudoku', 'sky', 'patch', 'golf', 'pairs', 'sachun', 'sling', 'rhythm'];
 
 /**
  * 갈래 (오빠 요청 2026-12-22): 경쟁 = 각자 해서 기록을 겨룬다 (가장 빠르게 · 오래 · 많이), 배틀 = 서로 맞붙어서 살아남는다, 이야기 = 가족 생각을 고른다.
@@ -29,7 +29,7 @@ export type MiniGroup = 'race' | 'battle' | 'talk';
 export const KIND_SHELVES: { group: MiniGroup; title: string; list: MiniKind[] }[] = [
   { group: 'race', title: '🏁 경쟁: 오락실', list: ['sling', 'golf', 'sky', 'meteor', 'bricks', 'stack'] },
   { group: 'race', title: '🏁 경쟁: 머리 쓰기', list: ['sachun', 'pairs', 'patch', 'dishes', 'sudoku', 'mathrace', 'touch', 'oddcolor', 'colors'] },
-  { group: 'race', title: '🏁 경쟁: 순발력', list: ['reaction', 'flags', 'stopwatch', 'mash', 'shake'] },
+  { group: 'race', title: '🏁 경쟁: 순발력', list: ['rhythm', 'reaction', 'flags', 'stopwatch', 'mash', 'shake'] },
   { group: 'battle', title: '⚔️ 배틀: 끝까지 살아남기', list: ['zoo', 'pinball', 'bubble', 'tangram', 'flick', 'bell', 'siege', 'duel', 'ice', 'snow', 'war', 'nunchi', 'bomb', 'wordbomb'] },
   { group: 'talk', title: '💬 가족 이야기', list: ['draw', 'vote', 'balance'] },
 ];
@@ -97,6 +97,10 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: Ho
     easy: '아무 데나 누르고 뒤로 당겼다 놓으면 감자가 날아가요! 탑을 와르르 무너뜨려 꼬마 도깨비를 쫓아내요. 모두 같은 탑으로 100초 점수 내기!',
     normal: '뒤로 당겼다 놓아서 쏴요! 도깨비는 100점, 무너진 조각은 10점. 감자를 아끼면 하나에 50점 더. 모두 같은 탑으로 100초 점수 내기!',
     hard: '감자는 적고 미리 보이는 길은 짧아요! 무거운 호박, 누르면 터지는 뻥튀기를 잘 써서 도깨비를 쫓아내요. 모두 같은 탑으로 100초 점수 내기!' } },
+  rhythm: { title: '리듬 장단', emoji: '🥁', how: {
+    easy: '상모 꼬리가 빙글빙글 돌아요. 꼬리 끝이 동그라미에 닿는 순간 아무 데나 톡! 처음 네 박은 듣고, 그다음 네 박은 몸풀기예요. 1분쯤 점수 내기!',
+    normal: '상모 꼬리 끝이 닿는 순간 북을 쳐요! 빨강 「쿵」은 왼쪽, 파랑 「덕」은 오른쪽, 노랑 「덩」은 둘 다. 노란 띠에서는 마구 두드려요. 이어서 칠수록 점수가 커지고, 헛손질하면 깎여요.',
+    hard: '빠르고 촘촘한 가락이에요! 빨강 「쿵」은 왼쪽, 파랑 「덕」은 오른쪽, 노랑 「덩」은 둘 다. 노란 띠에서는 마구 두드려요. 마지막 휘모리는 정신없이 몰아쳐요.' } },
   golf: { title: '미니 골프', emoji: '⛳', how: {
     easy: '아무 데나 누르고 뒤로 당겼다 놓으면 공이 굴러가요. 벽에 튕겨서 구멍에 넣어요! 네 홀을 적게 치고 넣은 사람이 이겨요.',
     normal: '뒤로 당겼다 놓아서 공을 굴려요. 벽에 튕기고, 풍차를 피하고, 연못을 조심해요! 다섯 홀을 적게 치고 넣은 사람이 이겨요.',

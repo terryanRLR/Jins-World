@@ -2,9 +2,10 @@
 import { GAMES, GAME_LIST } from '../engine/registry';
 import type { AchDef } from '../engine/achievements';
 import { DICE_ICON_ART, GAME_ICON_ART, MEDAL_ART, MINI_ICON_ART } from './gameIconArt';
-import { MORE_ICON_ART } from './moreIconArt';
+import { MORE_ICON_ART, MORE_MINI_ART } from './moreIconArt';
 
 const GAME_ART: Record<string, string> = { ...MORE_ICON_ART, ...GAME_ICON_ART };
+const MINI_ART: Record<string, string> = { ...MORE_MINI_ART, ...MINI_ICON_ART };
 
 const uris = new Map<string, string>();
 const uri = (svg: string) => { let u = uris.get(svg); if (!u) { u = `data:image/svg+xml,${encodeURIComponent(svg)}`; uris.set(svg, u); } return u; };
@@ -15,14 +16,14 @@ export function GameIcon(props: { id: string; emoji: string }) {
   return art ? <img class="g-icon" src={uri(art)} alt="" draggable={false} /> : <>{props.emoji}</>;
 }
 
-/** 미니게임 그림 (미니게임 37 + 섞기 셋). 큰 게임과 이름이 겹칠 수 있어서 따로 둔다 */
+/** 미니게임 그림 (미니게임 38 + 섞기 셋). 큰 게임과 이름이 겹칠 수 있어서 따로 둔다 */
 export function MiniIcon(props: { id: string; emoji: string }) {
-  const art = MINI_ICON_ART[props.id];
+  const art = MINI_ART[props.id];
   return art ? <img class="g-icon" src={uri(art)} alt="" draggable={false} /> : <>{props.emoji}</>;
 }
 
 /** 게임 안에서 또 고르는 칸들 (미니게임 · 주사위 마당 모드): 「🚩 청기 백기」 → 그 그림. 두 곳에 같은 열쇠(duel)가 있어서 그림째로 묶는다 */
-const PICKS = ([['minigames', 'pick', MINI_ICON_ART], ['dice', 'mode', DICE_ICON_ART]] as const).flatMap(([game, key, arts]) =>
+const PICKS = ([['minigames', 'pick', MINI_ART], ['dice', 'mode', DICE_ICON_ART]] as const).flatMap(([game, key, arts]) =>
   (GAMES[game]?.settingsSchema?.find((d) => d.key === key)?.options ?? []).map((o) => ({ label: o.label, art: arts[String(o.value)] })).filter((x) => x.art));
 const pickOf = (text: string) => PICKS.find((x) => text.startsWith(x.label));
 
@@ -34,7 +35,7 @@ export function pickIcon(label: string) {
 
 /** 글 앞에 붙는 작은 게임 그림 (글자 크기를 따라간다) */
 export function GameMark(props: { id: string; mini?: boolean }) {
-  const art = (props.mini ? MINI_ICON_ART : GAME_ART)[props.id];
+  const art = (props.mini ? MINI_ART : GAME_ART)[props.id];
   return art ? <img class="g-mark" src={uri(art)} alt="" draggable={false} /> : null;
 }
 

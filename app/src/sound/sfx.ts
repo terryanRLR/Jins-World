@@ -52,6 +52,13 @@ export function unlockAudio() {
   }
 }
 
+/** 소리 시계 (초) 와, 낸 소리가 귀에 닿기까지 이 폰이 스스로 알려 준 늦음(초). 박자 게임이 소리를 미리 내려고 쓴다. 소리를 껐거나 아직 잠겨 있으면 null */
+export function soundClock(): { now: number; lag: number } | null {
+  if (!ac || ac.state !== 'running' || !loadSettings().sound) return null;
+  const lag = (ac.baseLatency || 0) + ((ac as { outputLatency?: number }).outputLatency || 0);
+  return { now: ac.currentTime, lag: Number.isFinite(lag) ? Math.min(0.4, Math.max(0, lag)) : 0 };
+}
+
 export function tone(freq: number, start: number, dur: number, type: OscillatorType = 'sine', gain = 0.18, slideTo?: number) {
   if (!ac) return;
   const t = ac.currentTime + start + later;
