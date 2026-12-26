@@ -1,6 +1,7 @@
 // 🛩️ 종이비행기 대작전 화면. 셈은 engine/mini/sky.ts, 그림은 skyArt.ts. 총알은 저절로 나가고 손가락은 움직이기만 한다.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { PLANE_START, SKY_H, SKY_MS, SKY_W, chainMult, skipSky, skyCourse, skyPack, skyPlan, startSky, stepSky, type SkyEvent } from '../../engine/mini/sky';
+import { BOSSES, PLANE_START, bossOf, SKY_H, SKY_MS, SKY_W, chainMult, skipSky, skyCourse, skyPack, skyPlan, startSky, stepSky, type SkyEvent } from '../../engine/mini/sky';
+import { eul } from '../../engine/josa';
 import { buzz } from '../../sound/sfx';
 import * as S from '../../sound/miniSound';
 import { fullFx } from '../Moments';
@@ -22,7 +23,7 @@ export function SkyGame(p: GameProps & { color?: string }) {
   const goal = useRef({ ...PLANE_START }).current; const keys = useRef(new Set<string>()).current; const want = useRef(false);
   const fx = useRef<SkyFx | null>(null); fx.current ??= { ps: new Particles(fullFx()), tilt: 0, flash: 0, banner: null, color: p.color ?? '#ff6b6b', clock: 0 };
   const [hud, setHud] = useState({ score: 0, hp: skyPlan(lv).hearts, bombs: run.bombs, mult: 1, shield: false });
-  const wave = useRef(0); const shown = useRef(0); const tick = useRef(0);
+  const wave = useRef(0); const shown = useRef(0); const tick = useRef(0); const leaps = useRef(0);
   useEffect(() => {
     const down = (e: KeyboardEvent) => { if (e.key === ' ') { want.current = true; e.preventDefault(); } else if (e.key.startsWith('Arrow')) { keys.add(e.key); e.preventDefault(); } };
     const up = (e: KeyboardEvent) => { if (keys.delete(e.key) && keys.size === 0) { goal.x = run.x; goal.y = run.y; } };
@@ -47,7 +48,10 @@ export function SkyGame(p: GameProps & { color?: string }) {
       case 'boom': S.firework(); buzz(70); ps.quake(2); for (let i = 0; i < 6; i++) ps.burst(14 + (i % 3) * 36, 26 + Math.floor(i / 3) * 40, PARTY, 20, 58, { size: 1.6, ms: 900, gravity: 26 }); break;
       case 'boss': S.siren(); buzz([60, 40, 60]); break;
       case 'rage': S.roar(); ps.quake(2.4); ps.ring(e.x, e.y, '#ff6b6b', 34, 520); f.banner = { text: '대장이 화났다!', at: run.t, hot: true }; buzz(60); break;
-      case 'bossDown': S.clear(); ps.quake(4); buzz([90, 50, 90, 50, 140]); for (let i = 0; i < 7; i++) ps.burst(e.x + (i - 3) * 9, e.y + (i % 2) * 12, [...col, ...PARTY], 26, 78, { size: 2.4, shard: i % 2 === 0, ms: 1_300, gravity: 26 }); ps.text(50, 58, `대장을 물리쳤다! +${e.n}`, '#ffe066', 7.6, 2_200); break;
+      case 'growl': S.roar(); buzz(40); if (leaps.current++ === 0) f.banner = { text: '뛰어내린다! 옆으로 피해요', at: run.t, hot: true }; else ps.text(e.x, e.y - 17, '피해요!', '#ffffff', 6, 800); break;
+      case 'stomp': S.blast(10); ps.quake(3); ps.ring(e.x, e.y, '#ffffff', 26, 420); ps.burst(e.x, e.y + 6, ['#ffffff', '#ffe8cc', '#ffd8a8'], 18, 60, { size: 1.8, ms: 520 }); buzz(60); break;
+      case 'split': S.popAir(); ps.ring(e.x, e.y, '#e599f7', 12, 300); break;
+      case 'bossDown': S.clear(); ps.quake(4); buzz([90, 50, 90, 50, 140]); for (let i = 0; i < 7; i++) ps.burst(e.x + (i - 3) * 9, e.y + (i % 2) * 12, [...col, ...PARTY], 26, 78, { size: 2.4, shard: i % 2 === 0, ms: 1_300, gravity: 26 }); ps.text(50, 58, `${eul(BOSSES[bossOf(seed)].name)} 물리쳤다! +${e.n}`, '#ffe066', 7.6, 2_200); break;
       case 'over': S.clear(); ps.text(50, 60, '착륙!', '#ffffff', 12, 2_200); for (let i = 0; i < 4; i++) ps.burst(18 + i * 21, 44, PARTY, 14, 46, { size: 1.4, ms: 1_000, gravity: 30 }); break;
     }
   };

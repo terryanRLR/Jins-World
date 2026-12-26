@@ -2,7 +2,7 @@
 // 내 공은 이 폰에서만 구르고, 「점수 · 방해를 보냈다」만 보낸다 (동물 톡톡 대결과 같은 길). 화면 왼쪽을 누르면 왼쪽 방망이, 오른쪽을 누르면 오른쪽 방망이.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { boxesOf } from '../../engine/mini/battle';
-import { FULL_MS, JAMS, PB_MS, canDrop, catchJam, dropBall, multOf, press, startPinball, stepPinball, type PbEvent, type PbRun } from '../../engine/mini/pinball';
+import { BOARDS, FULL_MS, JAMS, PB_MS, canDrop, catchJam, dropBall, multOf, press, startPinball, stepPinball, type PbEvent, type PbRun } from '../../engine/mini/pinball';
 import { buzz, play } from '../../sound/sfx';
 import * as S from '../../sound/miniSound';
 import { fullFx } from '../Moments';
@@ -23,8 +23,8 @@ const RICE = [['#fff6e6', '#f0cfa0'], ['#ffd9e8', '#f08fb8'], ['#d8f3c4', '#86c5
 export function PinballGame(p: BattleProps) {
   const { st, me, players, names } = p; const { bt, seed } = st; const lv = st.s.level; const P = st.participants; const calm = st.s.hinder === 'off'; const now = useRef(p); now.current = p;
   const t0 = useRef(playNow() + untilServer(st.goAt)).current; const t = () => playNow() - t0;
-  const run = useRef<PbRun>(null as never); run.current ??= startPinball(seed, bt.score[me] ?? 0, Math.max(0, t())); const R = run.current;
-  const ps = useRef<Particles>(null as never); ps.current ??= new Particles(fullFx()); const V = useRef({ clock: 0, glow: newGlow(), f: null as Frame | null, got: 0, sent: { at: 0, score: 0 }, last: false, shown: 0, snd: 0, chain: 0, chainAt: 0, banner: null as { text: string; at: number; bad: boolean } | null, hands: new Map<number, 0 | 1>(), keys: [false, false], flips: 0 }).current;
+  const run = useRef<PbRun>(null as never); run.current ??= startPinball(seed, bt.score[me] ?? 0, Math.max(0, t())); const R = run.current; const B = BOARDS[R.board];
+  const ps = useRef<Particles>(null as never); ps.current ??= new Particles(fullFx()); const V = useRef({ clock: 0, glow: newGlow(), f: null as Frame | null, got: 0, sent: { at: 0, score: 0 }, last: false, met: false, shown: 0, snd: 0, chain: 0, chainAt: 0, banner: null as { text: string; at: number; bad: boolean } | null, hands: new Map<number, 0 | 1>(), keys: [false, false], flips: 0 }).current;
   const [hud, setHud] = useState({ score: R.score, mult: 1, sec: Math.ceil(PB_MS / 1000), hold: true, jam: 0, moon: false }); const done = bt.step === 'show'; const resting = !!players[me]?.brb; const away = useRef(false); if (resting) away.current = true;
   const act: BattleProps['onAction'] = (a) => now.current.onAction(a); const say = (text: string, bad = false) => { V.banner = { text, at: V.clock, bad }; };
   const can = () => !isStopped() && !done && !resting && t() >= 0 && t() < PB_MS;
@@ -56,10 +56,11 @@ export function PinballGame(p: BattleProps) {
         case 'star': V.glow.star[e.i] = V.clock; S.starUp(R.stars.filter(Boolean).length); buzz(15); q.burst(x, y, ['#ffd43b', '#fff3bf'], 9, k * 40, { size: k * 0.7, ms: 520 }); q.text(x + (e.x < 50 ? k * 9 : e.x > 60 ? -k * 9 : 0), y, plus, '#ffe066', k * 4.2, 620); break;
         case 'stars': S.zap(); buzz([30, 20, 50]); q.quake(4); q.ring(x, y, '#ffd43b', k * 40, 650); q.text(x, y, `별 다섯! ${plus}`, '#ffd43b', k * 8, 1_100); break;
         case 'lane': S.starUp(3 + e.i); q.text(x, y - k * 7, plus, '#ffe066', k * 4, 600); break;
-        case 'dal': V.glow.dal = V.clock; S.good(6); buzz([20, 20, 40]); q.ring(x, y, '#ffe066', k * 26, 520); q.text(x, y + k * 6, `달! ×${R.mult} ${plus}`, '#ffe066', k * 8, 1_100); break;
+        case 'mill': if (!quiet) { S.clack(40); V.snd = V.clock; } buzz(10); q.burst(x, y, ['#ffd8a8', '#7ce7ff'], 5, k * 34, { size: k * 0.5, ms: 320 }); break;
+        case 'dal': V.glow.dal = V.clock; S.good(6); buzz([20, 20, 40]); q.ring(x, y, '#ffe066', k * 26, 520); q.text(x, y + k * 6, `${B.said}! ×${R.mult} ${plus}`, '#ffe066', k * 8, 1_100); break;
         case 'hole': V.glow.hole = V.clock; S.plunge(); buzz(30); q.text(x - k * 10, y - k * 8, plus, '#ffd43b', k * 5, 800); break;
         case 'out': S.cork(); q.burst(x, y, ['#c9a26b', '#fff'], 10, k * 40, { size: k * 0.7, ms: 420, from: Math.PI * 0.75, to: Math.PI * 1.25 }); break;
-        case 'two': S.fever(); say('🐰 토끼굴 세 번! 공이 하나 더'); break;
+        case 'two': S.fever(); say(`${B.den} 세 번! 공이 하나 더`); break;
         case 'spin': if (!quiet) { S.tock(Math.round(R.spun * 9)); V.snd = V.clock; } break;
         case 'wall': if (!quiet && e.n > 34) { S.cushion(Math.min(90, e.n * 0.5)); V.snd = V.clock; } break;
         case 'drop': S.dropBall(); buzz(15); break;
@@ -70,9 +71,9 @@ export function PinballGame(p: BattleProps) {
     }
   };
   const step = (dt: number) => {
-    V.clock += dt; ps.current.step(dt); const T = Math.min(PB_MS, t()); if (T < 0) return; const q = now.current; const rest = !!q.players[me]?.brb;
+    V.clock += dt; ps.current.step(dt); const T = Math.min(PB_MS, t()); if (T < 0) return; if (!V.met) { V.met = true; say(`${B.emoji} ${B.name}`); } const q = now.current; const rest = !!q.players[me]?.brb;
     if (!rest && q.st.bt.step !== 'show') {
-      if (away.current || T - R.t > LOST_MS) { const was = away.current; away.current = false; const score = Math.max(R.score, q.st.bt.score[me] ?? 0); Object.assign(R, startPinball(seed + Math.round(T), score, T), { stars: R.stars, lanes: R.lanes, mult: R.mult }); if (was) say('다시 이어서 해요'); } else if (R.t < PB_MS) show(stepPinball(R, lv, T, calm));
+      if (away.current || T - R.t > LOST_MS) { const was = away.current; away.current = false; const score = Math.max(R.score, q.st.bt.score[me] ?? 0); Object.assign(R, startPinball(seed + Math.round(T), score, T, R.board), { stars: R.stars, lanes: R.lanes, mult: R.mult }); if (was) say('다시 이어서 해요'); } else if (R.t < PB_MS) show(stepPinball(R, lv, T, calm));
       if (T - V.sent.at > BEAT_MS && R.score !== V.sent.score) tell();
     }
     if (T >= PB_MS && !V.last && !rest) { V.last = true; tell(); S.whistle(); }
@@ -95,7 +96,7 @@ export function PinballGame(p: BattleProps) {
     <div class="mini-box full pb">
       <div class={`mh pk-hud${hud.moon ? ' hurry' : ''}`}><div class="mh-row"><b class="mh-main">⭐ {hud.score.toLocaleString()} <small>{hud.mult > 1 ? `×${hud.mult}` : ''} {P.length > 1 ? `지금 ${rank}등` : ''}</small></b><span class="mh-right">{jam ? `${jam.emoji} ` : hud.moon ? '🌕 ' : ''}{hud.sec}초</span></div><i class="mh-bar" style={{ transform: `scaleX(${Math.min(1, (hud.sec * 1000) / PB_MS)})` }} /></div>
       <Stage label="핀볼 판. 왼쪽을 누르면 왼쪽 방망이, 오른쪽을 누르면 오른쪽 방망이" class="pin" step={step} draw={draw} onPointer={point}>
-        {tip && <span class="mst-tip pk-tip pb-tip">{hud.hold ? '👆 누르면 달이 공을 떨어뜨려요' : '👈 왼쪽 · 오른쪽 👉 눌러서 방망이로 쳐요'}<br /><small>{calm ? '별 다섯과 ㄷㅏㄹ 길을 노려요' : '별 다섯이나 ㄷㅏㄹ 길을 채우면 방해가 날아가요'}</small></span>}
+        {tip && <span class="mst-tip pk-tip pb-tip">{hud.hold ? '👆 누르면 달이 공을 떨어뜨려요' : '👈 왼쪽 · 오른쪽 👉 눌러서 방망이로 쳐요'}<br /><small>{calm ? `${B.tip}. 별 다섯과 ${B.word} 길도 노려요` : `${B.tip}. 별 다섯이나 ${B.word} 길을 채우면 방해가 날아가요`}</small></span>}
         {(done || resting) && <span class="mst-tip pk-tip">{resting ? '🚽 쉬는 동안 대리가 하고 있어요' : '⏱ 끝! 점수를 모으고 있어요'}</span>}
       </Stage>
     </div>
