@@ -152,6 +152,8 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return e.seats?.[1] ? `🌸 ${names[e.seats[0]] ?? '?'} 나감 (${names[e.seats[1]] ?? '?'}의 꽃잎)` : `🌸 ${who} 나감`;
     case 'blwin':
       return `💐 ${who} 1등!`;
+    case 'bsday':
+      return `🍢 분식집 하루 끝! 별 ${e.n ?? 0}개`;
     case 'kartwin':
       return `🛒 ${who} 1등!`;
     case 'mfgood':

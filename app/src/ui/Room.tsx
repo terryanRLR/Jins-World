@@ -62,9 +62,11 @@ import { MyWordsGame } from './MyWordsGame';
 import { DotsGame } from './DotsGame';
 import { KartGame } from './KartGame';
 import { BloomGame } from './BloomGame';
+import { BunsikGame } from './BunsikGame';
 import { openLive } from '../net/live';
 import type { KartState } from '../engine/kart';
 import type { BloomView } from '../engine/bloom/run';
+import type { BunsikView } from '../engine/bunsik';
 import { GostopGame } from './GostopGame';
 import type { YachtState } from '../engine/yacht';
 import { YachtGame } from './YachtGame';
@@ -93,7 +95,7 @@ import { RULE_CARDS } from '../engine/ruleCards';
 import { BLOCK_TEXT, THROW_COOLDOWN_MS, npcReaction, throwBlock, type Throwable } from '../engine/throwing';
 
 /** 소리 · 요약에 쓰는 게임 상태의 공통 부분 */
-type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | ThiefView | LiarView | HulaView | SevenView | HoldemView | IndianView | LiarFindView | TycoonView | SevensView | YachtView | YutView | ChosungView | BingoView | SeotdaView | RelayView | MyWordsView | MafiaView | DotsView | KartView | BloomView | GostopView | MiniView) & { session?: number };
+type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | ThiefView | LiarView | HulaView | SevenView | HoldemView | IndianView | LiarFindView | TycoonView | SevensView | YachtView | YutView | ChosungView | BingoView | SeotdaView | RelayView | MyWordsView | MafiaView | DotsView | KartView | BloomView | BunsikView | GostopView | MiniView) & { session?: number };
 type MiniView = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue' | 'bots' | 'bellX' | 'picX'> & MiniMarks;
 type OnecardView = Omit<OnecardState, 'rng' | 'deck' | 'hands' | 'callNpc'>;
 type ThiefView = Omit<ThiefState, 'rng' | 'hands' | 'tag'>;
@@ -581,6 +583,13 @@ export function Room(props: {
             ) : d.meta.game === 'bloom' ? (
               <BloomGame
                 state={st as BloomView | null} {...table}
+                clock={() => gameClock(pzRef.current, serverNow())}
+                live={(on) => openLive(code, mySeat, on)}
+                onAction={(a) => { void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
+              />
+            ) : d.meta.game === 'bunsik' ? (
+              <BunsikGame
+                state={st as BunsikView | null} {...table}
                 clock={() => gameClock(pzRef.current, serverNow())}
                 live={(on) => openLive(code, mySeat, on)}
                 onAction={(a) => { void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
