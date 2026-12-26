@@ -5,6 +5,7 @@ import { packPlan, planAt, unpackPlan } from '../../src/engine/bloom/bot';
 import { CELLS, JAR_ORDER, JAR_STEP, LOOT_IDS, at, hideLoot, isJar, makeField, startOf, xOf, yOf } from '../../src/engine/bloom/field';
 import { cellOf, walk, type Walker } from '../../src/engine/bloom/walk';
 import { CHAIN, FLAME_MS, FUSE, blank, budCell, burning, count, flow, kickBud, link, lootAt, petals, put, type Bud, type Env, type World } from '../../src/engine/bloom/world';
+import { spot } from '../../src/ui/bloom/spot';
 import { act, advance, startLocal } from '../../src/local/session';
 import { isError, type NpcLevel, type SeatInfo } from '../../src/engine/types';
 
@@ -68,4 +69,10 @@ describe('NPC', () => {
   it('길은 이웃한 칸으로만 이어지고, 벽을 안 지난다', () => { const seats = ['x', 'y', 'z'].map((x) => seat(x, { isNpc: true, npcLevel: 'hard' })); let now = 1_000; let st = wash(bloom.init({}, { now, seats }, 21)); for (let i = 0; i < 70; i++) { now += 500; const n = bloom.tick(st, { now, seats }); if (n) st = wash(n); if (st.phase !== 'play') continue; for (const x of living(st)) { const p = unpackPlan(st.bot[x]); expect(unpackPlan(packPlan(p))).toEqual(p); for (let k = 1; k < p.length; k++) { expect(Math.abs(xOf(p[k].c) - xOf(p[k - 1].c)) + Math.abs(yOf(p[k].c) - yOf(p[k - 1].c))).toBeLessThanOrEqual(1); expect(p[k].t).toBeGreaterThan(p[k - 1].t); } for (const q of p) expect(isJar(q.c)).toBe(false); expect(cellOf(planAt(p, now - st.goAt))).toBeGreaterThanOrEqual(0); } } });
   it.each(['last', 'field'] as const)('어려움 · 보통 · 쉬움 차례로 잘한다 (%s)', (mode) => { const lv: NpcLevel[] = ['hard', 'hard', 'normal', 'normal', 'easy', 'easy']; const sum: Record<string, number> = { hard: 0, normal: 0, easy: 0 }; for (let s = 1; s <= 14; s++) { const st = play(lv, { mode, ...(mode === 'field' ? { time: 60 } : {}) }, s * 77); for (const x of st.participants) sum[lv[+x[1]]] += st.got[x]; } console.info(mode, sum); expect(sum.hard).toBeGreaterThan(sum.normal); expect(sum.normal).toBeGreaterThan(sum.easy); });
   it('폰 하나로 혼자 NPC 와 끝까지 한다', () => { let s = startLocal('bloom', [{ id: 'me', name: '나', face: '🐯', bg: '', color: '', isNpc: false }, ...[1, 2].map((i) => ({ id: `n${i}`, name: `n${i}`, face: '🤖', bg: '', color: '', isNpc: true, npcLevel: 'normal' as const }))], { hearts: 1 }, 5); let done = false; for (let i = 0; i < 800 && !done; i++) { s = advance(s, 500); const st = s.full as unknown as BloomState; if (i === 20) { const r = act(s, 'me', { type: 'bud', c: startOf(st.participants.indexOf('me')), ms: s.clock - st.goAt }); if ('error' in r) throw new Error(r.error as string); s = r; } done = st.phase === 'final'; } expect(done).toBe(true); });
+});
+
+describe('화면에 놓기', () => {
+  const head = { w: 245, h: 38 }; const over = (w: number, h: number) => { const p = spot(w, h, 13, 11, head); const right = p.x0 + p.s * 13; return { ...p, right, hit: right > w - head.w && p.y0 < head.h }; };
+  it.each([[824, 378], [1080, 586], [647, 363], [548, 308], [912, 400], [1420, 800]])('눕힌 화면 %i × %i 에서 위쪽 단추 밑에 꽃밭이 안 깔리고 화면 안에 들어온다', (w, h) => { const p = over(w, h); expect(p.hit).toBe(false); expect(p.x0).toBeGreaterThan(100); expect(p.right).toBeLessThan(w - 100); expect(p.y0 + p.s * 11).toBeLessThanOrEqual(h); expect(p.s).toBeGreaterThan(20); });
+  it('세운 화면은 단추와 상관없이 그대로', () => { expect(spot(380, 700, 11, 13, head)).toEqual(spot(380, 700, 11, 13, { w: 0, h: 0 })); });
 });

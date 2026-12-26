@@ -17,6 +17,7 @@ import { HelpSheet } from './HelpSheet';
 import { fullFx } from './Moments';
 import { WinPlate } from './WinShow';
 import { board, bud, bush, colorOf, falling, flame, jar, label, loot, patch, person, PETAL, type G } from './bloom/art';
+import { spot } from './bloom/spot';
 import { setClock, untilServer } from './mini/common';
 import { Particles } from './mini/particles';
 import { isStopped, playNow } from './mini/playClock';
@@ -88,12 +89,17 @@ function Result(p: P) {
 
 /** 화면의 쪽 → 판의 쪽 (눕힌 판에서는 가로 · 세로가 바뀐다) */
 const TURNED: Dir[] = [3, 2, 1, 0];
+/** 넓은 화면에서 방 위쪽 단추가 판의 오른쪽 위 구석을 얼마나 덮나 */
+function headOf(el: HTMLElement | null): { w: number; h: number } {
+  const head = el?.closest('.fit')?.querySelector(':scope > .room-head'); const a = el?.parentElement?.getBoundingClientRect(); const b = head?.getBoundingClientRect(); const c = head?.firstElementChild?.getBoundingClientRect(); if (!a || !b || !c) return { w: 0, h: 0 };
+  const w = a.right - c.left; const h = b.bottom - a.top; return h > 8 && w > 0 && w < a.width ? { w, h } : { w: 0, h: 0 };
+}
 const KEYS: Record<string, Dir> = { ArrowUp: 0, w: 0, W: 0, 'ㅈ': 0, ArrowRight: 1, d: 1, D: 1, 'ㅇ': 1, ArrowDown: 2, s: 2, S: 2, 'ㄴ': 2, ArrowLeft: 3, a: 3, A: 3, 'ㅁ': 3 };
 
 function Garden(p: P & { onHelp: () => void }) {
   const { st, players, names, mySeat: me } = p; const now = useRef(p); now.current = p; const T0 = useRef(playNow() + untilServer(st.goAt)).current; const clock = () => playNow() - T0; const env = envOf(st); const field = st.s.mode === 'field';
   const link = useRef<LiveLink | null>(null); const run = useRef<BloomRun>(null as never); run.current ??= new BloomRun(me, st, { act: (a) => now.current.onAction(a), send: (l) => link.current?.send(l), fast: () => link.current?.fast() ?? false }, clock()); const R = run.current;
-  const V = useRef({ ms: 0, count: 9, big: '', bigAt: -1e9, note: '', noteAt: -1e9, shown: 0, keys: [] as Dir[], stick: [] as Dir[], padId: -1, ox: 0, oy: 0, turned: false, s: 30, x0: 0, y0: 0, fx: new Particles(fullFx()), warned: false, tick: 99, popAt: -1e9, chain: 0 }).current;
+  const V = useRef({ ms: 0, count: 9, big: '', bigAt: -1e9, note: '', noteAt: -1e9, shown: 0, keys: [] as Dir[], stick: [] as Dir[], padId: -1, ox: 0, oy: 0, turned: false, s: 30, x0: 0, y0: 0, fx: new Particles(fullFx()), warned: false, tick: 99, popAt: -1e9, chain: 0, head: { w: 0, h: 0 }, headAt: -1e9, mid: '' }).current; const box = useRef<HTMLOListElement>(null);
   const [hud, setHud] = useState<Hud>(HUD0); const [knob, setKnob] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null); const brb = !!players[me]?.brb; const mine = st.participants.indexOf(me);
   const big = (t: string) => { V.big = t; V.bigAt = V.ms; }; const note = (t: string) => { V.note = t; V.noteAt = V.ms; }; const nm = (x: string) => names[x] ?? '누군가';
 
@@ -133,7 +139,7 @@ function Garden(p: P & { onHelp: () => void }) {
     }
   };
   const draw = (g: G, w: number, h: number) => {
-    const T = clock(); const wide = w > h; if (wide !== V.turned) { V.turned = wide; steer(); } const [cols, rows] = wide ? [H, W] : [W, H]; const side = wide ? Math.min(190, w * 0.2) : 0; const top = wide ? 8 : 46; const foot = wide ? 8 : 158; const s = Math.floor(Math.min((w - 14 - side * 2) / cols, (h - top - foot) / rows) * 2) / 2; if (s < 6) return; const bw = s * cols; const bh = s * rows; V.s = s; V.x0 = Math.round((w - bw) / 2); V.y0 = Math.round(top + Math.max(0, (h - top - foot - bh) * (wide ? 0.5 : 0.35)));
+    const T = clock(); const wide = w > h; if (wide !== V.turned) { V.turned = wide; steer(); } const [cols, rows] = wide ? [H, W] : [W, H]; if (V.ms - V.headAt > 500) { V.headAt = V.ms; V.head = headOf(box.current); } const { s, x0, y0 } = spot(w, h, cols, rows, V.head); if (s < 6) return; const bw = s * cols; const bh = s * rows; V.s = s; V.x0 = x0; V.y0 = y0; const mid = `${Math.round(x0 + bw / 2)}px`; if (mid !== V.mid) { V.mid = mid; box.current?.parentElement?.style.setProperty('--mid', mid); }
     const world = R.w; const full = fullFx(); g.save(); V.fx.jolt(g); board(g, V.x0, V.y0, bw, bh, s, cols, rows);
     for (let c = 0; c < CELLS; c++) { if (world.paint[c] !== '.' && world.grid[c] === '.') { const [x, y] = pxc(c); patch(g, Number(world.paint[c]), s, x, y, c); } }
     // 시작 전: 내 자리를 알려 준다
@@ -165,7 +171,7 @@ function Garden(p: P & { onHelp: () => void }) {
   return (
     <>
       <Stage label="꽃밭. 화살표로 걷고 스페이스로 꽃망울을 심어요" class="bloom" step={step} draw={draw} />
-      <ol class={`bl-who${st.participants.length > 5 ? ' many' : ''}`} aria-label="사람들">{st.participants.map((x, i) => players[x] && <li key={x} id={`seat-${x}`} class={`${x === me ? 'me' : ''}${st.out[x] !== undefined ? ' out' : ''}`} style={{ '--c': colorOf(i) }}><span class="seat-avatar"><Face face={players[x].avatar.face} /></span><b>{p.away[x] ? '💤' : field ? flowers[i] ?? 0 : st.out[x] !== undefined ? '🌸' : `♥${st.hp[x] ?? 0}`}</b></li>)}</ol>
+      <ol ref={box} class={`bl-who${st.participants.length > 5 ? ' many' : ''}`} aria-label="사람들">{st.participants.map((x, i) => players[x] && <li key={x} id={`seat-${x}`} class={`${x === me ? 'me' : ''}${st.out[x] !== undefined ? ' out' : ''}`} style={{ '--c': colorOf(i) }}><span class="seat-avatar"><Face face={players[x].avatar.face} /></span><b>{p.away[x] ? '💤' : field ? flowers[i] ?? 0 : st.out[x] !== undefined ? '🌸' : `♥${st.hp[x] ?? 0}`}</b></li>)}</ol>
       <div class={`bl-time${hud.warn || (field && hud.live && hud.left <= 10_000) ? ' hot' : ''}`} role="timer">{hud.warn ? '🏺' : SEC(hud.left)}</div>
       {hud.big && <div class="kt-big bl-big" key={hud.big} aria-live="assertive">{hud.big}</div>}
       {hud.note && <div class="kt-note bl-note" key={hud.note}>{hud.note}</div>}
