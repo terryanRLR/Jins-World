@@ -12,6 +12,7 @@ import { PR_MS, pairMax, pairPack, pairSet, pairsNpc, type PairBoard } from './m
 import { SC_MS, sachunMax, sachunNpc, sachunPack, sachunSet, type ScBoard } from './mini/sachun';
 import { SL_MS, slingMax, slingNpc, slingSet, type Tower } from './mini/sling';
 import { SKY_MS, skyCourse, skyMax } from './mini/sky';
+import { makeRhythm, rhNotes, rhythmMax, rhythmNpc, type Rhythm } from './mini/rhythm';
 import { meteorCourse, meteorMax, meteorPlan } from './mini/meteor';
 import {
   type MiniKind, type MiniLevel, type Quiz, MASH_MAX, REACTION_MISS_MS, REACTION_MIN_MS, REACTION_TRIES, SHAKE_MAX, hasFever, makeQuiz, normal,
@@ -209,6 +210,9 @@ export const patchOf: (seed: number, lv: MiniLevel) => Puzzle[] = memo(patchSet)
 export const golfOf: (seed: number, lv: MiniLevel) => Hole[] = memo(golfSet);
 export const sachunOf: (seed: number, lv: MiniLevel) => ScBoard[] = memo(sachunSet);
 export const slingOf: (seed: number, lv: MiniLevel) => Tower[] = memo(slingSet);
+// ── 🥁 리듬 장단 ──
+export const rhythmOf: (seed: number, lv: MiniLevel) => Rhythm = memo(makeRhythm);
+const rhythmTop = memo((s, lv) => rhythmMax(rhythmOf(s, lv), lv));
 export const pairsOf: (seed: number, lv: MiniLevel) => PairBoard[] = memo(pairSet);
 
 // ═══ 게임마다: 길이 · 받는 범위 · 순위 · NPC · 결과 한 줄 ═══
@@ -353,6 +357,12 @@ export const COURSE: Record<CourseKind, Def> = {
     npc: (n, lv, p, s) => slingNpc(n, lv, p, slingOf(s, lv)),
     npcAt: () => SL_MS + 300,
     detail: (v) => `${v.toLocaleString()}점`,
+  },
+  rhythm: {
+    // 결과 숫자 = 점수 × 1000 + 「딱」의 수 (rhPack)
+    ms: (s, lv) => rhythmOf(s, lv).ms, end: true, clamp: (v, s, lv) => clamp(v, 0, rhythmTop(s, lv) * 1000 + rhNotes(rhythmOf(s, lv))),
+    npc: (n, lv, p, s) => rhythmNpc(rhythmOf(s, lv), n, lv, p),
+    detail: (v, s, lv) => `${Math.floor(v / 1000).toLocaleString()}점 · 딱 ${v % 1000}/${rhNotes(rhythmOf(s, lv))}`,
   },
   sky: {
     // 결과 숫자 = 점수 × 2 + 대장을 이겼나 (skyPack)

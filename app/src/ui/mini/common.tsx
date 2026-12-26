@@ -89,15 +89,15 @@ export function useCourse(p: GameProps, onEnd: () => number, quiet = false): Cou
 }
 
 /** 점수줄: 왼쪽 큰 글자 · 오른쪽 남은 시간 · 아래 줄어드는 띠. 5초 남으면 똑딱 */
-export function Hud(props: { c: Course; total: number; children: ComponentChildren; right?: ComponentChildren }) {
+export function Hud(props: { c: Course; total: number; children: ComponentChildren; right?: ComponentChildren; /** 마지막 5초 똑딱을 안 낸다 (박자 게임) */ calm?: boolean }) {
   const { c } = props;
   const run = c.running();
   useTick(200, !c.done);
   const left = c.left();
   const sec = Math.ceil(left / 1000);
-  useEffect(() => { if (run && sec <= 5 && sec > 0) hurry(sec); }, [sec, run]);
+  useEffect(() => { if (run && sec <= 5 && sec > 0 && !props.calm) hurry(sec); }, [sec, run]);
   return (
-    <div class={`mh${run && sec <= 5 ? ' hurry' : ''}`}>
+    <div class={`mh${run && sec <= 5 && !props.calm ? ' hurry' : ''}`}>
       <div class="mh-row">
         <b class="mh-main">{props.children}</b>
         <span class="mh-right">{props.right ?? (c.done ? '끝!' : run ? `${sec}초` : '곧 시작!')}</span>

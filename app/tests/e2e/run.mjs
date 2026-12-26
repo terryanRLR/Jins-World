@@ -1175,6 +1175,7 @@ game('미니게임 마당 · 룰 카드', async () => {
       // 화투 사천성: 도와줘가 알려 준 두 장을 누른다 · 동물 톡톡 대결은 아무 데나 톡 (기본은 90초 점수 내기라 떨어지는 사람이 없다)
       if (await pg.locator('.sc-help:not([disabled])').isVisible()) { if (!seen.has('화투사천성')) { seen.add('화투사천성'); await pg.screenshot({ path: `${SHOTS}/25-미니게임-화투사천성.png` }); } await pg.locator('.sc-help').click(); for (const b of await pg.locator('.sc-tile.help[data-card]').all()) await b.dispatchEvent('pointerdown').catch(() => {}); continue; }
       if (await click(pg.locator('.mst.zoo canvas').first(), '동물톡톡대결')) continue;
+      if (await click(pg.locator('.mst.rhythm canvas').first(), '리듬장단')) continue;
       if (await click(pg.locator('.wr-foe:not([disabled])').first(), '운석전쟁')) continue;
       if (await click(pg.locator('.fl-key').first(), '청기백기')) continue;
       if (await click(pg.locator('.mini-choices .btn').first(), '고르기')) continue;

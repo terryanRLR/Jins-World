@@ -4,7 +4,7 @@ import { ACHIEVEMENTS, ACH_SHELVES, FLASH_MS, PLAY_GAMES, achById, countOf, newT
 import { GAMES, GAME_LIST } from '../../src/engine/registry';
 import type { BaseState, SeatInfo } from '../../src/engine/types';
 import { DICE_ICON_ART, MEDAL_ART, GAME_ICON_ART, MINI_ICON_ART } from '../../src/ui/gameIconArt';
-import { MORE_ICON_ART } from '../../src/ui/moreIconArt';
+import { MORE_ICON_ART, MORE_MINI_ART } from '../../src/ui/moreIconArt';
 import { COLOR_JOKER } from '../../src/engine/onecardMath';
 import {
   CODE_ALPHABET, addCounts, cleanCode, emptyProgress, formatCode, mergeProgress, newCode,
@@ -209,7 +209,7 @@ describe('새 칭호 (0.72.0)', () => {
     for (const g of Object.keys(GAMES)) expect(GAME_ICON_ART[g] ?? MORE_ICON_ART[g], g).toMatch(/^<svg /);
     // 미니게임 고르기의 칸(미니게임 · 섞기)마다 그림이 하나씩. 남는 그림도 없다
     const minis = GAMES.minigames.settingsSchema!.find((d) => d.key === 'pick')!.options.map((o) => String(o.value));
-    expect(Object.keys(MINI_ICON_ART).sort()).toEqual([...minis].sort()); expect(new Set(Object.values(MINI_ICON_ART)).size).toBe(minis.length);
+    const miniArt = { ...MORE_MINI_ART, ...MINI_ICON_ART }; expect(Object.keys(miniArt).sort()).toEqual([...minis].sort()); expect(new Set(Object.values(miniArt)).size).toBe(minis.length);
     // 주사위 마당의 모드도
     expect(Object.keys(DICE_ICON_ART).sort()).toEqual(GAMES.dice.settingsSchema!.find((d) => d.key === 'mode')!.options.map((o) => String(o.value)).sort());
     for (const a of ACHIEVEMENTS) { expect(MEDAL_ART[a.tier]).toBeDefined(); expect(MEDAL_ART[-a.tier]).toBeDefined(); expect(ACH_SHELVES.some((h) => h.id === a.shelf), a.id).toBe(true); }

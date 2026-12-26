@@ -12,6 +12,8 @@ export const playNow = (): number => stopAt ?? Math.max(floor, performance.now()
 /** requestAnimationFrame 이 준 시각을 놀이 시각으로 */
 export const toPlay = (t: number): number => stopAt ?? Math.max(floor, t - gap);
 export const isStopped = (): boolean => stopAt !== null;
+/** 누른 일(e.timeStamp)이 생기고 지난 ms. 화면이 버벅여 늦게 받은 만큼을 빼려고 쓴다. 다른 시계로 적는 브라우저면 0 */
+export const sinceTouch = (stamp: number | undefined): number => { const d = stamp ? performance.now() - stamp : 0; return d > 0 && d < 400 ? d : 0; };
 
 /** 놀이 시계를 세우거나 다시 간다. game 은 그 순간의 게임 시계 (세울 때는 서기 바로 전 값) */
 export function stopPlay(on: boolean, game: number): void {
