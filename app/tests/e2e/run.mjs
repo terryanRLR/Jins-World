@@ -57,7 +57,7 @@ async function newPhone(name) {
 }
 
 /** 게임 고르기: 묶음 탭을 누르고 게임 칸을 누른다 (registry 의 GAME_LIST cat 과 같게) */
-const GAME_CAT = { kart: 'mini', bloom: 'mini', bunsik: 'party', dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', tycoon: 'card', liarfind: 'party', mafia: 'party', sevens: 'card', yut: 'board', chosung: 'party', bingo: 'board', seotda: 'card', gostop: 'card', relay: 'party', mywords: 'party', dots: 'board', minigames: 'mini' };
+const GAME_CAT = { kong: 'mini', kimjang: 'party', kart: 'mini', bloom: 'mini', bunsik: 'party', dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', tycoon: 'card', liarfind: 'party', mafia: 'party', sevens: 'card', yut: 'board', chosung: 'party', bingo: 'board', seotda: 'card', gostop: 'card', relay: 'party', mywords: 'party', dots: 'board', minigames: 'mini' };
 async function pickGame(page, id) {
   // 게임 고르기는 큰 판에서 (0.37.0). 고르면 판이 저절로 닫힌다
   const open = page.locator('button.lb-game');
@@ -1043,6 +1043,50 @@ game('우당탕 분식집', async () => {
   await E.page.locator('.bs-final').waitFor({ timeout: 20_000 });
   assert.equal(await F.page.locator('.bs-praise li').count(), 4);
   log('우당탕 분식집: 집기 · 하루 끝 · 칭찬 OK');
+});
+
+// ── 김장독을 지켜라 (사람 둘 + NPC 둘, 뒷마당 다섯 떼). 마당은 그림판이라 자리를 재서 누른다 ──
+game('김장독을 지켜라', async () => {
+  await home();
+  await pickGame(E.page, 'kimjang');
+  await setRule(E.page, ['마당', '뒷마당'], ['길이', '짧게 (다섯 떼)']);
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  await E.page.locator('.kj-card').waitFor({ timeout: 8000 });
+  await E.page.screenshot({ path: `${SHOTS}/22hm-김장독-안내.png` });
+  await E.page.locator('.kj-foot').waitFor({ timeout: 15_000 });
+  // 빈 자리(3.4, 3.9)를 누르면 무기 넷이 나오고, 고추총을 세우면 다른 폰의 배춧잎도 같이 준다
+  const box = await E.page.locator('.mst.kimjang canvas').boundingBox(); const s = Math.floor(Math.min((box.width - 12) / 10, (box.height - 164) / 13) * 4) / 4;
+  await E.page.mouse.click(box.x + 6 + (box.width - 12 - s * 10) / 2 + 3.4 * s, box.y + 50 + (box.height - 164 - s * 13) / 2 + 3.9 * s);
+  assert.equal(await E.page.locator('.kj-arms button').count(), 4);
+  await E.page.screenshot({ path: `${SHOTS}/22hn-김장독-무기.png` });
+  await E.page.locator('.kj-arms button').first().click();
+  await F.page.waitForFunction(() => Number(document.querySelector('.kj-chip.leaf b')?.textContent) <= 120, null, { timeout: 6000 });
+  await E.page.locator('.kj-closed').waitFor({ timeout: 220_000 });
+  await F.page.screenshot({ path: `${SHOTS}/22ho-김장독-끝.png` });
+  await E.page.locator('.bs-final').waitFor({ timeout: 20_000 });
+  assert.equal(await F.page.locator('.bs-praise li').count(), 4);
+  log('김장독을 지켜라: 세우기 · 한 마당 끝 · 칭찬 OK');
+});
+
+// ── 콩알총 대소동 (사람 둘 + NPC 둘, 첫 물결만). 들판은 그림판이라 방향키로 걷는다 ──
+game('콩알총 대소동', async () => {
+  await home();
+  await pickGame(E.page, 'kong');
+  await setRule(E.page, ['매운맛', '순한맛'], ['길이', '물결 5 (6분쯤)']);
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  for (const p of [E, F]) { await p.page.locator('.kg-card').first().waitFor({ timeout: 8000 }); assert.equal(await p.page.locator('.kg-card').count(), 3); }
+  await E.page.screenshot({ path: `${SHOTS}/22hm-콩알총-카드.png` });
+  for (const p of [E, F]) await p.page.locator('.kg-card').first().click();
+  await E.page.locator('.kg-intro').waitFor({ timeout: 10_000 });
+  await E.page.locator('.kg-intro').waitFor({ state: 'detached', timeout: 10_000 });
+  await E.page.keyboard.down('ArrowRight'); await E.page.waitForTimeout(4_000); await E.page.keyboard.up('ArrowRight');
+  await E.page.screenshot({ path: `${SHOTS}/22hn-콩알총.png` });
+  // 물결 하나를 넘기면 카드를 다시 고른다. 두 폰의 잡은 수가 거의 같다
+  const kills = async (p) => Number((await p.page.locator('.kg-kills').innerText()).replace(/\D/g, '')); const [a, b] = [await kills(E), await kills(F)]; assert.ok(Math.abs(a - b) < 25, `잡은 수 ${a} · ${b}`);
+  await E.page.locator('.kg-card').first().waitFor({ timeout: 90_000 });
+  log('콩알총 대소동: 카드 · 걷기 · 첫 물결 OK');
 });
 
 // ── 이어 그리기 (사람 둘 + NPC 둘, 네 번) ──

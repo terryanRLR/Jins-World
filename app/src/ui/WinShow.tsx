@@ -163,7 +163,7 @@ export function WinPlate(props: { small?: boolean }) {
   const len = signed(t.amount).length;
   return (
     <div class={`win-plate ${tone} lv${w.level}${live ? ' live' : ''}${props.small ? ' small' : ''}`} role="status" style={{ '--who': color }}>
-      {w.kind !== 'none' && w.kind !== 'caught' && w.level >= 2 && <span class="wp-word">{stepOf(w.level).word}</span>}
+      {w.kind !== 'none' && w.kind !== 'caught' && !w.team && w.level >= 2 && <span class="wp-word">{stepOf(w.level).word}</span>}
       <div class="wp-row">
         {faces.length > 0 && (
           <div class={`wp-faces n${faces.length}`}>

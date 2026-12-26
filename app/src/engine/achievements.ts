@@ -36,7 +36,7 @@ export const playedKey = (game: string) => `p${game}`;
 /** 서로 다른 게임을 몇 가지 끝까지 해 봤나 */
 export const playedKinds = (p: Counted, games: string[]) => games.filter((g) => (p.c[playedKey(g)] ?? 0) > 0).length;
 /** 끝이 있는 게임들 (연습 주사위는 끝이 없어서 뺀다). registry.ts 와 맞는지는 시험이 본다 */
-export const PLAY_GAMES = ['dice', 'yacht', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'indian', 'tycoon', 'sevens', 'seotda', 'gostop', 'yut', 'bingo', 'dots', 'liarfind', 'chosung', 'relay', 'mafia', 'mywords', 'minigames', 'kart', 'bloom', 'bunsik'];
+export const PLAY_GAMES = ['dice', 'yacht', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'indian', 'tycoon', 'sevens', 'seotda', 'gostop', 'yut', 'bingo', 'dots', 'liarfind', 'chosung', 'relay', 'mafia', 'mywords', 'minigames', 'kart', 'bloom', 'bunsik', 'kimjang', 'kong'];
 
 // id 는 서버에 저장된다: 한 번 내보낸 id 는 바꾸거나 다른 뜻으로 쓰지 않는다
 export const ACHIEVEMENTS: AchDef[] = [
@@ -82,10 +82,12 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'actor', title: '연기 대상', emoji: '🎭', how: '라이어 찾기에서 라이어로 이기기 3번', need: 3, tier: 2, shelf: 'party' },
   { id: 'shadow', title: '달밤의 그림자', emoji: '🌙', how: '달밤 마피아에서 마피아로 이기기 2번', need: 2, tier: 3, shelf: 'party' },
   { id: 'boss', title: '분식집 사장님', emoji: '🍢', how: '우당탕 분식집에서 하루에 별 셋 받기 3번', need: 3, tier: 2, shelf: 'party' },
+  { id: 'jangdok', title: '장독대 지킴이', emoji: '🏺', how: '김장독을 지켜라에서 한 마당 별 셋 받기 3번', need: 3, tier: 2, shelf: 'party' },
   // 미니게임
   { id: 'boomer', title: '폭탄 수집가', emoji: '💣', how: '폭탄 돌리기 · 폭탄 낱말에서 펑! 5번', need: 5, tier: 1, shelf: 'mini' },
   { id: 'flash', title: '번개손', emoji: '⚡', how: '반응속도 평균 230ms 미만', need: 1, tier: 2, shelf: 'mini' },
   { id: 'racer', title: '골목 레이서', emoji: '🏁', how: '장보기 카트에서 1등 3번', need: 3, tier: 2, shelf: 'mini' },
+  { id: 'kongking', title: '콩밭 대장군', emoji: '🌱', how: '콩알총 대소동에서 마지막 물결까지 다 막기 2번', need: 2, tier: 2, shelf: 'mini' },
   { id: 'gardener', title: '꽃밭 대장', emoji: '🌷', how: '펑펑 꽃밭에서 1등 3번', need: 3, tier: 2, shelf: 'mini' },
   { id: 'minichamp', title: '미니게임 대장', emoji: '🎮', how: '미니게임에서 1등 30판', need: 30, tier: 3, shelf: 'mini' },
 ];
@@ -157,6 +159,8 @@ function byLine(e: LogEntry, me: string): string | null {
     case 'mboom': return first ? 'boomer' : null;
     case 'mres': return mine ? 'minichamp' : null;
     case 'bsday': return mine && e.n === 3 ? 'boss' : null;
+    case 'kjday': return mine && e.n === 3 ? 'jangdok' : null;
+    case 'kgend': return mine && e.n === 3 ? 'kongking' : null;
     case 'kartwin': return first ? 'racer' : null;
     case 'blwin': return mine ? 'gardener' : null;
     default: return null;
