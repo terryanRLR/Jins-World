@@ -161,6 +161,8 @@ export function spotOf(st: Any): Spot {
     case 'bloom': return at(phase === 'ready');
     // 우당탕 분식집은 장사하는 가운데는 안 멈춘다: 다음 날 문을 열기 전에
     case 'bunsik': return at(phase === 'ready');
+    // 김장독을 지켜라도 도둑이 오는 가운데는 안 멈춘다: 다음 마당이 열리기 전에
+    case 'kimjang': return at(phase === 'ready');
     // 고스톱은 새 사람 차례가 막 열린 때 (고르거나 고 · 스톱을 정하는 가운데는 안 멈춘다)
     case 'gostop': return at(phase === 'play', turn, turn);
     // 이어 그리기는 책을 막 넘겨받았을 때, 다 그린 뒤에는 새 책을 막 펼쳤을 때

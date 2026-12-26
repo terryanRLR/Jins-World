@@ -39,6 +39,7 @@ import { DotsGame } from './DotsGame';
 import { KartGame } from './KartGame';
 import { BloomGame } from './BloomGame';
 import { BunsikGame } from './BunsikGame';
+import { KimjangGame } from './KimjangGame';
 import { YachtGame } from './YachtGame';
 import { MiniGame, askSensor } from './MiniGame';
 import { courseMs, type CourseKind } from '../engine/miniCourse';
@@ -115,7 +116,7 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
   const needHumans = game === 'liarfind' ? 3 : 1;
   // 이어 그리기는 넘길 사람이 있어야 해서 NPC 까지 셋
   // 달밤 마피아는 NPC 까지 넷
-  const needSeats = game === 'bunsik' ? 1 : game === 'mafia' ? 4 : game === 'relay' ? 3 : 2;
+  const needSeats = game === 'bunsik' || game === 'kimjang' ? 1 : game === 'mafia' ? 4 : game === 'relay' ? 3 : 2;
   // 장보기 카트와 펑펑 꽃밭은 저마다 폰으로 한다. 폰 하나로는 한 명과 NPC 만
   const alone = REALTIME_GAMES.includes(game) && humans > 1; const can = seats.length >= needSeats && humans >= needHumans && !alone;
   const full = seats.length >= 8;
@@ -190,6 +191,7 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
               : game === 'kart' ? '폰 하나로는 한 명이 NPC와 달려요. 다 같이 하려면 방을 만들어요.'
               : game === 'bloom' ? '폰 하나로는 한 명이 NPC와 겨뤄요. 다 같이 하려면 방을 만들어요.'
               : game === 'bunsik' ? '폰 하나로는 한 명이 NPC와 가게를 열어요. 다 같이 하려면 방을 만들어요.'
+              : game === 'kimjang' ? '폰 하나로는 한 명이 NPC와 지켜요. 다 같이 하려면 방을 만들어요.'
               : game === 'dots' ? '폰을 가운데 놓고, 차례인 사람이 선을 그어요.'
               : '차례가 오면 「○○ 차례예요」가 나와요. 그 사람에게 폰을 건네주세요.'}</p>
             <div class="actions">
@@ -369,6 +371,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
           : sess.game === 'relay' ? <RelayGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'kart' ? <KartGame {...common} state={state as never} clock={() => ref.current.clock + (rest ? 0 : Date.now() - beat.current)} />
           : sess.game === 'bunsik' ? <BunsikGame {...common} state={state as never} clock={() => ref.current.clock + (rest ? 0 : Date.now() - beat.current)} />
+          : sess.game === 'kimjang' ? <KimjangGame {...common} state={state as never} clock={() => ref.current.clock + (rest ? 0 : Date.now() - beat.current)} />
           : sess.game === 'bloom' ? <BloomGame {...common} state={state as never} clock={() => ref.current.clock + (rest ? 0 : Date.now() - beat.current)} />
           : sess.game === 'dots' ? <DotsGame {...common} state={state as never} />
           : sess.game === 'yacht' ? <YachtGame {...common} state={state as never} />

@@ -26,6 +26,7 @@ import { dots } from './dots';
 import { kart } from './kart';
 import { bloom } from './bloom';
 import { bunsik } from './bunsik';
+import { kimjang } from './kimjang';
 import { GAME_ABOUT, type About } from '../data/gameAbout';
 import type { BaseState, GameRules } from './types';
 import { withRuleCards } from './ruleCards';
@@ -65,6 +66,7 @@ export const GAMES: Record<string, AnyRules> = {
   kart: wrap(kart),
   bloom: wrap(bloom),
   bunsik: wrap(bunsik),
+  kimjang: wrap(kimjang),
   practice: withPause(practice) as unknown as AnyRules,
 };
 
@@ -108,6 +110,7 @@ export const GAME_LIST: GameTile[] = [
   { id: 'mafia', title: '달밤 마피아', emoji: '🌙', ready: true, cat: 'party', blurb: '숨은 마피아를 이야기와 투표로 찾기 (NPC까지 4명부터)' },
   { id: 'mywords', title: '내 낱말을 그려 줘', emoji: '🤫', ready: true, cat: 'party', blurb: '저마다 몰래 낸 낱말을 섞어 그리고, 빨리 맞히기! (3명부터, 온라인만)' },
   { id: 'bunsik', title: '우당탕 분식집', emoji: '🍢', ready: true, cat: 'party', blurb: '온 가족이 한편! 밀려드는 주문을 다 같이 쳐내요' },
+  { id: 'kimjang', title: '김장독을 지켜라', emoji: '🏺', ready: true, cat: 'party', blurb: '온 가족이 한편! 길목에 무기를 세워서 김치 도둑 떼를 막아요' },
   { id: 'dots', title: '땅따먹기', emoji: '🏡', ready: true, cat: 'board', blurb: '선을 하나씩 그어서 네모를 닫으면 내 땅' },
   { id: 'minigames', title: '미니게임 마당', emoji: '⚡', ready: true, cat: 'mini', blurb: '짧은 게임 모음. 섞어서 하거나 하나만 골라요' },
   { id: 'kart', title: '장보기 카트', emoji: '🛒', ready: true, cat: 'mini', blurb: '장바구니 수레로 네 가지 길을 달리기! 사이다 터뜨리고 수박 굴리기' },
