@@ -781,7 +781,7 @@ const setOpts = (opts: SettingDef['options']) => opts;
 export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> = {
   id: 'minigames',
   title: '미니게임 마당',
-  rulesVersion: 19,
+  rulesVersion: 20,
   defaultSettings: MINI_DEFAULTS,
   settingsSchema: [
     { key: 'pick', label: '게임', help: '경쟁은 기록 내기, 배틀은 맞붙기예요. 섞기는 무작위로 이어 해요', options: setOpts([

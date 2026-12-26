@@ -1008,10 +1008,9 @@ game('장보기 카트', async () => {
   log('장보기 카트: 달리기 · 골인 · 끝 OK');
 });
 
-// ── 펑펑 꽃밭 (사람 둘 + NPC 둘, 하트 하나). 시험 중인 게임이라 ?try 로 연 폰처럼 켜 두고 고른다 ──
+// ── 펑펑 꽃밭 (사람 둘 + NPC 둘, 하트 하나). ──
 game('펑펑 꽃밭', async () => {
   await home();
-  await E.page.evaluate(() => localStorage.setItem('jw.try', 'true')); await E.page.reload(); await E.page.locator('.lb-game').waitFor({ timeout: 15_000 });
   await pickGame(E.page, 'bloom');
   await setRule(E.page, ['하트', '1개'], ['시간', '1분']);
   await F.page.getByRole('button', { name: '준비 완료' }).click();
