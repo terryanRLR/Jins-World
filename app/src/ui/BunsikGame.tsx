@@ -196,7 +196,7 @@ function Shop(p: P & { onHelp: () => void }) {
     if (V.dark > 0.02) { const l: [number, number, number][] = folk.map(({ i, at: [x, y] }) => [x, y - s * 0.3, s * (i === mine ? 2.5 : 1.25)]); for (const id of R.p.tools) if (id[0] !== 'c' && heatOf(id, world.bench[id], T) !== 'empty') { const [x, y] = at(id); l.push([x, y, s * 1.3]); } const [zx, zy] = R.p.at.z0 ? at('z0') : [0, 0]; if (R.p.at.z0) l.push([zx, zy, s * (1.5 + 0.2 * Math.sin(V.ms / 160))]); night(g, w, h, V.dark, l); if (R.p.at.z0) text(g, `⚡ ${world.cooks.filter((c) => c.job === 'work' && c.q[0] === 'z0').length}/${fuseNeed(R.e)}`, zx, zy - s * 1.05, Math.max(14, s * 0.46), '#ffe066'); }
     V.marks = V.marks.filter((m) => V.ms - m.at < 320); for (const m of V.marks) { const q = (V.ms - m.at) / 320; g.globalAlpha = 1 - q; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(m.x, m.y, 8 + q * 20, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; } V.fx.draw(g); g.restore();
   };
-  const bubbles = Object.entries(p.bubbles).filter(([x, m]) => x !== me && m?.text).slice(-2); const top = goals[2]; const h = hud.h; const can = mine >= 0 && !brb;
+  const bubbles = Object.entries(p.bubbles).filter(([x, m]) => x !== me && m?.text).slice(-2); const top = goals[2]; const h = hud.h; const can = mine >= 0 && !brb; const card = !hud.live && st.phase === 'ready'; // 안내 카드가 떠 있으면 셋 둘 하나는 카드 구석에 (제목을 안 가리게)
   const tip = !can ? (brb ? '🚽 쉬는 동안 NPC가 맡고 있어요' : '👀 다음 날부터 같이 해요') : hud.job === 'work' ? <><b>뚝딱뚝딱!</b> 둘이 하면 두 배로 빨라요</> : hud.job === 'wait' ? <><b>익기를 기다려요.</b> 다른 곳을 눌러도 돼요</> : isFood(h) ? <><Pic h={h} size={34} /><b>{FOOD[h].name}</b> {side === 1 && HOLD[h] !== '도마' ? '가운데 선반에 올려서 건네요' : `${HOLD[h]}에 넣어요`}</> : isDish(h) ? <><Pic h={h} size={34} /><b>{DISH[h].name}</b> {side === 1 ? '가운데 선반에 올려서 건네요' : '손님에게 가져다줘요'}</> : isDish(hud.ask) && hud.bring ? <><Pic h={hud.ask} size={34} /><b>{DISH[hud.ask].name}</b> 다 됐어요! 빈손으로 눌러서 담아요</> : isDish(hud.ask) ? <><small>급한 주문</small><Pic h={hud.ask} size={34} /><How d={hud.ask} /></> : <>다음 손님을 기다려요</>;
   return (
     <div class="bs-root" ref={root}>
@@ -206,12 +206,12 @@ function Shop(p: P & { onHelp: () => void }) {
         <div class="bs-goal" role="img" aria-label={`매출 ${won(hud.money)}, 별 셋은 ${won(top)}`}><i style={{ width: `${Math.min(100, (hud.money / top) * 100)}%` }} />{goals.map((x, i) => <span key={i} class={hud.money >= x ? 'on' : ''} style={{ left: `${(x / top) * 100}%` }}>★</span>)}<b>{won(hud.money)}</b></div>
         <button class="chip ghost bs-help" onClick={p.onHelp} aria-label="규칙 보기">?</button>
       </div>
-      {hud.big && <div class="kt-big bs-big" key={hud.big} aria-live="assertive">{hud.big}</div>}
+      {hud.big && !card && <div class="kt-big bs-big" key={hud.big} aria-live="assertive">{hud.big}</div>}
       {hud.note && <div class={`kt-note bs-note${hud.bad ? '' : ' ok'}`} key={hud.note} role="status">{hud.note}</div>}
       {bubbles.length > 0 && <div class="kt-talk bs-talk">{bubbles.map(([x, m]) => <div key={x}>{players[x] && <Face face={players[x].avatar.face} />} {m.text}</div>)}</div>}
-      {!hud.live && st.phase === 'ready' && (
+      {card && (
         <div class="bs-card">
-          <small>{dayName(st)}</small><h2>{def.title}</h2><p>{def.line}</p>
+          {hud.big && <b class="bs-count" key={hud.big} aria-live="assertive">{hud.big}</b>}<small>{dayName(st)}</small><h2>{def.title}</h2><p>{def.line}</p>
           <ul>{def.menu.map((d) => <li key={d}><Pic h={d} size={40} /><b>{DISH[d].name}</b><How d={d} size={30} /></li>)}</ul>
           <p class="bs-role">{side === 2 ? '온 가족이 한편! 누르면 거기로 달려가요' : side === 0 ? <>나는 <b>불 쪽</b>! 건네받아 끓이고 손님에게 내줘요</> : <>나는 <b>재료 쪽</b>! 선반에 올려서 건네줘요</>}</p>
         </div>
