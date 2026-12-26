@@ -17,7 +17,7 @@ import { GameLabel } from './GameIcon';
 import { HelpSheet } from './HelpSheet';
 import { fullFx } from './Moments';
 import { WinPlate } from './WinShow';
-import { TAU, bean, bolt, boomer, cloud, colorOf, foe, gift, ground, hero, peanut, pea, pod, pointer, puffy, redbean, rock, rolling, seed, swipe, text, tofu, warn, type G } from './kong/art';
+import { TAU, bean, bolt, boomer, cloud, colorOf, foe, gift, ground, hero, hunt, peanut, pea, pod, pointer, puffy, redbean, rock, rolling, seed, swipe, text, tofu, warn, type G } from './kong/art';
 import { CardPic, FoePic } from './kong/Pic';
 import { setClock, untilServer } from './mini/common';
 import { Particles } from './mini/particles';
@@ -192,7 +192,7 @@ function Arena(p: P & { onHelp: () => void }) {
   const draw = (g: G, W: number, H: number) => {
     const t0 = performance.now(); const T = clock(); const w = R.w; const f = R.part(T); const s = zoomOf(W, H); V.s = s; V.w = W; V.h = H; const eyes = mine >= 0 ? mine : 0; const [mx, my] = R.spot(eyes, f);
     // 나를 가운데에. 들판 끝에서는 조금만 더 보인다
-    const hold = (v: number, half: number) => { const m = 1.6; return half * 2 >= FIELD + m * 2 ? FIELD / 2 : Math.max(half - m, Math.min(FIELD - half + m, v)); }; V.cx = hold(mx / U, W / 2 / s); V.cy = hold(my / U, H / 2 / s); const ms = V.ms; const t = T / BEAT; const lite = V.lite;
+    const hold = (v: number, half: number, a = 1.6, b = 1.6) => (half * 2 >= FIELD + a + b ? (FIELD + b - a) / 2 : Math.max(half - a, Math.min(FIELD - half + b, v))); V.cx = hold(mx / U, W / 2 / s); /* 위아래 끝에 붙어도 하트 · 대장 힘 · 알림 글에 안 가리게 더 넘어간다 */ V.cy = hold(my / U, H / 2 / s, 150 / s, 130 / s); const ms = V.ms; const t = T / BEAT; const lite = V.lite;
     g.save(); V.fx.jolt(g); ground(g, field, W, H, s, V.cx, V.cy, FIELD); const cold = w.t < w.freeze;
     for (let i = 0; i < w.nz; i++) if (w.zk[i] === 1) { const [x, y] = px(w.zx[i], w.zy[i]); warn(g, s, x, y, w.zr[i] / U, 1 - (w.zt[i] - t) / 26); }
     for (let i = 0; i < w.n; i++) { const a = R.p.arms[i].find((x) => x.a === 'stink'); if (a && !w.down[i]) { const [x, y] = px(...R.spot(i, f)); cloud(g, s, x, y, a.s.r / U, ms, i === mine); } }
@@ -220,6 +220,8 @@ function Arena(p: P & { onHelp: () => void }) {
     if (mine >= 0 && !w.down[mine] && T >= 2_500) { const [x, y] = px(mx, my); const u = y - s * (1.12 + 0.06 * Math.sin(ms / 170)); g.fillStyle = '#ffe066'; g.strokeStyle = 'rgba(30,22,45,.85)'; g.lineWidth = Math.max(2, s * 0.08); g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - s * 0.2, u - s * 0.24); g.lineTo(x + s * 0.2, u - s * 0.24); g.lineTo(x, u); g.closePath(); g.stroke(); g.fill(); }
     // 이름은 시작할 때만. 화면 밖 식구는 화살표로
     for (let i = 0; i < w.n; i++) { const [wx, wy] = R.spot(i, f); const [x, y] = px(wx, wy); const pl = now.current.players[st.participants[i]]; if (seen(wx, wy, -0.2)) { if (T < 2_500 || w.down[i]) text(g, i === mine ? '나' : nm(i), x, y - s * 1.25, Math.max(13, s * 0.4), i === mine ? '#ffe066' : '#fff'); continue; } if (i === mine) continue; const a = Math.atan2(y - H / 2, x - W / 2); const m = s * 0.95; const q = Math.min((W / 2 - m) / Math.max(1e-6, Math.abs(Math.cos(a))), (H / 2 - m * 1.6) / Math.max(1e-6, Math.abs(Math.sin(a)))); pointer(g, W / 2 + Math.cos(a) * q, H / 2 + Math.sin(a) * q + s * 0.3, a, s * 0.86, colorOf(i), pl?.avatar.face ?? '🙂', w.down[i] > 0, ms); }
+    // 화면 밖 대장도: 어디 있는지 몰라서 못 잡는 일이 없게
+    { const i = w.bossId && !w.bossAt ? w.eid.indexOf(w.bossId) : -1; if (i >= 0 && i < w.ne && !seen(w.ex[i], w.ey[i], 0.3)) { const [x, y] = px(w.ex[i], w.ey[i]); const a = Math.atan2(y - H / 2, x - W / 2); const m = s * 1.05; const q = Math.min((W / 2 - m) / Math.max(1e-6, Math.abs(Math.cos(a))), (H / 2 - m) / Math.max(1e-6, Math.abs(Math.sin(a)))); hunt(g, W / 2 + Math.cos(a) * q, Math.max(150 + s * 0.8, H / 2 + Math.sin(a) * q), a, s, w.ek[i], ms); } }
     for (let i = 0; i < w.ni; i++) if (!seen(w.ix[i], w.iy[i], -0.3)) { const [x, y] = px(w.ix[i], w.iy[i]); const a = Math.atan2(y - H / 2, x - W / 2); const m = s * 0.7; const q = Math.min((W / 2 - m) / Math.max(1e-6, Math.abs(Math.cos(a))), (H / 2 - m * 2) / Math.max(1e-6, Math.abs(Math.sin(a)))); gift(g, w.ik[i], s * 0.7, W / 2 + Math.cos(a) * q, H / 2 + Math.sin(a) * q, ms); }
     g.restore(); if (V.pad >= 0) { g.fillStyle = 'rgba(255,255,255,.16)'; g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 3; g.beginPath(); g.arc(V.ox, V.oy, 56, 0, TAU); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.arc(V.ox + V.dx, V.oy + V.dy, 25, 0, TAU); g.fill(); }
     if (V.look.size > 900) V.look.clear(); if (V.hot.size > 400) for (const [k, v] of V.hot) if (ms - v > 200) V.hot.delete(k); now.current.onFrame?.(V.slam, V.cost + performance.now() - t0, w.ne);

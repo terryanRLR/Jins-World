@@ -131,6 +131,9 @@ export function warn(g: G, s: number, x: number, y: number, r: number, q: number
 /** 화면 밖에 있는 식구를 가리키는 화살표 */
 export function pointer(g: G, x: number, y: number, a: number, s: number, c: string, face: string, sos: boolean, clock: number): void { const z = sos ? 1 + 0.12 * Math.sin(clock / 90) : 1; g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = sos ? '#ff4d4d' : c; g.beginPath(); g.moveTo(s * 0.86 * z, 0); g.lineTo(s * 0.34, -s * 0.36); g.lineTo(s * 0.34, s * 0.36); g.fill(); g.restore(); dot(g, x, y, s * 0.5 * z, sos ? '#ff4d4d' : c); dot(g, x, y, s * 0.41 * z, 'rgba(255,255,255,.9)'); paintFace(g, face, x, y, s * 0.8 * z, ''); if (sos) text(g, '도와줘!', x, y + s * 0.78, s * 0.42, '#fff'); }
 
+/** 화면 밖 대장이 있는 쪽: 빨간 화살표 안에 얼굴 */
+export function hunt(g: G, x: number, y: number, a: number, s: number, k: number, clock: number): void { const z = 1 + 0.07 * Math.sin(clock / 140); const c = '#e03131'; g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = c; g.beginPath(); g.moveTo(s * 0.98 * z, 0); g.lineTo(s * 0.4, -s * 0.42); g.lineTo(s * 0.4, s * 0.42); g.fill(); g.restore(); dot(g, x, y, s * 0.58, c); dot(g, x, y, s * 0.49, '#ffe9e3'); foe(g, k, (s * 0.38) / (FOES[k].r / 1000), x, y, -1, 0, false, false, false); }
+
 // ═══ 카드 그림 ═══ 한 변이 1
 export function cardArt(g: G, c: Card): void {
   const P = Math.PI; switch (c) {
