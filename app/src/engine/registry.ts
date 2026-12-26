@@ -26,6 +26,7 @@ import { dots } from './dots';
 import { kart } from './kart';
 import { bloom } from './bloom';
 import { bunsik } from './bunsik';
+import { kong } from './kong';
 import { GAME_ABOUT, type About } from '../data/gameAbout';
 import type { BaseState, GameRules } from './types';
 import { withRuleCards } from './ruleCards';
@@ -65,6 +66,7 @@ export const GAMES: Record<string, AnyRules> = {
   kart: wrap(kart),
   bloom: wrap(bloom),
   bunsik: wrap(bunsik),
+  kong: wrap(kong),
   practice: withPause(practice) as unknown as AnyRules,
 };
 
@@ -112,6 +114,7 @@ export const GAME_LIST: GameTile[] = [
   { id: 'minigames', title: '미니게임 마당', emoji: '⚡', ready: true, cat: 'mini', blurb: '짧은 게임 모음. 섞어서 하거나 하나만 골라요' },
   { id: 'kart', title: '장보기 카트', emoji: '🛒', ready: true, cat: 'mini', blurb: '장바구니 수레로 네 가지 길을 달리기! 사이다 터뜨리고 수박 굴리기' },
   { id: 'bloom', title: '펑펑 꽃밭', emoji: '💐', ready: true, cat: 'mini', blurb: '꽃망울을 심고 숨기! 꽃잎이 펑 터지는 장독대 대결 (NPC까지 2명부터)' },
+  { id: 'kong', title: '콩알총 대소동', emoji: '🌱', ready: true, cat: 'mini', blurb: '온 가족이 한편! 걷기만 하면 총은 저절로, 몰려오는 먹깨비 떼를 쓸어버리기' },
 ];
 
 /** 고르기 전에 보는 설명 (무엇을 하나 · 어떻게 이기나) */

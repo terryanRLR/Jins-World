@@ -8,9 +8,9 @@ import { SOLO_KINDS, type MiniKind } from '../engine/miniMath';
 import { callersOf, type LiarState } from '../engine/liar';
 
 /** 폰 하나 모드로 할 수 있는 게임. 미니게임 마당은 한 명씩 해도 되는 것만 */
-export const LOCAL_GAMES = ['dice', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'sevens', 'tycoon', 'liarfind', 'mafia', 'yacht', 'minigames', 'yut', 'chosung', 'bingo', 'seotda', 'relay', 'dots', 'gostop', 'kart', 'bloom', 'bunsik'];
+export const LOCAL_GAMES = ['dice', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'sevens', 'tycoon', 'liarfind', 'mafia', 'yacht', 'minigames', 'yut', 'chosung', 'bingo', 'seotda', 'relay', 'dots', 'gostop', 'kart', 'bloom', 'bunsik', 'kong'];
 /** 차례 없이 저마다 폰으로 바로 움직이는 게임: 폰 하나로는 한 명과 NPC 만, 시계는 진짜 시간대로 */
-export const REALTIME_GAMES = ['kart', 'bloom', 'bunsik'];
+export const REALTIME_GAMES = ['kart', 'bloom', 'bunsik', 'kong'];
 
 export interface LocalSeat {
   id: string;

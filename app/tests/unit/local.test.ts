@@ -123,8 +123,8 @@ function tryMove(s: LocalSession, seat: string): LocalSession {
 
 describe('폰 하나 모드 (설계안 2-6)', () => {
   it('인터넷 없이 모든 게임이 끝까지 된다 (사람 둘 + NPC 하나)', () => {
-    // 라이어 찾기는 사람이 셋 있어야 해서, 초성 퀴즈는 입으로 외치는 게임이라, 장보기 카트 · 펑펑 꽃밭 · 우당탕 분식집은 차례 없이 하는 게임이라(kart · bloom · bunsik.test.ts) 저마다의 시험에서 따로 본다
-    for (const game of LOCAL_GAMES.filter((g) => g !== 'liarfind' && g !== 'chosung' && g !== 'kart' && g !== 'bloom' && g !== 'bunsik')) {
+    // 라이어 찾기는 사람이 셋 있어야 해서, 초성 퀴즈는 입으로 외치는 게임이라, 장보기 카트 · 펑펑 꽃밭 · 우당탕 분식집 · 콩알총 대소동은 차례 없이 하는 게임이라(kart · bloom · bunsik · kong.test.ts) 저마다의 시험에서 따로 본다
+    for (const game of LOCAL_GAMES.filter((g) => g !== 'liarfind' && g !== 'chosung' && g !== 'kart' && g !== 'bloom' && g !== 'bunsik' && g !== 'kong')) {
       // 달밤 마피아는 넷부터
       const who = game === 'mafia' ? [...seats, { ...seats[2], id: 'z1' }, { ...seats[2], id: 'z2' }] : seats;
       let s = startLocal(game, who, {}, 11);

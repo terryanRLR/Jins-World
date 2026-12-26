@@ -234,7 +234,7 @@ describe('진짜 게임을 돌려도 칭호가 세어진다 (NPC 끼리)', () =>
     ['dice', { mode: 'greed' }, []], ['yacht', {}, []], ['chuiniu', {}, ['liedet']], ['blackjack', {}, []], ['onecard', {}, []], ['thief', {}, ['thiefreg']],
     ['liar', {}, ['wolfboy']], ['hula', {}, []], ['sevenpoker', {}, ['pokerface']], ['holdem', {}, ['pokerface']], ['indian', {}, ['dosa']], ['tycoon', {}, ['jaebeol']], ['sevens', {}, ['lucky7']],
     ['seotda', {}, ['ddaeng']], ['gostop', {}, ['broom']], ['yut', {}, ['mo', 'hunter']], ['bingo', {}, ['bingo']], ['dots', {}, ['landlord']], ['chosung', {}, ['sejong']],
-    ['relay', {}, ['telepath']], ['mafia', {}, ['guard', 'shadow']], ['mywords', {}, ['insider']], ['minigames', { pick: 'mash', rounds: 3 }, ['minichamp']], ['kart', {}, ['racer']], ['bunsik', {}, ['boss']], ['bloom', {}, ['gardener']],
+    ['relay', {}, ['telepath']], ['mafia', {}, ['guard', 'shadow']], ['mywords', {}, ['insider']], ['minigames', { pick: 'mash', rounds: 3 }, ['minichamp']], ['kart', {}, ['racer']], ['bunsik', {}, ['boss']], ['kong', { len: 'short', taste: 'mild' }, ['kongking']], ['bloom', {}, ['gardener']],
   ];
   it.each(CASES)('%s', (game, settings, want) => {
     const seen = new Set<string>();
@@ -245,8 +245,8 @@ describe('진짜 게임을 돌려도 칭호가 세어진다 (NPC 끼리)', () =>
       if (seed >= 2 && want.every((x) => seen.has(x))) break;
     }
     expect(want.filter((x) => !seen.has(x))).toEqual([]);
-    // 우당탕 분식집은 온 가족이 한편이라 이긴 판으로 안 센다
-    if (game !== 'mywords' && game !== 'bunsik') expect(seen.has('champ')).toBe(true);
+    // 우당탕 분식집과 콩알총 대소동은 온 가족이 한편이라 이긴 판으로 안 센다
+    if (game !== 'mywords' && game !== 'bunsik' && game !== 'kong') expect(seen.has('champ')).toBe(true);
   }, 60_000);
 });
 
