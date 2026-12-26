@@ -1045,6 +1045,30 @@ game('우당탕 분식집', async () => {
   log('우당탕 분식집: 집기 · 하루 끝 · 칭찬 OK');
 });
 
+// ── 김장독을 지켜라 (사람 둘 + NPC 둘, 뒷마당 다섯 떼). 마당은 그림판이라 자리를 재서 누른다 ──
+game('김장독을 지켜라', async () => {
+  await home();
+  await pickGame(E.page, 'kimjang');
+  await setRule(E.page, ['마당', '뒷마당'], ['길이', '짧게 (다섯 떼)']);
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  await E.page.locator('.kj-card').waitFor({ timeout: 8000 });
+  await E.page.screenshot({ path: `${SHOTS}/22hm-김장독-안내.png` });
+  await E.page.locator('.kj-foot').waitFor({ timeout: 15_000 });
+  // 빈 자리(3.4, 3.9)를 누르면 무기 넷이 나오고, 고추총을 세우면 다른 폰의 배춧잎도 같이 준다
+  const box = await E.page.locator('.mst.kimjang canvas').boundingBox(); const s = Math.floor(Math.min((box.width - 12) / 10, (box.height - 164) / 13) * 4) / 4;
+  await E.page.mouse.click(box.x + 6 + (box.width - 12 - s * 10) / 2 + 3.4 * s, box.y + 50 + (box.height - 164 - s * 13) / 2 + 3.9 * s);
+  assert.equal(await E.page.locator('.kj-arms button').count(), 4);
+  await E.page.screenshot({ path: `${SHOTS}/22hn-김장독-무기.png` });
+  await E.page.locator('.kj-arms button').first().click();
+  await F.page.waitForFunction(() => Number(document.querySelector('.kj-chip.leaf b')?.textContent) <= 120, null, { timeout: 6000 });
+  await E.page.locator('.kj-closed').waitFor({ timeout: 220_000 });
+  await F.page.screenshot({ path: `${SHOTS}/22ho-김장독-끝.png` });
+  await E.page.locator('.bs-final').waitFor({ timeout: 20_000 });
+  assert.equal(await F.page.locator('.bs-praise li').count(), 4);
+  log('김장독을 지켜라: 세우기 · 한 마당 끝 · 칭찬 OK');
+});
+
 // ── 이어 그리기 (사람 둘 + NPC 둘, 네 번) ──
 game('이어 그리기', async () => {
   await home();

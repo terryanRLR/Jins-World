@@ -188,8 +188,9 @@ function Field(p: P & { onHelp: () => void }) {
     for (const o of world.shots) { const goal = world.foes.find((z) => z.id === o.id); const [x, y] = slot(o.s); const [a, b] = goal ? put(...spotOn(roads[goal.r], R.at(goal, T))) : put(o.x / 100, o.y / 100); V.turn[o.s] = Math.atan2(b - y, a - x); }
     // 도둑과 무기를 아래쪽이 앞에 오게 섞어 그린다
     const items: { y: number; f: () => void }[] = []; world.towers.forEach((o, i) => { if (!o) return; const [x, y] = slot(i); items.push({ y, f: () => tower(g, o.k, s, x, y, { lv: o.lv, turn: V.turn[i] ?? -Math.PI / 2, kick: Math.max(0, 1 - (V.ms - (V.kick[i] ?? -1e9)) / 160), stun: o.stun > world.t, up: o.up > world.t, clock: V.ms + i * 90 }) }); });
+    const first = world.foes.reduce<number>((m, f) => (f.jar && (m < 0 || f.d < (world.foes.find((z) => z.id === m)?.d ?? 1e9)) ? f.id : m), -1);
     for (const o of world.foes) { const d = R.at(o, T); const road = roads[o.r]; if (hidden(road, d)) { const [x, y] = put(...spotOn(road, d)); items.push({ y, f: () => { for (let j = 0; j < 3; j++) { g.fillStyle = 'rgba(90,70,60,.55)'; g.beginPath(); g.arc(x + Math.sin(V.ms / 90 + j * 2 + o.id) * s * 0.2, y + (j - 1) * s * 0.12, s * 0.13, 0, Math.PI * 2); g.fill(); } } }); continue; }
-      const [x, y] = put(...spotOn(road, d)); const was = V.px.get(o.id) ?? x; if (Math.abs(x - was) > 0.25) V.way.set(o.id, x > was ? 1 : -1); V.px.set(o.id, x); const t = THIEF[o.k]; items.push({ y: y + (road.air ? 1e3 : 0), f: () => thief(g, o.k, t.size * s * 1.12, x, y - s * 0.1, { way: V.way.get(o.id) ?? 1, clock: V.ms + o.id * 137, hp: o.hp / hpOf(R.e, o.k, o.v), cold: o.cold > world.t, ice: o.ice > world.t, hot: o.hot > world.t, jar: o.jar, boss: !!t.boss, fly: road.air, ouch: Math.max(0, 1 - (V.ms - (V.ouch.get(o.id) ?? -1e9)) / 140) }) }); }
+      const [x, y] = put(...spotOn(road, d)); const was = V.px.get(o.id) ?? x; if (Math.abs(x - was) > 0.25) V.way.set(o.id, x > was ? 1 : -1); V.px.set(o.id, x); const t = THIEF[o.k]; items.push({ y: y + (road.air ? 1e3 : 0), f: () => thief(g, o.k, t.size * s * 1.12, x, y - s * 0.1, { way: V.way.get(o.id) ?? 1, clock: V.ms + o.id * 137, hp: o.hp / hpOf(R.e, o.k, o.v), cold: o.cold > world.t, ice: o.ice > world.t, hot: o.hot > world.t, jar: o.jar, boss: !!t.boss, fly: road.air, call: o.id === first, ouch: Math.max(0, 1 - (V.ms - (V.ouch.get(o.id) ?? -1e9)) / 140) }) }); }
     if (V.px.size > 300) { V.px.clear(); V.way.clear(); } items.sort((a, b) => a.y - b.y); for (const o of items) o.f();
     for (const o of world.shots) { const goal = world.foes.find((z) => z.id === o.id); const [x, y] = slot(o.s); const [a, b] = goal ? put(...spotOn(roads[goal.r], R.at(goal, T))) : put(o.x / 100, o.y / 100); const q = Math.max(0, Math.min(1, (T / STEP - o.from) / Math.max(1, o.at - o.from))); shot(g, o.k, o.lv, s, x + (a - x) * q, y - s * 0.2 + (b - y + s * 0.2) * q, Math.atan2(b - y, a - x), q); }
     // 솜씨: 퍼지는 자리 · 바둑이
@@ -200,6 +201,7 @@ function Field(p: P & { onHelp: () => void }) {
     V.marks = V.marks.filter((m) => V.ms - m.at < 300); for (const m of V.marks) { const q = (V.ms - m.at) / 300; g.globalAlpha = 1 - q; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(m.x, m.y, 8 + q * 18, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; } V.fx.draw(g); g.restore();
   };
   const bubbles = Object.entries(p.bubbles).filter(([x, m]) => x !== me && m?.text).slice(-2); const o = sel >= 0 && hud.pick ? { k: hud.pick[0] as Arm, lv: Number(hud.pick[1]) } : null; const upCost = o && o.lv < 3 ? ARM[o.k].cost[o.lv] : 0; const coming = hud.wave + 1 < waves ? nextUp(R.e, hud.wave + 1) : []; const kinds = [...new Set(wavesOf(st.k, st.s.len).flatMap((_, i) => comers(st.k, st.s.len, i).map((x) => x[1])))];
+  const card = !hud.live && st.phase === 'ready';
   const tip = !can ? (brb ? '🚽 쉬는 동안 NPC가 맡고 있어요' : '👀 다음 마당부터 같이 해요') : armed ? <><b>{SK.name}</b> 어디에 쓸까요? 마당을 눌러요</> : hud.held > 0 ? <><b>독을 들고 달아나요!</b> 눌러서 꿀밤!</> : hud.sleep ? <><b>잠든 무기</b>를 눌러서 깨워요</> : hud.wave < 0 ? <><b>＋ 자리</b>를 눌러서 무기를 세워요</> : hud.money >= 110 ? <>배춧잎이 넉넉해요. <b>＋ 자리</b>나 무기를 눌러요</> : <><b>도둑을 콕콕</b> 눌러서 꿀밤을 줘요</>;
   return (
     <div class="kj-root" ref={root}>
@@ -210,12 +212,12 @@ function Field(p: P & { onHelp: () => void }) {
         <span class="kj-chip leaf" role="img" aria-label={`배춧잎 ${hud.money}장`}><Pic of="leaf" size={22} /><b>{hud.money}</b></span>
         <button class="chip ghost bs-help" onClick={p.onHelp} aria-label="규칙 보기">?</button>
       </div>
-      {hud.big && <div class="kt-big bs-big" key={hud.big} aria-live="assertive">{hud.big}</div>}
+      {hud.big && !card && <div class="kt-big bs-big" key={hud.big} aria-live="assertive">{hud.big}</div>}
       {hud.note && <div class={`kt-note bs-note${hud.bad ? '' : ' ok'}`} key={hud.note} role="status">{hud.note}</div>}
       {bubbles.length > 0 && <div class="kt-talk bs-talk">{bubbles.map(([x, m]) => <div key={x}>{players[x] && <Face face={players[x].avatar.face} />} {m.text}</div>)}</div>}
-      {!hud.live && st.phase === 'ready' && (
+      {card && (
         <div class="bs-card kj-card">
-          <small>{yardsOf(st.s).length > 1 ? NTH[st.round - 1] : '오늘'}</small><h2>{def.title}</h2><p>{def.line}</p>
+          {hud.big && <b class="bs-count" key={hud.big} aria-live="assertive">{hud.big}</b>}<small>{yardsOf(st.s).length > 1 ? NTH[st.round - 1] : '오늘'}</small><h2>{def.title}</h2><p>{def.line}</p>
           <ul>{kinds.map((k) => <li key={k}><Pic of="thief" id={k} size={36} /><span><b>{THIEF[k].name}</b><small>{THIEF[k].line}</small></span></li>)}</ul>
           {mine >= 0 && <p class="bs-role">내 솜씨는 {SK.emoji} <b>{SK.name}</b><br />{SK.line}</p>}
         </div>

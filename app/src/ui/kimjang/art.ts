@@ -89,7 +89,7 @@ const THIEF_ART: Record<Kind, (g: G) => void> = {
   b: (g) => pig(g, '#a0694b', '#6b3f2a', false), B: (g) => pig(g, '#6f7f8f', '#3b4654', true),
   D(g) { oval(g, 0, 0.44, 0.36, 0.07, 'rgba(20,10,10,.3)'); feet(g, [-0.15, 0.15], 0.42, '#1864ab'); oval(g, 0, 0.18, 0.3, 0.26, '#1971c2'); box(g, -0.27, 0.2, 0.54, 0.18, 0.08, '#f08c00'); for (const x of [-0.17, 0, 0.17]) box(g, x - 0.025, 0.21, 0.05, 0.15, 0.02, '#5c3a20'); oval(g, 0.02, -0.12, 0.3, 0.25, '#339af0'); for (const x of [-0.24, -0.1, 0.08, 0.24]) dot(g, x, -0.31, 0.1, INK); g.fillStyle = '#ffe8a3'; for (const x of [-0.12, 0.16]) { g.beginPath(); g.moveTo(x - 0.06, -0.34); g.lineTo(x, -0.52); g.lineTo(x + 0.06, -0.34); g.fill(); } eyes(g, 0.06, -0.14, 0.055, 0.11); box(g, -0.06, -0.02, 0.26, 0.09, 0.04, '#5a1a1a'); for (const x of [-0.02, 0.13]) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 0.03, 0.07); g.lineTo(x, -0.01); g.lineTo(x + 0.03, 0.07); g.fill(); } line(g, [0.29, 0.22, 0.42, -0.2], 0.13, INK); line(g, [0.29, 0.22, 0.42, -0.2], 0.09, '#b98149'); for (const [x, y] of [[0.36, -0.12], [0.44, -0.05], [0.37, 0.03]]) dot(g, x, y, 0.03, '#ffe066'); },
 };
-export interface Look2 { way: number; clock: number; /** 남은 힘 0 ~ 1 */ hp: number; cold: boolean; ice: boolean; hot: boolean; jar: number; boss: boolean; fly: boolean; /** 방금 맞았다 0 ~ 1 */ ouch: number }
+export interface Look2 { way: number; clock: number; /** 남은 힘 0 ~ 1 */ hp: number; cold: boolean; ice: boolean; hot: boolean; jar: number; boss: boolean; fly: boolean; /** 「잡아라!」를 붙인다 (맨 앞에서 달아나는 도둑만) */ call: boolean; /** 방금 맞았다 0 ~ 1 */ ouch: number }
 export function thief(g: G, k: Kind, s: number, x: number, y: number, o: Look2): void {
   const hop = o.ice ? 0 : Math.abs(Math.sin(o.clock / 95)) * s * (o.fly ? 0.16 : 0.09); const lift = o.fly ? s * 0.55 : 0; const tilt = o.ice ? 0 : Math.sin(o.clock / 95) * 0.07; if (o.fly) oval(g, x, y + s * 0.3, s * 0.24, s * 0.09, 'rgba(20,20,30,.25)');
   g.save(); g.translate(x, y - hop - lift); g.scale(o.way * (1 + o.ouch * 0.16), 1 - o.ouch * 0.14); g.rotate(tilt); if (o.fly) { const f = Math.sin(o.clock / 60) * 0.7; for (const d of [-1, 1]) { g.save(); g.translate(-s * 0.02, -s * 0.03); g.rotate(d * f - 0.3); oval(g, -s * 0.1, -s * 0.22, s * 0.1, s * 0.26, d < 0 ? '#2b3a67' : '#3f5190', -0.35); g.restore(); } }
@@ -97,7 +97,7 @@ export function thief(g: G, k: Kind, s: number, x: number, y: number, o: Look2):
   if (o.ice) { g.globalAlpha = 0.6; box(g, x - s * 0.5, y - lift - s * 0.5, s, s * 0.98, s * 0.16, '#a5d8ff'); g.globalAlpha = 1; line(g, [x - s * 0.32, y - lift - s * 0.34, x - s * 0.12, y - lift - s * 0.4], s * 0.05, '#fff'); } else if (o.cold) for (const [u, v] of [[-0.42, -0.25], [0.42, -0.1]]) text(g, '❄', x + u * s, y - lift + v * s, s * 0.26, '#e7f5ff', '#1971c2', 0.3);
   if (o.hot && !o.ice) dot(g, x + s * 0.34, y - lift - s * 0.36, s * 0.09, '#ff4d4d');
   if (o.hp < 0.999 || o.boss) { const w = s * (o.boss ? 1.1 : 0.76); const h = Math.max(4, s * (o.boss ? 0.13 : 0.12)); box(g, x - w / 2 - 1.5, top - h - 1.5, w + 3, h + 3, h, INK); box(g, x - w / 2, top - h, w, h, h / 2, '#6d5a5a'); box(g, x - w / 2, top - h, Math.max(h, w * o.hp), h, h / 2, o.hp > 0.5 ? '#51cf66' : o.hp > 0.25 ? '#fcc419' : '#ff6b6b'); }
-  if (o.jar) text(g, '잡아라!', x, top - s * 0.32, Math.max(12, s * 0.34), '#ffe066');
+  if (o.call) text(g, '잡아라!', x, top - s * 0.32, Math.max(12, s * 0.34), '#ffe066');
 }
 export const paintThief = (g: G, k: Kind): void => THIEF_ART[k](g);
 /** 배춧잎 */
