@@ -1,7 +1,7 @@
 // 🌱 콩알총 대소동 화면. 셈은 engine/kong (내 폰이 굴리는 KongRun), 그림은 ui/kong/, 규칙과 별은 engine/kong.ts.
 // 화면 아무 데나 누른 채 밀면 걷는다. 총은 저절로 나간다. 컴퓨터는 화살표나 WASD. 들판은 넓고, 화면은 나를 따라다닌다.
 import { useContext, useEffect, useRef, useState } from 'preact/hooks';
-import { PRAISE, fameOf, fieldOf, picking, playNo, praiseOf, routeOf, sackAt, sacksOf, starsOf, waveNo, type KongAction, type KongView } from '../engine/kong';
+import { PRAISE, fameOf, fieldOf, fledOf, picking, playNo, praiseOf, routeOf, sackAt, sacksOf, starsOf, waveNo, type KongAction, type KongView } from '../engine/kong';
 import { ARMS, BAG, BEAT, FIELD, FIELD_NAME, FOES, ITEMS, LID, MAX_LV, TASTES, U, WAVES, cardName, cardText, isArm, isBoss, lvOf, modsOf, ownedOf, type Card } from '../engine/kong/data';
 import { KongRun } from '../engine/kong/run';
 import { HELP_T, STATS, tofuAt, type Event } from '../engine/kong/world';
@@ -106,6 +106,7 @@ function Closed({ st }: P) {
     <div class="kt-result bs-closed kg-closed" role="status">
       <h2>{n >= all ? '콩밭을 지켰다!' : `물결 ${st.past.length}에서 쓰러졌어요`}</h2><Stars n={stars} big />
       <ul><li>막은 물결 <b>{n}/{all}</b></li><li>물리친 먹깨비 <b>{kills.toLocaleString('ko-KR')}마리</b></li><li>모은 콩 <b>{st.beans.toLocaleString('ko-KR')}알</b></li></ul>
+      {n >= all && fledOf(st) && <p class="bs-more">대왕을 놓쳤어요. 대왕까지 잡으면 별 셋!</p>}
       <WinPlate />
     </div>
   );
@@ -182,7 +183,7 @@ function Arena(p: P & { onHelp: () => void }) {
     // 버벅이면 조각과 그림자를 줄인다 (한 번 줄이면 이 물결 동안 그대로)
     if (T > 1_000 && dt > 0) { V.slow += ((dt > 26 ? 1 : 0) - V.slow) * 0.02; if (V.slow > 0.5) V.lite = true; }
     const mile = Math.floor(w.kills / 100); if (mile > V.mile) { V.mile = mile; if (V.ms - V.bigAt > 1_500) big(`${mile * 100}마리!`); } const N = STATS.length; const n = st.participants.length; let got = st.beans; for (let i = 0; i < n; i++) got += w.did[i * N + 1]; const k = sacksOf(got, n); if (k > V.sacks) { V.sacks = k; if (k - st.lv <= 3) { S.quiltDone(); big('콩주머니가 찼다!'); note('🃏 물결이 끝나면 카드 한 장 더!'); } }
-    const late = R.p.boss >= 0 && T > end && !w.bossAt; if (late && !V.more) { V.more = true; note('대장을 마저 잡아요!', true); } const left = end + (late ? 40_000 : 0) - Math.max(0, T); const sec = Math.ceil(left / 1000); if (!w.over && sec <= 5 && sec > 0 && sec < V.tick && R.p.boss < 0) { V.tick = sec; S.hurry(sec); }
+    const late = R.p.boss >= 0 && T > end && !w.bossAt; if (late && !V.more) { V.more = true; note(st.round >= routeOf(st.s).length ? '대왕을 잡아야 별 셋!' : '대장을 마저 잡아요!', true); } const left = end + (late ? 40_000 : 0) - Math.max(0, T); const sec = Math.ceil(left / 1000); if (!w.over && sec <= 5 && sec > 0 && sec < V.tick && R.p.boss < 0) { V.tick = sec; S.hurry(sec); }
     if (V.ms - V.shown > 120) {
       V.shown = V.ms; const b = w.bossId && !w.bossAt ? w.eid.indexOf(w.bossId) : -1; const h: Hud = { left: Math.ceil(Math.max(0, left) / 1000) * 1000, kills: w.kills, hp: mine >= 0 ? w.hp[mine] : 0, down: mine >= 0 && w.down[mine] > 0, big: V.ms - V.bigAt < 1_150 ? V.big : '', note: V.ms - V.noteAt < 2_200 ? V.note : '', bad: V.bad, live: T > 0, sack: Math.round((100 * (got - sackAt(k, n))) / Math.max(1, sackAt(k + 1, n) - sackAt(k, n))), cards: Math.min(3, k - st.lv), crew: st.participants.map((_, i) => (w.down[i] ? 'x' : w.hp[i])).join(' '), boss: b >= 0 && b < w.ne ? Math.ceil((100 * w.eh[b]) / Math.max(1, FOES[w.ek[b]].hp * TASTES[st.s.taste].hp * (0.35 + 0.65 * n))) : -1, spare: w.spare, cold: w.t < w.freeze, wait: R.waiting && st.phase === 'play', more: late };
       setHud((o) => ((Object.keys(h) as (keyof Hud)[]).every((x) => o[x] === h[x]) ? o : h));

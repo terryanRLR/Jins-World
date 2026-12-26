@@ -161,6 +161,7 @@ function byLine(e: LogEntry, me: string): string | null {
     case 'bsday': return mine && e.n === 3 ? 'boss' : null;
     case 'kjday': return mine && e.n === 3 ? 'jangdok' : null;
     case 'kgend': return mine && e.n === 3 ? 'kongking' : null;
+    case 'kghold': return mine ? 'kongking' : null; // 대왕은 놓쳤지만 끝까지 막았다
     case 'kartwin': return first ? 'racer' : null;
     case 'blwin': return mine ? 'gardener' : null;
     default: return null;
