@@ -24,6 +24,7 @@ import { mywords } from './mywords';
 import { mafia } from './mafia';
 import { dots } from './dots';
 import { kart } from './kart';
+import { bloom } from './bloom';
 import { GAME_ABOUT, type About } from '../data/gameAbout';
 import type { BaseState, GameRules } from './types';
 import { withRuleCards } from './ruleCards';
@@ -61,6 +62,7 @@ export const GAMES: Record<string, AnyRules> = {
   mafia: wrap(mafia),
   dots: wrap(dots),
   kart: wrap(kart),
+  bloom: wrap(bloom),
   practice: withPause(practice) as unknown as AnyRules,
 };
 
@@ -106,6 +108,7 @@ export const GAME_LIST: GameTile[] = [
   { id: 'dots', title: '땅따먹기', emoji: '🏡', ready: true, cat: 'board', blurb: '선을 하나씩 그어서 네모를 닫으면 내 땅' },
   { id: 'minigames', title: '미니게임 마당', emoji: '⚡', ready: true, cat: 'mini', blurb: '짧은 게임 모음. 섞어서 하거나 하나만 골라요' },
   { id: 'kart', title: '장보기 카트', emoji: '🛒', ready: true, cat: 'mini', blurb: '장바구니 수레로 네 가지 길을 달리기! 사이다 터뜨리고 수박 굴리기' },
+  { id: 'bloom', title: '펑펑 꽃밭', emoji: '💐', ready: true, cat: 'mini', blurb: '꽃망울을 심고 숨기! 꽃잎이 펑 터지는 장독대 대결 (NPC까지 2명부터)', trial: true },
 ];
 
 /** 고르기 전에 보는 설명 (무엇을 하나 · 어떻게 이기나) */

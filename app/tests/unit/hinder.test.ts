@@ -30,8 +30,8 @@ const net = (st: any) => Object.values(st.bank as Record<string, { n: number; de
 
 describe('상대 방해 스위치', () => {
   it('남을 괴롭힐 수 있는 게임에 같은 이름으로 있고, 기본은 켬이다', () => {
-    const has = Object.entries(GAMES).filter(([, g]) => g.settingsSchema?.some((d) => d.key === 'hinder')).map(([id]) => id); expect(has.sort()).toEqual(['gostop', 'kart', 'minigames', 'onecard', 'sevens', 'yut']);
-    for (const id of has) { const row = ruleRows(id, id === 'minigames' ? { pick: 'zoo' } : {}).find((r) => r.def.key === 'hinder')!; expect(row).toMatchObject({ value: 'on', text: '켬', changed: false }); expect(row.def.label).toBe('상대 방해'); expect(row.def.help).toMatch(/^끄면/); expect((GAMES[id].normalize({ s: { hinder: '?' } }) as unknown as { s: { hinder: string } }).s.hinder).toBe('on'); }
+    const has = Object.entries(GAMES).filter(([, g]) => g.settingsSchema?.some((d) => d.key === 'hinder')).map(([id]) => id); expect(has.sort()).toEqual(['bloom', 'gostop', 'kart', 'minigames', 'onecard', 'sevens', 'yut']);
+    for (const id of has) { const row = ruleRows(id, id === 'minigames' ? { pick: 'zoo' } : id === 'bloom' ? { mode: 'field' } : {}).find((r) => r.def.key === 'hinder')!; expect(row).toMatchObject({ value: 'on', text: '켬', changed: false }); expect(row.def.label).toBe('상대 방해'); expect(row.def.help).toMatch(/^끄면/); expect((GAMES[id].normalize({ s: { hinder: '?' } }) as unknown as { s: { hinder: string } }).s.hinder).toBe('on'); }
   });
   it('미니게임에서는 뜻이 있는 게임을 골랐을 때만 보이고, 폰 하나 모드에는 없다', () => {
     const sees = (pick: string, key: string) => ruleRows('minigames', { pick }).some((r) => r.def.key === key);
