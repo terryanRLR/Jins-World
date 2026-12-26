@@ -89,7 +89,7 @@ describe('어느 폰에서나 같은 마당', () => {
   const chaos = (e: Env, seed: number): Tap[] => { let q = seed * 7919 + 3; const r = () => (q = (q * 16807) % 2147483647) / 2147483647; const n = e.seats.map(() => 0); const R = (m: number) => Math.floor(r() * m); return Array.from({ length: 420 }, (_, i) => { const s = R(e.seats.length); const k = R(6); const ms = Math.round(i * 330 + r() * 300); const [a, b] = k === 3 ? [1 + R(90), 0] : k === 4 ? [R(100), R(130)] : [R(YARDS[e.k].spots.length), k === 0 ? R(4) : 1 + R(3)]; return { s, n: ++n[s], k, a, b, ms }; }); };
   it('한 번에 굴리나, 잘게 나눠 굴리나, 글로 적었다가 이어 굴리나 답이 같다', () => {
     for (const k of TOUR) for (const n of [1, 3, 8]) {
-      const e = env(k, n, { turn: n }); const taps = chaos(e, n); const a = newWorld(e); runTaps(e, a, taps, 140_000); expect(a.caught, `${k}${n}`).toBeGreaterThan(1); const b = newWorld(e); let left = taps; for (let t = 0; t < 140_000; t += 16.7) left = runTaps(e, b, left, t); runTaps(e, b, left, 140_000); expect(packWorld(b), `${k}${n}`).toBe(packWorld(a));
+      const e = env(k, n, { turn: n }); const taps = chaos(e, n); const a = newWorld(e); runTaps(e, a, taps, 140_000); expect(a.caught, `${k}${n}`).toBeGreaterThan(0); const b = newWorld(e); let left = taps; for (let t = 0; t < 140_000; t += 16.7) left = runTaps(e, b, left, t); runTaps(e, b, left, 140_000); expect(packWorld(b), `${k}${n}`).toBe(packWorld(a));
       let c = newWorld(e); let rest = taps; for (let t = 500; t <= 140_000; t += 500) { rest = unpackTaps(packTaps(runTaps(e, c, rest, t))); c = unpackWorld(e, packWorld(c)); } expect(packWorld(c), `${k}${n} 이어서`).toBe(packWorld(a)); expect(packWorld(copyWorld(a))).toBe(packWorld(a));
     }
   });

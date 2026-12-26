@@ -4,7 +4,7 @@
 import { ARM, ARMS, THIEF, U, YARDS, comers, hidden, roadsOf, sellOf, spotOn, wavesOf, type Arm, type Kind, type Len, type Yard } from './yard';
 
 export type Mob = 'easy' | 'normal' | 'hard';
-export const MOBS: Record<Mob, { label: string; hp: number }> = { easy: { label: '살살', hp: 0.72 }, normal: { label: '보통', hp: 1 }, hard: { label: '우르르', hp: 1.5 } };
+export const MOBS: Record<Mob, { label: string; hp: number }> = { easy: { label: '살살', hp: 0.6 }, normal: { label: '보통', hp: 0.85 }, hard: { label: '우르르', hp: 1.35 } };
 export interface Env { k: Yard; seats: string[]; /** 몇 번째 마당인가 (솜씨가 돌아가며 바뀐다) */ turn: number; mob: Mob; len: Len }
 export const STEP = 100; export const JARS = 10; export const PURSE = 170;
 /** 첫 떼까지 · 떼 사이 (박자) */
@@ -125,7 +125,7 @@ function land(q: Now, o: Shot): void {
 function beat(e: Env, w: World, say: Say): void {
   w.t += 1; const t = w.t; const roads = roadsOf(e.k); const all = wavesOf(e.k, e.len).length; const q: Now = { e, w, say, dead: false };
   // 떼
-  const list = w.wave >= 0 ? comers(e.k, e.len, w.wave) : []; if (w.wave + 1 < all && t >= w.nextAt) { w.wave += 1; w.waveAt = t; w.out = 0; w.nextAt = t + EVERY; if (w.wave) w.money += 25 + 5 * w.wave; say({ id: `wave${w.wave}`, t, k: 'wave', n: w.wave, last: w.wave === all - 1 }); }
+  const list = w.wave >= 0 ? comers(e.k, e.len, w.wave) : []; if (w.wave + 1 < all && t >= w.nextAt) { w.wave += 1; w.waveAt = t; w.out = 0; w.nextAt = t + EVERY; if (w.wave) w.money += 40 + 8 * w.wave; say({ id: `wave${w.wave}`, t, k: 'wave', n: w.wave, last: w.wave === all - 1 }); }
   const come = w.waveAt === t ? comers(e.k, e.len, w.wave) : list; if (w.wave >= 0) while (w.out < come.length && t >= w.waveAt + come[w.out][0]) { const [, k, r] = come[w.out++]; w.foes.push({ id: w.id++, k, r, d: 0, hp: hpOf(e, k, w.wave), v: w.wave, hot: 0, cold: 0, ice: 0, deep: false, jar: 0, back: false }); if (THIEF[k].boss) say({ id: `boss${w.wave}`, t, k: 'boss', kind: k }); }
   // 도둑
   const more: Foe[] = []; let gone = false;
