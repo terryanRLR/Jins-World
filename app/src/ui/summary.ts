@@ -158,6 +158,8 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return `🏺 장독대 지키기 끝! 별 ${e.n ?? 0}개`;
     case 'kgwave':
       return `🌱 물결 ${e.n ?? 0} 막았다!`;
+    case 'kghold':
+      return `🌱 콩밭을 지켰다! 대왕을 놓쳐서 별 ${e.n ?? 0}개`;
     case 'kgend':
       return e.n === 3 ? '🌱 콩밭을 지켰다!' : `🌱 콩알총 대소동 끝! 별 ${e.n ?? 0}개`;
     case 'kartwin':

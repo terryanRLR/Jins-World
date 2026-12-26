@@ -1,7 +1,7 @@
 // 🌱 콩알총 대소동의 규칙: 들판 셈이 어디서나 같은가 · 적었다 읽어도 이어지나 · 무기 · 먹깨비 · 쓰러지고 일어나기 · 선물 · 카드 · 물결의 끝 · NPC 솜씨. 폰 여러 대는 kongNet.test.ts.
 import { describe, expect, it } from 'vitest';
 import { GAME_ABOUT } from '../../src/data/gameAbout';
-import { KONG_DEFAULTS, PICK_EACH, PICK_MS, choose, fameOf, kong, offerOf, picking, praiseOf, routeOf, sackAt, sacksOf, starsOf, type KongState } from '../../src/engine/kong';
+import { KONG_DEFAULTS, PICK_EACH, PICK_MS, choose, fameOf, fledOf, kong, offerOf, picking, praiseOf, routeOf, sackAt, sacksOf, starsOf, type KongState } from '../../src/engine/kong';
 import { ARMS, BAG, CARDS, FIELD, FOES, HELPS, INFO, KING, LAYER, LID, MAX_ARMS, MAX_HELPS, MAX_LV, NEW_GEAR, ROUTES, SHOTS, SPAN, WAVES, cardText, isArm, isBoss, lvOf, modsOf, ownedOf, raise, rocksOf, type Arm, type Card, type Gear } from '../../src/engine/kong/data';
 import { batchAt, loggedKey, packBatch, packKeys, unpackBatch } from '../../src/engine/kong/sync';
 import { HELP_T, SAFE, SELF_T, STATS, TEAM_T, beat, copyWorld, newWorld, packWorld, planOf, unpackWorld, type Env, type Event, type World } from '../../src/engine/kong/world';
@@ -82,10 +82,22 @@ describe('카드', () => {
 
 describe('한 게임', () => {
   const play = (seats: SeatInfo[], s: object, seed = 3) => { let now = 1_000; let st = wash(kong.init(s, { now, seats }, seed)); let pub = 0; let k = 0; let most = 0; for (let i = 0; i < 3_000 && st.phase !== 'final'; i++) { now += 500; const n = kong.tick(st, { now, seats }); if (n) { st = wash(n); const b = JSON.stringify(kong.publicView(st)).length; pub += b; k++; most = Math.max(most, b); } } return { st, avg: pub / k, most }; };
-  it('NPC 넷이 순한맛을 끝까지: 별 셋, 저마다 칭찬 하나', () => {
-    const { st } = play(npcs(4, 'normal'), { taste: 'mild', len: 'short' }); expect(st.phase).toBe('final'); expect(st.past.length).toBe(ROUTES.short.length); expect(starsOf(st)).toBe(3); expect(st.log.filter((x) => x.kind === 'kgend' && x.n === 3).length).toBe(1); expect(st.past.reduce((a, x) => a + x.kills, 0)).toBeGreaterThan(1_500);
+  it('NPC 넷이 순한맛을 끝까지: 끝까지 막고, 저마다 칭찬 하나', () => {
+    const { st } = play(npcs(4, 'normal'), { taste: 'mild', len: 'short' }); expect(st.phase).toBe('final'); expect(st.past.length).toBe(ROUTES.short.length); const fled = fledOf(st); expect(starsOf(st)).toBe(fled ? 2 : 3); expect(st.log.filter((x) => x.kind === (fled ? 'kghold' : 'kgend') && x.n === starsOf(st)).length).toBe(1); expect(st.past.reduce((a, x) => a + x.kills, 0)).toBeGreaterThan(1_500);
     const pr = praiseOf(st.did, st.participants); expect(new Set(Object.values(pr).map((x) => x.stat)).size).toBe(4); for (const x of st.participants) { const own = ownedOf(st.gear[x]); expect(own.filter((o) => isArm(o.c)).length).toBeLessThanOrEqual(MAX_ARMS); expect(own.filter((o) => !isArm(o.c)).length).toBeLessThanOrEqual(MAX_HELPS); } expect(fameOf(3)).not.toBe(fameOf(0));
   }, 30_000);
+  it('마지막 대왕을 놓치면 별 둘, 앞의 대장은 놓쳐도 별 셋. 칭호는 둘 다 센다', () => {
+    const all = ROUTES.normal; const past = (fled: number[], lose = false) => all.map((wave, i) => ({ wave, win: !(lose && i === all.length - 1), kills: 1, beans: 1, secs: 1, ...(fled.includes(i) ? { fled: true } : {}) })); const s = KONG_DEFAULTS;
+    expect(starsOf({ s, past: past([]) })).toBe(3); expect(starsOf({ s, past: past([2, 4]) })).toBe(3); expect(starsOf({ s, past: past([5]) })).toBe(2); expect(starsOf({ s, past: past([], true) })).toBe(2); expect(fledOf({ s, past: past([2]).slice(0, 3) })).toBe(false);
+    for (const n of Object.values(ROUTES)) expect(WAVES[n[n.length - 1]].boss).toBe(KING);
+    // 마지막 물결을 끝내 본다: 대왕이 살아 있을 때와 쓰러졌을 때
+    for (const dead of [false, true]) {
+      const seats = npcs(2, 'normal'); let now = 1_000; let st = wash(kong.init({ taste: 'mild' }, { now, seats }, 5)); for (let i = 0; i < 100 && st.phase !== 'play'; i++) { now += 500; const n = kong.tick(st, { now, seats }); if (n) st = wash(n); }
+      const p = planOf({ seed: st.seed, stage: 6, wave: 7, gear: st.participants.map((x) => st.gear[x]), level: ['normal', 'normal'], taste: 'mild', spare: 2 }); const w = newWorld(p); w.t = p.end + 40 * 20 - 10; w.mobs = 99; w.bossId = 9_999; w.bossAt = dead ? w.t - 65 : 0;
+      st = wash({ ...st, round: 6, past: past([2]).slice(0, 5), w: packWorld(w), t: w.t, snap: w.t, goAt: now - w.t * 50 }); for (let i = 0; i < 40 && st.phase === 'play'; i++) { now += 500; const n = kong.tick(st, { now, seats }); if (n) st = wash(n); }
+      expect(st.phase).toBe('result'); expect(st.past[5].win).toBe(true); expect(fledOf(st)).toBe(!dead); expect(starsOf(st)).toBe(dead ? 3 : 2); const e = st.log[st.log.length - 1]; expect([e.kind, e.n]).toEqual(dead ? ['kgend', 3] : ['kghold', 2]);
+    }
+  });
   it('매운맛이 더 어렵고, 잘하는 NPC 가 더 버틴다', () => { const score = (l: NpcLevel, taste: string) => [1, 2, 3, 4].reduce((a, s) => a + play(npcs(3, l), { taste, len: 'short' }, s * 77).st.past.filter((x) => x.win).length, 0); const a = score('normal', 'mild'); const b = score('normal', 'hot'); expect(a).toBeGreaterThan(b); expect(score('hard', 'hot')).toBeGreaterThan(score('easy', 'hot')); }, 60_000);
   it('여덟이 해도 방에 적는 것이 작고, 공개 화면에 난수가 없다', () => { const { st, avg, most } = play(npcs(8, 'hard').map((x, i) => ({ ...x, id: `-OxAbCdEfGhIjKlMnOp${i}` })), {}, 2); console.log('여덟', avg.toFixed(0), most); expect(avg).toBeLessThan(2_600); expect(most).toBeLessThan(14_000); expect((kong.publicView(st) as { rng?: number }).rng).toBeUndefined(); }, 60_000);
   it('자리를 비우면 NPC 가 맡고, 물결 사이에 들어온 사람은 식구들만큼 키워 받는다', () => {

@@ -19,8 +19,8 @@ export const LAG = 1_300;
 /** 들판을 통째로 적는 틈 (박자). 그 사이에는 글자만 적는다. 방금 들어온 폰은 이만큼까지 기다린다 */
 export const SNAP = 80;
 
-/** 물결 하나의 끝 */
-export interface Past { wave: number; win: boolean; kills: number; beans: number; secs: number }
+/** 물결 하나의 끝. fled: 막기는 했는데 대장은 못 잡았다 */
+export interface Past { wave: number; win: boolean; kills: number; beans: number; secs: number; fled?: boolean }
 export interface KongState extends BaseState {
   game: 'kong'; s: KongSettings; /** 몇 번째 물결 (1부터) */ round: number; phase: 'wait' | 'pick' | 'ready' | 'play' | 'result' | 'final'; phaseAt: number; goAt: number; endAt: number;
   participants: string[]; seed: number; gear: Record<string, Gear>; spare: number;
@@ -100,12 +100,15 @@ function play(st0: KongState, ctx: Ctx): KongState | null {
 /** 물결이 끝났다 */
 function close(st0: KongState, ctx: Ctx): KongState {
   const P = st0.participants; const w = unpackWorld(P.length, st0.w)!; const NS = STATS.length; const did = { ...st0.did }; P.forEach((x, i) => { did[x] = STATS.map((_, k) => (did[x]?.[k] ?? 0) + w.did[i * NS + k]); }); const got = P.reduce((a, _, i) => a + w.did[i * NS + STATS.indexOf('bean')], 0); const win = w.over === 1;
-  const beans = st0.beans + got; const lv = Math.max(st0.lv, sacksOf(beans, P.length)); const past: Past[] = [...st0.past, { wave: waveNo(st0), win, kills: w.kills, beans: got, secs: Math.round((w.t * BEAT) / 1000) }]; const st: KongState = { ...st0, did, beans, lv, past, spare: w.spare };
+  const beans = st0.beans + got; const lv = Math.max(st0.lv, sacksOf(beans, P.length)); const fled = win && WAVES[waveNo(st0)].boss >= 0 && !w.bossAt; const past: Past[] = [...st0.past, { wave: waveNo(st0), win, kills: w.kills, beans: got, secs: Math.round((w.t * BEAT) / 1000), ...(fled ? { fled } : {}) }]; const st: KongState = { ...st0, did, beans, lv, past, spare: w.spare };
   if (win && st.round < routeOf(st.s).length) return cards({ ...st, log: pushLog(st.log, { at: ctx.now, kind: 'kgwave', n: st.round }) }, ctx, 1 + Math.min(3, lv - st0.lv));
-  return { ...st, phase: 'result', phaseAt: ctx.now, log: pushLog(st.log, { at: ctx.now, kind: 'kgend', seats: P, n: starsOf(st) }) };
+  // kghold: 다 막았는데 마지막 대왕을 놓쳐서 별 둘. 칭호 「콩밭 대장군」은 다 막은 것으로 센다
+  return { ...st, phase: 'result', phaseAt: ctx.now, log: pushLog(st.log, { at: ctx.now, kind: win && fledOf(st) ? 'kghold' : 'kgend', seats: P, n: starsOf(st) }) };
 }
-/** 별: 다 막으면 셋, 마지막 물결까지 갔으면 둘, 반을 막았으면 하나 */
-export function starsOf(st: Pick<KongState, 'past' | 's'>): number { const all = routeOf(st.s).length; const n = st.past.filter((x) => x.win).length; return n >= all ? 3 : n >= all - 1 ? 2 : n * 2 >= all ? 1 : 0; }
+/** 끝까지 막았는데 마지막 물결의 대왕을 못 잡았나. 앞 물결의 대장은 별에 안 친다 (무기가 약할 때라 NPC 넷도 자주 놓친다) */
+export const fledOf = (st: Pick<KongState, 'past' | 's'>): boolean => st.past.length >= routeOf(st.s).length && st.past[st.past.length - 1].fled === true;
+/** 별: 다 막고 마지막 대왕까지 잡으면 셋, 대왕을 놓쳤거나 마지막 물결에서 쓰러졌으면 둘, 반을 막았으면 하나 */
+export function starsOf(st: Pick<KongState, 'past' | 's'>): number { const all = routeOf(st.s).length; const n = st.past.filter((x) => x.win).length; return n >= all && !fledOf(st) ? 3 : n >= all - 1 ? 2 : n * 2 >= all ? 1 : 0; }
 
 /** 끝나고 한 사람에 하나씩 붙이는 칭찬. 등수가 아니라 저마다 가장 많이 한 일 */
 export const PRAISE: Record<Stat, { emoji: string; title: string; unit: string }> = {

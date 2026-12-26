@@ -1,7 +1,7 @@
 // 🌱 콩알총 대소동 화면. 셈은 engine/kong (내 폰이 굴리는 KongRun), 그림은 ui/kong/, 규칙과 별은 engine/kong.ts.
 // 화면 아무 데나 누른 채 밀면 걷는다. 총은 저절로 나간다. 컴퓨터는 화살표나 WASD. 들판은 넓고, 화면은 나를 따라다닌다.
 import { useContext, useEffect, useRef, useState } from 'preact/hooks';
-import { PRAISE, fameOf, fieldOf, picking, playNo, praiseOf, routeOf, sackAt, sacksOf, starsOf, waveNo, type KongAction, type KongView } from '../engine/kong';
+import { PRAISE, fameOf, fieldOf, fledOf, picking, playNo, praiseOf, routeOf, sackAt, sacksOf, starsOf, waveNo, type KongAction, type KongView } from '../engine/kong';
 import { ARMS, BAG, BEAT, FIELD, FIELD_NAME, FOES, ITEMS, LID, MAX_LV, TASTES, U, WAVES, cardName, cardText, isArm, isBoss, lvOf, modsOf, ownedOf, type Card } from '../engine/kong/data';
 import { KongRun } from '../engine/kong/run';
 import { HELP_T, STATS, tofuAt, type Event } from '../engine/kong/world';
@@ -17,7 +17,7 @@ import { GameLabel } from './GameIcon';
 import { HelpSheet } from './HelpSheet';
 import { fullFx } from './Moments';
 import { WinPlate } from './WinShow';
-import { TAU, bean, bolt, boomer, cloud, colorOf, foe, gift, ground, hero, peanut, pea, pod, pointer, puffy, redbean, rock, rolling, seed, swipe, text, tofu, warn, type G } from './kong/art';
+import { TAU, bean, bolt, boomer, cloud, colorOf, foe, gift, ground, hero, hunt, peanut, pea, pod, pointer, puffy, redbean, rock, rolling, seed, swipe, text, tofu, warn, type G } from './kong/art';
 import { CardPic, FoePic } from './kong/Pic';
 import { setClock, untilServer } from './mini/common';
 import { Particles } from './mini/particles';
@@ -106,6 +106,7 @@ function Closed({ st }: P) {
     <div class="kt-result bs-closed kg-closed" role="status">
       <h2>{n >= all ? '콩밭을 지켰다!' : `물결 ${st.past.length}에서 쓰러졌어요`}</h2><Stars n={stars} big />
       <ul><li>막은 물결 <b>{n}/{all}</b></li><li>물리친 먹깨비 <b>{kills.toLocaleString('ko-KR')}마리</b></li><li>모은 콩 <b>{st.beans.toLocaleString('ko-KR')}알</b></li></ul>
+      {n >= all && fledOf(st) && <p class="bs-more">대왕을 놓쳤어요. 대왕까지 잡으면 별 셋!</p>}
       <WinPlate />
     </div>
   );
@@ -182,7 +183,7 @@ function Arena(p: P & { onHelp: () => void }) {
     // 버벅이면 조각과 그림자를 줄인다 (한 번 줄이면 이 물결 동안 그대로)
     if (T > 1_000 && dt > 0) { V.slow += ((dt > 26 ? 1 : 0) - V.slow) * 0.02; if (V.slow > 0.5) V.lite = true; }
     const mile = Math.floor(w.kills / 100); if (mile > V.mile) { V.mile = mile; if (V.ms - V.bigAt > 1_500) big(`${mile * 100}마리!`); } const N = STATS.length; const n = st.participants.length; let got = st.beans; for (let i = 0; i < n; i++) got += w.did[i * N + 1]; const k = sacksOf(got, n); if (k > V.sacks) { V.sacks = k; if (k - st.lv <= 3) { S.quiltDone(); big('콩주머니가 찼다!'); note('🃏 물결이 끝나면 카드 한 장 더!'); } }
-    const late = R.p.boss >= 0 && T > end && !w.bossAt; if (late && !V.more) { V.more = true; note('대장을 마저 잡아요!', true); } const left = end + (late ? 40_000 : 0) - Math.max(0, T); const sec = Math.ceil(left / 1000); if (!w.over && sec <= 5 && sec > 0 && sec < V.tick && R.p.boss < 0) { V.tick = sec; S.hurry(sec); }
+    const late = R.p.boss >= 0 && T > end && !w.bossAt; if (late && !V.more) { V.more = true; note(st.round >= routeOf(st.s).length ? '대왕을 잡아야 별 셋!' : '대장을 마저 잡아요!', true); } const left = end + (late ? 40_000 : 0) - Math.max(0, T); const sec = Math.ceil(left / 1000); if (!w.over && sec <= 5 && sec > 0 && sec < V.tick && R.p.boss < 0) { V.tick = sec; S.hurry(sec); }
     if (V.ms - V.shown > 120) {
       V.shown = V.ms; const b = w.bossId && !w.bossAt ? w.eid.indexOf(w.bossId) : -1; const h: Hud = { left: Math.ceil(Math.max(0, left) / 1000) * 1000, kills: w.kills, hp: mine >= 0 ? w.hp[mine] : 0, down: mine >= 0 && w.down[mine] > 0, big: V.ms - V.bigAt < 1_150 ? V.big : '', note: V.ms - V.noteAt < 2_200 ? V.note : '', bad: V.bad, live: T > 0, sack: Math.round((100 * (got - sackAt(k, n))) / Math.max(1, sackAt(k + 1, n) - sackAt(k, n))), cards: Math.min(3, k - st.lv), crew: st.participants.map((_, i) => (w.down[i] ? 'x' : w.hp[i])).join(' '), boss: b >= 0 && b < w.ne ? Math.ceil((100 * w.eh[b]) / Math.max(1, FOES[w.ek[b]].hp * TASTES[st.s.taste].hp * (0.35 + 0.65 * n))) : -1, spare: w.spare, cold: w.t < w.freeze, wait: R.waiting && st.phase === 'play', more: late };
       setHud((o) => ((Object.keys(h) as (keyof Hud)[]).every((x) => o[x] === h[x]) ? o : h));
@@ -192,7 +193,7 @@ function Arena(p: P & { onHelp: () => void }) {
   const draw = (g: G, W: number, H: number) => {
     const t0 = performance.now(); const T = clock(); const w = R.w; const f = R.part(T); const s = zoomOf(W, H); V.s = s; V.w = W; V.h = H; const eyes = mine >= 0 ? mine : 0; const [mx, my] = R.spot(eyes, f);
     // 나를 가운데에. 들판 끝에서는 조금만 더 보인다
-    const hold = (v: number, half: number) => { const m = 1.6; return half * 2 >= FIELD + m * 2 ? FIELD / 2 : Math.max(half - m, Math.min(FIELD - half + m, v)); }; V.cx = hold(mx / U, W / 2 / s); V.cy = hold(my / U, H / 2 / s); const ms = V.ms; const t = T / BEAT; const lite = V.lite;
+    const hold = (v: number, half: number, a = 1.6, b = 1.6) => (half * 2 >= FIELD + a + b ? (FIELD + b - a) / 2 : Math.max(half - a, Math.min(FIELD - half + b, v))); V.cx = hold(mx / U, W / 2 / s); /* 위아래 끝에 붙어도 하트 · 대장 힘 · 알림 글에 안 가리게 더 넘어간다 */ V.cy = hold(my / U, H / 2 / s, 150 / s, 130 / s); const ms = V.ms; const t = T / BEAT; const lite = V.lite;
     g.save(); V.fx.jolt(g); ground(g, field, W, H, s, V.cx, V.cy, FIELD); const cold = w.t < w.freeze;
     for (let i = 0; i < w.nz; i++) if (w.zk[i] === 1) { const [x, y] = px(w.zx[i], w.zy[i]); warn(g, s, x, y, w.zr[i] / U, 1 - (w.zt[i] - t) / 26); }
     for (let i = 0; i < w.n; i++) { const a = R.p.arms[i].find((x) => x.a === 'stink'); if (a && !w.down[i]) { const [x, y] = px(...R.spot(i, f)); cloud(g, s, x, y, a.s.r / U, ms, i === mine); } }
@@ -220,6 +221,8 @@ function Arena(p: P & { onHelp: () => void }) {
     if (mine >= 0 && !w.down[mine] && T >= 2_500) { const [x, y] = px(mx, my); const u = y - s * (1.12 + 0.06 * Math.sin(ms / 170)); g.fillStyle = '#ffe066'; g.strokeStyle = 'rgba(30,22,45,.85)'; g.lineWidth = Math.max(2, s * 0.08); g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - s * 0.2, u - s * 0.24); g.lineTo(x + s * 0.2, u - s * 0.24); g.lineTo(x, u); g.closePath(); g.stroke(); g.fill(); }
     // 이름은 시작할 때만. 화면 밖 식구는 화살표로
     for (let i = 0; i < w.n; i++) { const [wx, wy] = R.spot(i, f); const [x, y] = px(wx, wy); const pl = now.current.players[st.participants[i]]; if (seen(wx, wy, -0.2)) { if (T < 2_500 || w.down[i]) text(g, i === mine ? '나' : nm(i), x, y - s * 1.25, Math.max(13, s * 0.4), i === mine ? '#ffe066' : '#fff'); continue; } if (i === mine) continue; const a = Math.atan2(y - H / 2, x - W / 2); const m = s * 0.95; const q = Math.min((W / 2 - m) / Math.max(1e-6, Math.abs(Math.cos(a))), (H / 2 - m * 1.6) / Math.max(1e-6, Math.abs(Math.sin(a)))); pointer(g, W / 2 + Math.cos(a) * q, H / 2 + Math.sin(a) * q + s * 0.3, a, s * 0.86, colorOf(i), pl?.avatar.face ?? '🙂', w.down[i] > 0, ms); }
+    // 화면 밖 대장도: 어디 있는지 몰라서 못 잡는 일이 없게
+    { const i = w.bossId && !w.bossAt ? w.eid.indexOf(w.bossId) : -1; if (i >= 0 && i < w.ne && !seen(w.ex[i], w.ey[i], 0.3)) { const [x, y] = px(w.ex[i], w.ey[i]); const a = Math.atan2(y - H / 2, x - W / 2); const m = s * 1.05; const q = Math.min((W / 2 - m) / Math.max(1e-6, Math.abs(Math.cos(a))), (H / 2 - m) / Math.max(1e-6, Math.abs(Math.sin(a)))); hunt(g, W / 2 + Math.cos(a) * q, Math.max(150 + s * 0.8, H / 2 + Math.sin(a) * q), a, s, w.ek[i], ms); } }
     for (let i = 0; i < w.ni; i++) if (!seen(w.ix[i], w.iy[i], -0.3)) { const [x, y] = px(w.ix[i], w.iy[i]); const a = Math.atan2(y - H / 2, x - W / 2); const m = s * 0.7; const q = Math.min((W / 2 - m) / Math.max(1e-6, Math.abs(Math.cos(a))), (H / 2 - m * 2) / Math.max(1e-6, Math.abs(Math.sin(a)))); gift(g, w.ik[i], s * 0.7, W / 2 + Math.cos(a) * q, H / 2 + Math.sin(a) * q, ms); }
     g.restore(); if (V.pad >= 0) { g.fillStyle = 'rgba(255,255,255,.16)'; g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 3; g.beginPath(); g.arc(V.ox, V.oy, 56, 0, TAU); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.arc(V.ox + V.dx, V.oy + V.dy, 25, 0, TAU); g.fill(); }
     if (V.look.size > 900) V.look.clear(); if (V.hot.size > 400) for (const [k, v] of V.hot) if (ms - v > 200) V.hot.delete(k); now.current.onFrame?.(V.slam, V.cost + performance.now() - t0, w.ne);
