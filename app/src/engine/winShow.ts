@@ -26,6 +26,7 @@ import { RESULT_MS as SD_MS } from './seotda';
 import { RESULT_MS as DT_MS } from './dots';
 import { RESULT_MS as KT_MS } from './kart';
 import { RESULT_MS as BL_MS } from './bloom';
+import { RESULT_MS as BS_MS, daysOf } from './bunsik';
 import { count as flowers } from './bloom/world';
 import { RESULT_MS as GS_MS, type GostopState } from './gostop';
 import { R as SEOTDA_RANK, SPECIAL_NAME, type Special } from './seotdaMath';
@@ -91,6 +92,8 @@ export interface WinShow {
   level: WinLevel;
   /** 귀한 승리 */
   special: boolean;
+  /** 모두 한편인 게임: 누가 이겼다가 아니라 「다 같이 해냈다」 */
+  team?: boolean;
 }
 
 /** 이 금액의 단계 */
@@ -116,7 +119,7 @@ export function lossText(lost: number): string {
 
 const RESULT: Record<string, number> = {
   dice: DICE_MS, chuiniu: REVEAL_STEP_MS + REVEAL_END_MS + CH_MS, blackjack: BJ_MS, onecard: OC_MS, thief: TH_MS, liar: LC_MS,
-  hula: HL_MS, sevenpoker: SP_MS, holdem: HD_MS, indian: IN_MS, liarfind: LF_MS, mafia: MF_MS, tycoon: DF_MS, sevens: SV_MS, yut: YU_MS, chosung: CQ_MS, bingo: BG_MS, seotda: SD_MS, dots: DT_MS, kart: KT_MS, bloom: BL_MS, gostop: GS_MS,
+  hula: HL_MS, sevenpoker: SP_MS, holdem: HD_MS, indian: IN_MS, liarfind: LF_MS, mafia: MF_MS, tycoon: DF_MS, sevens: SV_MS, yut: YU_MS, chosung: CQ_MS, bingo: BG_MS, seotda: SD_MS, dots: DT_MS, kart: KT_MS, bloom: BL_MS, bunsik: BS_MS, gostop: GS_MS,
   minigames: MG_MS, practice: PR_MS,
 };
 
@@ -151,7 +154,7 @@ interface Raw extends BaseState {
   s?: Record<string, unknown>;
   [k: string]: unknown;
 }
-type Part = Pick<WinShow, 'kind' | 'stars' | 'winners' | 'delta' | 'unit' | 'why'> & Partial<Pick<WinShow, 'whoWhy' | 'special' | 'level' | 'at'>> & {
+type Part = Pick<WinShow, 'kind' | 'stars' | 'winners' | 'delta' | 'unit' | 'why'> & Partial<Pick<WinShow, 'whoWhy' | 'special' | 'level' | 'at' | 'team'>> & {
   /** 단계를 정할 때 쓰는 금액 (없으면 이긴 사람 delta 중 가장 큰 것) */
   net?: number;
 };
@@ -290,6 +293,11 @@ function roundOf(st: Raw, now: number): Part | null {
       const place = obj<number>(st.place); const w = arr<string>(st.order).filter((x) => place[x] === 0); const field = st.s?.mode === 'field'; if (!w.length) return null;
       const n = field ? flowers(String((st.w as { paint?: string } | undefined)?.paint ?? ''), P.indexOf(w[0])) : 0; return { kind: w.length > 1 ? 'split' : 'win', stars: w, winners: w, delta: obj<number>(st.got), unit: 'point', why: field ? `꽃 ${n}칸을 피웠다!` : w.length > 1 ? '끝까지 비겼다!' : '끝까지 남았다!', level: PLAIN_LEVEL };
     }
+    case 'bunsik': {
+      // 온 가족이 한편: 별을 하나라도 받으면 모두가 해낸 것
+      const d = arr<{ stars: number }>(st.days).slice(-1)[0]; if (!d) return null; if (!d.stars) return { ...nobody('아깝다! 다음에는 별을 받아요 💪'), unit: 'none' };
+      return { kind: 'win', stars: P, winners: P, delta: {}, unit: 'none', why: `별 ${['하나', '둘', '셋'][d.stars - 1]}!`, level: (d.stars + 1) as WinLevel, team: true };
+    }
     case 'dots':
       return winners.length ? { kind: winOrSplit(winners, pay), stars: winners, winners, delta: pay, unit: 'chip', why: `땅 ${obj<number>(st.score)[winners[0]] ?? 0}${st.s?.star === 'on' ? '점' : '칸'}!` } : null;
     case 'liarfind': {
@@ -344,6 +352,7 @@ function finalOf(st: Raw): Part | null {
   if (st.game === 'yacht') return make(arr<string>(st.winners), obj<number>(st.payout), 'chip');
   if (st.game === 'minigames') return make(top(obj<number>(st.total)), obj<number>(st.total), 'point', FINAL_MIN);
   if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay' || st.game === 'mywords' || st.game === 'mafia' || st.game === 'kart' || st.game === 'bloom') return make(top(obj<number>(st.points)), obj<number>(st.points), 'point', FINAL_MIN);
+  if (st.game === 'bunsik') { const n = arr<{ stars: number }>(st.days).reduce((x, d) => x + d.stars, 0); const all = Object.keys(obj<number[]>(st.did)); const part = n > 0 ? make(all, {}, 'none', n >= daysOf(st.s as never).length * 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }
   if (st.game === 'chuiniu' && st.s?.lose === 'dice') return make(top(obj<number>(st.alive)), {}, 'none', FINAL_MIN);
   const bank = obj<Chips>(st.bank);
   const start = obj<number>(st.startNet);

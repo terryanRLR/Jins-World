@@ -7,7 +7,7 @@ import { useWide } from './useWide';
 export const FIT_GAMES = new Set([
   'dice', 'chuiniu', 'yacht',
   'onecard', 'holdem', 'sevenpoker', 'blackjack', 'thief', 'liar', 'hula', 'indian', 'tycoon', 'sevens',
-  'minigames', 'liarfind', 'practice', 'yut', 'chosung', 'bingo', 'seotda', 'relay', 'mywords', 'mafia', 'dots', 'gostop', 'kart', 'bloom',
+  'minigames', 'liarfind', 'practice', 'yut', 'chosung', 'bingo', 'seotda', 'relay', 'mywords', 'mafia', 'dots', 'gostop', 'kart', 'bloom', 'bunsik',
 ]);
 
 /** 상대 n 명을 줄마다 고르게 나눈 칸 수 (한 줄에 많아야 max 칸) */

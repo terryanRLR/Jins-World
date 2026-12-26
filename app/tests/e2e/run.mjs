@@ -57,7 +57,7 @@ async function newPhone(name) {
 }
 
 /** 게임 고르기: 묶음 탭을 누르고 게임 칸을 누른다 (registry 의 GAME_LIST cat 과 같게) */
-const GAME_CAT = { kart: 'mini', bloom: 'mini', dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', tycoon: 'card', liarfind: 'party', mafia: 'party', sevens: 'card', yut: 'board', chosung: 'party', bingo: 'board', seotda: 'card', gostop: 'card', relay: 'party', mywords: 'party', dots: 'board', minigames: 'mini' };
+const GAME_CAT = { kart: 'mini', bloom: 'mini', bunsik: 'party', dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', tycoon: 'card', liarfind: 'party', mafia: 'party', sevens: 'card', yut: 'board', chosung: 'party', bingo: 'board', seotda: 'card', gostop: 'card', relay: 'party', mywords: 'party', dots: 'board', minigames: 'mini' };
 async function pickGame(page, id) {
   // 게임 고르기는 큰 판에서 (0.37.0). 고르면 판이 저절로 닫힌다
   const open = page.locator('button.lb-game');
@@ -1024,6 +1024,26 @@ game('펑펑 꽃밭', async () => {
   await E.page.locator('.kt-result').waitFor({ timeout: 130_000 });
   await E.page.locator('.ranking').waitFor({ timeout: 20_000 });
   log('펑펑 꽃밭: 심기 · 끝 OK');
+});
+
+// ── 우당탕 분식집 (사람 둘 + NPC 둘, 골목 하루). 부엌은 그림판이라 자리를 재서 누른다 ──
+game('우당탕 분식집', async () => {
+  await home();
+  await pickGame(E.page, 'bunsik');
+  await setRule(E.page, ['가게', '골목'], ['하루 길이', '1분']);
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  await E.page.locator('.bs-card').waitFor({ timeout: 8000 });
+  await E.page.screenshot({ path: `${SHOTS}/22hk-분식집-메뉴.png` });
+  await E.page.locator('.bs-card').waitFor({ state: 'detached', timeout: 15_000 });
+  // 떡 통을 누르면 손에 든다 (아래 줄 다섯 칸 가운데 첫째)
+  const box = await E.page.locator('.mst.bunsik canvas').boundingBox(); const s = Math.min((box.width - 12) / 10, (box.height - 108) / 16); const spot = (x, y) => [box.x + 6 + (box.width - 12 - s * 10) / 2 + x * s, box.y + 50 + (box.height - 108 - s * 16) / 2 + y * s];
+  await E.page.mouse.click(...spot(1, 15)); await E.page.locator('.bs-hand', { hasText: '떡' }).first().waitFor({ timeout: 6000 });
+  await E.page.mouse.click(...spot(0.95, 5.7)); await F.page.screenshot({ path: `${SHOTS}/22hl-분식집.png` });
+  await E.page.locator('.bs-closed').waitFor({ timeout: 100_000 });
+  await E.page.locator('.bs-final').waitFor({ timeout: 20_000 });
+  assert.equal(await F.page.locator('.bs-praise li').count(), 4);
+  log('우당탕 분식집: 집기 · 하루 끝 · 칭찬 OK');
 });
 
 // ── 이어 그리기 (사람 둘 + NPC 둘, 네 번) ──
