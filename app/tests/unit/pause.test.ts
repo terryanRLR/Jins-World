@@ -39,7 +39,7 @@ const mates = (game: string) => (game === 'liarfind' ? ['A', 'B', 'C', 'D'].map(
 const solo = () => [human('A'), npc('N1'), npc('N2'), npc('N3')];
 
 const CASES: [string, string, Any][] = [
-  ...['chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'sevens', 'holdem', 'indian', 'liarfind', 'tycoon', 'yacht', 'yut', 'chosung', 'bingo', 'seotda', 'relay', 'mywords', 'mafia', 'dots', 'gostop', 'kart', 'bloom', 'bunsik', 'kong', 'practice'].map((g) => [g, g, {}] as [string, string, Any]),
+  ...['chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'sevens', 'holdem', 'indian', 'liarfind', 'tycoon', 'yacht', 'yut', 'chosung', 'bingo', 'seotda', 'relay', 'mywords', 'mafia', 'dots', 'gostop', 'kart', 'bloom', 'bunsik', 'kimjang', 'kong', 'practice'].map((g) => [g, g, {}] as [string, string, Any]),
   ...['big', 'guess', 'hand', 'duel', 'greed'].map((mode) => [`dice:${mode}`, 'dice', { mode }] as [string, string, Any]),
   ...ALL_KINDS.map((k) => [`mini:${k}`, 'minigames', { pick: k, rounds: 3 }] as [string, string, Any]),
 ];

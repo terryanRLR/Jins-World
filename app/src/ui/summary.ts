@@ -154,6 +154,8 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return `💐 ${who} 1등!`;
     case 'bsday':
       return `🍢 분식집 하루 끝! 별 ${e.n ?? 0}개`;
+    case 'kjday':
+      return `🏺 장독대 지키기 끝! 별 ${e.n ?? 0}개`;
     case 'kgwave':
       return `🌱 물결 ${e.n ?? 0} 막았다!`;
     case 'kgend':
