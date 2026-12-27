@@ -3114,3 +3114,12 @@ html:not(.wide) .gp:not(.open) .gp-long { display: none; }
   .phone:not(.wide) .gs-got { min-height: 38px; }
   .phone:not(.wide) .home .hm-art { height: 40px; width: auto; } .phone:not(.wide) .hm-tiles .game-tile { min-height: 84px; padding: 6px; }
 }
+/* 텍사스 홀덤: 단추를 낮춰서 판이 조금 커진 폰에서도 판돈과 바닥 카드를 옆으로 나란히 (위아래로 쌓으면 판돈과 마지막 말이 잘렸다) */
+@container (max-height: 225px) {
+  .phone .fit-game .hd-center { flex-direction: row; justify-content: center; gap: 12px; }
+  .phone .fit-game .hd-center .sp-pot { flex: 0 1 34%; max-width: 34%; }
+  .phone .fit-game .hd-center .sp-pot small { line-height: 1.2; font-size: 13px; }
+  .phone .fit-game .hd-center .sp-pot .st { display: none; }
+  .phone .fit-game .hd-board { --cwb: clamp(30px, min(11.5cqw, 42cqh), 60px); }
+}
+@container (max-height: 118px) { .phone .fit-game .hd-center .sp-pot small { height: 1.2em; overflow: hidden; } }
