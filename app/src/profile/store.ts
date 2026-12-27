@@ -74,6 +74,11 @@ export function trialOn(): boolean { try { const q = new URLSearchParams(locatio
 export const inAppHintSeen = () => read<boolean>(K.hint) === true;
 export const markInAppHintSeen = () => write(K.hint, true);
 
+/** 이 폰에서 요즘 시작한 게임 (catalog.ts 의 key, 새것부터). 게임 고르기의 「최근」 */
+export const RECENT_MAX = 8;
+export const loadRecent = (): string[] => { const v = read<unknown>('jw.recent'); return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, RECENT_MAX) : []; };
+export const pushRecent = (key: string) => write('jw.recent', [key, ...loadRecent().filter((x) => x !== key)].slice(0, RECENT_MAX));
+
 /** 택배 대결을 하다가 새로고침한 폰이 쌓던 판을 이어 하게, 이 창이 열려 있는 동안만 적어 둔다 */
 const DUEL = 'jw.duel';
 export function saveDuel(key: string, run: unknown) { try { sessionStorage.setItem(DUEL, JSON.stringify({ key, run })); } catch { /* 저장이 막혀도 게임은 된다 */ } }

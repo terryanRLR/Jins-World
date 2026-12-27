@@ -7,7 +7,7 @@ import { play } from '../sound/sfx';
 export function LayoutPicker(props: { onChange?: (l: Layout) => void }) {
   const [layout, setLayout] = useState<Layout>(loadSettings().layout ?? 'auto');
   return (
-    <div class="row layout-row">
+    <div class="row layout-row layout-pick">
       <span class="setting-label"><b>화면</b><small>가로: 컴퓨터 · 태블릿 · 폰을 눕혔을 때 두 칸으로</small></span>
       <div class="chips seg">
         {LAYOUTS.map((l) => (

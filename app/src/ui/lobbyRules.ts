@@ -11,6 +11,8 @@ export interface RuleRow {
   text: string;
   /** 기본(바닐라)과 다른가 */
   changed: boolean;
+  /** 기본값 (처음 규칙으로 되돌리기) */
+  basic: unknown;
 }
 
 /** 게임을 고르는 스위치인가 (미니게임 · 주사위 마당의 모드): 칸마다 설명이 있다 */
@@ -40,7 +42,7 @@ export function ruleRows(game: string, saved: Record<string, unknown>): RuleRow[
       return {
         def, value,
         text: def.options.find((o) => o.value === value)?.label ?? String(cur[def.key]),
-        changed: value !== shownValue(def, base),
+        changed: value !== shownValue(def, base), basic: shownValue(def, base),
       };
     });
 }
