@@ -23,7 +23,9 @@ export function RuleCardPick(props: {
   useEffect(() => {
     if (!mine) return;
     play('ding'); buzz([30, 50, 30]);
-    box.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    // 폰은 1등부터 보고 나서 굴린다 (낮은 화면에서는 굴리면 1등이 가려진다)
+    const id = window.setTimeout(() => box.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }), document.documentElement.classList.contains('phone') ? 2200 : 0);
+    return () => clearTimeout(id);
   }, [mine]);
   if (!o) return null;
   const who = props.names[o.picker] ?? '?';

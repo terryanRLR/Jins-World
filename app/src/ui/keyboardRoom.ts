@@ -9,7 +9,9 @@ export function useKeyboardRoom() {
       const typing = !!document.activeElement?.matches?.('.kb-ask input') && v.height < full - 110; root.classList.toggle('typing', typing);
       if (typing) { root.style.setProperty('--vvh', `${Math.round(v.height)}px`); root.style.setProperty('--vvt', `${Math.round(v.offsetTop)}px`); }
     };
-    fitIn(); v.addEventListener('resize', fitIn); v.addEventListener('scroll', fitIn); document.addEventListener('focusin', fitIn); document.addEventListener('focusout', fitIn);
-    return () => { v.removeEventListener('resize', fitIn); v.removeEventListener('scroll', fitIn); document.removeEventListener('focusin', fitIn); document.removeEventListener('focusout', fitIn); root.classList.remove('typing'); };
+    // 단추를 누르면 글 쓰는 칸이 먼저 풀린다. 그때 바로 모양을 바꾸면 단추가 손가락 밑에서 움직여 첫 터치가 빗나가므로 조금 뒤에 바꾼다
+    let later = 0; const out = () => { clearTimeout(later); later = window.setTimeout(fitIn, 250); };
+    fitIn(); v.addEventListener('resize', fitIn); v.addEventListener('scroll', fitIn); document.addEventListener('focusin', fitIn); document.addEventListener('focusout', out);
+    return () => { clearTimeout(later); v.removeEventListener('resize', fitIn); v.removeEventListener('scroll', fitIn); document.removeEventListener('focusin', fitIn); document.removeEventListener('focusout', out); root.classList.remove('typing'); };
   }, []);
 }
