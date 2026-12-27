@@ -3039,11 +3039,11 @@ html:not(.wide) .gp:not(.open) .gp-long { display: none; }
 .phone.short .fit-game:not(.mg) .g-opps:not(.crowd) .seat:has(> :is(.dice, .bj-seat) :is(.card, .hw)) > .seat-name { grid-column: 2 / 3; }
 .phone.short .fit-game:not(.mg) .g-opps:not(.crowd) .seat:has(> :is(.dice, .bj-seat) :is(.card, .hw)) > :is(.dice, .bj-seat) { grid-row: 1 / 3; }
 .phone.short .fit-game:not(.mg) .g-opps:not(.crowd) .seat:has(> :is(.dice, .bj-seat) :is(.card, .hw)) > :is(.said, .hd-role, .seen) { grid-column: 1 / 4; grid-row: 3; justify-self: stretch; text-align: center; }
-/* 세븐 포커(카드 넉 장까지) · 윷놀이(말 넷): 이름 옆에 배틀칩, 아래 줄을 카드와 말이 다 쓴다 */
-.phone.short .fit-game:is(.sevenpoker, .yut) .g-opps:not(.crowd) .seat > .seat-name { grid-column: 2 / 3; }
-.phone.short .fit-game:is(.sevenpoker, .yut) .g-opps:not(.crowd) .seat > .score { grid-column: 3; grid-row: 1; justify-self: end; }
-.phone.short .fit-game:is(.sevenpoker, .yut) .g-opps:not(.crowd) .seat > .dice { grid-column: 2 / 4; grid-row: 2; justify-self: start; }
-.phone.short .fit-game.sevenpoker .g-opps:not(.crowd) .seat > :is(.said, .seen) { grid-column: 1 / 4; grid-row: 3; justify-self: stretch; text-align: center; }
+/* 세븐 포커(카드 넉 장까지) · 윷놀이(말 넷) · 고스톱(장수와 점수) · 주사위(눈과 값): 이름 옆에 배틀칩, 아래 줄을 카드와 말이 다 쓴다. 나란히 두면 배틀칩 숫자와 붙어서 「9500점」 처럼 읽혔다 */
+.phone.short .fit-game:is(.sevenpoker, .yut, .gs, .dm-greed, .dm-big, .dm-hand, .dm-duel) .g-opps:not(.crowd) .seat > .seat-name { grid-column: 2 / 3; }
+.phone.short .fit-game:is(.sevenpoker, .yut, .gs, .dm-greed, .dm-big, .dm-hand, .dm-duel) .g-opps:not(.crowd) .seat > .score { grid-column: 3; grid-row: 1; justify-self: end; }
+.phone.short .fit-game:is(.sevenpoker, .yut, .gs, .dm-greed, .dm-big, .dm-hand, .dm-duel) .g-opps:not(.crowd) .seat > .dice { grid-column: 2 / 4; grid-row: 2; justify-self: start; }
+.phone.short .fit-game:is(.sevenpoker, .gs) .g-opps:not(.crowd) .seat > :is(.said, .seen) { grid-column: 1 / 4; grid-row: 3; justify-self: stretch; text-align: center; }
 /* 고스톱: 눕히면 점수만 (먹은 것은 점수를 누르면 다 보인다), 세우면 먹은 것까지 두 줄에 */
 .phone.short .gs .g-opps:not(.crowd) .gs-pts { padding: 0 7px; } .phone.short .gs .g-opps:not(.crowd) .gs-pts small { display: none; }
 .phone:not(.wide) .gs .g-opps .gs-pts small { white-space: nowrap; font-size: 11.5px; letter-spacing: -.4px; }
@@ -3123,3 +3123,62 @@ html:not(.wide) .gp:not(.open) .gp-long { display: none; }
   .phone .fit-game .hd-board { --cwb: clamp(30px, min(11.5cqw, 42cqh), 60px); }
 }
 @container (max-height: 118px) { .phone .fit-game .hd-center .sp-pot small { height: 1.2em; overflow: hidden; } }
+/* 두 번째 검토 (0.85.0): 손패가 화면 밖으로 안 나가게 · 그림 색 단추를 손가락만 하게 · 추이니우 눈 단추 */
+.phone .th-hand > span { display: block; width: 100%; min-width: 0; }
+.phone .bj-bet .bet-row { width: 100%; }
+.phone.short .bid-faces .face-btn { aspect-ratio: auto; height: 44px; }
+.phone:not(.wide) .dw-color { height: 40px; } .phone.short .fit-game:not(:has(.g-opps.crowd)) .dw-color { height: 38px; } .phone.short .fit-game:not(:has(.g-opps.crowd)) :is(.rl-acts, .dw-acts) .btn { min-height: 42px; }
+/* 자판이 올라온 동안: 폭탄 낱말은 물음과 쓰는 칸만, 투표는 질문과 쓰는 칸만 */
+.typing .mg-body > .mini-box:has(> .kb-ask) { flex: 1 1 0; justify-content: center; gap: 6px; }
+.typing .mini-box:has(> .kb-ask) > :is(.bb, .hint:not(.strong), .mini-words, .btn) { display: none; }
+/* 이름으로 찾는 동안: 갈래 단추 자리까지 찾은 게임을 보인다 */
+.phone:not(.wide) .gp:has(.gp-wipe):has(.gp-find input:focus) .gp-tabs { display: none; }
+/* 작은 폰(키 640 아래)에 상대가 다섯 이상: 상대 한 명을 [얼굴 | 이름 / 장수] 두 줄로 낮춘다. 가운데 더미와 등록한 카드가 잘리던 것 */
+@media (max-height: 640px) {
+  .phone:not(.wide) .fit-game:is(.hula, .liar, .onecard, .thief, .tycoon, .sevens, .bg, .dt, .dm-target, .dm-guess) .g-opps.crowd:not(:has(.small-cards)) > .seat { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; justify-items: start; gap: 0 4px; padding: 3px 4px; min-height: 0; }
+  .phone:not(.wide) .fit-game:is(.hula, .liar, .onecard, .thief, .tycoon, .sevens, .bg, .dt, .dm-target, .dm-guess) .g-opps.crowd:not(:has(.small-cards)) > .seat > .seat-avatar { position: static; grid-area: 1 / 1 / 3 / 2; }
+  .phone:not(.wide) .fit-game:is(.hula, .liar, .onecard, .thief, .tycoon, .sevens, .bg, .dt, .dm-target, .dm-guess) .g-opps.crowd:not(:has(.small-cards)) > .seat .avatar { width: 24px !important; height: 24px !important; font-size: 14px !important; }
+  .phone:not(.wide) .fit-game:is(.hula, .liar, .onecard, .thief, .tycoon, .sevens, .bg, .dt, .dm-target, .dm-guess) .g-opps.crowd:not(:has(.small-cards)) > .seat > .seat-name { grid-area: 1 / 2 / 2 / 4; width: 100%; margin: 0; font-size: 12.5px; text-align: left; }
+  .phone:not(.wide) .fit-game:is(.hula, .liar, .onecard, .thief, .tycoon, .sevens, .bg, .dt, .dm-target, .dm-guess) .g-opps.crowd:not(:has(.small-cards)) > .seat:has(> .hd-role) > .seat-name { grid-column: 2 / 3; }
+  .phone:not(.wide) .fit-game:is(.hula, .liar, .onecard, .thief, .tycoon, .sevens, .bg, .dt, .dm-target, .dm-guess) .g-opps.crowd:not(:has(.small-cards)) > .seat > .dice { grid-area: 2 / 2 / 3 / 3; min-height: 0; margin: 0; flex-wrap: nowrap; white-space: nowrap; font-size: 13.5px; }
+  .phone:not(.wide) .fit-game:is(.hula, .liar, .onecard, .thief, .tycoon, .sevens, .bg, .dt, .dm-target, .dm-guess) .g-opps.crowd:not(:has(.small-cards)) > .seat > :is(.said, .hd-role) { grid-area: 2 / 3 / 3 / 4; width: 1.35em; margin: 0; overflow: hidden; text-overflow: clip; font-size: 13px; }
+  .phone:not(.wide) .fit-game:is(.hula, .liar, .onecard, .thief, .tycoon, .sevens, .bg, .dt, .dm-target, .dm-guess) .g-opps.crowd:not(:has(.small-cards)) > .seat > .hd-role { grid-row: 1 / 2; }
+  .phone:not(.wide) .fit-game.sevens .g-opps.crowd:not(:has(.small-cards)) > .seat > .said { width: auto; font-size: 10.5px; letter-spacing: -1px; } .phone .sevens .g-opps.crowd .ps-w { display: none; }
+  .phone:not(.wide) .fit-game:is(.hula, .liar, .onecard, .thief, .tycoon, .sevens, .bg, .dt, .dm-target, .dm-guess) .g-opps.crowd:not(:has(.small-cards)) > .seat > .score:not(:has(b)) { display: none; }
+}
+/* 거짓말 카드 · 훌라: 단추 둘을 옆으로 나란히 두고 그 높이를 가운데 판에 준다 */
+@media (max-height: 700px) {
+  .phone:not(.wide) .liar .g-opps.crowd ~ .g-ctrl .oc-controls:has(.lc-call), .phone:not(.wide) .hula .g-ctrl .oc-controls { flex-flow: row wrap; gap: 6px 8px; }
+  .phone:not(.wide) .liar .g-opps.crowd ~ .g-ctrl .oc-controls:has(.lc-call) > .btn, .phone:not(.wide) .hula .g-ctrl .oc-controls > .btn { flex: 1 1 40%; min-width: 0; min-height: 56px; word-break: keep-all; }
+  .phone:not(.wide) .hula .g-ctrl .oc-controls > .hint { flex: 0 0 100%; }
+  .phone:not(.wide) .hula .g-ctrl .oc-controls > .bj-buttons { flex: 1 1 64%; width: auto; } .phone:not(.wide) .hula .g-ctrl .oc-controls > .bj-buttons ~ .btn { flex: 1 1 24%; padding: 4px 6px; font-size: 15px; }
+}
+/* 상대 칸의 주사위: 추이니우에서 다 같이 열 때 다섯 개가 옆 사람 칸까지 넘어갔다 → 작게, 모자라면 두 줄로 */
+.phone .chuiniu .g-opps .dice-row { flex-wrap: wrap; gap: 2px 1px; } .phone .chuiniu .g-opps .dice-row .die-face { --ds: 13px; }
+.phone.short .chuiniu .g-opps:not(.crowd) .dice-row .die-face { --ds: 15px; }
+.phone .fit-game:not(.yacht, .chuiniu) .g-opps.crowd .dice-row { gap: 1px; } .phone .fit-game:not(.yacht, .chuiniu) .g-opps.crowd .dice-row .die-face { --ds: 14px; }
+/* 눕힌 폰에 여럿이면 승자판을 옆으로: 상대 칸이 길어져서 딴 배틀칩이 아래로 잘렸다 */
+.phone.short .fit-game:has(.g-opps.crowd) > .g-ctrl > .win-plate .wp-row { display: flex; text-align: left; }
+.phone.short .fit-game:has(.g-opps.crowd) > .g-ctrl > .win-plate .wp-faces { margin: 0 12px 0 0; }
+.phone.short .fit-game:has(.g-opps.crowd) > .g-ctrl > .win-plate .wp-title { font-size: 19px; } .phone.short .fit-game:has(.g-opps.crowd) > .g-ctrl > .win-plate .wp-why { font-size: 15px; }
+.phone.short .fit-game:has(.g-opps.crowd) > .g-ctrl > .win-plate .wp-sum { margin: 0 0 0 8px; align-items: flex-end; } .phone.short .fit-game:has(.g-opps.crowd) > .g-ctrl > .win-plate .wp-sum > b { font-size: 30px; }
+/* 눕힌 작은 폰(키 350 아래)에 상대가 다섯 이상: 한 칸이 좁아서 배틀칩이 두 줄이 되고 가운데 판이 잘렸다. 카드 장수로 겨루는 게임은 배틀칩을 빼고 판을 넓힌다 (내 것은 그대로, 결과 때는 다 보인다) */
+@media (max-height: 350px) {
+  .phone.short .dice-game.fit-game:is(.hula, .liar, .onecard, .thief, .tycoon, .sevens, .bg, .dt, .dm-target, .dm-guess) .g-opps.crowd > .seat > .score:not(:has(b)) { display: none; }
+  .phone.short .sevens .ps-w { display: none; }
+  html.phone.short .dice-game.fit-game.sevens .g-opps.crowd:not(.slim) > .seat > .dice { flex: 0 0 auto; } html.phone.short .dice-game.fit-game.sevens .g-opps.crowd:not(.slim) > .seat > .said { flex: 1 1 0; min-width: 0; margin: 0; font-size: 10px; letter-spacing: -1px; }
+}
+@media (max-height: 640px) { .phone:not(.wide) .hula .g-opps.crowd ~ .g-ctrl:has(> .oc-controls) > .hint { display: none; } }
+.phone.short .sn-foes:is(.n5, .n6, .n7) .sn-card { min-height: 0; padding: 3px 2px; gap: 1px; } .phone.short .sn-foes:is(.n5, .n6, .n7) .avatar { width: 28px !important; height: 28px !important; }
+.phone .mg .seat.bar > .score { white-space: nowrap; }
+/* 눕힌 폰에서 여럿이 훌라: 더미는 왼쪽, 등록한 카드는 오른쪽에 나란히 (아래에 두면 잘려서 안 보였다). 상대 배틀칩 줄은 뺀다 */
+@media (max-height: 400px) {
+  .phone.short .dice-game.fit-game:is(.hula, .sevens) .g-opps.crowd > .seat > .score:not(:has(b)) { display: none; }
+  .phone.short .hula .g-opps.crowd ~ .g-mid:has(> .hl-melds) { flex-direction: row; justify-content: center; gap: 12px; }
+  .phone.short .hula .g-opps.crowd ~ .g-mid:has(> .hl-melds) > .oc-center { flex: 0 0 auto; width: auto; grid-template-columns: auto auto; gap: 8px; }
+  .phone.short .hula .g-opps.crowd ~ .g-mid:has(> .hl-melds) .oc-dir { display: none; } .phone.short .hula .g-opps.crowd ~ .g-mid:has(> .hl-melds) .oc-pile small { max-width: 84px; overflow: hidden; text-overflow: ellipsis; }
+  .phone.short .hula .g-opps.crowd ~ .g-mid > .hl-melds { flex: 1 1 0; min-width: 0; max-height: 100%; }
+}
+/* 펑펑 꽃밭: 여덟 명이면 사람 줄이 남은 시간 밑으로 들어갔다 → 하트를 빼고 수만 */
+.bl-who .ht { font-style: normal; }
+.phone:not(.wide) .bl-who.many { gap: 1px; } .phone:not(.wide) .bl-who.many .ht { display: none; } .phone:not(.wide) .bl-who.many li { padding: 0 3px 0 0; } .phone:not(.wide) .bl-who.many .seat-avatar { width: 19px; height: 19px; font-size: 15px; }

@@ -11,6 +11,7 @@ import { courseDetail, isCourse, type CourseKind } from '../engine/miniCourse';
 import { WORD_CHAIN } from '../data/questions';
 import type { ChatMsg, Player } from '../net/room';
 import { playLater, stopLater, type Later } from './mini/playClock';
+import { useKeyboardRoom } from './keyboardRoom';
 import { WinPlate } from './WinShow';
 import { Seat } from './Seat';
 import { HelpSheet } from './HelpSheet';
@@ -74,6 +75,7 @@ export function rulesText(s: Partial<View['s']> = {}): string[] {
 // ── 🧨 폭탄 낱말 돌리기 ──
 function WordBomb(props: { st: View; me: string; names: Record<string, string>; onAction: Act }) {
   const { st, me } = props;
+  useKeyboardRoom();
   const mine = st.holder === me;
   const [text, setText] = useState('');
   const [nope, setNope] = useState(false);
@@ -116,7 +118,7 @@ function WordBomb(props: { st: View; me: string; names: Record<string, string>; 
           <div class="hint">심사 {judged}/{judges}명 · {judgeLeft}초</div>
         </>
       ) : mine ? (
-        <form class="mini-ask" onSubmit={submit}>
+        <form class="mini-ask kb-ask" onSubmit={submit}>
           <input value={text} maxLength={WORD_MAX} placeholder={chain && lastChar ? `「${lastChar}」${roOf(lastChar)} 시작하는 말` : `${st.topic} 하나`} aria-label="낱말 쓰기"
             onInput={(e) => setText((e.target as HTMLInputElement).value)} autoFocus />
           <button class="btn primary" type="submit" disabled={!text.trim()}>던지기 🧨</button>
@@ -210,6 +212,7 @@ function Bomb(props: { st: View; me: string; names: Record<string, string>; onAc
 // ── 🗳️ 투표 · ⚖️ 밸런스 ──
 function Vote(props: { st: View; me: string; names: Record<string, string>; myVote?: string; onAction: Act }) {
   const { st, me } = props;
+  useKeyboardRoom();
   const [text, setText] = useState('');
   const iVote = st.participants.includes(me);
   const count = Object.keys(st.voted).length;
@@ -220,10 +223,10 @@ function Vote(props: { st: View; me: string; names: Record<string, string>; myVo
         {iVote ? (
           <>
             <button class="btn primary big" onClick={() => { play('tap'); props.onAction({ type: 'ready' }); }}>이 질문으로 ▶</button>
-            <div class="mini-ask">
+            <div class="mini-ask kb-ask">
               <input value={text} maxLength={QUESTION_MAX} placeholder="질문 직접 쓰기" aria-label="질문 직접 쓰기"
                 onInput={(e) => setText((e.target as HTMLInputElement).value)} />
-              <button class="btn" disabled={text.trim().length < 2} onClick={() => { play('tap'); props.onAction({ type: 'ask', text }); }}>바꾸기</button>
+              <button class="btn" disabled={text.trim().length < 2} onClick={() => { play('tap'); (document.activeElement as HTMLElement | null)?.blur?.(); props.onAction({ type: 'ask', text }); }}>바꾸기</button>
             </div>
           </>
         ) : <div class="hint">질문을 고르는 중…</div>}

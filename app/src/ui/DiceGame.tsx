@@ -282,7 +282,7 @@ export function DiceGame(props: {
   const meSeated = seated.find(([seat]) => seat === mySeat);
 
   return (
-    <div class="dice-game fit-game">
+    <div class={`dice-game fit-game dm-${st.s.mode}`}>
       <div class="round-head g-head">
         <b>{greed ? st.round : `${st.round}/${st.s.rounds}`}<span class="rd-word">라운드</span> · <GameLabel text={`${info.emoji} ${info.title}`} /></b>
         <span class="head-right">

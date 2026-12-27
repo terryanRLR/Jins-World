@@ -56,7 +56,7 @@ export function PhonePicker(props: {
   return (
     <div class="sheet-backdrop gp-back" onClick={props.onClose}>
       <div class={`sheet gp${open ? ' open' : ''}`} role="dialog" aria-label="게임 고르기" onClick={(e) => e.stopPropagation()}>
-        <form class="gp-head" role="search" onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur?.(); }}>
+        <form class="gp-head" role="search" onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur?.(); const one = text.trim() && found.length === 1 ? found[0] : null; if (one?.ready) { play('tap'); setOpen(true); if (one.key !== props.value) props.onPick(one); } }}>
           <label class="gp-find"><span aria-hidden="true">🔍</span>
             <input value={text} type="text" inputMode="search" enterKeyHint="search" maxLength={12} placeholder="게임 찾기 (ㅋㅌ 도 돼요)" aria-label="게임 이름으로 찾기"
               onInput={(e) => { setText((e.target as HTMLInputElement).value); setOpen(false); }} />
