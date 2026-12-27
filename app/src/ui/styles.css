@@ -3190,3 +3190,5 @@ html:not(.wide) .gp:not(.open) .gp-long { display: none; }
 }
 /* 폰 하나로 할 때 「○○ 차례!」: 화면 가운데에, 말은 낱말째로 */
 .phone .screen > .mini-intro { margin: auto 0; } .phone .mini-intro p { word-break: keep-all; font-size: 17px; }
+/* 상대 칸의 배틀칩이 로봇 표시에 붙던 것 */
+.phone:not(.wide) .fit-game:not(.bj-game) .g-opps:not(.slim) > .seat > .score { padding-left: 7px; }
