@@ -171,7 +171,7 @@ function Garden(p: P & { onHelp: () => void }) {
   return (
     <>
       <Stage label="꽃밭. 화살표로 걷고 스페이스로 꽃망울을 심어요" class="bloom" step={step} draw={draw} />
-      <ol ref={box} class={`bl-who${st.participants.length > 5 ? ' many' : ''}`} aria-label="사람들">{st.participants.map((x, i) => players[x] && <li key={x} id={`seat-${x}`} class={`${x === me ? 'me' : ''}${st.out[x] !== undefined ? ' out' : ''}`} style={{ '--c': colorOf(i) }}><span class="seat-avatar"><Face face={players[x].avatar.face} /></span><b>{p.away[x] ? '💤' : field ? flowers[i] ?? 0 : st.out[x] !== undefined ? '🌸' : `♥${st.hp[x] ?? 0}`}</b></li>)}</ol>
+      <ol ref={box} class={`bl-who${st.participants.length > 5 ? ' many' : ''}`} aria-label="사람들">{st.participants.map((x, i) => players[x] && <li key={x} id={`seat-${x}`} class={`${x === me ? 'me' : ''}${st.out[x] !== undefined ? ' out' : ''}`} style={{ '--c': colorOf(i) }}><span class="seat-avatar"><Face face={players[x].avatar.face} /></span><b>{p.away[x] ? '💤' : field ? flowers[i] ?? 0 : st.out[x] !== undefined ? '🌸' : <><i class="ht">♥</i>{st.hp[x] ?? 0}</>}</b></li>)}</ol>
       <div class={`bl-time${hud.warn || (field && hud.live && hud.left <= 10_000) ? ' hot' : ''}`} role="timer">{hud.warn ? '🏺' : SEC(hud.left)}</div>
       {hud.big && <div class="kt-big bl-big" key={hud.big} aria-live="assertive">{hud.big}</div>}
       {hud.note && <div class="kt-note bl-note" key={hud.note}>{hud.note}</div>}

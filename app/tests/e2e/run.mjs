@@ -59,17 +59,22 @@ async function newPhone(name) {
 /** 게임 고르기: 묶음 탭을 누르고 게임 칸을 누른다 (registry 의 GAME_LIST cat 과 같게) */
 const GAME_CAT = { kong: 'mini', kimjang: 'party', kart: 'mini', bloom: 'mini', bunsik: 'party', dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', tycoon: 'card', liarfind: 'party', mafia: 'party', sevens: 'card', yut: 'board', chosung: 'party', bingo: 'board', seotda: 'card', gostop: 'card', relay: 'party', mywords: 'party', dots: 'board', minigames: 'mini' };
 async function pickGame(page, id) {
-  // 게임 고르기는 큰 판에서 (0.37.0). 고르면 판이 저절로 닫힌다
-  const open = page.locator('button.lb-game');
-  if (await open.count() > 0) await open.click();
-  const tab = page.locator(`.game-tab[data-cat="${GAME_CAT[id]}"]`);
-  if (await tab.count() > 0) await tab.click();
-  // 폰처럼 손가락으로 누른다. 마우스로 누르면 설명 칸이 떠서 아래쪽 칸을 가린다
-  await page.locator(`.game-tile[data-game="${id}"]`).tap();
+  // 폰은 고르기 창(.gp) 하나에 미니게임과 주사위 놀이까지 펼쳐져 있다 (0.85.0). id 는 'onecard' 또는 'minigames:golf'.
+  // 고르면 창이 열린 채 설명이 나온다 → ✕ 로 닫는다
+  await page.locator('button.lb-game').click();
+  await page.locator(`.gp-tab[data-cat="${GAME_CAT[id.split(':')[0]]}"]`).tap();
+  const tile = page.locator(`.gp-tile[data-pick="${id === 'minigames' ? 'minigames:series' : id}"]`);
+  await tile.tap();
+  await tile.and(page.locator('[aria-pressed="true"]')).waitFor({ timeout: 5000 });
+  await page.locator('.gp-x').click();
 }
+/** 주사위 마당의 놀이. 폰에서는 규칙이 아니라 고르기 창에서 고른다 */
+const DICE_MODE = { '🎯 목표 숫자 만들기': 'target', '🔮 맞히기': 'guess', '⚡ 한 방 대결': 'duel', '🐷 다 같이 욕심 주사위': 'greed' };
 
 /** 규칙 바꾸기: 큰 판을 열고 · 누르고 · 닫는다. picks 는 단추 이름들 (줄 이름을 주면 그 줄에서만) */
 async function setRule(page, ...picks) {
+  const mode = picks.find(([row]) => row === '모드');
+  if (mode) { await pickGame(page, `dice:${DICE_MODE[mode[1]]}`); picks = picks.filter((x) => x !== mode); if (!picks.length) return; }
   await page.locator('.lb-rules-btn').click();
   for (const [row, name] of picks) {
     const from = row ? page.locator('.lb-sheet .row', { hasText: row }) : page.locator('.lb-sheet');
@@ -1157,24 +1162,15 @@ game('요트 주사위', async () => {
 game('미니게임 마당 · 룰 카드', async () => {
   await home();
   // 게임 설명 (0.60.0): 마우스를 올리면 바뀌고, ❔ 는 설명만 보이고 게임은 안 바꾼다
-  const before = await E.page.locator('.lb-game b').first().textContent();
+  // 초성으로 찾아서 고르면 설명이 나오고, 대기실 칸에도 그 게임이 보인다
   await E.page.locator('button.lb-game').click();
-  await E.page.locator('.game-tab[data-cat="board"]').click();
-  const about = E.page.locator('.ab-head b');
-  await E.page.locator('.game-tile[data-game="yut"]').hover();
-  await about.getByText('윷놀이', { exact: true }).waitFor({ timeout: 3000 });
-  await E.page.getByRole('button', { name: '땅따먹기 설명 보기' }).click();
-  await about.getByText('땅따먹기', { exact: true }).waitFor({ timeout: 3000 });
-  assert.equal(await E.page.locator('.lb-game b').first().textContent(), before);
+  await E.page.getByRole('textbox', { name: '게임 이름으로 찾기' }).fill('ㅁㄴㄱㅍ');
+  await E.page.locator('.gp-tile[data-pick="minigames:golf"]').tap();
+  await E.page.locator('.gp-about .ab-win').waitFor({ timeout: 3000 });
   await E.page.screenshot({ path: `${SHOTS}/22j-게임-설명.png` });
-  await E.page.locator('.sheet-head').getByRole('button', { name: '닫기' }).click();
+  await E.page.locator('.gp-x').click();
+  await E.page.locator('.lb-game b').getByText('미니 골프').waitFor({ timeout: 5000 });
   await pickGame(E.page, 'minigames');
-  await E.page.locator('.lb-rules-btn').click();
-  await E.page.getByRole('button', { name: '미니 골프 설명 보기' }).click();
-  await about.getByText('미니 골프', { exact: true }).waitFor({ timeout: 3000 });
-  assert.equal(await E.page.locator('.ab-row.on').getAttribute('data-pick'), 'series');
-  await E.page.screenshot({ path: `${SHOTS}/22k-미니게임-설명.png` });
-  await E.page.getByRole('button', { name: '다 됐어요' }).click();
   await setRule(E.page, ['판 수', '3판']);
   await fact(F.page, '판 수', '3판').waitFor();
   await F.page.getByRole('button', { name: '준비 완료' }).click();

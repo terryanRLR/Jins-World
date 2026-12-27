@@ -140,7 +140,7 @@ export function SevensGame(props: {
           {st.proxy[seat] && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
         </div>
         {inRound && live && active(st).includes(seat) && st.s.passes !== 0 && (
-          <div class="said">패스 {'✋'.repeat(st.passes[seat] ?? 0)}{'·'.repeat(Math.max(0, passLeft(st, seat)))}</div>
+          <div class="said"><span class="ps-w">패스 </span>{'✋'.repeat(st.passes[seat] ?? 0)}{'·'.repeat(Math.max(0, passLeft(st, seat)))}</div>
         )}
         <div class="score">
           🪙 {st.bank[seat] ? st.bank[seat].n : '—'}

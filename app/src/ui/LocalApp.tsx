@@ -1,10 +1,10 @@
 // 폰 하나 돌려 쓰기 화면 (설계안 2-6): 인터넷 없이 폰 한 대를 돌려 가며 논다.
 // 차례가 바뀌면 가림 화면 「아빠 차례예요. 폰을 받고 눌러 주세요」 → 남의 손패를 못 보게.
 import { MiniIcon } from './GameIcon';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { gameTitleOf } from '../engine/registry';
 import { GamePicker } from './GamePicker';
-import { GameCard, LobbySheet, RuleRows, RulesCard } from './LobbyParts';
+import { GameCard, LobbySheet, RuleReset, RuleRows, RulesCard } from './LobbyParts';
 import { localRuleRows, picksGame } from './lobbyRules';
 import type { NpcLevel } from '../engine/types';
 import { LEVELS, LEVEL_EMOJI, LEVEL_LABEL, NPCS, nextLevel, pickNpc } from '../data/npcs';
@@ -53,7 +53,10 @@ import { FIT_GAMES, oppCols } from './Table';
 import { FinalExtra } from './FinalBoard';
 import { LayoutPicker } from './LayoutPicker';
 import { MiniSeat, PersonCard, shortName, SeatStrip, StripHead } from './SeatStrip';
-import { useWide } from './useWide';
+import { usePhone, useWide } from './useWide';
+import { PhonePicker, RecentRow } from './PhonePicker';
+import { gameEntries, keyOf, type Entry } from './catalog';
+import { loadRecent, pushRecent } from '../profile/store';
 import { WinCtx, WinLayer, useWinShow } from './WinShow';
 import { MomentLayer, useMoments } from './Moments';
 import { RestScreen, RestSheet } from './Rest';
@@ -125,6 +128,14 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
   const slots = seats.length + empties;
   const close = () => setSheet(null);
   const wide = useWide();
+  const phone = usePhone();
+  const list = useMemo(() => gameEntries({ only: LOCAL_GAMES, solo: true }), []);
+  const key = keyOf(game, settings[game]); const entry = list.find((e) => e.key === key);
+  const [recent] = useState(loadRecent);
+  const setRule = (g: string, k: string, value: unknown) => setSettings((all) => ({ ...all, [g]: { ...(all[g] ?? {}), [k]: value } }));
+  const pickEntry = (e: Entry) => { if (e.set) setRule(e.game, e.set.key, e.set.value); setGame(e.game); };
+  const go = () => { unlockAudio(); play('join'); pushRecent(key); const s = { seats, game, settings }; save(s); props.onStart(s); };
+  const why = can ? '' : alone ? '사람은 한 명만' : needHumans > 1 ? '사람 셋 이상' : needSeats > 3 ? 'NPC까지 네 명 이상' : needSeats > 2 ? '세 명 이상' : '두 명 이상';
   const [person, setPerson] = useState<string | null>(null);
   const who = seats.find((x) => x.id === person);
   return (
@@ -183,8 +194,9 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
             )}
           </div>
           <div class="side lb-side">
-            <GameCard game={game} onChange={() => setSheet('game')} />
-            <RulesCard rows={rows} canEdit onOpen={() => setSheet('rules')} />
+            <GameCard game={game} entry={phone ? entry : undefined} onChange={() => setSheet('game')} />
+            {phone && <RecentRow list={list} recent={recent} value={key} onPick={pickEntry} />}
+            <RulesCard rows={phone ? rows.filter((r) => !picksGame(r.def)) : rows} canEdit onOpen={() => setSheet('rules')} />
             <p class="hint lb-note">{game === 'minigames'
               ? '한 명씩 할 수 있는 게임만 나와요. 차례가 오면 「시작」을 눌러요.'
               : game === 'chosung' ? '폰을 가운데 놓고, 아는 사람이 먼저 외쳐요!'
@@ -197,8 +209,8 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
               : game === 'dots' ? '폰을 가운데 놓고, 차례인 사람이 선을 그어요.'
               : '차례가 오면 「○○ 차례예요」가 나와요. 그 사람에게 폰을 건네주세요.'}</p>
             <div class="actions">
-              <button class="btn primary huge" disabled={!can} onClick={() => { unlockAudio(); play('join'); const s = { seats, game, settings }; save(s); props.onStart(s); }}>
-                ▶ 시작 {can ? '' : alone ? '(사람은 한 명만)' : needHumans > 1 ? '(사람 셋 이상)' : needSeats > 3 ? '(NPC까지 네 명 이상)' : needSeats > 2 ? '(세 명 이상)' : '(두 명 이상)'}
+              <button class="btn primary huge" disabled={!can} onClick={go}>
+                ▶ 시작 {why && `(${why})`}
               </button>
             </div>
           </div>
@@ -233,14 +245,18 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
           </div>
         </LobbySheet>
       )}
-      {sheet === 'game' && (
+      {sheet === 'game' && phone && (
+        <PhonePicker list={list} value={key} recent={recent} onPick={pickEntry} onRules={() => setSheet('rules')} onClose={close} start={{ can, label: why, go }} />
+      )}
+      {sheet === 'game' && !phone && (
         <LobbySheet title="무슨 게임 할까요?" tall onClose={close}>
           <GamePicker value={game} onPick={setGame} only={LOCAL_GAMES} onDone={close} />
         </LobbySheet>
       )}
       {sheet === 'rules' && (
-        <LobbySheet title={`${gameTitleOf(game)} 규칙`} tall={rows.some((r) => picksGame(r.def))} onClose={close}>
-          <RuleRows rows={rows} onSet={(key, value) => setSettings({ ...settings, [game]: { ...(settings[game] ?? {}), [key]: value } })} />
+        <LobbySheet title={`${gameTitleOf(game)} 규칙`} tall={!phone && rows.some((r) => picksGame(r.def))} grid={phone} onClose={close}>
+          <RuleRows rows={rows} onSet={(k, value) => setRule(game, k, value)} onChoose={phone ? () => setSheet('game') : undefined} />
+          <RuleReset rows={rows} onSet={(k, value) => setRule(game, k, value)} />
           <p class="hint">폰 하나로는 사람 차례에 시간이 멈춰요.</p>
           <LayoutPicker />
         </LobbySheet>

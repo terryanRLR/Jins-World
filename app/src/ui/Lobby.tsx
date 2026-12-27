@@ -9,14 +9,17 @@ import type { Chips } from '../engine/types';
 import { LEVELS, LEVEL_EMOJI, LEVEL_LABEL, nextLevel } from '../data/npcs';
 import type { NpcLevel } from '../engine/types';
 import { GamePicker } from './GamePicker';
-import { GameCard, LobbySheet, RuleRows, RulesCard } from './LobbyParts';
+import { GameCard, LobbySheet, RuleReset, RuleRows, RulesCard } from './LobbyParts';
 import { picksGame, ruleRows } from './lobbyRules';
 import { oppCols } from './Table';
-import { useState } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import { Avatar, Face } from './Avatar';
 import { titleText } from '../engine/achievements';
 import { MiniSeat, PersonCard, shortName, SeatStrip, StripHead } from './SeatStrip';
-import { useWide } from './useWide';
+import { usePhone, useWide } from './useWide';
+import { PhonePicker, RecentRow } from './PhonePicker';
+import { gameEntries, keyOf, type Entry } from './catalog';
+import { loadRecent, pushRecent, trialOn } from '../profile/store';
 
 export function Lobby(props: {
   meta: Meta;
@@ -33,7 +36,8 @@ export function Lobby(props: {
   onRemoveSeat: (seat: string) => void;
   /** 방장 넘겨주기 (방장만) */
   onGiveHost: (seat: string) => void;
-  onPickGame: (id: string) => void;
+  /** set = 게임 안에서 또 고르는 것(미니게임 · 주사위 놀이)까지 한 번에 */
+  onPickGame: (id: string, set?: { key: string; value: string }) => void;
   onStart: () => void;
   onSetting: (patch: Partial<Meta>) => void;
   onRequestSit: () => void;
@@ -61,6 +65,14 @@ export function Lobby(props: {
   const wide = useWide();
   const [person, setPerson] = useState<string | null>(null);
   const rows = ruleRows(meta.game, props.settings);
+  // 폰: 미니게임까지 한 창에 펼친 고르기와, 이 폰에서 요즘 한 게임
+  const phone = usePhone();
+  const list = useMemo(() => gameEntries({ trial: trialOn(), keep: meta.game }), [meta.game]);
+  const key = keyOf(meta.game, props.settings);
+  const entry = list.find((e) => e.key === key);
+  const [recent] = useState(loadRecent);
+  const pickEntry = (e: Entry) => props.onPickGame(e.game, e.set);
+  const start = () => { pushRecent(key); props.onStart(); };
   // 빈자리: 적어도 네 칸은 보이게, 넷이 넘으면 한 칸만 (첫 빈칸은 방장에게 「＋ NPC」)
   const empties = seated.length >= MAX_PLAYERS ? 0 : Math.max(1, 4 - seated.length);
   const slots = seated.length + empties;
@@ -147,8 +159,9 @@ export function Lobby(props: {
       </div>
 
       <div class="side lb-side">
-        <GameCard game={game.id} onChange={isHost ? () => setSheet('game') : undefined} />
-        <RulesCard rows={rows} canEdit={isHost} onOpen={() => setSheet('rules')}
+        <GameCard game={game.id} entry={phone ? entry : undefined} onChange={isHost ? () => setSheet('game') : undefined} />
+        {phone && isHost && <RecentRow list={list} recent={recent} value={key} onPick={pickEntry} />}
+        <RulesCard rows={phone ? rows.filter((r) => !picksGame(r.def)) : rows} canEdit={isHost} onOpen={() => setSheet('rules')}
           extra={isHost && meta.approvalInLobby ? ['들어올 때 승인'] : []} />
         {rulesMismatch && <div class="notice">앱 버전이 다른 폰이 있어요. 모두 새로고침한 뒤 시작해요.</div>}
         <div class="actions">
@@ -157,7 +170,7 @@ export function Lobby(props: {
               {props.requested ? '방장 승인 기다리는 중…' : '🙋 자리에 앉기 요청'}
             </button>
           ) : isHost ? (
-            <button class="btn primary huge" disabled={!canStart} onClick={() => { play('tap'); props.onStart(); }}>
+            <button class="btn primary huge" disabled={!canStart} onClick={() => { play('tap'); start(); }}>
               {notReady.length > 0 ? `준비 기다리는 중 (${notReady.length}명)` : '▶ 시작'}
             </button>
           ) : (
@@ -190,14 +203,19 @@ export function Lobby(props: {
           </LobbySheet>
         );
       })()}
-      {sheet === 'game' && isHost && (
+      {sheet === 'game' && isHost && phone && (
+        <PhonePicker list={list} value={key} recent={recent} onPick={pickEntry} onRules={() => setSheet('rules')} onClose={() => setSheet(null)}
+          start={{ can: canStart, label: notReady.length ? `${notReady.length}명 준비 기다리는 중` : '', go: () => { setSheet(null); start(); } }} />
+      )}
+      {sheet === 'game' && isHost && !phone && (
         <LobbySheet title="무슨 게임 할까요?" tall onClose={() => setSheet(null)}>
           <GamePicker value={meta.game} onPick={props.onPickGame} onDone={() => setSheet(null)} />
         </LobbySheet>
       )}
       {sheet === 'rules' && (
-        <LobbySheet title={`${game.emoji} ${game.title} 규칙`} tall={isHost && rows.some((r) => picksGame(r.def))} onClose={() => setSheet(null)}>
-          <RuleRows rows={rows} onSet={isHost ? props.onGameSetting : undefined} />
+        <LobbySheet title={`${game.emoji} ${game.title} 규칙`} tall={isHost && !phone && rows.some((r) => picksGame(r.def))} grid={phone} onClose={() => setSheet(null)}>
+          <RuleRows rows={rows} onSet={isHost ? props.onGameSetting : undefined} onChoose={phone && isHost ? () => setSheet('game') : undefined} />
+          {isHost && <RuleReset rows={rows} onSet={props.onGameSetting} />}
           {isHost && (
             <>
               <h3>방 설정</h3>
