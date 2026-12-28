@@ -48,7 +48,7 @@ export class TankRun {
     if (this.idx >= 0) { const l = st.life[id]; this.spawn(l.x, l.y); this.life = l.n; this.born = l.t; this.arm = st.arm[id]; const m = unpackMe(st.at[id], this.race); if (m && m.life === l.n % 36 && T > 0 && T - m.t < 60_000) Object.assign(this.me!, { x: m.x, y: m.y, a: m.a, yaw: m.yaw, pit: m.pit }); }
     for (const v of st.shots) { const o = readShot(st, v); if (o) this.known.set(o.i.toString(36) + o.s.no, T); } this.sync(st, T);
   }
-  private spawn(x: number, y: number): void { const c = this.st.n / 2; this.me = newDrive(x, y, Math.atan2(c - y, c - x)); this.pow = -1; this.hold = false; this.rushTo = this.potTo = NEVER; this.big = 0; this.wait = []; this.dead = false; this.fireAt = this.T + 300; }
+  private spawn(x: number, y: number): void { const c = this.st.n / 2; this.me = newDrive(x, y, Math.atan2(c - y, c - x)); this.pow = -1; this.hold = false; this.rushTo = this.potTo = NEVER; this.big = 0; this.wait = []; this.dead = false; this.soon = false; this.fireAt = this.T + 300; }
   get playing(): boolean { return this.st.phase === 'play'; }
   get alive(): boolean { return !!this.me && !this.dead && this.st.dead[this.id] === undefined && this.st.out[this.id] === undefined; }
   /** 내 힘: 심판이 셈한 데서 아직 안 셈한 것을 뺀다 */
@@ -110,7 +110,7 @@ export class TankRun {
     if (m.wet >= SINK_MS && T - this.sunkAsk > 3_000) { this.sunkAsk = T; this.q++; this.out.act({ type: 'sink', q: this.q, ms: Math.round(T) }); this.fall(); return; }
     if (this.wait.length === 0 || m.air <= 0) for (const c of this.crates(T)) if (T > c.t + 900 && (c.x - m.x) ** 2 + (c.y - m.y) ** 2 < LOOT_R * LOOT_R && m.air <= 0) { this.taken.set(c.id, T); this.q++; this.out.act({ type: 'take', q: this.q, id: c.id, ms: Math.round(T) }); if (c.k === 'heal') this.wait.push({ q: this.q, n: -HEAL, t: T }); else if (c.k === 'wind') this.rushTo = T + RUSH_MS; else this.big = BIG_SHOTS; this.events.push({ k: 'loot', l: c.k }); }
     // 힘 모으기: 떨어질 곳이 상대에 닿으면 잠깐 천천히 찬다 (조준 도우미)
-    const ready = T >= this.fireAt; if (ready && !this.wasReady) this.events.push({ k: 'ready' }); this.wasReady = ready; if (this.hold && ready && m.air <= 0) { if (this.pow < 0) { this.pow = 0; this.stick = 900; } const slow = this.st.s.help === 'on' && this.stick > 0 && this.onFoe(); if (slow) this.stick -= DT; const was = this.pow; this.pow = Math.min(100, this.pow + (DT / ARMS[this.arm].charge) * 100 * (slow ? 0.1 : 1)); if (this.pow >= 100 && was < 100) this.events.push({ k: 'full' }); } else if (this.hold && m.air > 0) this.pow = -1;
+    const ready = T >= this.fireAt; if (ready && !this.wasReady) this.events.push({ k: 'ready' }); this.wasReady = ready; if (this.soon && ready) { this.soon = false; if (m.air <= 0) { this.pow = 0; this.downAt = T; this.fire(); return; } } if (this.hold && ready && m.air <= 0) { if (this.pow < 0) { this.pow = 0; this.stick = 900; } const slow = this.st.s.help === 'on' && this.stick > 0 && this.onFoe(); if (slow) this.stick -= DT; const was = this.pow; this.pow = Math.min(100, this.pow + (DT / ARMS[this.arm].charge) * 100 * (slow ? 0.1 : 1)); if (this.pow >= 100 && was < 100) this.events.push({ k: 'full' }); } else if (this.hold && m.air > 0) this.pow = -1;
   }
   private onFoe(): boolean { const g = this.guess; return !!g && this.near.some((x) => !x.me && !x.dead && x.side !== this.st.side[this.id] && (x.x - g.x) ** 2 + (x.y - g.y) ** 2 < (g.on === x.seat ? 9 : 1.7)); }
   /** 손으로 포탑을 돌린다 (라디안) */
@@ -137,11 +137,12 @@ export class TankRun {
     const v = packShot(s0); const s = unpackShot(v, this.id)!; this.lastShot = v; this.known.set(this.idx.toString(36) + s.no, this.T); this.launch(s, 0); this.out.act({ type: 'shot', s: v }); this.calmTo = Math.min(this.calmTo, this.T); this.tell(this.T, true);
   }
   /** 쏘기 단추를 눌렀다 */
-  press(): void { this.hold = true; this.downAt = this.T; if (this.pow < 0 && this.alive && this.playing && !this.driven() && this.T >= this.fireAt && this.me!.air <= 0 && this.T > 0) { this.pow = 0; this.stick = 900; } }
-  private downAt = NEVER;
+  press(): void { this.hold = true; this.soon = false; this.downAt = this.T; if (this.pow < 0 && this.alive && this.playing && !this.driven() && this.T >= this.fireAt && this.me!.air <= 0 && this.T > 0) { this.pow = 0; this.stick = 900; } }
+  private downAt = NEVER; /** 장전이 끝나기 조금 전에 톡 눌렀다: 끝나는 대로 쏜다 */ private soon = false;
   /** 쏘기 단추에서 손을 뗐다. 조준 도우미가 켜져 있을 때 톡 누르기만 하면 겨눈 상대에게 닿을 만큼 어림잡아 쏜다 (조금씩 빗나간다) */
   fire(): boolean {
-    let p = this.pow; this.hold = false; this.pow = -1; if (p < 0 || !this.alive || !this.playing || this.driven()) return false; if (this.T - this.downAt < TAP_MS && this.st.s.help === 'on' && this.foe) p = Math.max(0, Math.min(100, this.foePow(this.big > 0 ? 2 : 0) + (((Math.round(this.T) * 7_919) % 1_000) / 1_000 - 0.5) * 18)); const s = this.shotNow(p); if (this.big > 0) this.big--; this.fireAt = this.T + this.reload(); this.wasReady = false; this.shoot(s); return true; }
+    let p = this.pow; const tap = this.T - this.downAt < TAP_MS; this.hold = false; this.pow = -1; if (!this.alive || !this.playing || this.driven()) return false; if (p < 0) { this.soon = tap && this.T < this.fireAt && this.fireAt - this.T < 450; return false; }
+    if (tap && this.st.s.help === 'on' && this.foe) p = Math.max(0, Math.min(100, this.foePow(this.big > 0 ? 2 : 0) + (((Math.round(this.T) * 7_919) % 1_000) / 1_000 - 0.5) * 18)); const s = this.shotNow(p); if (this.big > 0) this.big--; this.fireAt = this.T + this.reload(); this.wasReady = false; this.shoot(s); return true; }
   /** 모으던 힘을 버린다 */
   cancel(): void { this.hold = false; this.pow = -1; }
   special(): boolean {

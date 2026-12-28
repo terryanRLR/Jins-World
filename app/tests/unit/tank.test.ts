@@ -78,6 +78,9 @@ describe('탱크 여섯', () => {
     const fly = (help: 'on' | 'off') => { const seats = [seat('a'), seat('b')]; let now = 1_000; let st = wash(tank.init({ way: 'sand', wind: 'off', help }, { now, seats }, 5)); st.life.a = { n: 1, x: 8, y: 14, t: 0 }; st.life.b = { n: 1, x: 20, y: 14, t: 0 }; now = st.goAt + 100; st = wash(tank.tick(st, { now, seats })!); st.life.a = { n: 1, x: 8, y: 14, t: 0 }; st.life.b = { n: 1, x: 20, y: 14, t: 0 }; const sent: string[] = []; const r = new TankRun('a', wash(tank.publicView(st)) as TankView, { act: (a) => { if (a.type === 'shot') sent.push(a.s); }, send() {}, fast: () => true }, 100); for (let i = 0; i < 200; i++) r.step(100 + i * 16); r.press(); r.step(3_340); expect(r.fire()).toBe(true); const s = unpackShot(sent[0], 'a')!; const p = pelletsOf(s, still)[0]; const w = flat(); const h = sweep(w, p, 0, 6)!; return Math.abs(h.x - 20) + Math.abs(at(p, h.s)[1] - 14); };
     expect(fly('on')).toBeLessThan(4); expect(fly('off')).toBeGreaterThan(5);
   });
+  it('장전이 끝나기 조금 전에 톡 누르면 끝나는 대로 나가고, 한참 전이면 안 나간다', () => {
+    const seats = [seat('a'), seat('b')]; let st = wash(tank.init({ way: 'sand' }, { now: 1_000, seats }, 5)); st = wash(tank.tick(st, { now: st.goAt + 100, seats })!); let sent = 0; const r = new TankRun('a', wash(tank.publicView(st)) as TankView, { act: (a) => { if (a.type === 'shot') sent++; }, send() {}, fast: () => true }, 100); const to = (t: number) => { while (r.T < t - 17) r.step(Math.min(t, r.T + 17)); }; const tap = () => { r.press(); r.fire(); }; to(3_000); tap(); expect(sent).toBe(1); const next = r.fireAt; to(next - 900); tap(); to(next + 300); expect(sent).toBe(1); tap(); expect(sent).toBe(2); to(r.fireAt - 200); tap(); expect(sent).toBe(2); to(r.fireAt + 100); expect(sent).toBe(3);
+  });
 });
 
 describe('NPC', () => {

@@ -1094,6 +1094,27 @@ game('콩알총 대소동', async () => {
   log('콩알총 대소동: 카드 · 걷기 · 첫 물결 OK');
 });
 
+// ── 쿵쾅 탱크 (사람 둘 + NPC 둘). 고르고, 몰고, 쏘고, 조준경까지. 두 폰의 점수판이 같다 ──
+game('쿵쾅 탱크', async () => {
+  await home();
+  await pickGame(E.page, 'tank');
+  await setRule(E.page, ['시간', '2분']);
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  for (const p of [E, F]) { await p.page.locator('.tk-cards button').first().waitFor({ timeout: 8000 }); assert.equal(await p.page.locator('.tk-cards button').count(), 6); }
+  await E.page.screenshot({ path: `${SHOTS}/22hp-탱크-고르기.png` });
+  for (const p of [E, F]) await p.page.locator('.tk-go').click();
+  await E.page.locator('.tk-fire').waitFor({ timeout: 12_000 });
+  await E.page.keyboard.down('w'); await E.page.waitForTimeout(1_500); await E.page.keyboard.up('w');
+  for (let i = 0; i < 4; i++) { await E.page.keyboard.down(' '); await E.page.waitForTimeout(450); await E.page.keyboard.up(' '); await E.page.waitForTimeout(1_600); }
+  await E.page.screenshot({ path: `${SHOTS}/22hq-탱크.png` });
+  await E.page.keyboard.press('q'); await E.page.waitForTimeout(400); await E.page.screenshot({ path: `${SHOTS}/22hr-탱크-조준경.png` });
+  await E.page.locator('.tk-result').waitFor({ timeout: 150_000 });
+  const list = (p) => p.page.locator('.tk-result li').allInnerTexts(); assert.deepEqual((await list(E)).map((x) => x.replace(/\D/g, '')), (await list(F)).map((x) => x.replace(/\D/g, '')));
+  await E.page.locator('.ranking').waitFor({ timeout: 20_000 });
+  log('쿵쾅 탱크: 고르기 · 몰기 · 쏘기 · 조준경 · 끝 OK');
+});
+
 // ── 이어 그리기 (사람 둘 + NPC 둘, 네 번) ──
 game('이어 그리기', async () => {
   await home();
