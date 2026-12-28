@@ -9,7 +9,9 @@ export const packAct = (o: Act | null): string => (o && o.k ? o.k + put(o.t, 4) 
 export const readAct = (s: string, i = 0): Act | null => (!s[i] || s[i] === '0' ? null : { k: s[i], t: take(s, i + 1, 4), x: Q(s, i + 5), y: Q(s, i + 7), a: wrap(take(s, i + 9, 2) / 200), c: take(s, i + 11, 1) / 35, m: take(s, i + 12, 2) });
 
 /** 몸이 하는 것 (그림과 셈에 쓰는 번호) */
-export const S_FREE = 0; export const S_AIR = 1; export const S_STUN = 2; export const S_DOWN = 3; export const S_HANG = 4; export const S_HELD = 5; export const S_CHARGE = 6; export const S_GUARD = 7; export const S_GLIDE = 8; export const S_DIVE = 9; export const S_DEAD = 10;
+export const S_FREE = 0; export const S_AIR = 1; export const S_STUN = 2; export const S_DOWN = 3; export const S_HANG = 4; export const S_HELD = 5; export const S_CHARGE = 6; export const S_GUARD = 7; export const S_GLIDE = 8; export const S_DIVE = 9; export const S_DEAD = 10; export const S_ICE = 11;
+/** 맞아서 아무것도 못 하나 */
+export const dazed = (s: number): boolean => s === S_STUN || s === S_ICE;
 /** 판4 때4 자리6 빠르기6 보는쪽2 하는것1 안맞음1 힘2 목숨1 답3 + 동작 둘 28 */
 export interface MeLine { t: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; a: number; s: number; safe: boolean; hp: number; life: number; /** 마지막으로 맞았다고 받아들인 것 (때린 사람 번호 + 때의 끝 두 글자) */ ack: string; acts: (Act | null)[] }
 export const LINE_LEN = 30 + ACT_LEN * 2;

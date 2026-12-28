@@ -122,7 +122,7 @@ export const GAME_LIST: GameTile[] = [
   { id: 'kart', title: '장보기 카트', emoji: '🛒', ready: true, cat: 'mini', blurb: '장바구니 수레로 네 가지 길을 달리기! 사이다 터뜨리고 수박 굴리기' },
   { id: 'bloom', title: '펑펑 꽃밭', emoji: '💐', ready: true, cat: 'mini', blurb: '꽃망울을 심고 숨기! 꽃잎이 펑 터지는 장독대 대결 (NPC까지 2명부터)' },
   { id: 'kong', title: '콩알총 대소동', emoji: '🌱', ready: true, cat: 'mini', blurb: '온 가족이 한편! 걷기만 하면 총은 저절로, 몰려오는 먹깨비 떼를 쓸어버리기' },
-  { id: 'ring', title: '으라차차 링', emoji: '🥊', ready: true, cat: 'mini', blurb: '뿅망치 · 프라이팬 · 효자손! 무기를 골라 링 밖으로 날려 버리는 3D 대결 (NPC까지 2명부터)' },
+  { id: 'ring', title: '으라차차 링', emoji: '🥊', ready: true, cat: 'mini', blurb: '뿅망치부터 불타는 검, 용 소환까지! 무기를 골라 링 밖으로 날려 버리는 3D 대결 (NPC까지 2명부터)' },
   { id: 'tank', title: '쿵쾅 탱크', emoji: '💥', ready: true, cat: 'mini', blurb: '숨고, 부수고, 땅을 파고! 조준경으로 겨누는 3D 장난감 탱크 대결 (NPC까지 2명부터)' },
 ];
 

@@ -1,19 +1,25 @@
 // 으라차차 링에서 사람이 취하는 몸짓: 무엇을 한 지 얼마나 됐나 → 손 · 발 · 무기 · 몸이 기운 만큼. 그림만 정하고, 맞고 안 맞고는 engine/ring 이 안다.
 import { moveOf, type ArmId } from '../../engine/ring/arms';
-import { S_AIR, S_CHARGE, S_DIVE, S_DOWN, S_GLIDE, S_GUARD, S_HANG, S_HELD, S_STUN } from '../../engine/ring/line';
+import { S_AIR, S_CHARGE, S_DIVE, S_DOWN, S_GLIDE, S_GUARD, S_HANG, S_HELD, S_ICE, S_STUN } from '../../engine/ring/line';
 import type { Seen } from '../../engine/ring/run';
 import type { V3 } from '../tank/gl';
 
 export interface Pose { /** 몸: 제자리 돌기 · 앞뒤로 눕기(뒤로 +) · 옆으로 · 위로 · 납작 */ spin: number; lean: number; roll: number; up: number; flat: number; /** 손 둘 (오른손은 −y) */ R: V3; L: V3; /** 무기: 옆으로 · 위로 */ gw: number; gp: number; /** 우산을 폈나 */ open: boolean; /** 발 둘의 앞뒤 · 위 */ fr: [number, number]; fl: [number, number]; /** 얼굴이 도는 만큼 */ tw: number }
 const ease = (t: number) => { const q = Math.max(0, Math.min(1, t)); return q * q * (3 - 2 * q); }; const mix = (a: number, b: number, t: number) => a + (b - a) * ease(t);
-type Kind = 'right' | 'left' | 'chop' | 'poke' | 'jab' | 'jabL' | 'both' | 'upper' | 'spin' | 'toss' | 'lift' | 'tackle' | 'shield' | 'float' | 'none';
+type Kind = 'right' | 'left' | 'chop' | 'poke' | 'jab' | 'jabL' | 'both' | 'upper' | 'spin' | 'toss' | 'lift' | 'tackle' | 'shield' | 'float' | 'raise' | 'breath' | 'ride' | 'dash' | 'dance' | 'none';
+/** 두 손에 하나씩 끼는 무기 · 두 손으로 안는 무기 */
+export const PAIR: ArmId[] = ['spring', 'ssireum', 'grav', 'shade']; export const HUG: ArmId[] = ['drag'];
 const KIND: Record<ArmId, Record<string, Kind>> = {
   bang: { 1: 'right', 2: 'left', 3: 'chop', h: 'chop', s: 'spin', t: 'spin', u: 'spin', v: 'spin' }, hand: { 1: 'right', 2: 'left', 3: 'chop', h: 'poke', s: 'poke' }, spring: { 1: 'jab', 2: 'jabL', 3: 'both', h: 'upper', s: 'jab' }, pan: { 1: 'right', 2: 'left', 3: 'chop', h: 'right', s: 'none' },
   fan: { 1: 'right', 2: 'left', 3: 'right', h: 'chop', s: 'left' }, gyul: { 1: 'toss', 2: 'toss', 3: 'toss', h: 'toss', s: 'spin' }, ssireum: { 1: 'jab', 2: 'jabL', 3: 'both', h: 'tackle', s: 'lift' }, umb: { 1: 'poke', 2: 'poke', 3: 'right', h: 'shield', s: 'float' },
+  flame: { 1: 'right', 2: 'left', 3: 'chop', h: 'right', s: 'chop', f: 'chop' }, drag: { 1: 'breath', 2: 'breath', 3: 'breath', h: 'breath', s: 'breath', t: 'breath', u: 'breath', v: 'breath', f: 'raise' }, bolt: { 1: 'poke', 2: 'poke', 3: 'poke', h: 'toss', s: 'raise', f: 'raise' }, frost: { 1: 'toss', 2: 'toss', 3: 'chop', h: 'chop', s: 'poke', f: 'raise' },
+  star: { 1: 'right', 2: 'left', 3: 'toss', h: 'raise', s: 'raise', f: 'raise' }, grav: { 1: 'jab', 2: 'jabL', 3: 'both', h: 'upper', s: 'both', f: 'raise' }, shade: { 1: 'jab', 2: 'jabL', 3: 'both', h: 'dash', s: 'dash', t: 'dance', f: 'dance', w: 'dance', x: 'dance', y: 'dance', z: 'dance' }, rocket: { 1: 'right', 2: 'left', 3: 'right', h: 'right', s: 'ride', f: 'spin' },
 };
 export function poseOf(s: Seen, T: number, t: number, bob: number): Pose {
   const run = Math.min(1, s.v / 3.4); const sw = Math.sin(bob); const p: Pose = { spin: 0, lean: -0.1 * run, roll: 0, up: Math.abs(Math.cos(bob)) * 0.06 * run + Math.sin(t / 420) * 0.012, flat: 1, R: [0.24 - 0.18 * sw * run, -0.4, 0.74], L: [0.24 + 0.18 * sw * run, 0.4, 0.74], gw: 0.1, gp: 0.95 + 0.1 * sw * run, open: false, fr: [0.24 * sw * run, Math.max(0, sw) * 0.14 * run], fl: [-0.24 * sw * run, Math.max(0, -sw) * 0.14 * run], tw: 0 };
-  if (s.arm === 'spring' || s.arm === 'ssireum') { p.gp = 0.1; p.R = [0.34 - 0.12 * sw * run, -0.32, 0.84]; p.L = [0.34 + 0.12 * sw * run, 0.32, 0.84]; } if (s.arm === 'gyul') { p.gp = 0.2; p.L = [0.26, 0.42, 0.72]; }
+  if (PAIR.includes(s.arm)) { p.gp = 0.1; p.R = [0.34 - 0.12 * sw * run, -0.32, 0.84]; p.L = [0.34 + 0.12 * sw * run, 0.32, 0.84]; } if (HUG.includes(s.arm)) { p.gp = 0; p.gw = 0; p.R = [0.5, -0.02, 0.72 + 0.03 * sw * run]; p.L = [0.34, 0.3, 0.7]; } if (s.arm === 'gyul') { p.gp = 0.2; p.L = [0.26, 0.42, 0.72]; }
+  // 얼음 속: 놀란 채로 멈춰 있다
+  if (s.s === S_ICE) return { ...p, lean: 0.14, up: 0, R: [0.34, -0.42, 1.12], L: [0.34, 0.42, 1.12], gp: 0.9, gw: -0.3, fr: [0.12, 0], fl: [-0.1, 0], tw: 0.1 };
   if (s.s === S_DOWN) return { ...p, lean: 1.45, up: 0.3, R: [0, -0.62, 0.95], L: [0, 0.62, 0.95], gp: 0.2, gw: -0.9, fr: [0.1, 0.05], fl: [-0.05, 0], tw: 0.35 };
   if (s.s === S_HELD) return { ...p, lean: 1.5, up: 0.15, R: [0.1 + 0.1 * Math.sin(t / 50), -0.6, 0.9], L: [0.1 - 0.1 * Math.sin(t / 50), 0.6, 0.9], fr: [0.16 * Math.sin(t / 60), 0.05], fl: [-0.16 * Math.sin(t / 60), 0.05], gp: 0.3, tw: 0.2 };
   if (s.s === S_HANG) return { ...p, lean: 0.12 * Math.sin(t / 130), up: 0.05, R: [0.42, -0.24, 1.18], L: [0.42, 0.24, 1.18], gp: -1.2, fr: [0.16 * Math.sin(t / 90), 0.02], fl: [-0.16 * Math.sin(t / 90), 0.02] };
@@ -22,7 +28,7 @@ export function poseOf(s: Seen, T: number, t: number, bob: number): Pose {
   if (s.s === S_GUARD) return { ...p, lean: 0.08, flat: 0.95, R: [0.5, -0.04, 0.8], L: [0.42, 0.3, 0.8], gw: 0, gp: 1.35, fr: [-0.14, 0], fl: [0.14, 0] };
   if (s.s === S_GLIDE) return { ...p, R: [0.12, -0.14, 1.5], L: [0.12, 0.16, 1.4], gp: 1.52, open: true, fr: [0.08 * Math.sin(t / 160), 0.05], fl: [-0.08 * Math.sin(t / 160), 0.08], roll: Math.sin(t / 300) * 0.08 };
   const m = s.k ? moveOf(s.arm, s.k) : null; const q = T - s.kt;
-  if (s.s === S_CHARGE || s.k === 'c') { const c = s.c; const j = Math.sin(t / 22) * 0.03 * c; const k = KIND[s.arm].h; if (k === 'chop') return { ...p, lean: 0.14 + 0.1 * c, R: [-0.05, -0.2, 1.35 + j], L: [-0.02, 0.18, 1.3], gp: 2 + 0.4 * c + j, gw: 0, fr: [0.18, 0], fl: [-0.16, 0] }; if (k === 'right') return { ...p, spin: -0.3 - 0.4 * c, R: [-0.05, -0.5, 0.95 + j], L: [0, -0.3, 0.95], gp: 0.35, gw: -1.5 - 0.5 * c, fr: [0.18, 0], fl: [-0.16, 0] }; return { ...p, lean: 0.1, spin: -0.25, R: [-0.2 - 0.12 * c, -0.36, 0.86 + j], L: [0.36, 0.26, 0.86], gp: 0.1, gw: 0, fr: [0.2, 0], fl: [-0.2, 0] }; }
+  if (s.s === S_CHARGE || s.k === 'c') { const c = s.c; const j = Math.sin(t / 22) * 0.03 * c; const k = KIND[s.arm].h; if (HUG.includes(s.arm)) return { ...p, lean: 0.16 + 0.12 * c, R: [0.42 + j, -0.02, 0.8 + 0.1 * c], L: [0.3, 0.3, 0.78], gp: 0.35 + 0.35 * c, gw: 0, fr: [0.18, 0], fl: [-0.18, 0] }; if (k === 'raise') return { ...p, lean: 0.06, R: [0.1, -0.24, 1.3 + 0.12 * c + j], L: [0.14, 0.26, 1.2], gp: 1.45, gw: 0, fr: [0.16, 0], fl: [-0.16, 0] }; if (k === 'chop') return { ...p, lean: 0.14 + 0.1 * c, R: [-0.05, -0.2, 1.35 + j], L: [-0.02, 0.18, 1.3], gp: 2 + 0.4 * c + j, gw: 0, fr: [0.18, 0], fl: [-0.16, 0] }; if (k === 'right') return { ...p, spin: -0.3 - 0.4 * c, R: [-0.05, -0.5, 0.95 + j], L: [0, -0.3, 0.95], gp: 0.35, gw: -1.5 - 0.5 * c, fr: [0.18, 0], fl: [-0.16, 0] }; return { ...p, lean: 0.1, spin: -0.25, R: [-0.2 - 0.12 * c, -0.36, 0.86 + j], L: [0.36, 0.26, 0.86], gp: 0.1, gw: 0, fr: [0.2, 0], fl: [-0.2, 0] }; }
   if (m && q >= 0 && q < m.wind + m.live + m.rest) {
     const w = m.wind ? q / m.wind : 1; const h = (q - m.wind) / m.live; const r = (q - m.wind - m.live) / Math.max(1, m.rest); const big = s.k === 'h' || s.k === '3' ? 1 : 0.75; const on = (a: number, b: number, back: number) => (w < 1 ? mix(0, 1, w * 1.3) * a : h < 1 ? mix(a, b, h * 1.15) : mix(b, back, r)); const kind = KIND[s.arm][s.k] ?? 'none'; const o = { ...p, up: 0, fr: [0.2, 0] as [number, number], fl: [-0.2, 0] as [number, number] };
     const sweep = (a: number, b: number) => { const g = on(a, b, b * 0.3); return { ...o, spin: g * 0.32, lean: h > 0 && r < 0.3 ? -0.12 : 0.04, R: [0.46 * Math.cos(g * 0.6), -0.14 + 0.46 * Math.sin(g * 0.6), 0.84] as V3, L: [0.26, 0.34, 0.82] as V3, gw: g * 0.75, gp: 0.12 }; };
@@ -38,6 +44,12 @@ export function poseOf(s: Seen, T: number, t: number, bob: number): Pose {
       case 'lift': { const g = w < 1 ? 0 : h < 1 ? mix(0, 0.5, h) : r < 0.75 ? mix(0.5, 1.5, r * 3) : mix(1.5, 0.1, (r - 0.75) * 4.5); return { ...o, lean: g > 1 ? 0.12 : -0.1, R: [0.52 * Math.cos(g), -0.26, 0.86 + 0.62 * Math.sin(g)], L: [0.52 * Math.cos(g), 0.26, 0.86 + 0.62 * Math.sin(g)], gp: g, gw: 0 }; }
       case 'shield': { const x = w < 1 ? mix(0.2, -0.05, w) : h < 1 ? mix(-0.05, 0.62, h * 1.8) : mix(0.62, 0.24, r); return { ...o, lean: -0.1, R: [x, -0.08, 0.86], L: [Math.max(0.1, x - 0.2), 0.2, 0.8], gw: 0, gp: 0.02, open: w >= 0.7 && r < 0.75 }; }
       case 'float': return { ...o, R: [0.12, -0.12, 1.45], L: [0.12, 0.16, 1.35], gp: 1.52, open: w > 0.4, flat: 1.08 };
+      // 하늘로 번쩍 들었다가 앞을 가리킨다 (번개 · 별 · 용 부르기)
+      case 'raise': { const g = w < 1 ? mix(0.6, 1.62, w * 1.4) : h < 1 ? 1.62 : mix(1.62, 0.35, r * 1.5); const hug = HUG.includes(s.arm); return { ...o, lean: w < 1 ? 0.14 * w : 0.04, up: w > 0.4 && r < 0.2 ? 0.07 : 0, R: [0.14 + 0.36 * Math.cos(g), hug ? -0.02 : -0.2, 0.9 + 0.55 * Math.sin(g)], L: [0.12 + 0.3 * Math.cos(g), 0.28, 0.9 + 0.5 * Math.sin(g)], gw: 0, gp: hug ? 0.45 : g, fr: [0.2, 0], fl: [-0.2, 0] }; }
+      case 'breath': { const x = w < 1 ? mix(0.5, 0.3, w) : h < 1 ? mix(0.3, 0.66, h * 2) : mix(0.66, 0.5, r); return { ...o, lean: w < 1 ? 0.16 * w : -0.1, R: [x, -0.02, 0.82 + Math.sin(t / 26) * 0.02], L: [x - 0.14, 0.3, 0.78], gw: 0, gp: w < 1 ? 0.4 * w : -0.06 }; }
+      case 'ride': { const on = w >= 1 && h < 1; return { ...o, lean: w < 1 ? 0.2 : on ? -1.05 : -0.2 * (1 - r), up: on ? 0.38 + Math.sin(t / 40) * 0.04 : 0, R: [0.62, -0.1, 0.96], L: [0.56, 0.12, 0.96], gw: 0, gp: on ? 1.0 : 0.05, fr: on ? [-0.14, 0.1] : [0.2, 0], fl: on ? [-0.24, 0.04] : [-0.2, 0] }; }
+      case 'dash': { const x = w < 1 ? mix(0.2, -0.15, w) : h < 1 ? 0.62 : mix(0.62, 0.3, r); return { ...o, lean: w < 1 ? -0.1 : -0.42 * (1 - Math.max(0, r)), flat: 0.92, R: [x, -0.42, 0.78], L: [x, 0.42, 0.78], gw: 0, gp: 0.05, fr: [0.3, 0.04], fl: [-0.34, 0.06] }; }
+      case 'dance': { const a = (T / 62) % (Math.PI * 2); return { ...o, spin: r > 0.35 ? 0 : a, flat: 0.95, R: [0.5, -0.36, 0.86], L: [0.5, 0.36, 0.86], gw: 0, gp: 0.05, tw: 0 }; }
       default: return o;
     }
   }

@@ -10,7 +10,7 @@ import { isError, type SeatInfo } from '../../src/engine/types';
 
 const seat = (id: string, o: Partial<SeatInfo> = {}): SeatInfo => ({ id, isNpc: false, role: 'player', awayMs: 0, brb: false, ...o });
 interface Phone { id: string; i: number; run: RingRun; lag: number; live: boolean; off: boolean; next: number; let: number; side: number }
-interface Opt { lag?: number[]; jit?: number; live?: boolean; npcs?: number; level?: 'easy' | 'normal' | 'hard'; s?: Partial<RingSettings>; seed?: number; arms?: ArmId[]; calm?: boolean; walk?: boolean }
+interface Opt { lag?: number[]; jit?: number; live?: boolean; npcs?: number; level?: 'easy' | 'normal' | 'hard'; s?: Partial<RingSettings>; seed?: number; arms?: ArmId[]; calm?: boolean; walk?: boolean; /** 필살기까지 모은다 */ wild?: boolean }
 interface Row { id: string; e: RingEvent; T: number; gap?: number }
 
 /** 심판 하나와 폰 여럿. 시계는 하나고, 소식은 저마다 늦게 간다 */
@@ -41,7 +41,7 @@ export class Party {
     if (m.air && edgeOf(R.g, m.x, m.y).d < 0) { const e = edgeOf(R.g, m.x, m.y); const L = Math.hypot(e.nx, e.ny) || 1; R.go = { x: -e.nx / L, y: -e.ny / L }; if (m.vz < -2 && this.rnd() < 0.1) R.jump(); return; }
     if (this.o.walk || !near) { if (T >= p.next) { p.next = T + 400 + this.rnd() * 900; const a = this.rnd() * 7; const far = Math.hypot(m.x, m.y) > R.g.R * 0.6; R.go = far ? { x: -m.x / R.g.R, y: -m.y / R.g.R } : { x: Math.cos(a), y: Math.sin(a) }; if (this.rnd() < 0.2) R.jump(); } return; }
     const dx = near.x - m.x; const dy = near.y - m.y; const D = Math.hypot(dx, dy) || 1; const reach = moveOf(R.arm, '1')!.reach || 3; R.go = D > reach * 0.75 ? { x: dx / D, y: dy / D } : { x: (-dy / D) * 0.4 * p.side, y: (dx / D) * 0.4 * p.side }; if (this.o.calm) return;
-    if (R.hold && T >= p.let) R.release(); if (T >= p.next && D < reach + 0.7) { p.next = T + 140 + this.rnd() * 260; if (this.rnd() < 0.15) p.side = -p.side; const r = this.rnd(); if (r < 0.14 && T >= R.spAt) R.special(); else { R.press(); p.let = T + (r > 0.86 ? 500 + this.rnd() * 500 : 70); if (r > 0.86) p.next = p.let + 300; } if (this.rnd() < 0.05) R.jump(); }
+    if (R.hold && T >= p.let) R.release(); if (T >= p.next && D < reach + 0.7) { p.next = T + 140 + this.rnd() * 260; if (this.rnd() < 0.15) p.side = -p.side; const r = this.rnd(); if (r < 0.14 && T >= R.spAt) R.special(); else { R.press(); p.let = T + (r > 0.86 ? 500 + this.rnd() * 500 + (this.o.wild ? 1_100 : 0) : 70); if (r > 0.86) p.next = p.let + 300; } if (this.rnd() < 0.05) R.jump(); }
   }
   go(ms: number, look?: () => void) {
     for (let q = 0; q < ms; q += 1000 / 60) {
@@ -74,7 +74,7 @@ describe('남이 어디 있나', () => {
 
 describe('폰 여러 대로 한 판', () => {
   it.each([['보통', [40, 60, 80, 50], 30], ['들쭉날쭉', [30, 120, 260, 60], 80], ['모두 느림', [200, 220, 240, 210], 120]] as const)('%s 인터넷: 친 것은 거의 맞은 것이고, 멀리서 맞지 않고, 답이 하나다', (name, lag, jit) => {
-    const g = new Party(4, { lag: [...lag], jit, npcs: 1, seed: 3, s: { time: 120, mode: 'score' } }).start().finish(); g.go(2_000); expect(g.st.phase).toBe('result'); for (const p of g.phones) { expect(p.run.st.order).toEqual(g.st.order); expect(p.run.st.sc).toEqual(g.st.sc); }
+    const g = new Party(4, { lag: [...lag], jit, npcs: 1, seed: 3, s: { time: 120, mode: 'score', arms: 'home' } }).start().finish(); g.go(2_000); expect(g.st.phase).toBe('result'); for (const p of g.phones) { expect(p.run.st.order).toEqual(g.st.order); expect(p.run.st.sc).toEqual(g.st.sc); }
     const f = g.fair(); const dead = g.log.filter((x) => x.e.k === 'dead').length; const downs = g.phones.reduce((a, p) => a + (g.st.down[p.id] ?? 0), 0); console.info(name, f, '진 수', dead, downs, '점수', g.st.sc, '떨어짐', g.log.filter((x) => x.e.k === 'dead' && x.e.fell).length); expect(f.took).toBeGreaterThan(20); expect(f.took / f.said).toBeGreaterThan(name === '모두 느림' ? 0.7 : 0.78); expect(f.gap95).toBeLessThan(name === '모두 느림' ? 3.6 : 3); expect(Math.abs(dead - downs)).toBeLessThanOrEqual(1);
   }, 60_000);
   it('NPC 를 친 것을 심판도 맞았다고 적는다', () => { const g = new Party(1, { npcs: 2, seed: 4, arms: ['spring'], s: { time: 120, mode: 'score' } }).start().finish(); const dealt = g.log.filter((r) => r.e.k === 'smack' && r.e.by === 'p0').reduce((a, r) => a + (r.e.k === 'smack' ? r.e.n : 0), 0); const hits = g.log.filter((r) => r.e.k === 'smack' && r.e.by === 'p0').length; console.info('친 것', hits, dealt, '심판', g.st.sc, g.st.ko, g.st.down); expect(hits).toBeGreaterThan(8); expect(g.st.sc.p0 - (g.st.ko.p0 ?? 0) * 50).toBeGreaterThan(dealt * 0.75); }, 60_000);
@@ -88,5 +88,12 @@ describe('폰 여러 대로 한 판', () => {
   it('자리 비움을 누르면 NPC 에게 맡기고 구경한다', () => { const g = new Party(2, { npcs: 1, s: { mode: 'score' } }).start().go(3_000); const p = g.phones[0]; p.run.sleep(true); g.seats = g.seats.map((x) => (x.id === 'p0' ? { ...x, brb: true } : x)); g.go(3_000); expect(g.st.proxy.p0).toBe(true); expect(p.run.driven() || g.st.dead.p0 !== undefined).toBe(true); });
   it('구경하는 폰도 같은 것을 본다', () => { const g = new Party(3, { npcs: 1 }).start().go(6_000); const w = g.join('구경', 3); g.go(6_000); expect(w.run.me).toBeNull(); expect(w.run.seen(g.T)).toHaveLength(4); });
   it('보내는 양이 적다', () => { const g = new Party(6, { npcs: 2, s: { mode: 'score' } }).start().go(30_000); const mb = (g.bytes.live + g.bytes.state + g.bytes.act) / 1e6; console.info('30초에', mb.toFixed(2), 'MB', g.bytes); expect(mb).toBeLessThan(3); });
-  it('무기마다 하는 일이 다르다', () => { expect(new Set(Object.values(ARMS).map((a) => JSON.stringify(a.moves))).size).toBe(8); });
+  it('무기마다 하는 일이 다르다', () => { expect(new Set(Object.values(ARMS).map((a) => JSON.stringify(a.moves))).size).toBe(16); });
+  it.each([['불 · 번개 · 얼음', ['flame', 'drag', 'bolt', 'frost'], 'lava', [40, 60, 80, 50], 30], ['별 · 그림자 · 로켓', ['star', 'grav', 'shade', 'rocket'], 'whale', [30, 120, 220, 60], 80], ['신전', ['flame', 'rocket', 'star', 'frost'], 'temple', [40, 60, 90, 50], 30], ['바람', ['bolt', 'shade', 'drag', 'grav'], 'storm', [40, 60, 90, 50], 30]] as const)('로망 무기 (%s): 필살기가 나가고, 터진 자리에 있던 사람만 맞고, 답이 하나다', (name, arms, where, lag, jit) => {
+    const far: number[] = []; const g = new Party(4, { lag: [...lag], jit, npcs: 1, seed: 6, arms: [...arms], wild: true, s: { time: 120, mode: 'score', ring: where } }).start().finish(); g.go(3_500); expect(g.st.phase).toBe('result'); for (const p of g.phones) { expect(p.run.st.order).toEqual(g.st.order); expect(p.run.st.sc).toEqual(g.st.sc); }
+    // 내가 맞은 때마다 내 화면에서 바로 앞서 터진 자리나 가까운 상대가 있었나
+    for (const r of g.log) if (r.e.k === 'smack' && r.e.to === r.id) { const e = r.e; const near = g.log.filter((q) => q.id === r.id && q.e.k === 'zone' && q.e.by === e.by && Math.abs(q.T - r.T) < 40).map((q) => (q.e.k === 'zone' ? Math.hypot(q.e.x - e.x, q.e.y - e.y) - q.e.r : 9)); if (near.length) far.push(Math.max(0, Math.min(...near))); }
+    const f = g.fair(); const zones = g.log.filter((r) => r.id === 'p0' && r.e.k === 'zone').length; const last = g.log.filter((r) => r.e.k === 'swing' && r.e.m === 'f' && r.e.by === r.id).length; console.info(name, f, '터짐', zones, '필살기', last, '점수', g.st.sc, top(far, 0.95)); expect(zones).toBeGreaterThan(20); expect(last).toBeGreaterThan(1); expect(f.took / Math.max(1, f.said)).toBeGreaterThan(0.6); if (far.length > 5) expect(top(far, 0.9)).toBeLessThan(0.6);
+    const dead = g.log.filter((x) => x.e.k === 'dead').length; const downs = g.phones.reduce((a, p) => a + (g.st.down[p.id] ?? 0), 0); expect(Math.abs(dead - downs)).toBeLessThanOrEqual(1);
+  }, 60_000);
 });
