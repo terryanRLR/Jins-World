@@ -85,10 +85,11 @@ export class Scene {
 export function fovOf(w: number, h: number, v: number, side: number): number { const a = w / h; const t = Math.max(Math.tan((v * Math.PI) / 360), Math.tan((47 * side * Math.PI) / 360) / a); return Math.min(1.5, 2 * Math.atan(t)); }
 
 /** 반투명 조각을 한 자리에 모아 적는다 */
-class Shades {
+export class Shades {
   n = 0; constructor(private b: Float32Array) {}
   private v(x: number, y: number, z: number, c: V3, a: number, u: number, w: number): void { const i = this.n * 9; const b = this.b; if (i + 9 > b.length) return; b[i] = x; b[i + 1] = y; b[i + 2] = z; b[i + 3] = c[0]; b[i + 4] = c[1]; b[i + 5] = c[2]; b[i + 6] = a; b[i + 7] = u; b[i + 8] = w; this.n++; }
   face(x: number, y: number, z: number, r: V3, u: V3, s: number, c: V3, a: number): void { const p = (i: number, j: number) => this.v(x + (r[0] * i + u[0] * j) * s, y + (r[1] * i + u[1] * j) * s, z + (r[2] * i + u[2] * j) * s, c, a, i, j); p(-1, -1); p(1, -1); p(1, 1); p(-1, -1); p(1, 1); p(-1, 1); }
+  tri(p: V3, q: V3, r: V3, c: V3, a: number): void { for (const o of [p, q, r]) this.v(o[0], o[1], o[2], c, a, 0, 0); }
   flat(x: number, y: number, z: number, s: number, c: V3, a: number): void { this.face(x, y, z, [1, 0, 0], [0, 1, 0], s, c, a); }
   ring(x: number, y: number, z: number, r: number, w: number, c: V3, a: number): void { const n = 28; for (let i = 0; i < n; i++) { const p = (i / n) * Math.PI * 2; const q = ((i + 1) / n) * Math.PI * 2; const A = [Math.cos(p), Math.sin(p)]; const B = [Math.cos(q), Math.sin(q)]; const o = r; const m = r - w; this.v(x + A[0] * m, y + A[1] * m, z, c, a, 0, 0); this.v(x + A[0] * o, y + A[1] * o, z, c, a, 0, 0); this.v(x + B[0] * o, y + B[1] * o, z, c, a, 0, 0); this.v(x + A[0] * m, y + A[1] * m, z, c, a, 0, 0); this.v(x + B[0] * o, y + B[1] * o, z, c, a, 0, 0); this.v(x + B[0] * m, y + B[1] * m, z, c, a, 0, 0); } }
 }

@@ -164,6 +164,10 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return e.n === 3 ? '🌱 콩밭을 지켰다!' : `🌱 콩알총 대소동 끝! 별 ${e.n ?? 0}개`;
     case 'tkko':
       return e.seats && e.seats.length > 1 ? `💥 ${names[e.seats[1]] ?? '?'} ▶ ${names[e.seats[0]] ?? '?'}` : `🌊 ${who} 퐁당!`;
+    case 'rgko':
+      return e.seats && e.seats.length > 1 ? `${e.n ? '🪂' : '💫'} ${names[e.seats[1]] ?? '?'} ▶ ${names[e.seats[0]] ?? '?'}` : `🪂 ${who} 번지!`;
+    case 'rgwin':
+      return `🥊 ${who} 1등!`;
     case 'tkwin':
       return `💥 ${who} 1등!`;
     case 'kartwin':

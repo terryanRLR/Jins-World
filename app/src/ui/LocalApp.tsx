@@ -41,6 +41,7 @@ import { BloomGame } from './BloomGame';
 import { BunsikGame } from './BunsikGame';
 import { KimjangGame } from './KimjangGame';
 import { KongGame } from './KongGame';
+import { RingGame } from './RingGame';
 import { TankGame } from './TankGame';
 import { YachtGame } from './YachtGame';
 import { MiniGame, askSensor } from './MiniGame';
@@ -206,6 +207,7 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
               : game === 'bloom' ? '폰 하나로는 한 명이 NPC와 겨뤄요. 다 같이 하려면 방을 만들어요.'
               : game === 'bunsik' ? '폰 하나로는 한 명이 NPC와 가게를 열어요. 다 같이 하려면 방을 만들어요.'
               : game === 'kimjang' ? '폰 하나로는 한 명이 NPC와 지켜요. 다 같이 하려면 방을 만들어요.'
+              : game === 'ring' ? '폰 하나로는 한 명이 NPC와 겨뤄요. 다 같이 하려면 방을 만들어요.'
               : game === 'tank' ? '폰 하나로는 한 명이 NPC와 겨뤄요. 다 같이 하려면 방을 만들어요.'
               : game === 'kong' ? '폰 하나로는 한 명이 NPC와 콩밭을 지켜요. 다 같이 하려면 방을 만들어요.'
               : game === 'dots' ? '폰을 가운데 놓고, 차례인 사람이 선을 그어요.'
@@ -391,6 +393,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
           : sess.game === 'gostop' ? <GostopGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'relay' ? <RelayGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'kart' ? <KartGame {...common} state={state as never} clock={() => ref.current.clock + (rest ? 0 : Date.now() - beat.current)} />
+          : sess.game === 'ring' ? <RingGame {...common} state={state as never} clock={() => ref.current.clock + (rest ? 0 : Date.now() - beat.current)} />
           : sess.game === 'tank' ? <TankGame {...common} state={state as never} clock={() => ref.current.clock + (rest ? 0 : Date.now() - beat.current)} />
           : sess.game === 'kong' ? <KongGame {...common} state={state as never} clock={() => ref.current.clock + (rest ? 0 : Date.now() - beat.current)} />
           : sess.game === 'bunsik' ? <BunsikGame {...common} state={state as never} clock={() => ref.current.clock + (rest ? 0 : Date.now() - beat.current)} />

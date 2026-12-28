@@ -77,6 +77,8 @@ export const RULE_CARDS: RuleCard[] = [
   { id: 'kt-two', emoji: '⏩', title: '두 바퀴만', text: '이번 경주는 두 바퀴예요', games: ['kart'], apply: (s) => (s.laps === 2 ? null : { ...s, laps: 2 }) },
   { id: 'kt-soda', emoji: '🕊️', title: '평화로운 장보기', text: '남을 방해하는 아이템이 안 나와요', games: ['kart'], apply: (s) => (s.items === 'off' || s.hinder === 'off' ? null : { ...s, hinder: 'off' }) },
   { id: 'bl-one', emoji: '💔', title: '하트 하나', text: '이번 게임은 한 번만 맞아도 나가요', games: ['bloom'], apply: (s) => (s.mode === 'field' || s.hearts === 1 ? null : { ...s, hearts: 1 }) },
+  { id: 'rg-ice', emoji: '🧊', title: '꽁꽁 언 날', text: '이번 게임의 링은 미끄러운 빙판이에요', games: ['ring'], apply: (s) => (s.ring === 'ice' ? null : { ...s, ring: 'ice' }) },
+  { id: 'rg-donut', emoji: '🍩', title: '도넛이 먹고 싶은 날', text: '이번 게임의 링은 가운데가 뚫린 왕도넛이에요', games: ['ring'], apply: (s) => (s.ring === 'donut' ? null : { ...s, ring: 'donut' }) },
   { id: 'tk-calm', emoji: '🍃', title: '바람 한 점 없는 날', text: '이번 게임은 포탄이 바람에 안 밀려요', games: ['tank'], apply: (s) => (s.wind === 'off' ? null : { ...s, wind: 'off' }) },
   { id: 'tk-last', emoji: '❤️', title: '목숨 셋', text: '이번 게임은 끝까지 남은 쪽이 이겨요', games: ['tank'], apply: (s) => (s.mode === 'last' ? null : { ...s, mode: 'last' }) },
   { id: 'bl-hurry', emoji: '🏺', title: '성급한 장독', text: '꽃밭이 1분 만에 좁아지기 시작해요', games: ['bloom'], apply: (s) => (s.mode === 'field' || s.time === 60 ? null : { ...s, time: 60 }) },
@@ -142,7 +144,7 @@ export function standings(st: Any): Record<string, number> {
     for (const [x, v] of Object.entries((st.total ?? {}) as Record<string, number>)) out[x] = v;
     return out;
   }
-  if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay' || st.game === 'mywords' || st.game === 'mafia' || st.game === 'kart' || st.game === 'bloom' || st.game === 'tank') {
+  if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay' || st.game === 'mywords' || st.game === 'mafia' || st.game === 'kart' || st.game === 'bloom' || st.game === 'tank' || st.game === 'ring') {
     for (const [x, v] of Object.entries((st.points ?? {}) as Record<string, number>)) out[x] = v;
     return out;
   }
