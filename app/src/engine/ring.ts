@@ -159,7 +159,7 @@ export const ring: GameRules<RingState, RingAction, Partial<RingSettings>> = {
     { key: 'time', label: '시간', options: opt([[180, '3분'], [120, '2분'], [300, '5분']]) },
     { key: 'rounds', label: '판 수', help: '세 판이면 점수를 더해서 겨뤄요', options: opt([[1, '1판'], [3, '3판']]) },
     { key: 'help', label: '도우미', help: '가까운 상대 쪽으로 돌아서서 치고, 걷다가 링에서 떨어지지 않아요', options: opt([['on', '켬'], ['off', '끔']]) },
-    hinderSwitch('목숨을 다 쓴 사람이 구름 위에서 물풍선을 던져요. 끄면 주먹밥만 던질 수 있어요', (s) => s.mode !== 'score'),
+    hinderSwitch('끄면 목숨을 다 쓴 사람이 구름 위에서 물풍선은 못 던지고 주먹밥만 던져요', (s) => s.mode !== 'score'),
   ] as SettingDef[],
 
   init(settings, ctx, seed) { return startRound({ game: 'ring', s: fixSet(settings ?? {}), ring: '', n: 2, round: 0, phase: 'wait', phaseAt: ctx.now, goAt: 0, endAt: 0, participants: [], seed: 0, side: {}, arm: {}, want: {}, set: {}, hp: {}, life: {}, dead: {}, out: {}, left: {}, sc: {}, ko: {}, down: {}, last: {}, seq: {}, moves: [], done: '', drops: [], nextDrop: 1, foodAt: 0, toss: {}, feed: [], at: {}, bot: {}, mind: {}, order: [], place: {}, got: {}, points: {}, proxy: {}, rng: seed >>> 0, log: [] }, ctx); },
