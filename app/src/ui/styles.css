@@ -1496,6 +1496,8 @@ p.fb-act { text-align: center; font-size: 17px; padding: 8px 0; }
 .fit-game .timer { white-space: nowrap; }
 .liarfind .g-ctrl .bj-buttons { gap: 8px; }
 .short .liarfind .lf-secret b { font-size: 26px; }
+.wide.short .liarfind .g-ctrl .choices { gap: 6px; } .wide.short .liarfind .g-ctrl .choices .btn.big { min-height: 40px; padding: 2px 6px; font-size: 15px; line-height: 1.2; } .wide.short .liarfind .g-ctrl:has(.choices) .hint { font-size: 13px; line-height: 1.2; }
+@media (max-height: 340px) { .wide.short .liarfind .g-ctrl:has(.choices) .hint { display: none; } } /* 아주 낮은 폰은 보기 여덟만 */
 /* 연습 주사위 (꽉 찬 판) */
 .practice .g-mid .dice-row.big { gap: 10px; }
 .practice .g-mid .dice-row.big .die-face { --ds: clamp(56px, 12vh, 96px); }
