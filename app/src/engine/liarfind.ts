@@ -6,6 +6,7 @@
 // 점수: 시민이 이기면 시민마다 +1, 라이어가 이기면 라이어 +3. 배틀칩은 안 쓴다.
 // 숨은 정보: 누가 라이어인지 · 낱말 · 투표 (끝날 때까지). privateView 가 내 낱말 · 내 표만 준다.
 import { LIAR_TOPICS } from '../data/liarWords';
+import { addSeen, fixSeen, pickFresh, tiredOf, type Seen } from './fresh';
 import { rngInt, shuffle } from './rng';
 import {
   type BaseState, type Ctx, type GameRules, type LogEntry, type SettingDef,
@@ -67,6 +68,8 @@ export interface LiarFindState extends BaseState {
   reveal: { liar: string; word: string; liarWord: string; votes: Record<string, string> } | null;
   points: Record<string, number>;
   proxy: Record<string, boolean>;
+  /** 이번 게임에서 나온 주제와 낱말 (숨은 정보, engine/fresh.ts) */
+  used: Seen;
   rng: number;
   log: LogEntry[];
 }
@@ -84,6 +87,7 @@ const away = (ctx: Ctx, seat: string) => {
   return !info || needsProxy(info);
 };
 
+const wordKey = (topic: string) => `liar:${topic}`;
 export const topicOf = (id: string) => LIAR_TOPICS.find((t) => t.id === id) ?? LIAR_TOPICS[0];
 
 function startRound(st0: LiarFindState, ctx: Ctx): LiarFindState {
@@ -95,11 +99,16 @@ function startRound(st0: LiarFindState, ctx: Ctx): LiarFindState {
   if (participants.length < MIN_PLAYERS) return { ...st, phase: 'wait', phaseAt: ctx.now, participants };
   let rng = st.rng;
   const pick = (n: number) => { const r = rngInt(rng, 0, n - 1); rng = r.state; return r.value; };
-  const topic = st.s.topic === 'roulette' ? LIAR_TOPICS[pick(LIAR_TOPICS.length)] : topicOf(st.s.topic);
-  const words = shuffle([...topic.words], rng);
-  rng = words.state;
-  const word = words.items[0];
-  const liarWord = st.s.mode === 'fool' ? words.items[1] : '';
+  // 요즘 나온 주제와 낱말은 쉬게 한다
+  let used = st.used;
+  const fresh = (n: number, key: string, rest?: number) => {
+    const r = pickFresh(n, addSeen(ctx.seen?.[key], used[key] ?? []), rng, rest);
+    rng = r.state; used = { ...used, [key]: addSeen(used[key], [r.value]) };
+    return r.value;
+  };
+  const topic = st.s.topic === 'roulette' ? LIAR_TOPICS[fresh(LIAR_TOPICS.length, 'liar', 0.5)] : topicOf(st.s.topic);
+  const word = topic.words[fresh(topic.words.length, wordKey(topic.id))];
+  const liarWord = st.s.mode === 'fool' ? topic.words[fresh(topic.words.length, wordKey(topic.id))] : '';
   const liar = participants[pick(participants.length)];
   // 설명은 판마다 한 자리씩 돌아가며 시작 (라이어가 늘 첫째가 아니게)
   const first = st.round % participants.length;
@@ -110,7 +119,7 @@ function startRound(st0: LiarFindState, ctx: Ctx): LiarFindState {
   return {
     ...st, round, phase: 'word', phaseAt: ctx.now, deadline: ctx.now + WORD_MS, participants,
     topic: topic.id, word, liar, liarWord, seen: {}, order, speaker: 0, votes: {}, accused: '', choices: [], guess: '',
-    outcome: '', reveal: null, points, proxy: {}, rng, log: pushLog(st.log, { at: ctx.now, kind: 'round', n: round }),
+    outcome: '', reveal: null, points, proxy: {}, used, rng, log: pushLog(st.log, { at: ctx.now, kind: 'round', n: round }),
   };
 }
 
@@ -139,7 +148,8 @@ export function tally(votes: Record<string, string>): string {
   return who.length === 1 ? who[0] : '';
 }
 
-function closeVote(st: LiarFindState, now: number): LiarFindState {
+function closeVote(st: LiarFindState, ctx: Ctx): LiarFindState {
+  const now = ctx.now;
   const accused = tally(st.votes);
   if (accused && accused === st.liar) {
     // 라이어가 뽑혔다: 마지막 기회 (보기 8개)
@@ -147,7 +157,11 @@ function closeVote(st: LiarFindState, now: number): LiarFindState {
     const t = topicOf(st.topic);
     const others = shuffle(t.words.filter((w) => w !== st.word), rng);
     rng = others.state;
-    const mixed = shuffle([st.word, ...others.items.slice(0, CHOICES - 1)], rng);
+    // 앞에서 나온 낱말이 보기에 섞이면 「이건 나왔으니 아니다」 하고 지울 수 있다: 아직 안 나온 것부터 넣는다
+    const old = tiredOf(t.words.length, addSeen(ctx.seen?.[wordKey(t.id)], st.used[wordKey(t.id)] ?? []));
+    const isOld = (w: string) => (old.has(t.words.indexOf(w)) ? 1 : 0);
+    const decoys = [...others.items].sort((a, b) => isOld(a) - isOld(b));
+    const mixed = shuffle([st.word, ...decoys.slice(0, CHOICES - 1)], rng);
     return { ...st, phase: 'guess', phaseAt: now, deadline: now + GUESS_MS, accused, choices: mixed.items, rng: mixed.state };
   }
   return finish({ ...st, accused }, 'liar', now);
@@ -179,7 +193,7 @@ function markProxy(st: LiarFindState, seat: string, now: number): LiarFindState 
 export const liarfind: GameRules<LiarFindState, LiarFindAction, Partial<LiarFindSettings>> = {
   id: 'liarfind',
   title: '라이어 찾기',
-  rulesVersion: 1,
+  rulesVersion: 2,
   defaultSettings: LIARFIND_DEFAULTS,
   settingsSchema: [
     { key: 'rounds', label: '판 수', options: [5, 3, 10].map((v) => ({ value: v, label: `${v}판` })) },
@@ -193,7 +207,7 @@ export const liarfind: GameRules<LiarFindState, LiarFindAction, Partial<LiarFind
     const s: LiarFindSettings = { ...LIARFIND_DEFAULTS, ...(settings ?? {}) };
     const st: LiarFindState = {
       game: 'liarfind', s, round: 0, phase: 'wait', phaseAt: ctx.now, deadline: 0, participants: [], topic: '', word: '', liar: '', liarWord: '',
-      seen: {}, order: [], speaker: 0, votes: {}, accused: '', choices: [], guess: '', outcome: '', reveal: null, points: {}, proxy: {},
+      seen: {}, order: [], speaker: 0, votes: {}, accused: '', choices: [], guess: '', outcome: '', reveal: null, points: {}, proxy: {}, used: {},
       rng: seed >>> 0, log: [],
     };
     return startRound(st, ctx);
@@ -216,7 +230,7 @@ export const liarfind: GameRules<LiarFindState, LiarFindAction, Partial<LiarFind
         if (st.phase !== 'vote') return { error: '지금은 투표할 때가 아니에요' };
         if (!st.participants.includes(a.seat) || a.seat === seat) return { error: '다른 사람을 골라요' };
         const next = { ...st, votes: { ...st.votes, [seat]: a.seat } };
-        return st.participants.every((x) => next.votes[x]) ? closeVote(next, now) : next;
+        return st.participants.every((x) => next.votes[x]) ? closeVote(next, ctx) : next;
       }
       case 'guess': {
         if (st.phase !== 'guess') return { error: '지금은 맞힐 때가 아니에요' };
@@ -251,7 +265,7 @@ export const liarfind: GameRules<LiarFindState, LiarFindAction, Partial<LiarFind
     }
     if (st.phase === 'vote') {
       if (now < st.deadline) return null;
-      return closeVote(st, now); // 안 낸 사람은 기권
+      return closeVote(st, ctx); // 안 낸 사람은 기권
     }
     if (st.phase === 'guess') {
       if (now < st.deadline && !away(ctx, st.liar)) return null;
@@ -261,7 +275,7 @@ export const liarfind: GameRules<LiarFindState, LiarFindAction, Partial<LiarFind
   },
 
   publicView(st) {
-    const { rng: _rng, word: _w, liar: _l, liarWord: _lw, votes, ...rest } = st;
+    const { rng: _rng, used: _u, word: _w, liar: _l, liarWord: _lw, votes, ...rest } = st;
     // 투표는 누가 냈는지만 (누구를 골랐는지는 끝날 때 reveal 로)
     const voted = Object.fromEntries(Object.keys(votes).map((x) => [x, '?']));
     return { ...rest, votes: voted, liar: st.phase === 'guess' ? st.liar : '' };
@@ -274,6 +288,8 @@ export const liarfind: GameRules<LiarFindState, LiarFindAction, Partial<LiarFind
     const word = isLiar ? (st.s.mode === 'fool' ? st.liarWord : '') : st.word;
     return { round: st.round, word, liar: isLiar && st.s.mode === 'liar', vote: st.votes[seat] ?? '' };
   },
+
+  seen: (st) => st.used,
 
   normalize(raw) {
     const r = (raw ?? {}) as Partial<LiarFindState>;
@@ -307,6 +323,7 @@ export const liarfind: GameRules<LiarFindState, LiarFindAction, Partial<LiarFind
       reveal: rv ? { liar: rv.liar ?? '', word: rv.word ?? '', liarWord: rv.liarWord ?? '', votes: rv.votes ?? {} } : null,
       points: r.points ?? {},
       proxy: r.proxy ?? {},
+      used: fixSeen(r.used),
       rng: r.rng ?? 1,
       log: r.log ?? [],
     };

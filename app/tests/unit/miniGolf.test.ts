@@ -15,7 +15,8 @@ function solve(h: Hole, lv: 'easy' | 'normal' | 'hard', max: number): number {
 }
 
 describe('⛳ 홀', () => {
-  it.each(MINI_LEVELS)('%s: 모든 홀이 파 안에 들어간다', (lv) => { for (const h of HOLES[lv]) expect(solve(h, lv, h.par), h.name).toBeLessThanOrEqual(h.par); }, 40_000);
+  // 홀이 많아서 하나씩 따로 (느린 컴퓨터에서도 시간이 모자라지 않게)
+  it.each(MINI_LEVELS.flatMap((lv) => HOLES[lv].map((h) => [lv, h.name, h] as const)))('%s 「%s」 은 파 안에 들어간다', (lv, _n, h) => { expect(solve(h, lv, h.par)).toBeLessThanOrEqual(h.par); }, 40_000);
   it('시작 자리와 구멍은 벽 · 물 · 모래 위에 있지 않고, 이름이 겹치지 않는다', () => {
     for (const lv of MINI_LEVELS) { expect(HOLES[lv].length).toBeGreaterThanOrEqual(golfPlan(lv).n + 2); for (const h of HOLES[lv]) for (const [x, y] of [h.tee, h.cup]) {
       expect(x > 8 && x < GW - 8 && y > 8 && y < GH - 8, h.name).toBe(true); for (const o of [...(h.water ?? []), ...(h.sand ?? [])]) expect(inOval([o[0], o[1], o[2] + 4, o[3] + 4], x, y), h.name).toBe(false); for (const [a, b, r] of h.dots ?? []) expect(Math.hypot(a - x, b - y), h.name).toBeGreaterThan(r + 6);

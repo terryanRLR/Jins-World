@@ -70,7 +70,7 @@ describe('달밤 마피아', () => {
   });
   it('폰 하나: 밤에는 눈을 안 감은 사람, 투표 때는 산 사람만 차례로 폰을 받는다. 아무도 안 들면 비밀이 없다', () => {
     const { st, seats } = night(['mafia', 'cop', 'doctor', 'citizen']); expect(pendingSeats(st)).toEqual(['a', 'b', 'c', 'd']); let s = act(st, 'a', { type: 'pick', seat: 'b' }, 4_000, seats); expect(pendingSeats(s)).toContain('a'); s = act(s, 'a', { type: 'close' }, 4_000, seats); expect(pendingSeats(s)).toEqual(['b', 'c', 'd']); expect(pendingSeats({ ...s, phase: 'day' } as MafiaState)).toEqual([]); expect(pendingSeats({ ...s, phase: 'vote', gone: { b: { day: 1, by: 'night', role: 'cop' } } } as MafiaState)).toEqual(['a', 'c', 'd']);
-    const v = viewOf({ game: 'mafia', seats: [], clock: 5_000, full: { ...s, pause: NO_PAUSE } as MafiaState, chips: {} }, ''); expect(v.priv).toBeNull(); expect(JSON.stringify((v.state as MafiaState).roles)).toBe('{}'); expect((v.state as MafiaState).picks).toEqual({});
+    const v = viewOf({ game: 'mafia', seats: [], clock: 5_000, full: { ...s, pause: NO_PAUSE } as MafiaState, chips: {}, seen: {} }, ''); expect(v.priv).toBeNull(); expect(JSON.stringify((v.state as MafiaState).roles)).toBe('{}'); expect((v.state as MafiaState).picks).toEqual({});
   });
   it('여러 판을 하면 점수가 쌓인다', () => { const st = run(npcs(5), { rounds: 3 }, 9); expect(st.round).toBe(3); expect(Object.values(st.points).reduce((a, b) => a + b, 0)).toBeGreaterThan(15); });
 });

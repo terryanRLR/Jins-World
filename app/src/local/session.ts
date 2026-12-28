@@ -6,11 +6,12 @@ import { cardFits, pickedCard, type CardFields } from '../engine/ruleCards';
 import { isError, type BaseState, type Chips, type Ctx, type NpcLevel, type SeatInfo } from '../engine/types';
 import { SOLO_KINDS, type MiniKind } from '../engine/miniMath';
 import { callersOf, type LiarState } from '../engine/liar';
+import { mergeSeen, type Seen } from '../engine/fresh';
 
 /** 폰 하나 모드로 할 수 있는 게임. 미니게임 마당은 한 명씩 해도 되는 것만 */
-export const LOCAL_GAMES = ['dice', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'sevens', 'tycoon', 'liarfind', 'mafia', 'yacht', 'minigames', 'yut', 'chosung', 'bingo', 'seotda', 'relay', 'dots', 'gostop', 'kart', 'bloom', 'bunsik', 'kimjang', 'kong'];
+export const LOCAL_GAMES = ['dice', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'sevens', 'tycoon', 'liarfind', 'mafia', 'yacht', 'minigames', 'yut', 'chosung', 'bingo', 'seotda', 'relay', 'dots', 'gostop', 'kart', 'bloom', 'bunsik', 'kimjang', 'kong', 'tank', 'ring'];
 /** 차례 없이 저마다 폰으로 바로 움직이는 게임: 폰 하나로는 한 명과 NPC 만, 시계는 진짜 시간대로 */
-export const REALTIME_GAMES = ['kart', 'bloom', 'bunsik', 'kimjang', 'kong'];
+export const REALTIME_GAMES = ['kart', 'bloom', 'bunsik', 'kimjang', 'kong', 'tank', 'ring'];
 
 export interface LocalSeat {
   id: string;
@@ -29,6 +30,8 @@ export interface LocalSession {
   clock: number;
   full: BaseState;
   chips: Record<string, Chips>;
+  /** 요즘 나온 질문 · 낱말 · 판 (engine/fresh.ts) */
+  seen: Seen;
 }
 
 /**
@@ -57,14 +60,14 @@ export function seatInfos(seats: LocalSeat[]): SeatInfo[] {
   return seats.map((x) => ({ id: x.id, isNpc: x.isNpc, role: 'player', awayMs: 0, brb: false, ...(x.isNpc ? { npcLevel: x.npcLevel ?? 'normal' } : {}) }));
 }
 
-export function ctxOf(s: Pick<LocalSession, 'clock' | 'seats' | 'chips'>): Ctx {
-  return { now: s.clock, seats: seatInfos(s.seats), chips: s.chips };
+export function ctxOf(s: Pick<LocalSession, 'clock' | 'seats' | 'chips'> & Partial<Pick<LocalSession, 'seen'>>): Ctx {
+  return { now: s.clock, seats: seatInfos(s.seats), chips: s.chips, seen: s.seen };
 }
 
 const rulesOf = (game: string): AnyRules => GAMES[game];
 
 /** 새 게임. prev 가 있으면 배틀칩과 꼴찌가 고른 룰 카드를 이어 간다 (온라인 심판과 같다) */
-export function startLocal(game: string, seats: LocalSeat[], settings: Record<string, unknown>, seed: number, prev?: LocalSession): LocalSession {
+export function startLocal(game: string, seats: LocalSeat[], settings: Record<string, unknown>, seed: number, prev?: LocalSession, before: Seen = {}): LocalSession {
   const rules = rulesOf(game);
   const chips = prev ? { ...prev.chips } : {};
   const card = prev ? pickedCard(prev.full) : '';
@@ -74,14 +77,16 @@ export function startLocal(game: string, seats: LocalSeat[], settings: Record<st
     ...(card && cardFits(card, game) ? { _card: card } : {}),
   };
   const clock = prev ? prev.clock + 1000 : 1_000;
-  const base = { game, seats, clock, chips };
+  const seen = prev ? prev.seen : before;
+  const base = { game, seats, clock, chips, seen };
   const full = rules.normalize(rules.init(s, ctxOf(base), seed >>> 0));
-  return { ...base, full };
+  return saveSide({ ...base, full });
 }
 
-function saveChips(s: LocalSession): LocalSession {
-  const c = rulesOf(s.game).chips?.(s.full);
-  return c ? { ...s, chips: { ...s.chips, ...c } } : s;
+/** 게임이 바꾼 배틀칩과 새로 나온 것을 적어 둔다 */
+function saveSide(s: LocalSession): LocalSession {
+  const rules = rulesOf(s.game); const c = rules.chips?.(s.full); const u = rules.seen?.(s.full);
+  return c || u ? { ...s, chips: { ...s.chips, ...c }, seen: mergeSeen(s.seen, u) } : s;
 }
 
 type Any = Record<string, unknown>;
@@ -195,7 +200,7 @@ export function advance(s0: LocalSession, dt: number): LocalSession {
   const rules = rulesOf(s.game);
   const next = rules.tick(s.full, ctxOf(s));
   if (!next) return s;
-  return saveChips({ ...s, full: rules.normalize(JSON.parse(JSON.stringify(next))) });
+  return saveSide({ ...s, full: rules.normalize(JSON.parse(JSON.stringify(next))) });
 }
 
 /** 폰을 든 사람의 행동 */
@@ -205,7 +210,7 @@ export function act(s0: LocalSession, seat: string, action: Record<string, unkno
   const r = rules.apply(s.full, seat, action, ctxOf(s));
   if (isError(r)) return r;
   // Firebase 를 거치는 온라인과 똑같이: 저장 가능한 모양으로 한 번 바꿨다가 되돌린다
-  return saveChips({ ...s, full: rules.normalize(JSON.parse(JSON.stringify(r))) });
+  return saveSide({ ...s, full: rules.normalize(JSON.parse(JSON.stringify(r))) });
 }
 
 /**

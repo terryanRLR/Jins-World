@@ -26,6 +26,8 @@ import { RESULT_MS as SD_MS } from './seotda';
 import { RESULT_MS as DT_MS } from './dots';
 import { RESULT_MS as KT_MS } from './kart';
 import { RESULT_MS as BL_MS } from './bloom';
+import { RESULT_MS as TK_MS } from './tank';
+import { RESULT_MS as RG_MS } from './ring';
 import { RESULT_MS as BS_MS, daysOf } from './bunsik';
 import { RESULT_MS as KJ_MS, yardsOf } from './kimjang';
 import { RESULT_MS as KG_MS, starsOf as kongStars, type KongState } from './kong';
@@ -121,7 +123,7 @@ export function lossText(lost: number): string {
 
 const RESULT: Record<string, number> = {
   dice: DICE_MS, chuiniu: REVEAL_STEP_MS + REVEAL_END_MS + CH_MS, blackjack: BJ_MS, onecard: OC_MS, thief: TH_MS, liar: LC_MS,
-  hula: HL_MS, sevenpoker: SP_MS, holdem: HD_MS, indian: IN_MS, liarfind: LF_MS, mafia: MF_MS, tycoon: DF_MS, sevens: SV_MS, yut: YU_MS, chosung: CQ_MS, bingo: BG_MS, seotda: SD_MS, dots: DT_MS, kart: KT_MS, bloom: BL_MS, bunsik: BS_MS, kimjang: KJ_MS, kong: KG_MS, gostop: GS_MS,
+  hula: HL_MS, sevenpoker: SP_MS, holdem: HD_MS, indian: IN_MS, liarfind: LF_MS, mafia: MF_MS, tycoon: DF_MS, sevens: SV_MS, yut: YU_MS, chosung: CQ_MS, bingo: BG_MS, seotda: SD_MS, dots: DT_MS, kart: KT_MS, bloom: BL_MS, bunsik: BS_MS, kimjang: KJ_MS, kong: KG_MS, tank: TK_MS, ring: RG_MS, gostop: GS_MS,
   minigames: MG_MS, practice: PR_MS,
 };
 
@@ -295,6 +297,14 @@ function roundOf(st: Raw, now: number): Part | null {
       const place = obj<number>(st.place); const w = arr<string>(st.order).filter((x) => place[x] === 0); const field = st.s?.mode === 'field'; if (!w.length) return null;
       const n = field ? flowers(String((st.w as { paint?: string } | undefined)?.paint ?? ''), P.indexOf(w[0])) : 0; return { kind: w.length > 1 ? 'split' : 'win', stars: w, winners: w, delta: obj<number>(st.got), unit: 'point', why: field ? `꽃 ${n}칸을 피웠다!` : w.length > 1 ? '끝까지 비겼다!' : '끝까지 남았다!', level: PLAIN_LEVEL };
     }
+    case 'ring': {
+      const place = obj<number>(st.place); const w = arr<string>(st.order).filter((x) => place[x] === 0); if (!w.length) return null; const side = obj<number>(st.side); const tie = new Set(w.map((x) => side[x])).size > 1; const ko = w.reduce((a, x) => a + (obj<number>(st.ko)[x] ?? 0), 0);
+      return { kind: tie ? 'split' : 'win', stars: w, winners: w, delta: obj<number>(st.got), unit: 'point', why: tie ? '끝까지 비겼다!' : st.s?.mode === 'score' ? `${ko}번 날려 버렸다!` : '링에 끝까지 남았다!', level: PLAIN_LEVEL };
+    }
+    case 'tank': {
+      const place = obj<number>(st.place); const w = arr<string>(st.order).filter((x) => place[x] === 0); if (!w.length) return null; const side = obj<number>(st.side); const tie = new Set(w.map((x) => side[x])).size > 1; const sc = w.reduce((a, x) => a + (obj<number>(st.sc)[x] ?? 0), 0);
+      return { kind: tie ? 'split' : 'win', stars: w, winners: w, delta: obj<number>(st.got), unit: 'point', why: tie ? '끝까지 비겼다!' : st.s?.mode === 'last' ? '끝까지 남았다!' : `${sc}점을 쐈다!`, level: PLAIN_LEVEL };
+    }
     case 'bunsik': {
       // 온 가족이 한편: 별을 하나라도 받으면 모두가 해낸 것
       const d = arr<{ stars: number }>(st.days).slice(-1)[0]; if (!d) return null; if (!d.stars) return { ...nobody('아깝다! 다음에는 별을 받아요 💪'), unit: 'none' };
@@ -362,7 +372,7 @@ function finalOf(st: Raw): Part | null {
   };
   if (st.game === 'yacht') return make(arr<string>(st.winners), obj<number>(st.payout), 'chip');
   if (st.game === 'minigames') return make(top(obj<number>(st.total)), obj<number>(st.total), 'point', FINAL_MIN);
-  if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay' || st.game === 'mywords' || st.game === 'mafia' || st.game === 'kart' || st.game === 'bloom') return make(top(obj<number>(st.points)), obj<number>(st.points), 'point', FINAL_MIN);
+  if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay' || st.game === 'mywords' || st.game === 'mafia' || st.game === 'kart' || st.game === 'bloom' || st.game === 'tank' || st.game === 'ring') return make(top(obj<number>(st.points)), obj<number>(st.points), 'point', FINAL_MIN);
   if (st.game === 'bunsik') { const n = arr<{ stars: number }>(st.days).reduce((x, d) => x + d.stars, 0); const all = Object.keys(obj<number[]>(st.did)); const part = n > 0 ? make(all, {}, 'none', n >= daysOf(st.s as never).length * 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }
   if (st.game === 'kimjang') { const n = arr<{ stars: number }>(st.bouts).reduce((x, d) => x + d.stars, 0); const all = Object.keys(obj<number[]>(st.did)); const part = n > 0 ? make(all, {}, 'none', n >= yardsOf(st.s as never).length * 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }
   if (st.game === 'kong') { const n = kongStars(st as unknown as KongState); const part = n > 0 ? make(Object.keys(obj<number[]>(st.did)), {}, 'none', n >= 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }

@@ -165,6 +165,10 @@ export function spotOf(st: Any): Spot {
     case 'kimjang': return at(phase === 'ready');
     // 콩알총 대소동은 싸우는 가운데는 안 멈춘다: 물결 사이에 카드를 고를 때
     case 'kong': return at(phase === 'pick');
+    // 쿵쾅 탱크는 쏘는 가운데는 안 멈춘다: 탱크를 고를 때
+    case 'tank': return at(phase === 'ready');
+    // 으라차차 링도 싸우는 가운데는 안 멈춘다: 무기를 고를 때
+    case 'ring': return at(phase === 'ready');
     // 고스톱은 새 사람 차례가 막 열린 때 (고르거나 고 · 스톱을 정하는 가운데는 안 멈춘다)
     case 'gostop': return at(phase === 'play', turn, turn);
     // 이어 그리기는 책을 막 넘겨받았을 때, 다 그린 뒤에는 새 책을 막 펼쳤을 때
@@ -308,6 +312,7 @@ export function withPause<St extends BaseState, A, Se>(rules: GameRules<St, A, S
     },
     privateView: (st, seat) => (isHidden(st.pause) ? null : rules.privateView(strip(st), seat)),
     chips: rules.chips ? (st) => rules.chips!(strip(st)) : undefined,
+    seen: rules.seen ? (st) => rules.seen!(strip(st)) : undefined,
     normalize: (raw) => put(rules.normalize(raw), fixPause((raw as Partial<WithPause> | null)?.pause)),
   };
 }

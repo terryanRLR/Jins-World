@@ -2,6 +2,7 @@
 import type { NameParts } from './name';
 import type { Deco } from './deco';
 import { FACES, BGS, ACCS, COLORS } from '../data/names';
+import { fixSeen, type Seen } from '../engine/fresh';
 
 export interface Avatar { face: string; bg: string; acc: string }
 
@@ -78,6 +79,10 @@ export const markInAppHintSeen = () => write(K.hint, true);
 export const RECENT_MAX = 8;
 export const loadRecent = (): string[] => { const v = read<unknown>('jw.recent'); return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, RECENT_MAX) : []; };
 export const pushRecent = (key: string) => write('jw.recent', [key, ...loadRecent().filter((x) => x !== key)].slice(0, RECENT_MAX));
+
+/** 요즘 나온 질문 · 낱말 · 판 (engine/fresh.ts). 이 폰이 심판을 보거나 폰 하나 모드로 놀 때 적는다: 며칠 뒤 새 방에서도 덜 겹친다 */
+export const loadSeen = (): Seen => fixSeen(read<unknown>('jw.seen'));
+export const saveSeen = (s: Seen) => write('jw.seen', s);
 
 /** 택배 대결을 하다가 새로고침한 폰이 쌓던 판을 이어 하게, 이 창이 열려 있는 동안만 적어 둔다 */
 const DUEL = 'jw.duel';

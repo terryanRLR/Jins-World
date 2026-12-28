@@ -57,7 +57,7 @@ async function newPhone(name) {
 }
 
 /** 게임 고르기: 묶음 탭을 누르고 게임 칸을 누른다 (registry 의 GAME_LIST cat 과 같게) */
-const GAME_CAT = { kong: 'mini', kimjang: 'party', kart: 'mini', bloom: 'mini', bunsik: 'party', dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', tycoon: 'card', liarfind: 'party', mafia: 'party', sevens: 'card', yut: 'board', chosung: 'party', bingo: 'board', seotda: 'card', gostop: 'card', relay: 'party', mywords: 'party', dots: 'board', minigames: 'mini' };
+const GAME_CAT = { ring: 'mini', tank: 'mini', kong: 'mini', kimjang: 'party', kart: 'mini', bloom: 'mini', bunsik: 'party', dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', tycoon: 'card', liarfind: 'party', mafia: 'party', sevens: 'card', yut: 'board', chosung: 'party', bingo: 'board', seotda: 'card', gostop: 'card', relay: 'party', mywords: 'party', dots: 'board', minigames: 'mini' };
 async function pickGame(page, id) {
   // 폰은 고르기 창(.gp) 하나에 미니게임과 주사위 놀이까지 펼쳐져 있다 (0.85.0). id 는 'onecard' 또는 'minigames:golf'.
   // 고르면 창이 열린 채 설명이 나온다 → ✕ 로 닫는다
@@ -1092,6 +1092,48 @@ game('콩알총 대소동', async () => {
   const kills = async (p) => Number((await p.page.locator('.kg-kills').innerText()).replace(/\D/g, '')); const [a, b] = [await kills(E), await kills(F)]; assert.ok(Math.abs(a - b) < 25, `잡은 수 ${a} · ${b}`);
   await E.page.locator('.kg-card').first().waitFor({ timeout: 90_000 });
   log('콩알총 대소동: 카드 · 걷기 · 첫 물결 OK');
+});
+
+// ── 쿵쾅 탱크 (사람 둘 + NPC 둘). 고르고, 몰고, 쏘고, 조준경까지. 두 폰의 점수판이 같다 ──
+game('쿵쾅 탱크', async () => {
+  await home();
+  await pickGame(E.page, 'tank');
+  await setRule(E.page, ['시간', '2분']);
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  for (const p of [E, F]) { await p.page.locator('.tk-cards button').first().waitFor({ timeout: 8000 }); assert.equal(await p.page.locator('.tk-cards button').count(), 6); }
+  await E.page.screenshot({ path: `${SHOTS}/22hp-탱크-고르기.png` });
+  for (const p of [E, F]) await p.page.locator('.tk-go').click();
+  await E.page.locator('.tk-fire').waitFor({ timeout: 12_000 });
+  await E.page.keyboard.down('w'); await E.page.waitForTimeout(1_500); await E.page.keyboard.up('w');
+  for (let i = 0; i < 4; i++) { await E.page.keyboard.down(' '); await E.page.waitForTimeout(450); await E.page.keyboard.up(' '); await E.page.waitForTimeout(1_600); }
+  await E.page.screenshot({ path: `${SHOTS}/22hq-탱크.png` });
+  await E.page.keyboard.press('q'); await E.page.waitForTimeout(400); await E.page.screenshot({ path: `${SHOTS}/22hr-탱크-조준경.png` });
+  await E.page.locator('.tk-result').waitFor({ timeout: 150_000 });
+  const list = (p) => p.page.locator('.tk-result li').allInnerTexts(); assert.deepEqual((await list(E)).map((x) => x.replace(/\D/g, '')), (await list(F)).map((x) => x.replace(/\D/g, '')));
+  await E.page.locator('.ranking').waitFor({ timeout: 20_000 });
+  log('쿵쾅 탱크: 고르기 · 몰기 · 쏘기 · 조준경 · 끝 OK');
+});
+
+// ── 으라차차 링 (사람 둘 + NPC 둘). 무기를 고르고, 걷고, 톡톡 · 꾹 · 뛰기 · 재주까지. 두 폰의 결과가 같다 ──
+game('으라차차 링', async () => {
+  await home();
+  await pickGame(E.page, 'ring');
+  await setRule(E.page, ['시간', '2분']);
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  for (const p of [E, F]) { await p.page.locator('.tk-cards button').first().waitFor({ timeout: 8000 }); assert.equal(await p.page.locator('.tk-cards button').count(), 8); }
+  await E.page.screenshot({ path: `${SHOTS}/22hs-링-고르기.png` });
+  await E.page.locator('.tk-cards button').nth(3).click();
+  for (const p of [E, F]) await p.page.locator('.tk-go').click();
+  await E.page.locator('.tk-fire').waitFor({ timeout: 12_000 });
+  for (let i = 0; i < 4; i++) { await E.page.keyboard.down(i % 2 ? 'a' : 'd'); await E.page.waitForTimeout(500); await E.page.keyboard.up(i % 2 ? 'a' : 'd'); for (let k = 0; k < 3; k++) { await E.page.keyboard.press('j'); await E.page.waitForTimeout(220); } }
+  await E.page.keyboard.down('j'); await E.page.waitForTimeout(700); await E.page.keyboard.up('j'); await E.page.keyboard.press('k'); await E.page.waitForTimeout(300); await E.page.keyboard.press('l');
+  await E.page.screenshot({ path: `${SHOTS}/22ht-링.png` });
+  await E.page.locator('.tk-result').waitFor({ timeout: 150_000 });
+  const list = (p) => p.page.locator('.tk-result li').allInnerTexts(); assert.deepEqual((await list(E)).map((x) => x.replace(/\D/g, '')), (await list(F)).map((x) => x.replace(/\D/g, '')));
+  await E.page.locator('.ranking').waitFor({ timeout: 20_000 });
+  log('으라차차 링: 고르기 · 걷기 · 때리기 · 뛰기 · 재주 · 끝 OK');
 });
 
 // ── 이어 그리기 (사람 둘 + NPC 둘, 네 번) ──

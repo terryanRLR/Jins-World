@@ -11,6 +11,9 @@ import {
 import { type Hinder, fixHinder, hinderSwitch } from './hinder';
 import { MINI_ABOUT } from '../data/gameAbout';
 import { BALANCE_QUESTIONS, VOTE_QUESTIONS, WORD_TOPICS } from '../data/questions';
+import { addSeen, fixSeen, freshSeed, pickFresh, type Seen } from './fresh';
+import { bricksPicks } from './mini/bricks';
+import { golfPicks } from './mini/golf';
 import {
   type Battle, type BattleKind, type TurnKind, DUEL_MS, EMPTY_BATTLE, SEND_MAX, WAR_MS, addBox, pinStart, alive, battleOver, battleValue, boxesOf, closedRest, duelStart, fixBattle, flickNpc, flickOk, flickShow, flickStart, flickTurn, iceNpc, iceOk, iceShow, iceStart, iceTurn, isBattle, isOut, isTurn, pickMs, showMs, siegeNpc, siegeOk, siegeShow, siegeStart, siegeTurn,
   snowNpc, snowOk, snowShow, snowStart, snowTurn, warNpcHurt, warNpcOut, warNpcThrow, warStart, warThrow, zooStart,
@@ -110,6 +113,8 @@ export interface MiniState extends BaseState {
   seed: number;
   /** 판이나 대장이 셋인 게임: 지난번에 나온 것 (이어서 하면 돌아가며 나온다) */
   trio: Record<string, number>;
+  /** 이번 게임에서 나온 질문 · 홀 · 벽돌 판 (숨은 정보, engine/fresh.ts) */
+  used: Seen;
   /** 눈치게임: 누른 것 (서버 시각) */
   presses: Press[];
   /** 폭탄 */
@@ -266,6 +271,10 @@ export function nextSeed(st: MiniState, seed: number): { seed: number; trio: Rec
   const was = st.trio[st.kind]; const now = was === undefined ? seed : seed + ((was + 1 - (seed % 3) + 3) % 3); return { seed: now, trio: { ...st.trio, [st.kind]: now % 3 } };
 }
 
+/** 방에서 요즘 나온 것 + 이번 게임에서 나온 것 (fresh.ts) */
+const seenOf = (st: MiniState, ctx: Ctx, key: string) => addSeen(ctx.seen?.[key], st.used[key] ?? []);
+const noteUsed = (st: MiniState, key: string, more: number[]): MiniState => ({ ...st, used: { ...st.used, [key]: addSeen(st.used[key], more) } });
+
 /** 소개가 끝나면 게임마다 시작 */
 function startGo(st0: MiniState, ctx: Ctx): MiniState {
   const now = ctx.now;
@@ -279,9 +288,12 @@ function startGo(st0: MiniState, ctx: Ctx): MiniState {
     // 같은 시드 코스: 모두 같은 문제를 각자 폰에서 하고 결과 숫자만 낸다
     const kind = st.kind;
     const lv = st.s.level;
-    const sd = rngInt(rng, 1, 2 ** 31 - 4);
-    rng = sd.state;
-    const { seed, trio } = nextSeed(st, sd.value);
+    // 홀이나 벽돌 판이 여럿인 게임은 요즘 나온 것이 가장 덜 든 시드를 고른다
+    const takes = kind === 'golf' ? (x: number) => golfPicks(x, lv) : kind === 'bricks' ? bricksPicks : null;
+    const key = kind === 'golf' ? `golf:${lv}` : kind;
+    const draw = () => { const r = rngInt(rng, 1, 2 ** 31 - 4); rng = r.state; return r.value; };
+    const { seed, trio } = nextSeed(st, takes ? freshSeed(seenOf(st, ctx, key), draw, takes) : draw());
+    if (takes) st = noteUsed(st, key, takes(seed));
     for (const x of autoSeats) {
       const r = npcCourse(kind, autoOf(ctx, x).level, rng, seed, lv);
       rng = r.rng;
@@ -321,11 +333,11 @@ function startGo(st0: MiniState, ctx: Ctx): MiniState {
       return { ...st, rng: k.state, holder: st.participants[h.value], topic: WORD_TOPICS[k.value], explodeAt: now + t.value, deadline: 0, npcDue: {} };
     }
     case 'vote': {
-      const q = rngInt(rng, 0, VOTE_QUESTIONS.length - 1);
+      const q = pickFresh(VOTE_QUESTIONS.length, seenOf(st, ctx, 'vote'), rng); st = noteUsed(st, 'vote', [q.value]);
       return { ...st, rng: q.state, phase: 'ask', question: VOTE_QUESTIONS[q.value], deadline: now + ASK_MS };
     }
     case 'balance': {
-      const q = rngInt(rng, 0, BALANCE_QUESTIONS.length - 1);
+      const q = pickFresh(BALANCE_QUESTIONS.length, seenOf(st, ctx, 'balance'), rng); st = noteUsed(st, 'balance', [q.value]);
       const [a, b] = BALANCE_QUESTIONS[q.value];
       return { ...st, rng: q.state, question: '둘 중 하나만 고른다면?', optA: a, optB: b, deadline: now + PICK_MS };
     }
@@ -781,7 +793,7 @@ const setOpts = (opts: SettingDef['options']) => opts;
 export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> = {
   id: 'minigames',
   title: '미니게임 마당',
-  rulesVersion: 20,
+  rulesVersion: 21,
   defaultSettings: MINI_DEFAULTS,
   settingsSchema: [
     { key: 'pick', label: '게임', help: '경쟁은 기록 내기, 배틀은 맞붙기예요. 섞기는 무작위로 이어 해요', options: setOpts([
@@ -810,7 +822,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
       game: 'minigames', s, round: 0, kinds: [], kind: '', phase: 'wait', phaseAt: ctx.now, deadline: 0,
       participants: [], res: {}, proxy: {}, goAt: 0, endAt: 0, seed: 0, presses: [], holder: '', quiz: EMPTY_QUIZ, passes: 0,
       explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {}, bt: EMPTY_BATTLE, bots: {}, zoos: {}, tg: EMPTY_TG, bell: EMPTY_BELL, bellX: EMPTY_BELLX, pic: EMPTY_PIC, picX: EMPTY_PICX,
-      trio: {}, rank: {}, pts: {}, total: {}, bonus: {}, bank, startNet, rng: seed >>> 0, log: [],
+      trio: {}, used: {}, rank: {}, pts: {}, total: {}, bonus: {}, bank, startNet, rng: seed >>> 0, log: [],
     };
     return startRound(st, ctx);
   },
@@ -1068,7 +1080,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
   },
 
   publicView(st) {
-    const { rng: _r, explodeAt: _e, votes: _v, npcDue: _n, bots: _b, zoos: _z, bellX: _x, picX: _p, res, ...rest } = st;
+    const { rng: _r, explodeAt: _e, votes: _v, npcDue: _n, bots: _b, zoos: _z, bellX: _x, picX: _p, used: _u, res, ...rest } = st;
     // 숨겨 둔 NPC 결과(~자리)는 늘 뺀다
     const shown: Record<string, number> = {};
     for (const [k, v] of Object.entries(res)) if (!k.startsWith('~')) shown[k] = v;
@@ -1106,6 +1118,8 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
     return st.bank;
   },
 
+  seen: (st) => st.used,
+
   normalize(raw) {
     const r = (raw ?? {}) as Partial<MiniState>;
     const s = fixSettings(r.s);
@@ -1130,6 +1144,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
       endAt: r.endAt ?? 0,
       seed: r.seed ?? 0,
       trio: r.trio ?? {},
+      used: fixSeen(r.used),
       presses: (r.presses ?? []).map((p) => ({ seat: p.seat, at: p.at })),
       holder: r.holder ?? '',
       quiz: { ...EMPTY_QUIZ, ...q, choices: q.choices ?? [] },
