@@ -174,7 +174,7 @@ function Bout(p: P & { onHelp: () => void }) {
       <canvas class="tk-gl" ref={glRef} aria-hidden="true" />
       <Stage label={`링. ${ringKind(st.ring).name}`} class="tank" step={step} draw={draw} />
       <div class={`tk-touch${touch ? '' : ' mouse'}`} onPointerDown={(e) => pad(e as never, 'down')} onPointerMove={(e) => pad(e as never, 'move')} onPointerUp={(e) => pad(e as never, 'up')} onPointerCancel={(e) => pad(e as never, 'up')} onContextMenu={(e) => e.preventDefault()} />
-      {flat && <div class="kt-tip">이 폰은 3D 그림을 못 그려요<br /><small>크롬이나 사파리를 새로 고친 뒤 다시 열어 보세요</small></div>}
+      {flat && st.phase !== 'result' && <div class="kt-tip">이 폰은 3D 그림을 못 그려요<br /><small>크롬이나 사파리를 새로 고친 뒤 다시 열어 보세요</small></div>}
       {!picking && <div class="tk-top">
         <span class={`tk-time${hud.live && hud.left <= 10 ? ' hot' : ''}`} role="timer">{hud.live ? clockText : '준비'}</span>
         {team ? <span class="tk-teams">{[0, 1].map((i) => <b key={i} style={{ '--c': SIDES[i] }} class={st.side[me] === i ? 'me' : ''}>{sideName(st.s, i)} {last ? `♥${sum(i)}` : sum(i)}</b>)}</span> : inIt && <span class="tk-mine">{last ? '♥'.repeat(Math.max(0, hud.lives)) || '끝' : `${st.sc[me] ?? 0}점`}</span>}
