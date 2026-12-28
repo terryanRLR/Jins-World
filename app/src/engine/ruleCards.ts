@@ -254,6 +254,7 @@ export function withRuleCards<St extends BaseState, A, Se>(rules: GameRules<St, 
       return rules.privateView(strip(st as St & CardFields & Any) as St, seat);
     },
     chips: rules.chips ? (st) => rules.chips!(strip(st as St & CardFields & Any) as St) : undefined,
+    seen: rules.seen ? (st) => rules.seen!(strip(st as St & CardFields & Any) as St) : undefined,
     normalize(raw) {
       const r = (raw ?? {}) as Partial<CardFields>;
       const o = r.cardOffer as CardOffer | null | undefined;

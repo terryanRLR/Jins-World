@@ -2,6 +2,7 @@
 // 규칙 코드는 화면도 네트워크도 모른다. 같은 코드를 온라인 심판 · 폰 하나 모드 · NPC · 시험이 같이 쓴다.
 
 import type { AboutLine } from '../data/gameAbout';
+import type { Seen } from './fresh';
 
 /** 심판이 규칙 코드에 넘겨주는 자리 정보. */
 export interface SeatInfo {
@@ -35,6 +36,8 @@ export interface Ctx {
   at?: number;
   /** 방에 저장된 배틀칩 (자리별) */
   chips?: Record<string, Chips>;
+  /** 이 방에서 요즘 나온 질문 · 낱말 · 판 (engine/fresh.ts). 숨은 정보라서 화면에는 안 보낸다 */
+  seen?: Seen;
 }
 
 /** 게임 기록 한 줄. 이름은 화면에서 자리 id로 찾아 붙인다 (이름이 바뀌어도 맞게). */
@@ -90,6 +93,8 @@ export interface GameRules<S extends BaseState, A, Settings> {
   lazy?(action: A, before?: S, after?: S): boolean;
   /** 배틀칩을 쓰는 게임이면 지금 자리별 배틀칩. 심판이 방에 저장한다 */
   chips?(state: S): Record<string, Chips> | null;
+  /** 이번 게임에서 나온 질문 · 낱말 · 판. 심판이 방에 모아 두고 다음 게임에 ctx.seen 으로 넘긴다 */
+  seen?(state: S): Seen;
   /** Firebase는 빈 배열 · 빈 객체를 저장하지 않아서, 다시 읽은 상태의 빈칸을 채운다. */
   normalize(raw: unknown): S;
 }

@@ -12,6 +12,8 @@ import { serverNow } from './time';
 import { GAMES, type AnyRules } from '../engine/registry';
 import { isError, type BaseState, type Chips, type Ctx, type SeatInfo } from '../engine/types';
 import { newSeed } from '../engine/rng';
+import { fixSeen, mergeSeen, type Seen } from '../engine/fresh';
+import { loadSeen, saveSeen } from '../profile/store';
 import { cardFits, pickedCard } from '../engine/ruleCards';
 import { isHidden, pauseOf } from '../engine/pause';
 import {
@@ -58,6 +60,8 @@ export class Referee {
   private rec: DayRecord | null = null;
   private recDirty = false;
   private seenFx = new Set<string>();
+  /** 요즘 나온 질문 · 낱말 · 판 (engine/fresh.ts). 방의 숨은 칸과 이 폰에 적어 둬서, 심판이 바뀌거나 다음에 새 방을 만들어도 덜 겹친다 */
+  private seen: Seen = {};
   /**
    * 모아 둔 가벼운 행동 (rules.lazy): 셈은 바로 하고, 쓰기는 다음 박자(0.5초)에 한 번만 한다. 여럿이 줄을 마구 보내도 쓰는 횟수가 1초에 두 번을 안 넘는다.
    * 쓰기 전에 심판이 바뀌어도 행동이 actions 에 남아 있어서, 새 심판이 마지막으로 쓴 상태에 다시 얹는다 (빠지거나 두 번 세지 않는다).
@@ -83,7 +87,7 @@ export class Referee {
 
   private ctx(): Ctx {
     const now = serverNow();
-    return { now, seats: seatInfos(this.view(), now), chips: this.view().chips };
+    return { now, seats: seatInfos(this.view(), now), chips: this.view().chips, seen: this.seen };
   }
 
   private enqueue(job: () => Promise<void>) {
@@ -101,7 +105,8 @@ export class Referee {
   async start() {
     const db = getDb();
     const secret = await get(ref(db, `${this.base}/secret`)).catch(() => null);
-    const val = secret?.val() as { full?: unknown; session?: number } | null;
+    const val = secret?.val() as { full?: unknown; session?: number; seen?: unknown } | null;
+    this.seen = mergeSeen(loadSeen(), fixSeen(val?.seen));
     const rules = this.rules();
     if (val?.full && rules) {
       this.full = rules.normalize(val.full);
@@ -146,12 +151,15 @@ export class Referee {
       state: clean({ ...(rules.publicView(full) as object), session: this.session }),
       ...extra,
     };
+    const seen = mergeSeen(this.seen, rules.seen?.(full)); const news = JSON.stringify(seen) !== JSON.stringify(this.seen);
+    if (news) updates['secret/seen'] = clean(seen);
     for (const seat of Object.keys(this.view().players)) {
       const pv = rules.privateView(full, seat);
       // 쉬는 시간에는 손패도 폰에 안 남게 지운다. 다시 시작할 때 같이 돌려준다
       if (pv !== null || isHidden(pauseOf(full))) updates[`private/${seat}`] = clean(tagPriv(pv, this.session));
     }
     await update(ref(getDb(), this.base), updates);
+    if (news) { this.seen = seen; saveSeen(seen); }
     this.held = this.held.filter((k) => !held.includes(k));
     this.full = rules.normalize(full);
     this.noteRecord(this.saved, this.full);

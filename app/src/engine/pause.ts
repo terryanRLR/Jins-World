@@ -308,6 +308,7 @@ export function withPause<St extends BaseState, A, Se>(rules: GameRules<St, A, S
     },
     privateView: (st, seat) => (isHidden(st.pause) ? null : rules.privateView(strip(st), seat)),
     chips: rules.chips ? (st) => rules.chips!(strip(st)) : undefined,
+    seen: rules.seen ? (st) => rules.seen!(strip(st)) : undefined,
     normalize: (raw) => put(rules.normalize(raw), fixPause((raw as Partial<WithPause> | null)?.pause)),
   };
 }

@@ -56,7 +56,7 @@ import { MiniSeat, PersonCard, shortName, SeatStrip, StripHead } from './SeatStr
 import { usePhone, useWide } from './useWide';
 import { PhonePicker, RecentRow } from './PhonePicker';
 import { gameEntries, keyOf, type Entry } from './catalog';
-import { loadRecent, pushRecent } from '../profile/store';
+import { loadRecent, loadSeen, pushRecent, saveSeen } from '../profile/store';
 import { WinCtx, WinLayer, useWinShow } from './WinShow';
 import { MomentLayer, useMoments } from './Moments';
 import { RestScreen, RestSheet } from './Rest';
@@ -281,12 +281,13 @@ function Cover(props: { seat: LocalSeat; onOk: () => void }) {
 const restView = (why: Why): PauseField => ({ ...NO_PAUSE, now: { by: '', why, stage: 'rest', due: false, from: 0, until: 0, goAt: 0, hide: false, wait: [''], ready: {} } });
 
 function Game(props: { saved: Saved; onSetup: () => void }) {
-  const [sess, setSess] = useState<LocalSession>(() => startLocal(props.saved.game, props.saved.seats, props.saved.settings[props.saved.game] ?? {}, newSeed()));
+  const [sess, setSess] = useState<LocalSession>(() => startLocal(props.saved.game, props.saved.seats, props.saved.settings[props.saved.game] ?? {}, newSeed(), undefined, loadSeen()));
+  const ref = useRef(sess);
+  ref.current = sess;
+  const seenKey = JSON.stringify(sess.seen); useEffect(() => saveSeen(ref.current.seen), [seenKey]);
   // 지금 폰을 든 사람 ('' 이면 아무도: 테이블만 보인다)
   const [viewer, setViewer] = useState('');
   const [toast, setToast] = useState<string | null>(null);
-  const ref = useRef(sess);
-  ref.current = sess;
   // ── 쉬는 시간: 폰이 하나라 숨어서 볼 사람이 없다. 바로 멈추고, 끝도 횟수도 없다 ──
   const [rest, setRest] = useState<Why | null>(null);
   const [restOpen, setRestOpen] = useState(false);
