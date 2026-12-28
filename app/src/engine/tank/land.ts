@@ -57,8 +57,8 @@ function draw(way: string, n: number, seed: number): Base {
     for (let i = 0; i < n / 2; i++) { const [x, y] = rnd(); const h = d.int(4, 6); block(x, y, h, STONE); if (d.chance(0.65)) block(x + 1, y, d.int(2, 4), STONE); if (d.chance(0.35)) block(x, y + 1, h, STONE); }
   }
   // 울타리와 출발 자리 (출발 자리는 안 파이는 바위라서 늘 설 곳이 있다)
-  for (let i = 0; i < n; i++) for (const c of [i, (n - 1) * n + i, i * n, i * n + n - 1]) { g[c] = FLAT; b[c] = 2; m[c] = FENCE; }
-  const spots: Spot[] = []; const turn = d.num() * 0.5; const R = n * 0.39;
+  for (let i = 0; i < n; i++) for (const c of [i, (n - 1) * n + i, i * n, i * n + n - 1]) { g[c] = FLAT; b[c] = 1; m[c] = FENCE; }
+  const spots: Spot[] = []; const turn = d.num() * 0.5; const R = n * 0.36;
   for (let i = 0; i < PADS / 2; i++) { const a = ((i + turn) / PADS) * Math.PI * 2; const sq = 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))); const x = Math.round(half - 0.5 + Math.cos(a) * R * Math.min(1.16, sq)); const y = Math.round(half - 0.5 + Math.sin(a) * R * Math.min(1.16, sq)); spots.push({ x: x + 0.5, y: y + 0.5 }, { x: n - x - 0.5, y: n - y - 0.5 }); }
   for (const s of spots) for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) { const cx = Math.floor(s.x) + x; const cy = Math.floor(s.y) + y; if (cx < 1 || cy < 1 || cx > n - 2 || cy > n - 2) continue; const i = cy * n + cx; const r = x * x + y * y; if (r <= 5) { b[i] = 0; if (m[i] !== FENCE) m[i] = SOIL; g[i] = r <= 2 ? FLAT : Math.max(3, Math.min(5, g[i])); if (r <= 2) m[i] = ROCK; } }
   return { n, g, b, m, spots };

@@ -20,6 +20,8 @@ export interface Seen { seat: string; arm: ArmId; side: number; x: number; y: nu
 export interface TankOut { act: (a: TankAction) => void; send: (line: string) => void; fast: () => boolean }
 /** 빠른 길로 보내는 틈: 움직일 때 · 가만히 있을 때. 심판에게 알리는 틈: 빠른 길이 있을 때 · 없을 때 */
 export const SEND_MS = 120; export const IDLE_MS = 700; export const TELL_MS = 700; export const SLOW_MS = 350;
+/** 이보다 짧게 누르면 「톡」 */
+export const TAP_MS = 190;
 const DT = 1000 / 60; const LOST_MS = 1_500; const NEVER = -1e9;
 /** 늦게 알게 된 포탄을 늦게 출발시키는 만큼의 끝 */
 const LATE_MAX = 900;
@@ -134,8 +136,12 @@ export class TankRun {
     // 남이 받아서 셈할 것과 똑같이: 글자로 바꿨다 되돌린 것을 쏜다
     const v = packShot(s0); const s = unpackShot(v, this.id)!; this.lastShot = v; this.known.set(this.idx.toString(36) + s.no, this.T); this.launch(s, 0); this.out.act({ type: 'shot', s: v }); this.calmTo = Math.min(this.calmTo, this.T); this.tell(this.T, true);
   }
-  /** 쏘기 단추에서 손을 뗐다 */
-  fire(): boolean { const p = this.pow; this.hold = false; this.pow = -1; if (p < 0 || !this.alive || !this.playing || this.driven()) return false; const s = this.shotNow(p); if (this.big > 0) this.big--; this.fireAt = this.T + this.reload(); this.wasReady = false; this.shoot(s); return true; }
+  /** 쏘기 단추를 눌렀다 */
+  press(): void { this.hold = true; this.downAt = this.T; if (this.pow < 0 && this.alive && this.playing && !this.driven() && this.T >= this.fireAt && this.me!.air <= 0 && this.T > 0) { this.pow = 0; this.stick = 900; } }
+  private downAt = NEVER;
+  /** 쏘기 단추에서 손을 뗐다. 조준 도우미가 켜져 있을 때 톡 누르기만 하면 겨눈 상대에게 닿을 만큼 어림잡아 쏜다 (조금씩 빗나간다) */
+  fire(): boolean {
+    let p = this.pow; this.hold = false; this.pow = -1; if (p < 0 || !this.alive || !this.playing || this.driven()) return false; if (this.T - this.downAt < TAP_MS && this.st.s.help === 'on' && this.foe) p = Math.max(0, Math.min(100, this.foePow(this.big > 0 ? 2 : 0) + (((Math.round(this.T) * 7_919) % 1_000) / 1_000 - 0.5) * 13)); const s = this.shotNow(p); if (this.big > 0) this.big--; this.fireAt = this.T + this.reload(); this.wasReady = false; this.shoot(s); return true; }
   /** 모으던 힘을 버린다 */
   cancel(): void { this.hold = false; this.pow = -1; }
   special(): boolean {
@@ -147,7 +153,7 @@ export class TankRun {
     this.spAt = this.T + a.special.rest; this.tell(this.T, true); return true;
   }
   /** 힘을 안 모으고 특기를 쐈을 때: 겨눈 상대까지 닿을 힘 */
-  private foePow(): number { const f = this.near.find((x) => x.seat === this.foe); if (!f) return 45; let best = 45; let off = 1e9; for (let p = 0; p <= 100; p += 5) { const h = this.land1({ ...this.shotNow(p), k: 1 }); if (!h) continue; const d = (h.x - f.x) ** 2 + (h.y - f.y) ** 2; if (d < off) { off = d; best = p; } } return best; }
+  private foePow(k = 1): number { const f = this.near.find((x) => x.seat === this.foe); if (!f) return 45; let best = 45; let off = 1e9; for (let p = 0; p <= 100; p += 5) { const h = this.land1({ ...this.shotNow(p), k }); if (!h) continue; const d = (h.x - f.x) ** 2 + (h.y - f.y) ** 2; if (d < off) { off = d; best = p; } } return best; }
   crates(T: number): Crate[] { for (const [id, t] of this.taken) if (T - t > 4_000 && !this.st.crates.some((c) => c.id === id)) this.taken.delete(id); return this.st.crates.filter((c) => !(this.taken.has(c.id) && T - this.taken.get(c.id)! < 4_000)); }
 
   // ── 포탄 날리기 ──
