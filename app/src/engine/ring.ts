@@ -3,18 +3,20 @@
 //   사람이 사람을 친 것: 친 사람의 폰이 「맞혔다」 고 하고, 맞은 사람의 폰이 그때 정말 가까이 있었는지 · 막거나 안 맞는 때였는지 보고 받아들인다.
 //   던진 것: 맞는 사람의 폰이 본다 (제 화면에서 피했으면 피한 것). NPC 가 친 것: 미리 정해서 알려 주므로 맞는 사람의 폰이 제때 본다. NPC 가 맞은 것: 친 사람의 폰이 알리고 심판이 받아 적는다.
 //   링에서 떨어졌나: 늘 떨어진 사람의 폰이 정한다. 힘 · 목숨 · 점수는 심판이 적는 것이 답이다. 폰끼리 자리를 나누는 길은 카트 · 꽃밭 · 탱크와 같다 (net/live.ts).
-import { ARMS, ARM_IDS, HP, isArm, moveOf, type ArmId } from './ring/arms';
-import { HELD, STUN, blowOf, hurt, newBody, shotAt, shotEnd, touches, FELL_Z, type Body } from './ring/body';
+import { ARMS, ARM_IDS, HOME_ARMS, HP, away, isArm, moveOf, type ArmId } from './ring/arms';
+import { HELD, STUN, blowOf, dangerBlow, dangerTall, hurt, newBody, shotAt, shotEnd, touches, zoneAt, zoneEnd, zoneHits, zoneN, FELL_Z, type Blow, type Body } from './ring/body';
 import { AHEAD, LEVELS, STEP, newMind, poseOf, stepBot, type Mind } from './ring/bot';
-import { S_AIR, S_DEAD, S_DIVE, S_DOWN, S_GLIDE, S_GUARD, S_HELD, S_STUN, TRAIL_STEP, Track, ackOf, packAct, readAct, unpackMe, type Act, type Pose } from './ring/line';
-import { RINGS, inside, ringKind, ringOf, spotOf, type Ring } from './ring/rings';
+import { S_AIR, S_DEAD, S_DIVE, S_DOWN, S_GLIDE, S_GUARD, S_HELD, S_ICE, S_STUN, TRAIL_STEP, Track, ackOf, dazed, packAct, readAct, unpackMe, type Act, type Pose } from './ring/line';
+import { RINGS, dangers, inside, ringKind, ringOf, sizeAt, spotOf, type Ring } from './ring/rings';
 import { fixHinder, hinderSwitch, type Hinder } from './hinder';
 import { rngInt, shuffle } from './rng';
 import { type BaseState, type Ctx, type GameRules, type LogEntry, type NpcLevel, type SettingDef, isSittingOut, needsProxy, pushLog } from './types';
 
-/** side: solo 따로따로 · team 두 편 · robots 가족 대 로봇 / mode: last 끝까지 남기 · score 점수 내기 / help 겨눔 도우미와 발끝 조심 / hinder 구름 위 장난 */
-export interface RingSettings { side: 'solo' | 'team' | 'robots'; mode: 'last' | 'score'; ring: string; time: 120 | 180 | 300; rounds: 1 | 3; help: 'on' | 'off'; hinder: Hinder }
-export const RING_DEFAULTS: RingSettings = { side: 'solo', mode: 'last', ring: 'mix', time: 180, rounds: 1, help: 'on', hinder: 'on' };
+/** side: solo 따로따로 · team 두 편 · robots 가족 대 로봇 / mode: last 끝까지 남기 · score 점수 내기 / help 겨눔 도우미와 발끝 조심 / arms 고를 수 있는 무기 / hinder 구름 위 장난 */
+export interface RingSettings { side: 'solo' | 'team' | 'robots'; mode: 'last' | 'score'; ring: string; time: 120 | 180 | 300; rounds: 1 | 3; help: 'on' | 'off'; arms: 'all' | 'home'; hinder: Hinder }
+export const RING_DEFAULTS: RingSettings = { side: 'solo', mode: 'last', ring: 'mix', time: 180, rounds: 1, help: 'on', arms: 'all', hinder: 'on' };
+/** 이 판에서 고를 수 있는 무기 · 돌아가며 나올 링 */
+export const armsOf = (s: Pick<RingSettings, 'arms'>): ArmId[] => (s.arms === 'home' ? HOME_ARMS : ARM_IDS); const MIXES: Record<string, ((r: (typeof RINGS)[number]) => boolean) | undefined> = { mix: () => true, calm: (r) => !r.wild, wild: (r) => !!r.wild };
 export const MAX_PLAYERS = 8;
 /** 무기 고르기 · 모두 골랐을 때 남는 때 · 결과 · 떨어진 뒤 다시 나올 때까지 · 나온 뒤 안 맞는 때 */
 export const READY_MS = 15_000; export const HURRY_MS = 3_500; export const RESULT_MS = 11_000; export const BACK_MS = 2_400; export const SAFE_MS = 2_400;
@@ -48,7 +50,7 @@ export type RingAction =
 const levelOf = (ctx: Ctx, seat: string): NpcLevel => { const i = ctx.seats.find((x) => x.id === seat); return i?.isNpc ? i.npcLevel ?? 'normal' : 'normal'; };
 const isAuto = (ctx: Ctx, seat: string): boolean => { const i = ctx.seats.find((x) => x.id === seat); return !i || i.isNpc || needsProxy(i); };
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-export const groundOf = (st: Pick<RingState, 'ring' | 'n'>): Ring => ringOf(st.ring, st.n);
+export const groundOf = (st: Pick<RingState, 'ring' | 'n' | 'seed'>): Ring => ringOf(st.ring, st.n, st.seed);
 export const raceNo = (st: { seed: number; round: number }): number => (st.seed % 46_655) * 9 + (st.round % 9);
 export const isSafe = (st: Pick<RingState, 'life'>, seat: string, t: number): boolean => { const l = st.life[seat]; return !l || t < l.t + SAFE_MS; };
 export const foes = (st: Pick<RingState, 'side'>, a: string, b: string): boolean => a !== b && st.side[a] !== st.side[b];
@@ -62,10 +64,10 @@ function sides(s: RingSettings, seats: string[], ctx: Ctx): Record<string, numbe
 }
 function startRound(st0: RingState, ctx: Ctx): RingState {
   const now = ctx.now; if (st0.round >= st0.s.rounds) return { ...st0, phase: 'final', phaseAt: now, log: pushLog(st0.log, { at: now, kind: 'final' }) }; const seats = ctx.seats.filter((x) => x.role === 'player' && !isSittingOut(x)).map((x) => x.id).slice(0, MAX_PLAYERS); if (seats.length < 2) return { ...st0, phase: 'wait', phaseAt: now, participants: [] };
-  const mix = shuffle(seats, st0.rng); const sd = rngInt(mix.state, 1, 2_000_000_000); const P = mix.items; const l = RINGS.map((w) => w.id).filter((x) => x !== st0.ring); const pick = rngInt(sd.state, 0, l.length - 1); const ring = st0.s.ring === 'mix' ? l[pick.value] : ringKind(st0.s.ring).id;
+  const mix = shuffle(seats, st0.rng); const sd = rngInt(mix.state, 1, 2_000_000_000); const P = mix.items; const mixed = MIXES[st0.s.ring]; const l = RINGS.filter(mixed ?? (() => true)).map((w) => w.id).filter((x) => x !== st0.ring); const pick = rngInt(sd.state, 0, l.length - 1); const ring = mixed ? l[pick.value] : ringKind(st0.s.ring).id;
   const each = <T,>(f: (x: string, i: number) => T) => Object.fromEntries(P.map((x, i) => [x, f(x, i)])) as Record<string, T>; const goAt = now + READY_MS; const side = sides(st0.s, P, ctx); const g = ringOf(ring, P.length); const line = [...P].sort((a, b) => side[a] - side[b] || P.indexOf(a) - P.indexOf(b)); const life = Object.fromEntries(line.map((x, i) => [x, { n: 1, ...spotOf(g, i, P.length), t: 0 }]));
   let st: RingState = { ...st0, ring, n: P.length, seed: sd.value, round: st0.round + 1, phase: 'ready', phaseAt: now, goAt, endAt: goAt + st0.s.time * 1000, participants: P, side, arm: {}, want: {}, set: {}, hp: each(() => HP), life, dead: {}, out: {}, left: each(() => LIVES), sc: each(() => 0), ko: {}, down: {}, last: {}, seq: {}, moves: [], done: '', drops: [], nextDrop: 1, foodAt: FOOD_MS, toss: {}, feed: [], at: {}, bot: {}, mind: {}, order: [], place: {}, got: {}, proxy: {}, points: { ...each(() => 0), ...st0.points }, log: pushLog(st0.log, { at: now, kind: 'round', n: st0.round + 1 }), rng: pick.state };
-  for (const x of P) { if (st0.want[x] && !ctx.seats.find((y) => y.id === x)?.isNpc) { st.want[x] = st0.want[x]; continue; } if (!isAuto(ctx, x)) { st.want[x] = 'bang'; continue; } const f = ARM_IDS.filter((a) => !Object.values(st.want).includes(a)); const r = rngInt(st.rng, 0, f.length - 1); st = { ...st, rng: r.state }; st.want[x] = f[r.value]; } st.arm = { ...st.want }; return st;
+  for (const x of P) { if (st0.want[x] && armsOf(st0.s).includes(st0.want[x]) && !ctx.seats.find((y) => y.id === x)?.isNpc) { st.want[x] = st0.want[x]; continue; } if (!isAuto(ctx, x)) { st.want[x] = armsOf(st0.s).includes('flame') ? 'flame' : 'bang'; continue; } const f = armsOf(st0.s).filter((a) => !Object.values(st.want).includes(a)); const r = rngInt(st.rng, 0, f.length - 1); st = { ...st, rng: r.state }; st.want[x] = f[r.value]; } st.arm = { ...st.want }; return st;
 }
 
 // ── 맞기 · 떨어지기 ──
@@ -83,9 +85,9 @@ function poseHere(st: RingState, seat: string, T: number, tracks?: Map<string, T
   const tr = tracks?.get(seat) ?? Track.open(st.bot[seat]); const hp = st.hp[seat] ?? 0; if (tr) return { ...tr.at(T), hp }; const l = lineOf(st, seat); const f = st.life[seat]; if (l) { const s = Math.max(0, Math.min(0.35, (T - l.t) / 1000)); return { x: l.x + l.vx * s, y: l.y + l.vy * s, z: l.z, a: l.a, s: l.s, safe: l.safe && T - l.t < 700, hp }; } return { x: f?.x ?? 0, y: f?.y ?? 0, z: 0, a: 0, s: 0, safe: true, hp };
 }
 /** NPC 의 몸이 때 t 에 맞는다: 그때로 되감고, 앞으로 하려던 것은 없던 일이 된다 */
-function strikeBot(st0: RingState, to: string, by: string, act: Act, ax: number, ay: number, t: number, ctx: Ctx, live?: { tracks: Map<string, Track>; minds: Record<string, Mind> }): RingState {
-  const tr = live?.tracks.get(to) ?? Track.open(st0.bot[to]); const m0 = live?.minds[to] ?? st0.mind[to]; if (!tr || !m0) return st0; const armBy = st0.arm[by] ?? 'bang'; const p = tr.at(t); const w = blowOf(armBy, act.k, act.c, ax, ay, act.a, p.x, p.y); const st = damage(st0, to, by, w.n, t, ctx); if (st.dead[to] !== undefined) { if (live) { live.tracks.delete(to); delete live.minds[to]; } return st; }
-  const back = t < m0.t - STEP; let m: Mind = { ...m0 }; if (back) { const q = tr.at(t - 100); const air = [S_AIR, S_STUN, S_GLIDE, S_DIVE, S_HELD].includes(p.s) && (p.z > 0.08 || !inside(groundOf(st), p.x, p.y)); const b: Body = { ...newBody(p.x, p.y, p.a, p.z), air: air ? 1 : 0, jump: m0.jump, hung: m0.hung, lit: m0.lit, lt: m0.lt, vx: (p.x - q.x) * 10, vy: (p.y - q.y) * 10 }; m = { ...m0, ...b, t: Math.floor(t / STEP) * STEP }; }
+function strikeBot(st0: RingState, to: string, by: string, act: Act, ax: number, ay: number, t: number, ctx: Ctx, live?: { tracks: Map<string, Track>; minds: Record<string, Mind> }, w0?: Blow): RingState {
+  const tr = live?.tracks.get(to) ?? Track.open(st0.bot[to]); const m0 = live?.minds[to] ?? st0.mind[to]; if (!tr || !m0) return st0; const armBy = st0.arm[by] ?? 'bang'; const p = tr.at(t); const w = w0 ?? blowOf(armBy, act.k, act.c, ax, ay, act.a, p.x, p.y, act.m); const st = damage(st0, to, by, w.n, t, ctx); if (st.dead[to] !== undefined) { if (live) { live.tracks.delete(to); delete live.minds[to]; } return st; }
+  const back = t < m0.t - STEP; let m: Mind = { ...m0 }; if (back) { const q = tr.at(t - 100); const air = [S_AIR, S_STUN, S_ICE, S_GLIDE, S_DIVE, S_HELD].includes(p.s) && (p.z > 0.08 || !inside(groundOf(st), p.x, p.y)); const b: Body = { ...newBody(p.x, p.y, p.a, p.z), air: air ? 1 : 0, jump: m0.jump, hung: m0.hung, lit: m0.lit, lt: m0.lt, ice: m0.ice, iced: m0.iced, vx: (p.x - q.x) * 10, vy: (p.y - q.y) * 10 }; m = { ...m0, ...b, t: Math.floor(t / STEP) * STEP }; }
   hurt(m, w, st.hp[to], st.arm[to], t); m.fire = Math.max(m.fire, m.to + 250); m.think = Math.min(m.think, m.to); m.hit = `${st.participants.indexOf(by)}${act.t}${act.k}`; tr.cut(m.t); const i = st.participants.indexOf(to).toString(36); const n: RingState = { ...st, moves: st.moves.filter((v) => v[0] !== i || (readMove(v)?.act.t ?? 0) <= t) };
   if (live) { live.minds[to] = m; live.tracks.set(to, tr); return n; } return { ...n, mind: { ...n.mind, [to]: m }, bot: { ...n.bot, [to]: tr.pack() } };
 }
@@ -104,31 +106,35 @@ function bots(st0: RingState, ctx: Ctx, T: number): RingState {
   let st = st0; const auto = living(st).filter((x) => st.mind[x]); if (!auto.length) return st; const g = groundOf(st); const until = Math.min(Math.floor((T + AHEAD) / STEP) * STEP, st.endAt - st.goAt + 400); const P = st.participants;
   const tracks = new Map<string, Track>(); const minds: Record<string, Mind> = {}; for (const x of auto) { const tr = Track.open(st.bot[x]); let m = { ...st.mind[x] }; if (!tr) continue; if (until - m.t > 4_000) { m = { ...m, t: Math.floor((until - 1_000) / 100) * 100, k: '' }; if (m.st !== 0 || m.air) m = { ...m, st: 0, air: 0, z: 0, fly: 0, x: st.life[x].x, y: st.life[x].y }; } tracks.set(x, tr); minds[x] = m; }
   const people = living(st).filter((x) => !minds[x]).map((x) => ({ id: x, p: poseHere(st, x, T) })); let acts = st.moves.flatMap((v) => { const o = readMove(v); return o ? [{ i: o.i, v, act: o.act }] : []; }); const wrapMoves = () => { acts = st.moves.flatMap((v) => { const o = readMove(v); return o ? [{ i: o.i, v, act: o.act }] : []; }); };
+  // 곧 터질 자리: 링이 하는 것과 NPC 가 부른 것. 사람이 부른 것은 그 사람 폰이 맞힌다
+  const wild = dangers(g, T - 600, until + 1_600); const hot = (x: string, t: number) => [...wild.filter((d) => d.t > t && d.t < t + 1_500), ...acts.flatMap((a) => { const by = P[a.i]; const mv = by && foes(st, by, x) ? moveOf(st.arm[by], a.act.k) : null; if (!mv?.zone || mv.zone.look === 'hole' || a.act.t > t) return []; return Array.from({ length: mv.zone.n }, (_, i) => zoneAt(mv, a.act, i)).filter((q) => a.act.t + q.t > t).map((q) => ({ x: q.x, y: q.y, r: mv.zone!.r, t: a.act.t + q.t })); })];
   for (let guard = 0; guard < 900; guard++) {
-    const ids = Object.keys(minds); if (!ids.length) break; const t = Math.min(...ids.map((x) => minds[x].t)); if (t >= until) break; const x = ids.find((y) => minds[y].t === t)!; const m = minds[x]; const lv = levelOf(ctx, x); const i = P.indexOf(x); const arm = st.arm[x];
+    const ids = Object.keys(minds); if (!ids.length) break; const t = Math.min(...ids.map((x) => minds[x].t)); if (t >= until) break; const x = ids.find((y) => minds[y].t === t)!; const m = minds[x]; const lv = levelOf(ctx, x); const i = P.indexOf(x); const arm = st.arm[x]; g.R = sizeAt(g, t);
     const others = [...ids.filter((y) => y !== x).map((y) => ({ id: y, p: { ...tracks.get(y)!.at(t), hp: st.hp[y] } })), ...people]; const eyes = (y: string) => ids.reduce((a, z) => a + (z !== x && minds[z].foe === y ? 1 : 0), 0);
     const near = (y: string, p: Pose) => acts.some((a) => P[a.i] === y && a.act.t <= t && t < a.act.t + 260) && (p.x - m.x) ** 2 + (p.y - m.y) ** 2 < 6;
-    const r = stepBot(m, { g, arm, level: lv, hp: st.hp[x], open: 900, food: st.drops.filter((d) => d.k === 'rice' && t > d.t - 500), pals: others.map((o) => o.p), foes: others.filter((o) => foes(st, o.id, x)).map((o) => ({ id: o.id, x: o.p.x, y: o.p.y, z: o.p.z, hp: o.p.hp, safe: o.p.safe || isSafe(st, o.id, t), weak: [S_STUN, S_DOWN].includes(o.p.s), eyes: eyes(o.id), near: near(o.id, o.p) })) });
+    const later = sizeAt(g, t + 1_500); const r = stepBot(m, { g, soon: later < g.R ? { ...g, R: later } : undefined, hot: hot(x, t), arm, level: lv, hp: st.hp[x], open: 900, food: st.drops.filter((d) => d.k === 'rice' && t > d.t - 500), pals: others.map((o) => o.p), foes: others.filter((o) => foes(st, o.id, x)).map((o) => ({ id: o.id, x: o.p.x, y: o.p.y, z: o.p.z, hp: o.p.hp, safe: o.p.safe || isSafe(st, o.id, t), weak: dazed(o.p.s) || o.p.s === S_DOWN, eyes: eyes(o.id), near: near(o.id, o.p) })) });
     if (r.acts.length) { const k = (P.indexOf(m.foe) + 1) * 3 + LEVELS.indexOf(lv); for (const a of r.acts) { const v = i.toString(36) + packAct({ ...a, m: k }); st = { ...st, moves: [...st.moves, v].slice(-60) }; acts.push({ i, v, act: readAct(v, 1)! }); } }
     if (r.fell) { tracks.delete(x); delete minds[x]; st = knock(st, x, '', m.t, ctx, true); continue; } const now = m.t; if (now % TRAIL_STEP === 0) tracks.get(x)!.add(now, poseOf(m, arm, now));
     // 다른 NPC 가 친 것 · 던진 것
     const me = poseOf(m, arm, now); if (!me.safe && !isSafe(st, x, now) && m.st !== HELD) for (const a of acts) {
-      const by = P[a.i]; if (!by || !foes(st, by, x) || !st.bot[by] && !tracks.has(by)) continue; const mv = moveOf(st.arm[by], a.act.k); if (!mv || mv.guard || m.hit === `${a.i}${a.act.t}${a.act.k}`) continue; const q = now - a.act.t - mv.wind; if (q < 0) continue; let hit = false; let ax = a.act.x; let ay = a.act.y;
-      if (mv.shot) { const s = q / 1000; const end = shotEnd(mv); if (s > end + 0.05) continue; if (mv.shot.blast && s >= end) { const e = shotAt(mv, 0, ax, ay, a.act.a, end); hit = m.z < 1 && (e.x - m.x) ** 2 + (e.y - m.y) ** 2 < mv.shot.blast ** 2; if (hit) { ax = e.x; ay = e.y; } } else for (let k = 0; k < (mv.shot.fan ?? 1) && !hit; k++) { const e = shotAt(mv, k, ax, ay, a.act.a, s); const R = mv.shot.r + 0.42; hit = (e.x - m.x) ** 2 + (e.y - m.y) ** 2 < R * R && Math.abs(e.z - m.z - 0.7) < mv.shot.r + 0.75; } }
+      const by = P[a.i]; if (!by || !foes(st, by, x) || !st.bot[by] && !tracks.has(by)) continue; const mv = moveOf(st.arm[by], a.act.k); if (!mv || mv.guard || (!mv.zone && m.hit === `${a.i}${a.act.t}${a.act.k}`)) continue; const q = now - a.act.t - mv.wind; if (q < 0) continue; let hit = false; let ax = a.act.x; let ay = a.act.y; let act = a.act;
+      if (mv.zone) { for (let k = zoneN(mv) - 1; k >= 0 && !hit; k--) { const e = zoneAt(mv, a.act, k); const w = now - a.act.t - e.t; const once = mv.zone.way === 'line' && k < mv.zone.n; if (w < 0 || w >= STEP || (once && m.hit === `${a.i}${a.act.t}${a.act.k}`) || !inside(g, e.x, e.y) || !zoneHits(mv.zone.r, mv.zone.tall, e.x, e.y, m.x, m.y, m.z)) continue; hit = true; ax = e.x; ay = e.y; act = { ...a.act, t: a.act.t + (once ? 0 : k * 10), m: k }; } if (!hit) continue; }
+      else if (mv.shot) { const s = q / 1000; const end = shotEnd(mv); if (s > end + 0.05) continue; if (mv.shot.blast && s >= end) { const e = shotAt(mv, 0, ax, ay, a.act.a, end); hit = m.z < 1 && (e.x - m.x) ** 2 + (e.y - m.y) ** 2 < mv.shot.blast ** 2; if (hit) { ax = e.x; ay = e.y; } } else for (let k = 0; k < (mv.shot.fan ?? 1) && !hit; k++) { const e = shotAt(mv, k, ax, ay, a.act.a, s); const R = mv.shot.r + 0.42; hit = (e.x - m.x) ** 2 + (e.y - m.y) ** 2 < R * R && Math.abs(e.z - m.z - 0.7) < mv.shot.r + 0.75; } }
       else { if (q > mv.live) continue; const p = tracks.get(by)?.at(now); if (!p) continue; ax = p.x; ay = p.y; hit = touches(mv, p.x, p.y, p.z, a.act.a, m.x, m.y, m.z); }
-      if (!hit) continue; m.hit = `${a.i}${a.act.t}${a.act.k}`; if (me.s === S_GUARD && !mv.grab) { if (!mv.shot && minds[by] && Math.abs(minds[by].t - now) < 400) { st = strikeBot(st, by, x, { k: 'g', t: now, x: m.x, y: m.y, a: 0, c: 0, m: 0 }, m.x, m.y, now, ctx, { tracks, minds }); wrapMoves(); } break; }
-      st = strikeBot(st, x, by, a.act, ax, ay, now, ctx, { tracks, minds }); wrapMoves(); break;
+      if (!hit) continue; m.hit = `${a.i}${a.act.t}${a.act.k}`; if (me.s === S_GUARD && !mv.grab) { if (!away(mv) && minds[by] && Math.abs(minds[by].t - now) < 400) { st = strikeBot(st, by, x, { k: 'g', t: now, x: m.x, y: m.y, a: 0, c: 0, m: 0 }, m.x, m.y, now, ctx, { tracks, minds }); wrapMoves(); } break; }
+      st = strikeBot(st, x, by, act, ax, ay, now, ctx, { tracks, minds }); wrapMoves(); break;
     }
+    if (minds[x] && !me.safe && !isSafe(st, x, now) && minds[x].st !== HELD) for (const w of wild) if (w.t <= now && now - w.t < STEP) { const b = minds[x]; if (!inside(g, w.x, w.y) || !zoneHits(w.r, dangerTall(w), w.x, w.y, b.x, b.y, b.z)) continue; if (me.s === S_GUARD) break; st = strikeBot(st, x, '', { k: 'g', t: Math.round(w.t), x: w.x, y: w.y, a: 0, c: 0, m: 0 }, w.x, w.y, now, ctx, { tracks, minds }, dangerBlow(w, b.x, b.y)); wrapMoves(); break; }
     if (!minds[x]) continue; for (const d of st.drops) { const b = minds[x]; if (d.k === 'rice') { if (now >= d.t && !b.air && (d.x - b.x) ** 2 + (d.y - b.y) ** 2 < FOOD_R ** 2) { st = grab(st, x, d.id); break; } } else if (now >= d.t && now - STEP < d.t && foes(st, d.by, x) && !me.safe && b.z < 1.3 && (d.x - b.x) ** 2 + (d.y - b.y) ** 2 < POP_R ** 2) { st = strikeBot(st, x, d.by, popBlow(d), d.x, d.y, now, ctx, { tracks, minds }); wrapMoves(); break; } }
   }
-  const bot = { ...st.bot }; const mind = { ...st.mind }; const r3 = (v: number) => Math.round(v * 1000) / 1000; for (const x of Object.keys(minds)) { const o = { ...minds[x] }; for (const k of ['x', 'y', 'z', 'vx', 'vy', 'vz', 'a', 'px', 'py', 'pz', 'hx', 'hy', 'c'] as const) o[k] = r3(o[k]); for (const k of ['to', 'safe', 'kt', 'glide', 'lt', 'fire', 'sp', 'cu', 'think'] as const) o[k] = Math.round(o[k]); mind[x] = o; bot[x] = tracks.get(x)!.pack(T - 1_300); } return { ...st, bot, mind };
+  const bot = { ...st.bot }; const mind = { ...st.mind }; const r3 = (v: number) => Math.round(v * 1000) / 1000; for (const x of Object.keys(minds)) { const o = { ...minds[x] }; for (const k of ['x', 'y', 'z', 'vx', 'vy', 'vz', 'a', 'px', 'py', 'pz', 'hx', 'hy', 'c'] as const) o[k] = r3(o[k]); for (const k of ['to', 'safe', 'kt', 'glide', 'lt', 'fire', 'sp', 'cu', 'think', 'ice', 'iced'] as const) o[k] = Math.round(o[k]); mind[x] = o; bot[x] = tracks.get(x)!.pack(T - 1_300); } return { ...st, bot, mind };
 }
 function grab(st: RingState, seat: string, id: number): RingState { const c = st.drops.find((x) => x.id === id && x.k === 'rice'); if (!c) return st; return { ...st, drops: st.drops.filter((x) => x.id !== id), ...(st.dead[seat] === undefined ? { hp: { ...st.hp, [seat]: Math.min(HP, (st.hp[seat] ?? 0) + HEAL) } } : {}) }; }
 
 function play(st0: RingState, ctx: Ctx): RingState {
   const now = ctx.now; const T = now - st0.goAt; let st = st0; const over = now >= st.endAt; if (over && T - LAG >= st.endAt - st.goAt) return finish(st, ctx);
   if (!over) for (const x of st.participants) if (st.dead[x] !== undefined && st.out[x] === undefined && T >= st.dead[x] + BACK_MS) st = comeBack(st, x, T);
-  const moves = st.moves.filter((v) => { const o = readMove(v); return !!o && T - o.act.t < 2_600; }); const drops = st.drops.filter((d) => (d.k === 'rice' ? T - d.t < 14_000 : T - d.t < 900)); if (moves.length !== st.moves.length || drops.length !== st.drops.length) st = { ...st, moves, drops };
+  const moves = st.moves.filter((v) => { const o = readMove(v); if (!o) return false; const m = moveOf(st.arm[st.participants[o.i]] ?? 'bang', o.act.k); return T - o.act.t < (m?.zone ? Math.max(2_600, zoneEnd(m) + 900) : 2_600); }); const drops = st.drops.filter((d) => (d.k === 'rice' ? T - d.t < 14_000 : T - d.t < 900)); if (moves.length !== st.moves.length || drops.length !== st.drops.length) st = { ...st, moves, drops };
   // 가끔 떨어지는 주먹밥: 링 위에 하나씩만
   if (!over && T >= st.foodAt) { const a = rngInt(st.rng, 0, 359); const b = rngInt(a.state, 0, 100); const c = rngInt(b.state, 0, 6_000); const g = groundOf(st); const r = g.r0 + 0.8 + (g.R - g.r0 - 1.8) * Math.sqrt(b.value / 100); const w = (a.value * Math.PI) / 180; st = { ...st, rng: c.state, foodAt: Math.round(T) + FOOD_MS + c.value }; if (!st.drops.some((d) => d.k === 'rice')) st = { ...st, nextDrop: st.nextDrop + 1, drops: [...st.drops, { id: st.nextDrop, k: 'rice', x: Math.round(Math.cos(w) * r * 100) / 100, y: Math.round(Math.sin(w) * r * 100) / 100, t: Math.round(T) + FALL_MS + 300, by: '' }] }; }
   for (const x of living(st)) if (!st.mind[x] && isAuto(ctx, x) && T >= st.life[x].t) { const human = ctx.seats.find((y) => y.id === x && !y.isNpc); st = takeOver(st, x, T); if (human && !st.proxy[x]) st = { ...st, proxy: { ...st.proxy, [x]: true }, log: pushLog(st.log, { at: now, kind: 'proxy', seats: [x] }) }; }
@@ -148,14 +154,15 @@ function finish(st: RingState, ctx: Ctx): RingState {
 }
 
 const opt = <T extends string | number>(list: [T, string][]) => list.map(([value, label]) => ({ value, label }));
-const fixSet = (r: Partial<RingSettings>): RingSettings => { const s = { ...RING_DEFAULTS, ...r }; const one = <K extends keyof RingSettings>(k: K, l: readonly unknown[]) => (l.includes(s[k]) ? s[k] : RING_DEFAULTS[k]); return { side: one('side', ['solo', 'team', 'robots']), mode: one('mode', ['last', 'score']), ring: one('ring', ['mix', ...RINGS.map((w) => w.id)]), time: one('time', [120, 180, 300]), rounds: one('rounds', [1, 3]), help: one('help', ['on', 'off']), hinder: fixHinder(s.hinder) } as RingSettings; };
+const fixSet = (r: Partial<RingSettings>): RingSettings => { const s = { ...RING_DEFAULTS, ...r }; const one = <K extends keyof RingSettings>(k: K, l: readonly unknown[]) => (l.includes(s[k]) ? s[k] : RING_DEFAULTS[k]); return { side: one('side', ['solo', 'team', 'robots']), mode: one('mode', ['last', 'score']), ring: one('ring', ['mix', 'calm', 'wild', ...RINGS.map((w) => w.id)]), time: one('time', [120, 180, 300]), rounds: one('rounds', [1, 3]), help: one('help', ['on', 'off']), arms: one('arms', ['all', 'home']), hinder: fixHinder(s.hinder) } as RingSettings; };
 
 export const ring: GameRules<RingState, RingAction, Partial<RingSettings>> = {
-  id: 'ring', title: '으라차차 링', rulesVersion: 1, defaultSettings: RING_DEFAULTS,
+  id: 'ring', title: '으라차차 링', rulesVersion: 2, defaultSettings: RING_DEFAULTS,
   settingsSchema: [
     { key: 'side', label: '편', help: '가족 대 로봇은 사람이 모두 한편이 되어 NPC와 겨뤄요', options: opt([['solo', '👤 따로따로'], ['team', '🤝 두 편'], ['robots', '👨‍👩‍👧 가족 대 로봇']]) },
     { key: 'mode', label: '겨루기', help: '끝까지 남기는 목숨이 셋이에요. 점수 내기는 떨어져도 금방 다시 나와요', options: opt([['last', '끝까지 남기'], ['score', '점수 내기']]) },
-    { key: 'ring', label: '링', help: '돌아가며: 판마다 다른 링이 나와요', options: [{ value: 'mix', label: '🎲 돌아가며' }, ...RINGS.map((w) => ({ value: w.id, label: `${w.emoji} ${w.name}` }))] },
+    { key: 'arms', label: '무기', help: '로망 무기는 불칼 · 아기 용 · 번개창 같은 것들이에요. 필살기가 있지만 빈틈도 커요', options: opt([['all', '🔥 로망 무기까지'], ['home', '🏠 집안 물건만']]) },
+    { key: 'ring', label: '링', help: '얌전한 링은 가만히 있고, 화려한 링은 불덩이 · 번개 · 고래 물줄기가 나와요', options: [{ value: 'mix', label: '🎲 돌아가며' }, { value: 'calm', label: '🌤️ 얌전한 링만' }, { value: 'wild', label: '🎆 화려한 링만' }, ...RINGS.map((w) => ({ value: w.id, label: `${w.emoji} ${w.name}` }))] },
     { key: 'time', label: '시간', options: opt([[180, '3분'], [120, '2분'], [300, '5분']]) },
     { key: 'rounds', label: '판 수', help: '세 판이면 점수를 더해서 겨뤄요', options: opt([[1, '1판'], [3, '3판']]) },
     { key: 'help', label: '도우미', help: '가까운 상대 쪽으로 돌아서서 치고, 걷다가 링에서 떨어지지 않아요', options: opt([['on', '켬'], ['off', '끔']]) },
@@ -166,7 +173,7 @@ export const ring: GameRules<RingState, RingAction, Partial<RingSettings>> = {
 
   apply(st0, seat, a, ctx) {
     if (!['at', 'pick', 'hurt', 'fall', 'take', 'hit', 'toss'].includes(a?.type)) return { error: '모르는 행동이에요' }; if (!st0.participants.includes(seat)) return st0;
-    if (a.type === 'pick') { if (!isArm(a.arm) || (st0.phase !== 'ready' && st0.phase !== 'play')) return st0; let st: RingState = { ...st0, want: { ...st0.want, [seat]: a.arm } }; if (st.phase !== 'ready') return st; st = { ...st, arm: { ...st.arm, [seat]: a.arm }, set: { ...st.set, [seat]: !!a.go || !!st.set[seat] } }; const all = st.participants.every((x) => st.set[x] || isAuto(ctx, x)); const goAt = Math.min(st.goAt, ctx.now + HURRY_MS); return all && goAt < st.goAt ? { ...st, goAt, endAt: goAt + st.s.time * 1000 } : st; }
+    if (a.type === 'pick') { if (!isArm(a.arm) || !armsOf(st0.s).includes(a.arm) || (st0.phase !== 'ready' && st0.phase !== 'play')) return st0; let st: RingState = { ...st0, want: { ...st0.want, [seat]: a.arm } }; if (st.phase !== 'ready') return st; st = { ...st, arm: { ...st.arm, [seat]: a.arm }, set: { ...st.set, [seat]: !!a.go || !!st.set[seat] } }; const all = st.participants.every((x) => st.set[x] || isAuto(ctx, x)); const goAt = Math.min(st.goAt, ctx.now + HURRY_MS); return all && goAt < st.goAt ? { ...st, goAt, endAt: goAt + st.s.time * 1000 } : st; }
     if (st0.phase !== 'play') return st0; const T = ctx.now - st0.goAt; const race = raceNo(st0); const lim = 24;
     if (a.type === 'at') {
       const n = unpackMe(a.p, race); const old = unpackMe(st0.at[seat], race); if (!n || (old && n.t <= old.t) || n.t > T + 3_000 || Math.abs(n.x) > lim || Math.abs(n.y) > lim) return st0; if (st0.mind[seat]) { const p = poseHere(st0, seat, n.t); if (n.life !== st0.life[seat].n % 36 || Math.abs(p.x - n.x) + Math.abs(p.y - n.y) > 5) return st0; }
@@ -179,10 +186,10 @@ export const ring: GameRules<RingState, RingAction, Partial<RingSettings>> = {
     if (a.type === 'hit') {
       const act = typeof a.act === 'string' ? readAct(a.act) : null; const { to } = a; if (!act || !num(a.ms) || !num(a.x) || !num(a.y) || !foes(st0, seat, to) || !st0.mind[to] || st0.dead[to] !== undefined || a.ms > T + 1_500 || a.ms < T - 3_500) return st0; const mv = moveOf(st0.arm[seat], act.k); const i = st0.participants.indexOf(to).toString(36); const id = i + ackOf(st0.participants.indexOf(seat), act.t); const all: string[] = st0.done.match(/.{4}/g) ?? []; const st: RingState = { ...st0, done: [...all.filter((x) => x !== id), id].slice(-32).join('') }; if (!mv || all.includes(id) || mv.guard) return st;
       // 심판이 아는 때로 맞춘다: 아직 안 정한 앞날이면 정해 둔 끝에서
-      const tr = Track.open(st.bot[to])!; const t = Math.max(tr.t0, Math.min(a.ms, st.mind[to].t)); const p = tr.at(t); if (p.safe || isSafe(st, to, t) || p.s === S_HELD || p.z <= FELL_Z + 1) return st; if (!mv.shot && Math.sqrt((p.x - a.x) ** 2 + (p.y - a.y) ** 2) > mv.reach + 2.2) return st; if (p.s === S_GUARD && !mv.grab) return st; return strikeBot(st, to, seat, act, a.x, a.y, t, ctx);
+      const tr = Track.open(st.bot[to])!; const t = Math.max(tr.t0, Math.min(a.ms, st.mind[to].t)); const p = tr.at(t); if (p.safe || isSafe(st, to, t) || p.s === S_HELD || p.z <= FELL_Z + 1) return st; if (!mv.shot && Math.sqrt((p.x - a.x) ** 2 + (p.y - a.y) ** 2) > (mv.zone ? mv.zone.r + 0.8 : mv.reach) + 2.2) return st; if (p.s === S_GUARD && !mv.grab) return st; return strikeBot(st, to, seat, act, a.x, a.y, t, ctx);
     }
     const q = Number(a.q); const ms = Number(a.ms); if (!num(q) || q <= (st0.seq[seat] ?? 0) || !num(ms)) return st0; const st: RingState = { ...st0, seq: { ...st0.seq, [seat]: q } }; if (st.dead[seat] !== undefined || st.mind[seat]) return st;
-    if (a.type === 'take') return grab(st, seat, Number(a.id)); if (a.type === 'fall') return knock(st, seat, '', Math.min(ms, T), ctx, true); if (!st.participants.includes(a.by) || !num(a.n)) return st; return damage(st, seat, a.by, Math.max(0, Math.min(40, a.n)), Math.min(ms, T), ctx);
+    if (a.type === 'take') return grab(st, seat, Number(a.id)); if (a.type === 'fall') return knock(st, seat, '', Math.min(ms, T), ctx, true); if ((a.by !== '' && !st.participants.includes(a.by)) || !num(a.n)) return st; return damage(st, seat, a.by, Math.max(0, Math.min(40, a.n)), Math.min(ms, T), ctx);
   },
 
   tick(st, ctx) {

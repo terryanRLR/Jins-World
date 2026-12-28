@@ -1,9 +1,9 @@
 // 🥊 으라차차 링의 규칙: 링 · 무기 · 몸(걷기 · 뛰기 · 날아가기 · 붙잡기) · 맞기 · 목숨과 점수 · 구름 위 장난 · 편 · 순위 · NPC 솜씨. 폰 여러 대는 ringNet.test.ts.
 import { describe, expect, it } from 'vitest';
 import { BACK_MS, HEAL, HURRY_MS, KO_POINTS, LIVES, READY_MS, RING_DEFAULTS, SAFE_MS, TOSS_MS, groundOf, living, raceNo, rankOf, readMove, ring, type RingAction, type RingSettings, type RingState } from '../../src/engine/ring';
-import { ARMS, ARM_IDS, HP, heavy, lenOf, moveOf, type ArmId } from '../../src/engine/ring/arms';
-import { DOWN, FELL_Z, FREE, HANG, HELD, begin, blowOf, dive, farther, hurt, leap, newBody, shotAt, shotEnd, stepBody, touches, type Body, type Happen } from '../../src/engine/ring/body';
-import { RINGS, edgeOf, inside, ringOf, spotOf } from '../../src/engine/ring/rings';
+import { ARMS, ARM_IDS, DREAM_ARMS, HOME_ARMS, HP, away, chargeMs, heavy, lenOf, moveOf, type ArmId } from '../../src/engine/ring/arms';
+import { DOWN, FELL_Z, FREE, HANG, HELD, STUN, begin, blowOf, dangerBlow, dangerTall, dive, farther, frozen, hurt, leap, newBody, shotAt, shotEnd, stepBody, touches, zoneAt, zoneEnd, zoneHits, zoneN, type Body, type Happen } from '../../src/engine/ring/body';
+import { RINGS, WARN, dangers, edgeOf, innerOf, inside, ringOf, sizeAt, spotOf, tideOf, windOf } from '../../src/engine/ring/rings';
 import { ACT_LEN, LINE_LEN, Track, packAct, packMe, readAct, unpackMe, type Act } from '../../src/engine/ring/line';
 import { act, advance, startLocal, type LocalSession } from '../../src/local/session';
 import { isError, type NpcLevel, type SeatInfo } from '../../src/engine/types';
@@ -14,7 +14,7 @@ const still = { x: 0, y: 0 }; const sand = ringOf('sand', 4);
 /** 몸 하나를 ms 만큼 굴린다. 무슨 일이 있었나 돌려준다 */
 const roll = (b: Body, ms: number, o: { g?: typeof sand; arm?: ArmId; go?: { x: number; y: number }; brake?: boolean; from?: number } = {}): Happen[] => { const out: Happen[] = []; const t0 = o.from ?? 0; for (let t = 16; t <= ms; t += 16) stepBody(b, o.g ?? sand, o.arm ?? 'bang', o.go ?? still, t0 + t, 16, o.brake ?? false, (h) => out.push(h)); return out; };
 
-describe('링 다섯', () => {
+describe('링 열', () => {
   it.each(RINGS.map((r) => r.id))('%s: 서는 자리는 모두 링 위이고 끝에서 떨어져 있으며 서로 겹치지 않는다', (id) => {
     for (const n of [2, 5, 8]) { const g = ringOf(id, n); const spots = Array.from({ length: n }, (_, i) => spotOf(g, i, n)); for (const s of spots) { expect(inside(g, s.x, s.y)).toBe(true); expect(edgeOf(g, s.x, s.y).d).toBeGreaterThan(0.7); } for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) expect(Math.hypot(spots[i].x - spots[j].x, spots[i].y - spots[j].y)).toBeGreaterThan(1.3); }
     expect(ringOf(id, 8).R).toBeGreaterThan(ringOf(id, 2).R);
@@ -22,9 +22,9 @@ describe('링 다섯', () => {
   it('도넛은 가운데에도 구멍이 있다', () => { expect(inside(ringOf('donut', 4), 0, 0)).toBe(false); expect(inside(sand, 0, 0)).toBe(true); });
 });
 
-describe('무기 여덟', () => {
+describe('무기 열여섯', () => {
   it('저마다 다르고, 설명이 짧고, 다 톡톡톡 · 꾹 · 재주가 있다', () => {
-    expect(ARM_IDS).toHaveLength(8); expect(new Set(ARM_IDS.map((a) => ARMS[a].trick.name)).size).toBe(8); expect(new Set(ARM_IDS.map((a) => ARMS[a].emoji)).size).toBe(8);
+    expect(HOME_ARMS).toHaveLength(8); expect(DREAM_ARMS).toHaveLength(8); expect(DREAM_ARMS[0]).toBe('flame'); for (const f of [(a: ArmId) => ARMS[a].trick.name, (a: ArmId) => ARMS[a].emoji, (a: ArmId) => ARMS[a].name]) expect(new Set(ARM_IDS.map(f)).size).toBe(16);
     for (const a of ARM_IDS) { const x = ARMS[a]; for (const k of ['1', '2', '3', 'h', 's', 'a']) expect(moveOf(a, k), a + k).not.toBeNull(); expect(x.name.length).toBeLessThan(8); expect(x.text.length).toBeLessThan(26); expect(x.trick.text.length).toBeLessThan(40); expect(moveOf(a, 'h')!.kb).toBeGreaterThan(moveOf(a, '1')!.kb); expect(moveOf(a, 'h')!.n).toBeGreaterThan(moveOf(a, '1')!.n); }
   });
   it('한 방에 지는 무기는 없다: 가장 센 것도 힘의 4분의 1이 안 된다', () => { for (const a of ARM_IDS) for (const m of Object.values(ARMS[a].moves)) expect(Math.round(m.n * heavy(1))).toBeLessThan(HP / 4); });
@@ -32,6 +32,44 @@ describe('무기 여덟', () => {
   it('닿는 거리와 쪽이 맞아야 맞는다. 쿵은 뛰면 피한다', () => { const m = moveOf('hand', '1')!; expect(touches(m, 0, 0, 0, 0, 2, 0, 0)).toBe(true); expect(touches(m, 0, 0, 0, 0, 2.6, 0, 0)).toBe(false); expect(touches(m, 0, 0, 0, Math.PI, 2, 0, 0)).toBe(false); const h = moveOf('bang', 'h')!; expect(touches(h, 0, 0, 0, 0, -1.5, 0, 0)).toBe(true); expect(touches(h, 0, 0, 0, 0, -1.5, 0, 0.9)).toBe(false); });
   it('던진 것은 앞으로 날아가 떨어지고, 귤 잔치는 사방으로 간다', () => { const m = moveOf('gyul', '1')!; const e = shotEnd(m); expect(shotAt(m, 0, 0, 0, 0, e).x).toBeGreaterThan(4); const s = moveOf('gyul', 's')!; const all = Array.from({ length: s.shot!.fan! }, (_, i) => shotAt(s, i, 0, 0, 0, 0.3)); expect(Math.abs(all.reduce((a, p) => a + p.x, 0))).toBeLessThan(0.01); expect(new Set(all.map((p) => p.x.toFixed(2) + p.y.toFixed(2))).size).toBe(10); });
   it('효자손은 끌어당기고, 샅바는 들어 던진다', () => { const p = blowOf('hand', 's', 0, 0, 0, 0, 4, 0); expect(Math.cos(p.dir)).toBeLessThan(-0.9); const g = blowOf('ssireum', 's', 0, 0, 0, 0, 1, 0); expect(g.hold).toBeGreaterThan(300); const b = newBody(1, 0, 0); hurt(b, g, 80, 'pan', 0); expect(b.st).toBe(HELD); expect(roll(b, 1_200)).toContain('tossed'); expect(b.x).toBeGreaterThan(2); });
+});
+
+describe('로망 무기', () => {
+  it('저마다 필살기가 있고, 모으는 데 오래 걸리고, 끝나면 빈틈이 크다. 집안 물건에는 없다', () => {
+    for (const a of HOME_ARMS) { expect(moveOf(a, 'f'), a).toBeNull(); expect(ARMS[a].last).toBeUndefined(); expect(chargeMs(a)).toBeLessThan(800); }
+    for (const a of DREAM_ARMS) { const f = moveOf(a, 'f')!; expect(ARMS[a].last!.name.length, a).toBeLessThan(9); expect(ARMS[a].last!.text.length, a).toBeLessThan(42); expect(chargeMs(a)).toBeGreaterThan(1_000); let rest = f.rest; let x = f; for (let i = 0; x.then && i < 9; i++) { x = moveOf(a, x.then)!; rest = x.rest; } expect(rest, a).toBeGreaterThan(550); }
+  });
+  it('바닥에 터지는 필살기는 비킬 틈이 있다. 하나에 계속 맞아도 힘의 3분의 1쯤에서 끝난다', () => {
+    for (const a of DREAM_ARMS) for (const [k, m] of Object.entries(ARMS[a].moves)) { if (!m.zone) continue; const z = m.zone; expect(zoneEnd(m), a + k).toBeLessThan(3_000); if (k === 'f') expect(m.wind + z.delay, a).toBeGreaterThan(430); if (z.way === 'spot') { let sum = 0; for (let i = 0; i < zoneN(m); i++) sum += blowOf(a, k, 1, 0, 0, 0, 0.5, 0, i).n; expect(sum, a + k).toBeLessThan(HP / 3); } }
+  });
+  it('불타는 검: 꾹 치면 불꽃이 앞으로 날아간다. 필살기는 앞으로 줄줄이 터지고 그 자리가 더 탄다', () => {
+    expect(away(moveOf('flame', 'h')!)).toBe(true); const f = moveOf('flame', 'f')!; const o = { t: 100, x: 0, y: 0, a: 0, c: 1 }; const l = Array.from({ length: zoneN(f) }, (_, i) => zoneAt(f, o, i)); expect(l).toHaveLength(15); for (let i = 1; i < 5; i++) { expect(l[i].x).toBeGreaterThan(l[i - 1].x); expect(l[i].t).toBeGreaterThan(l[i - 1].t); } expect(l[5].x).toBe(l[0].x); expect(l[5].t).toBeGreaterThan(l[4].t); expect(blowOf('flame', 'f', 1, 0, 0, 0, 0.3, 0, 7).n).toBeLessThan(blowOf('flame', 'f', 1, 0, 0, 0, 0.3, 0, 0).n);
+  });
+  it('겨눈 자리는 모은 값(c)에 실려 가고, 흩어지는 자리도 폰마다 똑같다', () => { const m = moveOf('bolt', 's')!; expect(zoneAt(m, { t: 1, x: 1, y: 0, a: 0, c: 0.5 }, 0).x).toBeCloseTo(1 + m.zone!.far! / 2); const f = moveOf('bolt', 'f')!; const o = { t: 12_345, x: 0, y: 0, a: 1, c: 0.7 }; for (let i = 0; i < 6; i++) { const p = zoneAt(f, o, i); expect(p).toEqual(zoneAt(f, readAct(packAct({ k: 'f', m: 0, ...o }))!, i).t === p.t ? p : null); } });
+  it('뛰면 불길은 넘고, 번개는 못 넘는다', () => { expect(zoneHits(1, moveOf('flame', 'f')!.zone!.tall, 0, 0, 0.3, 0, 1)).toBe(false); expect(zoneHits(1, moveOf('flame', 'f')!.zone!.tall, 0, 0, 0.3, 0, 0)).toBe(true); expect(zoneHits(1, moveOf('bolt', 's')!.zone!.tall, 0, 0, 0.3, 0, 1.5)).toBe(true); expect(zoneHits(1, 9, 0, 0, 1.4, 0, 0)).toBe(false); });
+  it('얼면 꼼짝 못 하고, 맞으면 깨지고, 바로 또 얼지는 않는다', () => {
+    const w = blowOf('frost', 's', 0, 0, 0, 0, 1, 0); const b = newBody(1, 0, 0); hurt(b, w, 90, 'pan', 0); expect(b.st).toBe(STUN); expect(frozen(b, 900)).toBe(true); roll(b, 900, { go: { x: 1, y: 0 } }); expect(b.st).toBe(STUN); expect(frozen(b, 1_400)).toBe(false); hurt(b, w, 80, 'pan', 1_500); expect(frozen(b, 1_550)).toBe(false); expect(b.to).toBeLessThan(2_000); const c = newBody(1, 0, 0); hurt(c, w, 90, 'pan', 0); hurt(c, blowOf('bang', '3', 0, 0, 0, 0, 1, 0), 70, 'pan', 300); expect(frozen(c, 301)).toBe(false); expect(c.fly).toBe(1); const d = newBody(1, 0, 0); hurt(d, w, 90, 'pan', 9_000); expect(frozen(d, 9_500)).toBe(true);
+  });
+  it('블랙홀은 가운데로 끌고 마지막에 바깥으로 뱉는다', () => { const n = zoneN(moveOf('grav', 's')!); const a = blowOf('grav', 's', 0, 0, 0, 0, 1.5, 0, 0); expect(Math.cos(a.dir)).toBeLessThan(-0.9); const z = blowOf('grav', 's', 0, 0, 0, 0, 1.5, 0, n - 1); expect(Math.cos(z.dir)).toBeGreaterThan(0.9); expect(z.up).toBeGreaterThan(3); });
+  it('로켓은 도우미를 켜도 링 밖으로 끌고 나간다. 그래도 끝을 붙잡고 올라올 수 있다. 그림자 걸음은 안 맞고 지나간다', () => {
+    const b = newBody(sand.R - 2, 0, 0); begin(b, 'rocket', 's', 0, 0); const h = roll(b, 3_500, { arm: 'rocket', brake: true }); expect(h).toContain('hang'); expect(h).toContain('climb'); const s = newBody(-3, 0, 0); begin(s, 'shade', 's', 0, 0); expect(s.safe).toBeGreaterThan(300); roll(s, 330, { arm: 'shade', brake: true }); expect(s.x).toBeGreaterThan(-0.8); expect(s.k).toBe('t');
+  });
+});
+
+describe('화려한 링', () => {
+  const wild = RINGS.filter((r) => r.wild).map((r) => r.id);
+  it('터지는 자리는 링 위이고, 폰마다 똑같고, 나눠 물어도 같고, 끝으로 갈수록 많아지지 않는다', () => {
+    expect(wild).toHaveLength(5); for (const id of wild) for (const seed of [3, 77_123]) { const g = ringOf(id, 6, seed); const all = dangers(g, 0, 180_000); expect(all).toEqual(dangers(ringOf(id, 6, seed), 0, 180_000)); for (const d of all) expect(Math.hypot(d.x, d.y)).toBeLessThan(g.R1 - 1); const cut: typeof all = []; for (let t = 0; t < 180_000; t += 777) cut.push(...dangers(g, t, Math.min(180_000, t + 777))); expect(cut.map((d) => d.t).sort((a, b) => a - b)).toEqual(all.map((d) => d.t).sort((a, b) => a - b)); const n = (a: number, b: number) => all.filter((d) => d.t >= a && d.t < b).length; expect(n(120_000, 180_000)).toBeLessThanOrEqual(n(20_000, 80_000) + 3); for (let i = 0; i < all.length; i++) expect(all.filter((d) => Math.abs(d.t - all[i].t) < 1_000).length).toBeLessThanOrEqual(3); }
+    expect(WARN).toBeGreaterThanOrEqual(1_400); for (const r of RINGS.filter((x) => !x.wild)) { const g = ringOf(r.id, 4); expect(dangers(g, 0, 180_000)).toHaveLength(0); expect(sizeAt(g, 60_000)).toBe(g.R); expect(windOf(g, 60_000)).toEqual({ x: 0, y: 0 }); }
+  });
+  it('신전은 3초 흔들린 뒤에 좁아지고 다시 넓어진다. 좁아져도 나오는 자리는 남는다', () => { const g = ringOf('temple', 4); let small = 0; let warned = 0; for (let t = 0; t < 120_000; t += 100) { if (sizeAt(g, t) < g.R1) { small++; expect(tideOf(g, t).gone).toBeGreaterThanOrEqual(0); } else if (tideOf(g, t).shake) warned++; } expect(small).toBeGreaterThan(300); expect(warned).toBeGreaterThan(100); expect(innerOf(g)).toBeGreaterThan(g.R1 * 0.62 + 0.5); });
+  it('바람은 밀지만 도우미가 있으면 가만히 서서 떨어지지는 않는다', () => { const g = ringOf('storm', 4, 9); const b = newBody(2, 0, 0); roll(b, 60_000, { g, brake: true }); expect(b.z).toBeGreaterThan(-0.01); let v = 0; for (let t = 0; t < 60_000; t += 300) { const w = windOf(g, t); v = Math.max(v, Math.hypot(w.x, w.y)); } expect(v).toBeGreaterThan(0.8); expect(v).toBeLessThan(1.4); });
+  it('고래 물줄기는 높이 띄우고 조금만 아프다', () => { const d = dangers(ringOf('whale', 4), 0, 9_000)[0]; const w = dangerBlow(d, 0.5, 0); expect(w.up).toBeGreaterThan(9); expect(w.n).toBeLessThan(5); expect(dangerTall(d)).toBeGreaterThan(1); });
+  it('링이 준 아픔은 누구 덕도 아니다', () => { const g = game().wait(READY_MS + 3_000); g.act('a', { type: 'hurt', q: 1, by: '', n: 12, ms: g.T }); expect(g.st.hp.a).toBe(HP - 12); expect(g.st.sc.b).toBe(0); });
+  it('얌전한 링만 · 화려한 링만 · 집안 물건만 고를 수 있다', () => {
+    for (let s = 0; s < 12; s++) { const now = { now: 0, seats: [seat('a'), seat('n', { isNpc: true })] }; const pick = (ringSet: string) => RINGS.find((r) => r.id === wash(ring.init({ ring: ringSet, arms: 'home' }, now, s * 31 + 1)).ring)!; expect(!!pick('calm').wild).toBe(false); expect(!!pick('wild').wild).toBe(true); expect(HOME_ARMS).toContain(wash(ring.init({ arms: 'home' }, now, s * 31 + 1)).arm.n); }
+    const g = game({ arms: 'home' }); g.act('a', { type: 'pick', arm: 'flame' }); expect(g.st.arm.a).toBe('bang'); const h = game(); expect(h.st.arm.a).toBe('flame'); h.act('a', { type: 'pick', arm: 'drag' }); expect(h.st.arm.a).toBe('drag');
+  });
 });
 
 describe('몸', () => {
