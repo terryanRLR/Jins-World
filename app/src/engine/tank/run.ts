@@ -141,7 +141,7 @@ export class TankRun {
   private downAt = NEVER;
   /** 쏘기 단추에서 손을 뗐다. 조준 도우미가 켜져 있을 때 톡 누르기만 하면 겨눈 상대에게 닿을 만큼 어림잡아 쏜다 (조금씩 빗나간다) */
   fire(): boolean {
-    let p = this.pow; this.hold = false; this.pow = -1; if (p < 0 || !this.alive || !this.playing || this.driven()) return false; if (this.T - this.downAt < TAP_MS && this.st.s.help === 'on' && this.foe) p = Math.max(0, Math.min(100, this.foePow(this.big > 0 ? 2 : 0) + (((Math.round(this.T) * 7_919) % 1_000) / 1_000 - 0.5) * 13)); const s = this.shotNow(p); if (this.big > 0) this.big--; this.fireAt = this.T + this.reload(); this.wasReady = false; this.shoot(s); return true; }
+    let p = this.pow; this.hold = false; this.pow = -1; if (p < 0 || !this.alive || !this.playing || this.driven()) return false; if (this.T - this.downAt < TAP_MS && this.st.s.help === 'on' && this.foe) p = Math.max(0, Math.min(100, this.foePow(this.big > 0 ? 2 : 0) + (((Math.round(this.T) * 7_919) % 1_000) / 1_000 - 0.5) * 18)); const s = this.shotNow(p); if (this.big > 0) this.big--; this.fireAt = this.T + this.reload(); this.wasReady = false; this.shoot(s); return true; }
   /** 모으던 힘을 버린다 */
   cancel(): void { this.hold = false; this.pow = -1; }
   special(): boolean {

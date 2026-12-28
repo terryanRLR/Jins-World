@@ -11,7 +11,7 @@ export interface Drive { x: number; y: number; /** 몸통이 보는 쪽 · 포�
 export const newDrive = (x: number, y: number, a: number): Drive => ({ x, y, a, yaw: a, pit: 0.22, vx: 0, vy: 0, wet: 0, air: 0, hx: 0, hy: 0 });
 
 /** 탱크가 서 있는 높이: 네 귀퉁이 땅의 가운데값 */
-export function standZ(w: Land, x: number, y: number): number { let s = 0; for (const [p, q] of [[0.38, 0.38], [-0.38, 0.38], [0.38, -0.38], [-0.38, -0.38]]) s += w.g[cellOf(w, x + p, y + q)]; return s / 8; }
+export function standZ(w: Land, x: number, y: number): number { let s = 0; for (const [p, q] of [[0.38, 0.38], [-0.38, 0.38], [0.38, -0.38], [-0.38, -0.38]]) s += w.g[cellOf(w, x + p, y + q)]; return Math.max(s / 8, w.g[cellOf(w, x, y)] / 2); }
 export const inWater = (w: Land, x: number, y: number): boolean => w.g[cellOf(w, x, y)] <= WET && w.b[cellOf(w, x, y)] === 0;
 /** 이 자리에 설 수 있나. here 는 지금 있는 칸 */
 function fits(w: Land, here: number, x: number, y: number): boolean {
