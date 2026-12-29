@@ -197,7 +197,9 @@ export function withRuleCards<St extends BaseState, A, Se>(rules: GameRules<St, 
   const defaults = rules.defaultSettings as unknown as S;
   const pick = (st: St & CardFields, id: string, now: number): St & CardFields => {
     const offer = st.cardOffer!;
-    const log = pushLog(st.log, { at: now, kind: 'card', seats: [offer.picker], n: RULE_CARDS.findIndex((c) => c.id === id) } as LogEntry);
+    // 바꿔 고르면 앞에 적은 줄은 지운다 (「놓친 일」에 옛 카드가 안 나오게)
+    const old = offer.pick ? st.log.filter((e) => e.kind !== 'card') : st.log;
+    const log = pushLog(old, { at: now, kind: 'card', seats: [offer.picker], n: RULE_CARDS.findIndex((c) => c.id === id) } as LogEntry);
     return { ...st, log, cardOffer: { ...offer, pick: id } };
   };
   return {
@@ -216,9 +218,9 @@ export function withRuleCards<St extends BaseState, A, Se>(rules: GameRules<St, 
         const offer = st.cardOffer;
         if (!offer || (st as unknown as { phase?: string }).phase !== 'final') return { error: '지금은 룰 카드를 고를 수 없어요' };
         if (seat !== offer.picker) return { error: '꼴찌만 룰 카드를 골라요' };
-        if (offer.pick) return { error: '이미 골랐어요' };
         if (!offer.offers.includes(String(act.id))) return { error: '없는 카드예요' };
-        return pick(st, String(act.id), ctx.now);
+        // 다음 판이 시작되기 전까지는 몇 번이든 바꿔 고를 수 있다
+        return offer.pick === String(act.id) ? st : pick(st, String(act.id), ctx.now);
       }
       const r = rules.apply(strip(st as St & CardFields & Any) as St, seat, a as A, ctx);
       return isError(r) ? r : keep(r, st);

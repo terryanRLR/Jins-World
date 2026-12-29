@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { momentsOf, ROLL_MS, SHOUT_MS, type Moment, type Spot } from '../engine/moments';
 import { pendingSeats } from '../local/session';
 import type { Player } from '../net/room';
-import { loadSettings } from '../profile/store';
+import { lookOf } from './gfx';
 import { buzz } from '../sound/sfx';
 import { hears, soundOf, tick } from '../sound/playSound';
 import { Avatar } from './Avatar';
@@ -20,8 +20,8 @@ const WAKE_MS = 1500;
 const LAND_MS = 210;
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-/** 그림까지 다 보여 주나 (아니면 글자와 소리만) */
-export const fullFx = () => loadSettings().fx !== 'light' && !reduced();
+/** 그림까지 다 보여 주나 (아니면 글자와 소리만): 설정 「그림」이 가볍게 · 아주 가볍게면 아니다 */
+export const fullFx = () => { const l = lookOf(); return l !== 'light' && l !== 'tiny' && !reduced(); };
 
 interface Shout { key: number; m: Moment; still: boolean }
 export interface MomentsNow { shout: Shout | null; canvas: { current: HTMLCanvasElement | null } }

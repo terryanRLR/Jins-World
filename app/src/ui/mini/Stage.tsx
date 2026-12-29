@@ -4,6 +4,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { fullFx } from '../Moments';
+import { lookOf } from '../gfx';
 import { Particles } from './particles';
 import { playNow } from './playClock';
 
@@ -11,11 +12,11 @@ type G = CanvasRenderingContext2D;
 export interface Pointer { x: number; y: number; type: 'down' | 'move' | 'up'; touch: boolean; /** 손가락마다 다른 번호 (두 손가락으로 하는 게임) */ id?: number; /** 손가락이 닿은 시각 (e.timeStamp). 화면이 버벅여도 정확하다 */ at?: number }
 
 const slow = () => (navigator.hardwareConcurrency ?? 8) <= 4;
-const dpr = () => Math.min(window.devicePixelRatio || 1, slow() ? 1.5 : 2);
+const dpr = () => Math.min(window.devicePixelRatio || 1, lookOf() === 'tiny' ? 1 : slow() ? 1.5 : 2);
 
 /** 캔버스를 보이는 크기에 맞춘다. 바뀌었으면 true */
-export function fit(c: HTMLCanvasElement): { w: number; h: number; k: number } {
-  const b = c.getBoundingClientRect(); const k = dpr(); const W = Math.round(b.width * k); const H = Math.round(b.height * k);
+export function fit(c: HTMLCanvasElement, most?: number): { w: number; h: number; k: number } {
+  const b = c.getBoundingClientRect(); const k = most ? Math.min(window.devicePixelRatio || 1, most) : dpr(); const W = Math.round(b.width * k); const H = Math.round(b.height * k);
   if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
   return { w: b.width, h: b.height, k };
 }
@@ -29,17 +30,20 @@ export function Stage(props: {
   /** 판 안 좌표 (화면 px) */
   onPointer?: (p: Pointer, w: number, h: number) => void;
   children?: ComponentChildren;
+  /** 3D 게임: 위에 얹는 그림의 촘촘함과 1초에 많아야 몇 장 (ui/gfx.ts) */
+  spec?: () => { over: number; fps: number };
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const now = useRef(props);
   now.current = props;
   useEffect(() => {
-    let id = 0; let last = playNow();
-    const loop = () => {
+    let id = 0; let last = playNow(); let drew = 0;
+    const loop = (at: number) => {
+      const spec = now.current.spec?.(); if (spec?.fps && at - drew < 1000 / spec.fps - 6) { id = requestAnimationFrame(loop); return; } drew = at;
       const t = playNow(); const dt = Math.min(100, Math.max(0, t - last)); last = t;
       now.current.step(dt);
       const c = ref.current; const g = c?.getContext?.('2d');
-      if (c && g) { const { w, h, k } = fit(c); if (w > 0 && h > 0) { g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); g.save(); now.current.draw(g, w, h); g.restore(); } }
+      if (c && g) { const { w, h, k } = fit(c, spec?.over); if (w > 0 && h > 0) { g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); g.save(); now.current.draw(g, w, h); g.restore(); } }
       id = requestAnimationFrame(loop);
     };
     id = requestAnimationFrame(loop);

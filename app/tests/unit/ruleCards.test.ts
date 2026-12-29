@@ -98,7 +98,14 @@ describe('룰 카드 · 게임 흐름 (설계안 7-2)', () => {
     if (isError(picked)) throw new Error(picked.error);
     expect(pickedCard(picked)).toBe(o.offers[1]);
     expect(picked.log.some((e) => e.kind === 'card')).toBe(true);
-    expect(OC.apply(picked, o.picker, { type: 'card', id: o.offers[0] }, ctx(now + 3, humans))).toEqual({ error: '이미 골랐어요' });
+    // 다음 판 전에는 몇 번이든 바꿔 고른다 (0.90.0). 적힌 줄은 마지막 것 하나만
+    const again = OC.apply(picked, o.picker, { type: 'card', id: o.offers[0] }, ctx(now + 3, humans));
+    if (isError(again)) throw new Error(again.error);
+    expect(pickedCard(again)).toBe(o.offers[0]);
+    expect(again.log.filter((e) => e.kind === 'card')).toHaveLength(1);
+    expect(OC.apply(again, o.picker, { type: 'card', id: o.offers[0] }, ctx(now + 4, humans))).toBe(again);
+    expect(OC.apply(again, other, { type: 'card', id: o.offers[1] }, ctx(now + 4, humans))).toEqual({ error: '꼴찌만 룰 카드를 골라요' });
+    expect(OC.tick(again, ctx(now + 60_000, humans))).toBeNull(); // 저절로 다시 고르지 않는다
     // 다음 판: 심판이 고른 카드를 settings._card 로 넘긴다
     const next = OC.init({ ...onecard.defaultSettings, _card: pickedCard(picked) }, ctx(now + 10, humans), 6);
     expect(next.ruleCard).toBe(o.offers[1]);

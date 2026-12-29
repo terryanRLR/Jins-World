@@ -76,7 +76,7 @@ export function App() {
     }).catch(() => { clearTimeout(slow); say('로그인에 실패했어요. 인터넷을 확인해 주세요'); if (!shown) setView({ k: 'home' }); });
   }, []);
 
-  async function enter(code: string, u = uid!, p = profile!) {
+  async function enter(code: string, u = uid!, p = profile!, again = true): Promise<void> {
     setView({ k: 'busy', text: `방 ${code}에 들어가는 중…` });
     try {
       const meta = await R.getMeta(code);
@@ -99,6 +99,8 @@ export function App() {
       await joinNew(code, u, p, meta, players);
     } catch (e) {
       console.warn(e);
+      // 여럿이 같은 순간에 들어오면 서버가 한 번 막을 때가 있다: 조금 뒤에 한 번만 더 해 본다
+      if (again) { await new Promise((f) => setTimeout(f, 700)); return enter(code, u, p, false); }
       say('들어가지 못했어요. 잠시 뒤 다시 해 주세요');
       setView({ k: 'home' });
     }
