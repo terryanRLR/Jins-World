@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { useRoom } from '../net/useRoom';
 import { startPresence } from '../net/presence';
 import { Referee, seatInfos, type RoomView } from '../net/referee';
-import { awayMs, decideTakeover } from '../net/takeover';
+import { awayMs, decideTakeover, hostSeatOf } from '../net/takeover';
 import { serverNow } from '../net/time';
 import * as R from '../net/room';
 import { displayNames } from '../profile/name';
@@ -152,6 +152,7 @@ export function Room(props: {
   const mySeat = d.mySeat && d.players[d.mySeat]?.uid === uid ? d.mySeat : null;
   const me = mySeat ? d.players[mySeat] : null;
   const isHost = d.meta?.host?.uid === uid;
+  const hostSeat = hostSeatOf(d.meta?.host, d.players);
   const isRef = d.meta?.ref?.uid === uid;
   const together = (d.meta?.soundMode ?? 'together') === 'together';
 
@@ -352,13 +353,13 @@ export function Room(props: {
 
   // ── 승자 연출: 누가 · 얼마 이겼는지 크게 (ui/WinShow.tsx) ──
   const winNow = useWinShow(d.meta?.status === 'playing' ? st : null, gnow, {
-    me: mySeat ?? '', players: d.players, names, together, away, hostSeat: d.meta?.host?.seat,
+    me: mySeat ?? '', players: d.players, names, together, away, hostSeat,
   });
 
   // ── 게임 중 연출: 주사위 · 카드 · 칩 · 외침 (ui/Moments.tsx) ──
   const playing = d.meta?.status === 'playing' ? st : null;
   const moments = useMoments(playing, gnow, {
-    ready: !!d.meta && !!mySeat, me: mySeat ?? '', players: d.players, together, away, hostSeat: d.meta?.host?.seat, online: d.connected,
+    ready: !!d.meta && !!mySeat, me: mySeat ?? '', players: d.players, together, away, hostSeat, online: d.connected,
     left: turnLeft(playing, mySeat ?? '', gnow),
   });
 
@@ -446,7 +447,7 @@ export function Room(props: {
   );
   /** 게임 화면이 모두 똑같이 받는 것 */
   const table = {
-    players: d.players, names, away, bubbles, mySeat, hostSeat: d.meta.host?.seat, isHost, now: gnow,
+    players: d.players, names, away, bubbles, mySeat, hostSeat, isHost, now: gnow,
     onAction: (a: unknown) => { buzz(15); void R.sendAction(code, mySeat, uid, a as Record<string, unknown>); },
     onAgain: () => { void R.startGame(code, d.meta!.game, d.meta!.session ?? 0); },
     onLobby: () => { void R.backToLobby(code, d.players); },
@@ -667,7 +668,7 @@ export function Room(props: {
             ) : (
               <PracticeGame
                 state={st as PracticeState | null} players={d.players} names={names} away={away} bubbles={bubbles}
-                mySeat={mySeat} hostSeat={d.meta.host?.seat} now={gnow}
+                mySeat={mySeat} hostSeat={hostSeat} now={gnow}
                 onRoll={() => { play('dice'); buzz(15); void R.sendAction(code, mySeat, uid, { type: 'roll' }); }}
               />
             )}
