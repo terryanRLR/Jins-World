@@ -16,6 +16,7 @@ import { paintFace } from './faces';
 import { FinalBoard } from './FinalBoard';
 import { HelpSheet } from './HelpSheet';
 import { fullFx } from './Moments';
+import { Gauge, lookOf, type Lv } from './gfx';
 import { WinPlate } from './WinShow';
 import { setClock, untilServer } from './mini/common';
 import { isStopped, playNow } from './mini/playClock';
@@ -63,7 +64,7 @@ export function TankGame(props: {
   /** 폰끼리 자리를 바로 나누는 길 (온라인만) */
   live?: OpenLive;
   /** 미리보기에서 빠르기를 잴 때: 지난 ms · 그리는 데 걸린 ms · 그림 크기 */
-  onFrame?: (dt: number, cost: number, q: number) => void;
+  onFrame?: (dt: number, cost: number, lv: Lv, q: number) => void;
 }) {
   setClock(props.clock); const { state: st, players, names, mySeat } = props; const [help, setHelp] = useState(false);
   if (!st || st.game !== 'tank') return <div class="center hint">게임을 준비하고 있어요…</div>;
@@ -117,7 +118,9 @@ function Battle(p: P & { onHelp: () => void }) {
   const goAt = useRef(st.goAt); if (goAt.current !== st.goAt) { goAt.current = st.goAt; zero.current = T0.current; } const clock = () => playNow() - zero.current;
   const link = useRef<LiveLink | null>(null); const run = useRef<TankRun>(null as never);
   run.current ??= new TankRun(me, st, { act: (a) => now.current.onAction(a), send: (l) => link.current?.send(l), fast: () => link.current?.fast() ?? false }, clock()); const R = run.current;
-  const V = useRef({ ms: 0, shown: -1e9, sc: null as Scene | null, no3d: false, q: 1, slow: 0, even: 0, was: 0, qWas: 1, fixed: false, big: '', bigAt: -1e9, note: '', noteAt: -1e9, good: false, count: 4, left: 99, scope: false, lens: 0, keys: new Set<string>(), pad: -1, ox: 0, oy: 0, dx: 0, dy: 0, eye: -1, ex: 0, ey: 0, fire: -1, fx: 0, fy: 0, edge: 0, mv: new Map<string, Mover & { v: number; seen: number; shot: number; hp: number }>(), pops: [] as Pop[], hits: [] as { dir: number; at: number }[], hot: 0, shake: 0, zoom: 0, feed: [] as { by: string; to: string; sunk: boolean; at: number }[], deadAt: -1e9, deadYaw: 0, x: 0, y: 0, z: 0, warnAt: -1e9, watch: '', wyaw: 0, faces: null as HTMLCanvasElement | null, faceOk: false, faceAt: -1e9, radar: new H.Radar(), moved: false, w: 390, h: 640, cost: 0, dt: 16, sig: '', killer: '', sunk: false }).current;
+  const V = useRef({ ms: 0, shown: -1e9, sc: null as Scene | null, no3d: false, G: null as Gauge | null, big: '', bigAt: -1e9, note: '', noteAt: -1e9, good: false, count: 4, left: 99, scope: false, lens: 0, keys: new Set<string>(), pad: -1, ox: 0, oy: 0, dx: 0, dy: 0, eye: -1, ex: 0, ey: 0, fire: -1, fx: 0, fy: 0, edge: 0, mv: new Map<string, Mover & { v: number; seen: number; shot: number; hp: number }>(), pops: [] as Pop[], hits: [] as { dir: number; at: number }[], hot: 0, shake: 0, zoom: 0, feed: [] as { by: string; to: string; sunk: boolean; at: number }[], deadAt: -1e9, deadYaw: 0, x: 0, y: 0, z: 0, warnAt: -1e9, watch: '', wyaw: 0, faces: null as HTMLCanvasElement | null, faceOk: false, faceAt: -1e9, radar: new H.Radar(), moved: false, w: 390, h: 640, cost: 0, dt: 16, sig: '', killer: '', sunk: false }).current;
+  /** 얼마나 자세히 그릴지 (설정 「그림」). 게임 도중에 설정을 바꾸면 바로 따라간다 */
+  const gauge = (): Gauge => { const look = lookOf(); return V.G?.look === look ? V.G : (V.G = new Gauge(look)); };
   const [hud, setHud] = useState<Hud>(HUD0); const [pics, setPics] = useState<Partial<Record<ArmId, string>>>({}); const [flat, setFlat] = useState(false); const [arm, setArm] = useState<ArmId>(st.want[me] ?? 'can'); const [ready, setReady] = useState(!!st.set[me]); const [down, setDown] = useState(false); const [touch, setTouch] = useState(true);
   const glRef = useRef<HTMLCanvasElement>(null); const spRef = useRef<HTMLButtonElement>(null); const brb = !!players[me]?.brb; const inIt = st.participants.includes(me);
   const big = (text: string) => { V.big = text; V.bigAt = V.ms; }; const note = (text: string, good = false) => { V.note = text; V.noteAt = V.ms; V.good = good; }; const nm = (x: string) => names[x] ?? '누군가';
@@ -128,7 +131,7 @@ function Battle(p: P & { onHelp: () => void }) {
   // 3D 그림판
   useEffect(() => {
     const c = glRef.current; if (!c) return; const open = () => {
-      const painter = openGL(c); if (!painter) { V.no3d = true; setFlat(true); return; } V.sc = new Scene(painter, R, fullFx()); V.faceOk = false; V.faceAt = -1e9;
+      const painter = openGL(c, gauge().spec.smooth); if (!painter) { V.no3d = true; setFlat(true); return; } V.sc = new Scene(painter, R, gauge().spec); V.faceOk = false; V.faceAt = -1e9;
       if (st.phase === 'ready' && T0.current - playNow() > 1_000) try { const o = document.createElement('canvas'); o.width = 220; o.height = 160; const g = o.getContext('2d'); if (g) { c.width = 220; c.height = 160; const col = hex(colorOf(st, players, me)); const list: Partial<Record<ArmId, string>> = {}; for (const a of ARM_IDS) { V.sc.portrait(a, 220, 160, col, [hex('#a5d8ff'), hex('#fff3bf')]); g.drawImage(c, 0, 0); list[a] = o.toDataURL('image/png'); } setPics(list); } } catch { /* 사진 없이도 고를 수 있다 */ }
     };
     open(); const lost = (e: Event) => { e.preventDefault(); V.sc = null; }; const back = () => open(); c.addEventListener('webglcontextlost', lost); c.addEventListener('webglcontextrestored', back);
@@ -207,7 +210,7 @@ function Battle(p: P & { onHelp: () => void }) {
     const t0 = performance.now(); V.w = w; V.h = h; const T = Math.max(0, clock()); const all = R.seen(T); const mine = all.find((x) => x.seat === me); const c = glRef.current; const sc = V.sc; const lively = fullFx();
     if (!sc || !c) return;
     // 느린 폰은 3D 그림을 조금 작게 그려서 늘린다. 작게 그려도 안 빨라지면(폰이 스스로 1초 30장으로 묶은 것) 도로 크게
-    V.slow = V.slow < 0 ? V.slow + 1 : Math.max(0, V.slow + (V.dt > 25 ? 1 : V.dt < 19 ? -0.35 : 0)); if (V.even) V.even += (V.dt - V.even) * 0.03; else V.even = V.dt; if (V.slow > 34 && V.q > 0.5 && !V.fixed) { if (V.was && V.even > V.was * 0.9) { V.q = V.qWas; V.fixed = true; } else { V.was = V.even; V.qWas = V.q; V.q = Math.max(0.5, V.q - 0.18); } V.slow = -60; } const k = Math.min(window.devicePixelRatio || 1, 2) * V.q; const W = Math.max(2, Math.round(w * k)); const Hh = Math.max(2, Math.round(h * k)); if (c.width !== W || c.height !== Hh) { c.width = W; c.height = Hh; } faces(sc);
+    const G = gauge(); G.frame(V.dt); if (sc.spec !== G.spec) sc.setSpec(G.spec); const k = Math.min(window.devicePixelRatio || 1, G.spec.dots) * G.q; const W = Math.max(2, Math.round(w * k)); const Hh = Math.max(2, Math.round(h * k)); if (c.width !== W || c.height !== Hh) { c.width = W; c.height = Hh; } faces(sc);
     // 눈
     let cam: Cam; const m = R.me; const gone = !mine || mine.dead; let host = mine; if (gone) { const alive = all.filter((x) => !x.dead); host = !mine || st.out[me] !== undefined ? alive.find((x) => x.seat === V.watch) ?? alive.sort((a, b) => (st.sc[b.seat] ?? 0) - (st.sc[a.seat] ?? 0))[0] ?? all[0] : mine; V.watch = host?.seat ?? ''; } if (!host) return; const hz = V.mv.get(host.seat)?.z ?? host.z;
     if (host === mine && m && !gone) { V.x = mine!.x; V.y = mine!.y; cam = V.scope ? sc.scope(m.x, m.y, hz, m.yaw, m.pit, w, h) : sc.behind(m.x, m.y, hz, m.yaw, m.pit, w, h, R.pow >= 0 ? 0.6 : 0, V.dt); V.wyaw = m.yaw; }
@@ -232,7 +235,7 @@ function Battle(p: P & { onHelp: () => void }) {
       if (st.s.wind === 'on' && wayOf(st.way).wind) { const v = windAt(st.seed, T, st.way, true); H.wind(g, mx, my + r + 18, wrap(cam.yaw - Math.atan2(v.y, v.x)), Math.round(v.v * 2)); }
     }
     if (inIt && !gone && touch && st.phase === 'play') { if (V.pad >= 0) H.stick(g, V.ox, V.oy, V.dx, V.dy, 52, true); else H.stick(g, Math.max(66, w * 0.17), h - 78, 0, 0, 46, false); }
-    V.cost = performance.now() - t0; now.current.onFrame?.(V.dt, V.cost, V.q);
+    V.cost = performance.now() - t0; now.current.onFrame?.(V.dt, V.cost, G.lv, G.q);
   };
 
   const pickArm = (a: ArmId) => { setArm(a); M.clack(50); p.onAction({ type: 'pick', arm: a }); }; const go = () => { if (ready) return; setReady(true); M.power(); buzz(25); p.onAction({ type: 'pick', arm, go: true }); };
@@ -241,7 +244,7 @@ function Battle(p: P & { onHelp: () => void }) {
   return (
     <>
       <canvas class="tk-gl" ref={glRef} aria-hidden="true" />
-      <Stage label={`탱크 싸움터. ${wayOf(st.way).name}`} class="tank" step={step} draw={draw} />
+      <Stage label={`탱크 싸움터. ${wayOf(st.way).name}`} class="tank" step={step} draw={draw} spec={() => gauge().spec} />
       <div class={`tk-touch${touch ? '' : ' mouse'}`} onPointerDown={(e) => pad(e as never, 'down')} onPointerMove={(e) => pad(e as never, 'move')} onPointerUp={(e) => pad(e as never, 'up')} onPointerCancel={(e) => pad(e as never, 'up')} onPointerLeave={() => { V.edge = 0; if (!touch) V.eye = -1; }} onContextMenu={(e) => e.preventDefault()} />
       {flat && st.phase !== 'result' && <div class="kt-tip">이 폰은 3D 그림을 못 그려요<br /><small>크롬이나 사파리를 새로 고친 뒤 다시 열어 보세요</small></div>}
       {!picking && <div class="tk-top">

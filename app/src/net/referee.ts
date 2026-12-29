@@ -107,7 +107,8 @@ export class Referee {
     const secret = await get(ref(db, `${this.base}/secret`)).catch(() => null);
     const val = secret?.val() as { full?: unknown; session?: number; seen?: unknown } | null;
     this.seen = mergeSeen(loadSeen(), fixSeen(val?.seen));
-    const rules = this.rules();
+    // 대기실에서 게임을 바꿔 둔 뒤에 이어받을 수도 있다: 남아 있는 판은 그 판의 규칙으로 읽는다
+    const rules = GAMES[(val?.full as { game?: string } | undefined)?.game ?? ''];
     if (val?.full && rules) {
       this.full = rules.normalize(val.full);
       this.saved = this.full;
@@ -184,6 +185,7 @@ export class Referee {
     // 실시간 게임의 자리 소식은 늦게 와도 알림 없이 버린다 (대기실로 돌아간 다음에 몇 개가 더 온다)
     if (a.type === 'at' && (meta?.status !== 'playing' || !this.full || this.session !== meta.session)) return void (await update(ref(getDb(), this.base), drop));
     if (!player || player.uid !== a.uid) return fail('이 자리의 주인이 아니에요');
+    if (a.type === 'card' && meta?.status === 'lobby' && this.full && this.session === meta.session) return this.lateCard(a, drop, fail);
     if (!meta || meta.status !== 'playing' || !rules || !this.full || this.session !== meta.session) {
       return fail('지금은 게임 중이 아니에요');
     }
@@ -201,6 +203,15 @@ export class Referee {
       return;
     }
     await this.commit(res, drop);
+  }
+
+  /** 대기실로 돌아온 뒤에도 다음 판을 시작하기 전까지는 룰 카드를 고르고 바꾼다. 게임을 바꿔 두었을 수 있어서 끝난 판의 규칙을 쓴다 */
+  private async lateCard(a: { seat: string } & Record<string, unknown>, drop: Record<string, unknown>, fail: (msg: string) => Promise<void>) {
+    const res = GAMES[this.full!.game]?.apply(this.full!, a.seat, { type: 'card', id: a.id }, this.ctx()) ?? { error: '지금은 룰 카드를 고를 수 없어요' };
+    if (isError(res)) return fail(res.error);
+    const { cardOffer, log } = res as BaseState & { cardOffer?: unknown };
+    await update(ref(getDb(), this.base), { ...drop, 'secret/full': clean(res), 'state/cardOffer': clean(cardOffer), 'state/log': clean(log) });
+    this.full = res; this.saved = res;
   }
 
   private async tick() {

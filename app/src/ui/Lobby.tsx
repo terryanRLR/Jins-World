@@ -9,6 +9,8 @@ import type { Chips } from '../engine/types';
 import { LEVELS, LEVEL_EMOJI, LEVEL_LABEL, nextLevel } from '../data/npcs';
 import type { NpcLevel } from '../engine/types';
 import { GamePicker } from './GamePicker';
+import { RuleCardPick } from './RuleCards';
+import { cardById, cardFits, type CardOffer } from '../engine/ruleCards';
 import { GameCard, LobbySheet, RuleReset, RuleRows, RulesCard } from './LobbyParts';
 import { picksGame, ruleRows } from './lobbyRules';
 import { oppCols } from './Table';
@@ -44,6 +46,9 @@ export function Lobby(props: {
   settings: Record<string, unknown>;
   chips: Record<string, Chips>;
   onGameSetting: (key: string, value: unknown) => void;
+  /** 방금 끝난 판의 룰 카드 (다음 판을 시작하기 전까지 고르고 바꿀 수 있다) */
+  card?: CardOffer | null;
+  onCard?: (id: string) => void;
 }) {
   const { meta, players, names, mySeat, isHost } = props;
   const entries = Object.entries(players).sort(([, a], [, b]) => (a.joinedAt ?? 0) - (b.joinedAt ?? 0));
@@ -76,6 +81,8 @@ export function Lobby(props: {
   // 빈자리: 적어도 네 칸은 보이게, 넷이 넘으면 한 칸만 (첫 빈칸은 방장에게 「＋ NPC」)
   const empties = seated.length >= MAX_PLAYERS ? 0 : Math.max(1, 4 - seated.length);
   const slots = seated.length + empties;
+  const card = cardById(props.card?.pick);
+  const cardFacts = card ? (cardFits(card.id, meta.game) ? [`🃏 ${card.title}`] : []) : props.card?.picker === mySeat ? ['🃏 룰 카드를 골라요'] : [];
 
   return (
     <div class="lobby lb">
@@ -162,7 +169,7 @@ export function Lobby(props: {
         <GameCard game={game.id} entry={phone ? entry : undefined} onChange={isHost ? () => setSheet('game') : undefined} />
         {phone && isHost && <RecentRow list={list} recent={recent} value={key} onPick={pickEntry} />}
         <RulesCard rows={phone ? rows.filter((r) => !picksGame(r.def)) : rows} canEdit={isHost} onOpen={() => setSheet('rules')}
-          extra={isHost && meta.approvalInLobby ? ['들어올 때 승인'] : []} />
+          extra={[...cardFacts, ...(isHost && meta.approvalInLobby ? ['들어올 때 승인'] : [])]} />
         {rulesMismatch && <div class="notice">앱 버전이 다른 폰이 있어요. 모두 새로고침한 뒤 시작해요.</div>}
         <div class="actions">
           {me?.role === 'spectator' ? (
@@ -216,6 +223,7 @@ export function Lobby(props: {
         <LobbySheet title={`${game.emoji} ${game.title} 규칙`} tall={isHost && !phone && rows.some((r) => picksGame(r.def))} grid={phone} onClose={() => setSheet(null)}>
           <RuleRows rows={rows} onSet={isHost ? props.onGameSetting : undefined} onChoose={phone && isHost ? () => setSheet('game') : undefined} />
           {isHost && <RuleReset rows={rows} onSet={props.onGameSetting} />}
+          {props.card && props.onCard && <RuleCardPick offer={props.card} names={names} mySeat={mySeat} onPick={props.onCard} />}
           {isHost && (
             <>
               <h3>방 설정</h3>

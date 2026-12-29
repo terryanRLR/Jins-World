@@ -1,6 +1,6 @@
 // 방 화면: 대기실 / 게임 + 채팅 · 리액션 + 빠른 복귀 장치 (설계안 2-2, 2-5, 3장, 5장)
 import { privOf } from '../net/privTag';
-import { igaOf } from '../engine/josa';
+import { iga, igaOf } from '../engine/josa';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useRoom } from '../net/useRoom';
 import { startPresence } from '../net/presence';
@@ -162,12 +162,17 @@ export function Room(props: {
   // ── 방이 없어졌거나 내 자리를 잃음 ──
   const seenSeat = useRef(false);
   useEffect(() => {
-    if (d.loaded && d.gone) props.onLeave('방이 없어졌어요');
     if (mySeat) seenSeat.current = true;
     else if (seenSeat.current && Object.keys(d.players).length > 0) {
       props.onLeave('다른 폰으로 자리가 옮겨졌어요');
     }
-  }, [d.loaded, d.gone, mySeat, d.players]);
+  }, [mySeat, d.players]);
+  // 들어오자마자 아주 잠깐 「방이 없다」고 잘못 읽힐 때가 있다 (방금 적은 것과 읽는 것이 겹칠 때). 조금 기다려도 없을 때만 나간다
+  useEffect(() => {
+    if (!d.loaded || !d.gone) return;
+    const t = setTimeout(() => props.onLeave('방이 없어졌어요'), 2500);
+    return () => clearTimeout(t);
+  }, [d.loaded, d.gone]);
 
   // ── 접속 표시 · 마지막 방 저장 ──
   useEffect(() => {
@@ -389,6 +394,22 @@ export function Room(props: {
   // 끝난 게임의 결과 (사진으로 저장용, 설계안 7-3)
   const resultEntry = st && st.phase === 'final' ? gameEntry(st as unknown as Parameters<typeof gameEntry>[0], (st.log?.[st.log.length - 1]?.at ?? serverNow() - pz.shift) + pz.shift) : null;
   const [settings, setSettings] = useState(loadSettings());
+  // 대기실로 돌아온 뒤에도 룰 카드를 바꿀 수 있게: 방금 끝난 판의 것만
+  const lobbyCard = useMemo(() => {
+    const s = d.state as { game?: string; phase?: string; session?: number } | null;
+    return d.meta?.status === 'lobby' && s?.phase === 'final' && s.session === d.meta.session ? (GAMES[s.game ?? '']?.normalize(s) as { cardOffer?: CardOffer | null } | undefined)?.cardOffer ?? null : null;
+  }, [d.state, d.meta?.status, d.meta?.session]);
+  // 방장이 바뀌면 모두에게 알린다 (나가거나 끊겨서 저절로 넘어간 것도)
+  const lastHost = useRef('');
+  const hostNow = d.meta?.host?.uid ?? '';
+  useEffect(() => {
+    const was = lastHost.current; const seat = d.meta?.host?.seat;
+    if (!hostNow || !mySeat || !seat || !names[seat]) return;
+    lastHost.current = hostNow;
+    if (!was || was === hostNow) return;
+    flash(hostNow === uid ? '👑 이제 내가 방장이에요' : `👑 이제 ${iga(names[seat])} 방장이에요`, 3500);
+    if (hostNow === uid) play('ding');
+  }, [hostNow, mySeat, names]);
   const newerVersion = Object.values(d.players).some((p) => !p.isNpc && p.appVersion && compareVersion(p.appVersion, APP_VERSION) > 0);
   const myRequest = me?.role === 'spectator' && d.myRequest;
   const claim = mySeat ? d.claims[mySeat] : undefined;
@@ -488,7 +509,8 @@ export function Room(props: {
             onStart={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
             onSetting={(patch) => R.setMeta(code, patch)}
             settings={d.settings[d.meta.game] ?? {}}
-            chips={d.chips}
+            chips={d.chips} card={lobbyCard}
+            onCard={(id) => { void R.sendAction(code, mySeat, uid, { type: 'card', id }); }}
             onGameSetting={(key, value) => R.setGameSetting(code, d.meta!.game, key, value)}
             onRequestSit={() => { void R.requestSit(code, uid, mySeat, names[mySeat]); flash('방장에게 요청했어요'); }}
           />

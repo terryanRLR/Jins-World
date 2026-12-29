@@ -3234,3 +3234,7 @@ html:not(.wide) .gp:not(.open) .gp-long { display: none; }
 .phone .screen > .mini-intro { margin: auto 0; } .phone .mini-intro p { word-break: keep-all; font-size: 17px; }
 /* 상대 칸의 배틀칩이 로봇 표시에 붙던 것 */
 .phone:not(.wide) .fit-game:not(.bj-game) .g-opps:not(.slim) > .seat > .score { padding-left: 7px; }
+
+/* 고를 것이 많은 설정 (그림 다섯 단계): 좁은 폰에서는 두 줄로 */
+.set-rows .row.layout-row.many .chips.seg { flex-wrap: wrap; justify-content: stretch; width: 100%; }
+.set-rows .row.layout-row.many .chips.seg .chip { flex: 1 1 23%; white-space: nowrap; }

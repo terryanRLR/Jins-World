@@ -36,6 +36,43 @@ describe('심판 · 방장 넘겨받기', () => {
   });
 });
 
+describe('방장은 사람에게만 넘어간다 (0.90.0)', () => {
+  const host = { seat: 's1', uid: 'u1' };
+  const on = { online: true };
+  const who = (o: Partial<Parameters<typeof decideTakeover>[0]> & { players: Record<string, { uid: string; isNpc?: boolean; role?: string; joinedAt?: number }> }) =>
+    ['u1', 'u2', 'u3', 'npc', 'w1'].filter((myUid) => decideTakeover({ ref: host, host, presence: {}, now: 1000, ...o, myUid }).host);
+  it('나가기를 누르면 기다리지 않고 바로, NPC 와 구경꾼을 건너뛰고 먼저 온 사람에게', () => {
+    const { s1: _gone, ...left } = players;
+    const room = { ...left, w: { uid: 'w1', role: 'spectator', joinedAt: 0 } };
+    const presence = { u1: { online: false, at: 1000 }, u2: on, u3: on, w1: on, npc: on };
+    expect(who({ players: room, presence })).toEqual(['u2']);
+    expect(decideTakeover({ ref: host, host, players: room, presence, now: 1000, myUid: 'u2' }).ref).toBe(true);
+  });
+  it('인터넷이 끊기면 30초, 화면을 끄면 30초를 기다린다', () => {
+    const cut = { u1: { online: false, at: 0 }, u2: on, u3: on };
+    expect(who({ players, presence: cut, now: 29_000 })).toEqual([]);
+    expect(who({ players, presence: cut, now: 31_000 })).toEqual(['u2']);
+    const dark = { u1: { online: true, awayAt: 0 }, u2: on, u3: on };
+    expect(who({ players, presence: dark, now: 29_000 })).toEqual([]);
+    expect(who({ players, presence: dark, now: 31_000 })).toEqual(['u2']);
+  });
+  it('구경꾼은 앉은 사람이 아무도 없을 때만 맡는다', () => {
+    const room = { n1: players.n1, s2: players.s2, w: { uid: 'w1', role: 'spectator', joinedAt: 0 } };
+    expect(who({ players: room, presence: { u2: on, w1: on } })).toEqual(['u2']);
+    expect(who({ players: room, presence: { u2: { online: false, at: 0 }, w1: on } })).toEqual(['w1']);
+  });
+  it('NPC 만 남으면 아무도 안 맡고, 사람이 돌아오면 그 사람이 맡는다', () => {
+    expect(who({ players: { n1: players.n1 }, presence: { npc: on } })).toEqual([]);
+    expect(who({ players: { n1: players.n1, s3: players.s3 }, presence: { u1: { online: false, at: 0 }, u3: on } })).toEqual(['u3']);
+  });
+  it('방장이 다른 폰으로 제 자리에 돌아오면 다시 방장이다', () => {
+    const moved = { ...players, s1: { uid: 'u9', joinedAt: 1 } };
+    const presence = { u1: { online: false, at: 900 }, u9: on, u2: on, u3: on };
+    expect(decideTakeover({ ref: host, host, players: moved, presence, now: 1000, myUid: 'u9' }).host).toBe(true);
+    expect(decideTakeover({ ref: host, host, players: moved, presence, now: 1000, myUid: 'u2' }).host).toBe(false);
+  });
+});
+
 describe('자리 되찾기 목록', () => {
   it('주인이 10초 넘게 비운 사람 자리만 (NPC 빼고, 내 자리 빼고)', () => {
     const presence = { u1: { online: false, at: 0 }, u2: { online: true }, u3: { online: true, awayAt: 5000 } };

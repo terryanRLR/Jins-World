@@ -16,6 +16,7 @@ import { paintFace } from './faces';
 import { FinalBoard } from './FinalBoard';
 import { HelpSheet } from './HelpSheet';
 import { fullFx } from './Moments';
+import { Gauge, lookOf, type Lv } from './gfx';
 import { WinPlate } from './WinShow';
 import { setClock, untilServer } from './mini/common';
 import { isStopped, playNow } from './mini/playClock';
@@ -52,7 +53,7 @@ export function RingGame(props: {
   onAction: (a: RingAction) => void; onAgain: () => void; onLobby: () => void;
   /** 화면 시계 (폰 하나 모드 · 미리보기). 없으면 서버 시각 */ clock?: () => number;
   /** 폰끼리 자리를 바로 나누는 길 (온라인만) */ live?: OpenLive;
-  /** 미리보기에서 빠르기를 잴 때: 지난 ms · 그리는 데 걸린 ms · 그림 크기 */ onFrame?: (dt: number, cost: number, q: number) => void;
+  /** 미리보기에서 빠르기를 잴 때: 지난 ms · 그리는 데 걸린 ms · 그림 크기 */ onFrame?: (dt: number, cost: number, lv: Lv, q: number) => void;
 }) {
   setClock(props.clock); const { state: st, players, names, mySeat } = props; const [help, setHelp] = useState(false);
   if (!st || st.game !== 'ring') return <div class="center hint">게임을 준비하고 있어요…</div>;
@@ -102,14 +103,16 @@ type Mv = Mover & { gone: boolean; hp: number; z: number; dustAt: number };
 function Bout(p: P & { onHelp: () => void }) {
   const { st, players, names, mySeat: me } = p; const now = useRef(p); now.current = p; const T0 = useRef(0); T0.current = playNow() + untilServer(st.goAt); const zero = useRef(T0.current); const goAt = useRef(st.goAt); if (goAt.current !== st.goAt) { goAt.current = st.goAt; zero.current = T0.current; } const clock = () => playNow() - zero.current;
   const link = useRef<LiveLink | null>(null); const run = useRef<RingRun>(null as never); run.current ??= new RingRun(me, st, { act: (a) => now.current.onAction(a), send: (l) => link.current?.send(l), fast: () => link.current?.fast() ?? false }, clock()); const R = run.current;
-  const V = useRef({ ms: 0, shown: -1e9, sc: null as Scene | null, q: 1, slow: 0, even: 0, was: 0, qWas: 1, fixed: false, big: '', bigAt: -1e9, note: '', noteAt: -1e9, good: false, count: 4, left: 99, keys: new Set<string>(), pad: -1, ox: 0, oy: 0, dx: 0, dy: 0, fire: -1, mv: new Map<string, Mv>(), pops: [] as Pop[], shake: 0, ice: new Set<string>(), tide: false, feed: [] as { by: string; to: string; fell: boolean; at: number }[], deadAt: -1e9, fell: false, killer: '', x: 0, y: 0, faces: null as HTMLCanvasElement | null, faceOk: false, faceAt: -1e9, moved: false, dt: 16, sig: '', hold: 0, hotAt: -1e9, aim: null as { x: number; y: number } | null, toss: 'pop' as 'pop' | 'rice', word: 0, edgeAt: -1e9 }).current;
+  const V = useRef({ ms: 0, shown: -1e9, sc: null as Scene | null, G: null as Gauge | null, big: '', bigAt: -1e9, note: '', noteAt: -1e9, good: false, count: 4, left: 99, keys: new Set<string>(), pad: -1, ox: 0, oy: 0, dx: 0, dy: 0, fire: -1, mv: new Map<string, Mv>(), pops: [] as Pop[], shake: 0, ice: new Set<string>(), tide: false, feed: [] as { by: string; to: string; fell: boolean; at: number }[], deadAt: -1e9, fell: false, killer: '', x: 0, y: 0, faces: null as HTMLCanvasElement | null, faceOk: false, faceAt: -1e9, moved: false, dt: 16, sig: '', hold: 0, hotAt: -1e9, aim: null as { x: number; y: number } | null, toss: 'pop' as 'pop' | 'rice', word: 0, edgeAt: -1e9 }).current;
+  /** 얼마나 자세히 그릴지 (설정 「그림」). 게임 도중에 설정을 바꾸면 바로 따라간다 */
+  const gauge = (): Gauge => { const look = lookOf(); return V.G?.look === look ? V.G : (V.G = new Gauge(look)); };
   const [hud, setHud] = useState<Hud>(HUD0); const [pics, setPics] = useState<Partial<Record<ArmId, string>>>({}); const [flat, setFlat] = useState(false); const [arm, setArm] = useState<ArmId>(st.want[me] ?? 'bang'); const [ready, setReady] = useState(!!st.set[me]); const [down, setDown] = useState(false); const [touch, setTouch] = useState(true); const [toss, setToss] = useState<'pop' | 'rice'>(st.s.hinder === 'on' ? 'pop' : 'rice'); V.toss = toss;
   const glRef = useRef<HTMLCanvasElement>(null); const spRef = useRef<HTMLButtonElement>(null); const brb = !!players[me]?.brb; const inIt = st.participants.includes(me); const big = (text: string) => { V.big = text; V.bigAt = V.ms; }; const note = (text: string, good = false) => { V.note = text; V.noteAt = V.ms; V.good = good; }; const nm = (x: string) => names[x] ?? '누군가';
 
   useEffect(() => { link.current = p.live?.((seat, line) => R.hear(seat, line, clock())) ?? null; return () => link.current?.stop(); }, []); useEffect(() => { R.sync(st, clock()); }, [st]); useEffect(() => { R.sleep(brb); }, [brb]);
   useEffect(() => {
     const c = glRef.current; if (!c) return; const open = () => {
-      const painter = openGL(c); if (!painter) { setFlat(true); return; } V.sc = new Scene(painter, R, fullFx()); V.faceOk = false; V.faceAt = -1e9;
+      const painter = openGL(c, gauge().spec.smooth); if (!painter) { setFlat(true); return; } V.sc = new Scene(painter, R, gauge().spec); V.faceOk = false; V.faceAt = -1e9;
       if (st.phase === 'ready' && T0.current - playNow() > 1_000) try { const o = document.createElement('canvas'); o.width = 220; o.height = 160; const g = o.getContext('2d'); if (g) { c.width = 220; c.height = 160; const col = hex(colorOf(st, players, me)); const list: Partial<Record<ArmId, string>> = {}; for (const a of armsOf(st.s)) { V.sc.portrait(a, 220, 160, col, [hex('#a5d8ff'), hex('#fff3bf')]); g.drawImage(c, 0, 0); list[a] = o.toDataURL('image/png'); } setPics(list); } } catch { /* 사진 없이도 고를 수 있다 */ }
     };
     open(); const lost = (e: Event) => { e.preventDefault(); V.sc = null; }; const back = () => open(); c.addEventListener('webglcontextlost', lost); c.addEventListener('webglcontextrestored', back); return () => { c.removeEventListener('webglcontextlost', lost); c.removeEventListener('webglcontextrestored', back); const s = V.sc; V.sc = null; s?.p.free(); };
@@ -165,14 +168,14 @@ function Bout(p: P & { onHelp: () => void }) {
   const draw = (g: H.G, w: number, h: number) => {
     const t0 = performance.now(); const T = Math.max(0, clock()); const all = R.seen(T); const mine = all.find((x) => x.seat === me); const c = glRef.current; const sc = V.sc; const lively = fullFx(); if (!sc || !c) return;
     // 느린 폰은 3D 그림을 조금 작게 그려서 늘린다 (쿵쾅 탱크와 같다)
-    V.slow = V.slow < 0 ? V.slow + 1 : Math.max(0, V.slow + (V.dt > 25 ? 1 : V.dt < 19 ? -0.35 : 0)); if (V.even) V.even += (V.dt - V.even) * 0.03; else V.even = V.dt; if (V.slow > 34 && V.q > 0.5 && !V.fixed) { if (V.was && V.even > V.was * 0.9) { V.q = V.qWas; V.fixed = true; } else { V.was = V.even; V.qWas = V.q; V.q = Math.max(0.5, V.q - 0.18); } V.slow = -60; } const k = Math.min(window.devicePixelRatio || 1, 2) * V.q; const W = Math.max(2, Math.round(w * k)); const Hh = Math.max(2, Math.round(h * k)); if (c.width !== W || c.height !== Hh) { c.width = W; c.height = Hh; } faces(sc);
+    const G = gauge(); G.frame(V.dt); if (sc.spec !== G.spec) sc.setSpec(G.spec); const k = Math.min(window.devicePixelRatio || 1, G.spec.dots) * G.q; const W = Math.max(2, Math.round(w * k)); const Hh = Math.max(2, Math.round(h * k)); if (c.width !== W || c.height !== Hh) { c.width = W; c.height = Hh; } faces(sc);
     const wide = w > h; const gone = !mine || mine.dead; const alive = all.filter((x) => !x.dead && x.z > -2); const watch = gone && st.phase === 'play' && (st.out[me] !== undefined || !inIt); sc.aim((alive.length ? alive : all).map((x) => ({ x: x.x, y: x.y, me: x.seat === me })), w, h, V.dt, { top: wide ? 0.08 : 0.13, bottom: wide ? 0.1 : watch ? 0.16 : 0.27, all: watch || T <= 0 || st.phase === 'result' });
     sc.draw(W, Hh, all.map((s) => ({ s, m: V.mv.get(s.seat) ?? { face: 0, color: [1, 1, 1], flash: 0, bob: 0, deadAt: 0, fell: false } })), T, V.hold > 0 ? V.dt * 0.25 : V.dt, { shake: lively ? V.shake : 0, drops: R.drops(T), aim: V.aim, me });
     const at = (x: number, y: number, z: number) => sc.at(x, y, z, w, h); const live = st.phase === 'play' || clock() > -3_000;
     if (live) for (const x of all) { if (x.dead) continue; const q = at(x.x, x.y, Math.max(-1.5, x.z) + 2.15); if (!q) continue; const col = colorOf(st, players, x.seat); if (q.x < 6 || q.x > w - 6 || q.y < 40 || q.y > h - 10) { if (x.seat !== me && x.z > -1) arrow(g, Math.max(20, Math.min(w - 20, q.x)), Math.max(56, Math.min(h - 24, q.y)), Math.atan2(q.y - h / 2, q.x - w / 2), col); continue; } tag(g, q.x, q.y, x.seat === me ? '나' : nm(x.seat), x, col, Math.max(0.78, Math.min(1.1, 11 / q.d)), x.seat === me, x.side === mine?.side && st.s.side !== 'solo'); if (x.k === 'c' || x.s === 6) { const r = 15; g.lineCap = 'round'; g.strokeStyle = 'rgba(25,22,38,.6)'; g.lineWidth = 7; g.beginPath(); g.arc(q.x, q.y - 34, r, 0, TAU); g.stroke(); g.strokeStyle = x.c >= 1 ? (x.me && R.super ? '#cc7dff' : '#ff6b6b') : '#ffe066'; g.lineWidth = 4.5; g.beginPath(); g.arc(q.x, q.y - 34, r, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0.03, x.c)); g.stroke(); } }
     V.pops = V.pops.filter((q) => V.ms - q.at < 850); for (const q of V.pops) { const a = (V.ms - q.at) / 850; const o = at(q.x, q.y, q.z + a * 0.9); if (!o) continue; g.globalAlpha = Math.min(1, (1 - a) * 2.6); H.word(g, q.t, o.x, o.y, q.s * (a < 0.12 ? 0.7 + a * 3 : 1), q.c); g.globalAlpha = 1; }
     if (mine && !gone) { if (V.ms - V.hotAt < 420) H.edge(g, w, h, 0.6 * (1 - (V.ms - V.hotAt) / 420)); else if (st.phase === 'play' && mine.hp <= 25) H.edge(g, w, h, 0.22 + 0.1 * Math.sin(V.ms / 220)); }
-    if (inIt && !gone && touch && st.phase === 'play') { if (V.pad >= 0) H.stick(g, V.ox, V.oy, V.dx, V.dy, 48, true); else H.stick(g, Math.max(70, w * (wide ? 0.13 : 0.19)), h - 84, 0, 0, 46, false); } now.current.onFrame?.(V.dt, performance.now() - t0, V.q);
+    if (inIt && !gone && touch && st.phase === 'play') { if (V.pad >= 0) H.stick(g, V.ox, V.oy, V.dx, V.dy, 48, true); else H.stick(g, Math.max(70, w * (wide ? 0.13 : 0.19)), h - 84, 0, 0, 46, false); } now.current.onFrame?.(V.dt, performance.now() - t0, G.lv, G.q);
   };
 
   const pickArm = (a: ArmId) => { setArm(a); M.clack(50); p.onAction({ type: 'pick', arm: a }); }; const go = () => { if (ready) return; setReady(true); M.power(); buzz(25); p.onAction({ type: 'pick', arm, go: true }); };
@@ -182,7 +185,7 @@ function Bout(p: P & { onHelp: () => void }) {
   return (
     <>
       <canvas class="tk-gl" ref={glRef} aria-hidden="true" />
-      <Stage label={`링. ${ringKind(st.ring).name}`} class="tank" step={step} draw={draw} />
+      <Stage label={`링. ${ringKind(st.ring).name}`} class="tank" step={step} draw={draw} spec={() => gauge().spec} />
       <div class={`tk-touch${touch ? '' : ' mouse'}`} onPointerDown={(e) => pad(e as never, 'down')} onPointerMove={(e) => pad(e as never, 'move')} onPointerUp={(e) => pad(e as never, 'up')} onPointerCancel={(e) => pad(e as never, 'up')} onContextMenu={(e) => e.preventDefault()} />
       {flat && st.phase !== 'result' && <div class="kt-tip">이 폰은 3D 그림을 못 그려요<br /><small>크롬이나 사파리를 새로 고친 뒤 다시 열어 보세요</small></div>}
       {!picking && <div class="tk-top">

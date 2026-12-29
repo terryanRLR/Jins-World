@@ -12,9 +12,11 @@ export function startPresence(code: string, uid: string, seat: string): () => vo
   const db = getDb();
   const pRef = ref(db, `rooms/${code}/presence/${uid}`);
   let alive = true;
+  let linked = false;
 
   const stopConn = onValue(ref(db, '.info/connected'), (s) => {
-    if (s.val() !== true || !alive) return;
+    linked = s.val() === true;
+    if (!linked || !alive) return;
     onDisconnect(pRef)
       .update({ online: false, at: serverTimestamp() })
       .then(() =>
@@ -26,6 +28,11 @@ export function startPresence(code: string, uid: string, seat: string): () => vo
         }),
       )
       .catch(() => {});
+  });
+
+  // 새로고침하거나 인터넷이 바뀌면, 끊긴 옛 연결이 뒤늦게 「나갔음」을 적을 때가 있다. 멀쩡히 있는 사람이 방장을 잃지 않게 바로 고친다
+  const stopMine = onValue(pRef, (s) => {
+    if (alive && linked && (s.val() as { online?: boolean } | null)?.online === false) update(pRef, { online: true, at: serverTimestamp() }).catch(() => {});
   });
 
   const onVis = () => {
@@ -44,6 +51,9 @@ export function startPresence(code: string, uid: string, seat: string): () => vo
   return () => {
     alive = false;
     stopConn();
+    stopMine();
+    // 앱은 켜 둔 채 방만 떠났거나 자리가 다른 폰으로 갔다: 여기 있는 것처럼 남으면 방장 · 심판을 아무도 못 넘겨받는다
+    update(pRef, { online: false, at: serverTimestamp() }).catch(() => {});
     document.removeEventListener('visibilitychange', onVis);
   };
 }

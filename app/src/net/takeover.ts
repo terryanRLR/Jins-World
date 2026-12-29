@@ -37,9 +37,16 @@ export interface Role {
   uid: string;
 }
 
+/** 그 자리를 맡은 폰이 없어졌나. 나가기를 눌러 방에 자리가 아예 없으면 안 기다리고, 잠깐 끊긴 것이면 ms 만큼 기다린다 */
+function vacant(role: Role, players: Record<string, PlayerLite>, presence: Record<string, Presence>, now: number, ms: number): boolean {
+  const seated = Object.values(players).some((p) => p.uid === role.uid);
+  return (!seated && !presence[role.uid]?.online) || isGone(presence[role.uid], now, ms);
+}
+
 /**
- * 지금 접속해서 화면을 보는 사람 중 가장 먼저 들어온 사람만 넘겨받기를 시도한다.
- * 그래야 여러 폰이 동시에 심판 자리를 가져가려고 다투지 않는다.
+ * 지금 접속해서 화면을 보는 사람만 넘겨받는다. NPC 는 절대 안 된다. 앉아 있는 사람이 구경하는 사람보다 먼저고, 그중 먼저 들어온 순서다.
+ * 한 사람만 시도해야 여러 폰이 동시에 심판 자리를 가져가려고 다투지 않는다.
+ * 방장이 다른 폰으로 제 자리에 돌아왔으면 그 사람이 다시 방장이다.
  */
 export function decideTakeover(args: {
   ref: Role | undefined;
@@ -52,12 +59,12 @@ export function decideTakeover(args: {
   const { ref, host, players, presence, now, myUid } = args;
   const active = Object.entries(players)
     .filter(([, p]) => !p.isNpc && awayMs(presence[p.uid], now) === 0)
-    .sort(([a, pa], [b, pb]) => (pa.joinedAt ?? 0) - (pb.joinedAt ?? 0) || a.localeCompare(b));
-  const first = active[0];
-  if (!first || first[1].uid !== myUid) return { ref: false, host: false };
+    .sort(([a, pa], [b, pb]) => Number(pa.role === 'spectator') - Number(pb.role === 'spectator') || (pa.joinedAt ?? 0) - (pb.joinedAt ?? 0) || a.localeCompare(b));
+  const first = active[0]?.[1].uid;
+  const back = active.find(([seat]) => seat === host?.seat)?.[1].uid;
   return {
-    ref: !!ref && ref.uid !== myUid && isGone(presence[ref.uid], now, REF_GONE_MS),
-    host: !!host && host.uid !== myUid && isGone(presence[host.uid], now, HOST_GONE_MS),
+    ref: !!ref && first === myUid && ref.uid !== myUid && vacant(ref, players, presence, now, REF_GONE_MS),
+    host: !!host && (back ?? first) === myUid && host.uid !== myUid && vacant(host, players, presence, now, HOST_GONE_MS),
   };
 }
 

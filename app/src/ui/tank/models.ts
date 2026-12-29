@@ -1,16 +1,20 @@
 // 쿵쾅 탱크의 모양: 탱크 여섯 · 상자 · 포탄 · 땅. 모두 코드로 빚은 장난감이다.
 import { FENCE, FLAT, ROCK, BRICK, STONE, TOY, type Base, type Land } from '../../engine/tank/land';
 import type { ArmId, LootId } from '../../engine/tank/arms';
-import { PAINT, Shape, hex, mixC, mul, type V3 } from './gl';
+import { PAINT, Shape, cut, fineNow, hex, mixC, mul, withFine, type V3 } from './gl';
 
 const DARK = hex('#3a3346'); const RUB = hex('#4b4357'); const STEEL = hex('#c7ccd8'); const WHITE = hex('#fffaf0'); const EYE = hex('#2b1d33'); const GOLD = hex('#ffc93c');
 export interface Kit { hull: Float32Array; turret: Float32Array; gun: Float32Array; /** 포신이 달린 높이 · 앞으로 나온 만큼 · 운전사 얼굴 높이 */ gz: number; gx: number; fz: number; fx: number }
 /** 바퀴와 궤도 */
 function tracks(s: Shape, len: number, wide: number, h = 0.36): void {
-  for (const y of [-wide, wide]) { s.box(0, y, h / 2 + 0.01, len, 0.27, h, DARK, { bev: 0.12 }); for (let i = 0; i < 4; i++) { const x = -len / 2 + 0.17 + (i * (len - 0.34)) / 3; s.tube('y', x, y + (y > 0 ? 0.1 : -0.15), h / 2 + 0.01, 0.05, 0.105, 0.105, STEEL, 9); s.tube('y', x, y + (y > 0 ? 0.13 : -0.16), h / 2 + 0.01, 0.03, 0.045, 0.045, RUB, 6); } for (let i = 0; i < 7; i++) s.box(-len / 2 + 0.12 + (i * (len - 0.24)) / 6, y, h + 0.012, 0.06, 0.28, 0.03, RUB, { bev: 0.005 }); }
+  if (fineNow() < 0.6) { for (const y of [-wide, wide]) { s.box(0, y, h / 2 + 0.01, len, 0.27, h, DARK, { bev: 0.12 }); withFine(1, () => { for (let i = 0; i < 3; i++) s.tube('y', -len / 2 + 0.2 + (i * (len - 0.4)) / 2, y + (y > 0 ? 0.1 : -0.15), h / 2 + 0.01, 0.05, 0.115, 0.115, STEEL, 7); }); } return; }
+  for (const y of [-wide, wide]) { s.box(0, y, h / 2 + 0.01, len, 0.27, h, DARK, { bev: 0.12 }); for (let i = 0; i < 4; i++) { const x = -len / 2 + 0.17 + (i * (len - 0.34)) / 3; s.tube('y', x, y + (y > 0 ? 0.1 : -0.15), h / 2 + 0.01, 0.05, 0.105, 0.105, STEEL, 9); s.tube('y', x, y + (y > 0 ? 0.13 : -0.16), h / 2 + 0.01, 0.03, 0.045, 0.045, RUB, 6); } withFine(0.5, () => { for (let i = 0; i < 7; i++) s.box(-len / 2 + 0.12 + (i * (len - 0.24)) / 6, y, h + 0.012, 0.06, 0.28, 0.03, RUB); }); }
 }
 function gunOf(len: number, r0: number, r1: number, col: V3, tip: V3): Shape { const s = new Shape(); s.tube('x', 0, 0, 0, len, r0, r1, col, 12); s.tube('x', len - 0.12, 0, 0, 0.16, r1 * 1.42, r1 * 1.42, tip, 12); s.tube('x', len + 0.035, 0, 0, 0.012, r1 * 0.9, r1 * 0.9, EYE, 10); return s; }
-export function kitOf(id: ArmId): Kit {
+const kits = new Map<string, Kit>();
+/** 그 촘촘함의 탱크 (한 번 빚으면 다시 쓴다) */
+export function kitOf(id: ArmId, k = 1): Kit { const key = `${id}${k}`; let q = kits.get(key); if (!q) { q = withFine(k, () => build(id)); kits.set(key, q); } return q; }
+function build(id: ArmId): Kit {
   const h = new Shape(); const t = new Shape(); let g: Shape; let gz = 0.8; let gx = 0.2; let fz = 1.32; let fx = -0.08;
   if (id === 'can') {
     // 통조림 깡통 포탑
@@ -41,7 +45,9 @@ export function kitOf(id: ArmId): Kit {
   return { hull: h.done(), turret: t.done(), gun: g.done(), gz, gx, fz, fx };
 }
 /** 테두리용: 같은 자리에 있는 꼭짓점의 법선을 모아서, 부풀려도 모서리가 안 벌어지게 */
-export function inkOf(d: Float32Array): Float32Array {
+export function inkOf(d: Float32Array): Float32Array { let o = inks.get(d); if (!o) { o = inkFor(d); inks.set(d, o); } return o; }
+const inks = new WeakMap<Float32Array, Float32Array>();
+function inkFor(d: Float32Array): Float32Array {
   const sum = new Map<string, V3>(); const key = (i: number) => `${Math.round(d[i] * 500)},${Math.round(d[i + 1] * 500)},${Math.round(d[i + 2] * 500)}`; for (let i = 0; i < d.length; i += 9) { const k = key(i); const v = sum.get(k) ?? [0, 0, 0]; v[0] += d[i + 3]; v[1] += d[i + 4]; v[2] += d[i + 5]; sum.set(k, v); }
   const o = d.slice(); for (let i = 0; i < d.length; i += 9) { const v = sum.get(key(i))!; const l = Math.hypot(...v) || 1; o[i + 3] = v[0] / l; o[i + 4] = v[1] / l; o[i + 5] = v[2] / l; } return o;
 }
@@ -68,13 +74,13 @@ const hash = (x: number, y: number) => { let h = (x * 374761393 + y * 668265263)
 export const SUN: V3 = [-0.42, -0.5, 0.757];
 /** 한 번 잡아 두고 계속 쓰는 자리 (돌려준 것은 곧바로 그림판에 넘긴다) */
 let room = new Float32Array(0);
-/** 땅 전체를 한 덩어리로. 그늘과 구석의 어두움은 꼭짓점 색에 구워 넣는다 */
-export function landMesh(w: Land, base: Base, look: Look): Float32Array {
-  const n = w.n; const m = base.m; const H = (x: number, y: number) => (x < 0 || y < 0 || x >= n || y >= n ? 0 : (w.g[y * n + x] + w.b[y * n + x]) / 2); const most = n * n * (2 + 4 * 6) * 6 * 9; if (room.length < most) room = new Float32Array(most); const out = room; let k = 0;
+/** 땅 한 도막을 한 덩어리로 (안 주면 전체). 그늘과 구석의 어두움은 꼭짓점 색에 구워 넣는다 */
+export function landMesh(w: Land, base: Base, look: Look, x0 = 0, y0 = 0, x1 = w.n, y1 = w.n): Float32Array {
+  const n = w.n; const m = base.m; const H = (x: number, y: number) => (x < 0 || y < 0 || x >= n || y >= n ? 0 : (w.g[y * n + x] + w.b[y * n + x]) / 2); const most = (x1 - x0) * (y1 - y0) * (2 + 4 * 6) * 6 * 9; if (room.length < most) room = new Float32Array(most); const out = room; let k = 0;
   const v = (x: number, y: number, z: number, a: number, b: number, c: number, r: number, g: number, l: number) => { out[k++] = x; out[k++] = y; out[k++] = z; out[k++] = a; out[k++] = b; out[k++] = c; out[k++] = r; out[k++] = g; out[k++] = l; };
   /** 그늘: 해 쪽으로 가며 더 높은 것이 있나 */
   const shade = (x: number, y: number, z: number) => { for (let i = 1; i <= 5; i++) { const s = i * 0.5; if (H(Math.floor(x + SUN[0] * s * 1.3), Math.floor(y + SUN[1] * s * 1.3)) > z + SUN[2] * s * 1.3 + 0.05) return 0.74; } return 1; };
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
     const i = y * n + x; const g = w.g[i]; const b = w.b[i]; const z = (g + b) / 2; if (z <= 0) continue; const r = hash(x, y); const kind = m[i];
     const skin = (): V3 => { if (kind === FENCE) return look.fence[(x + y) % 2]; if (kind === BRICK) return look.brick; if (kind === TOY) return look.toys[Math.floor(hash(x >> 1, (y >> 1) + 9) * look.toys.length)]; if (kind === STONE) return look.stone; return look.wood; };
     let top: V3; if (b > 0) top = mixC(skin(), [1, 1, 1], 0.12); else if (kind === ROCK) top = mul(look.rock, 0.94 + r * 0.12); else if (g < FLAT && base.g[i] > g) top = mixC(look.side, look.deep, Math.min(1, (FLAT - g) / 4)); else top = mixC(look.top, look.top2, (x + y) % 2 ? 0.75 : r * 0.3); if (b === 0 && g > FLAT) top = mixC(top, [1, 1, 1], 0.06 * (g - FLAT));

@@ -18,7 +18,9 @@ export interface Settings {
   sound: boolean;
   /** 소리 크기. 없으면 크게 (지금까지와 같다) */
   volume?: 'low' | 'mid' | 'high';
-  /** 연출: full 모두 · light 가볍게 (날아다니는 그림 없이 글자만) */
+  /** 그림: 폰이 느리면 가볍게 (ui/gfx.ts). 없으면 알아서 */
+  look?: Look;
+  /** 0.89.0 까지의 연출 설정 (읽기만 한다) */
   fx?: 'full' | 'light';
   vibrate: boolean;
   /** 나한테 던지기 금지 (설계안 5-4) */
@@ -28,6 +30,7 @@ export interface Settings {
 }
 
 export type Layout = 'auto' | 'tall' | 'wide';
+export type Look = 'auto' | 'full' | 'mid' | 'light' | 'tiny';
 
 export interface LastRoom {
   code: string;
@@ -66,7 +69,13 @@ export function randomProfile(): Profile {
 
 export const loadProfile = () => read<Profile>(K.profile);
 export const saveProfile = (p: Profile) => write(K.profile, p);
-export const loadSettings = (): Settings => ({ sound: true, vibrate: true, layout: 'auto', ...(read<Settings>(K.settings) ?? {}) });
+/** 게임이 도는 동안 장면마다 물어보므로, 글이 그대로면 다시 풀지 않는다 */
+let known: { raw: string | null; s: Settings } | null = null;
+export function loadSettings(): Settings {
+  let raw: string | null = null; try { raw = localStorage.getItem(K.settings); } catch { /* 막힌 브라우저 */ }
+  if (!known || known.raw !== raw) known = { raw, s: { sound: true, vibrate: true, layout: 'auto', ...(read<Settings>(K.settings) ?? {}) } };
+  return { ...known.s };
+}
 export const saveSettings = (s: Settings) => write(K.settings, s);
 export const loadLast = () => read<LastRoom>(K.last);
 export const saveLast = (l: LastRoom | null) => write(K.last, l);
