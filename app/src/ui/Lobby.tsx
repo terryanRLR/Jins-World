@@ -2,6 +2,7 @@
 // 게임 고르기와 규칙 바꾸기는 아래에서 올라오는 큰 판(LobbySheet)에서 한다.
 import type { Meta, Player, ChatMsg } from '../net/room';
 import { GAME_LIST, RULES_VERSION } from '../engine/registry';
+import { hostSeatOf } from '../net/takeover';
 import { Seat } from './Seat';
 import { MAX_PLAYERS } from '../net/room';
 import { play } from '../sound/sfx';
@@ -55,9 +56,10 @@ export function Lobby(props: {
   const seated = entries.filter(([, p]) => p.role === 'player');
   const watchers = entries.filter(([, p]) => p.role === 'spectator');
   const me = players[mySeat];
+  const crown = hostSeatOf(meta.host, players);
   const humans = seated.filter(([, p]) => !p.isNpc);
   const notReady = humans.filter(([seat, p]) => seat !== mySeat && !p.ready);
-  const waiting = humans.filter(([seat, p]) => meta.host?.seat !== seat && !p.ready);
+  const waiting = humans.filter(([seat, p]) => seat !== crown && !p.ready);
   const rulesMismatch = humans.some(([, p]) => p.rulesVersion !== undefined && p.rulesVersion !== RULES_VERSION);
   const game = GAME_LIST.find((g) => g.id === meta.game) ?? GAME_LIST[0];
   const canStart = isHost && seated.length >= 1 && notReady.length === 0 && !rulesMismatch && game.ready;
@@ -95,7 +97,7 @@ export function Lobby(props: {
             <SeatStrip class={`lb-row${seated.length > 4 ? ' over' : ''}`} scroll
               says={{ seats: seated.map(([seat]) => seat), bubbles: props.bubbles, names, players }}>
               {[...seated].sort(([a], [b]) => Number(b === mySeat) - Number(a === mySeat)).map(([seat, p]) => {
-                const hostSeat = meta.host?.seat === seat;
+                const hostSeat = seat === crown;
                 const ok = p.isNpc || hostSeat || !!p.ready;
                 const lv = p.npcLevel ?? 'normal';
                 const chips = props.chips[seat];
@@ -113,7 +115,7 @@ export function Lobby(props: {
         ) : (
           <div class={`lb-seats${slots > 4 ? ' many' : ''}`} style={{ '--cols': oppCols(slots) }}>
             {seated.map(([seat, p]) => {
-              const hostSeat = meta.host?.seat === seat;
+              const hostSeat = seat === crown;
               const ok = p.isNpc || hostSeat || !!p.ready;
               const lv = p.npcLevel ?? 'normal';
               return (
@@ -190,7 +192,7 @@ export function Lobby(props: {
 
       {person && players[person] && (() => {
         const p = players[person];
-        const hostSeat = meta.host?.seat === person;
+        const hostSeat = person === crown;
         const chips = props.chips[person];
         const other = isHost && person !== mySeat;
         return (

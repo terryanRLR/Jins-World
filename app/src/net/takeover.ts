@@ -68,6 +68,16 @@ export function decideTakeover(args: {
   };
 }
 
+/**
+ * 방장이 지금 앉은 자리 (👑 를 붙일 곳). 방장이 나갔다 오면 새 자리에 앉는데 적힌 자리는 옛것이라, 사람(uid)으로 먼저 찾는다.
+ * 못 찾으면 적힌 자리를 그대로 쓴다 (다른 폰으로 제 자리에 막 돌아온 때).
+ */
+export function hostSeatOf(host: Role | undefined, players: Record<string, PlayerLite>): string | undefined {
+  if (!host) return undefined;
+  const sits = (seat: string) => !!players[seat] && !players[seat].isNpc && players[seat].uid === host.uid;
+  return sits(host.seat) ? host.seat : Object.keys(players).find(sits) ?? host.seat;
+}
+
 /** 「돌아온 사람인가요?」 목록: 사람 자리 중 주인이 10초 넘게 자리를 비운 곳 */
 export function reclaimableSeats(
   players: Record<string, PlayerLite>,

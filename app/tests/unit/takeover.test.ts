@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { awayMs, decideTakeover, reclaimableSeats } from '../../src/net/takeover';
+import { awayMs, decideTakeover, hostSeatOf, reclaimableSeats } from '../../src/net/takeover';
 
 const players = {
   s1: { uid: 'u1', joinedAt: 1 },
@@ -79,5 +79,20 @@ describe('자리 되찾기 목록', () => {
     expect(reclaimableSeats(players, presence, 12_000, 'u9')).toEqual(['s1']);
     expect(reclaimableSeats(players, presence, 16_000, 'u9')).toEqual(['s1', 's3']);
     expect(reclaimableSeats(players, presence, 16_000, 'u1')).toEqual(['s3']);
+  });
+});
+
+describe('👑 를 붙일 자리', () => {
+  it('방장이 나갔다 와서 새 자리에 앉으면 새 자리', () => {
+    expect(hostSeatOf({ seat: 'old', uid: 'u2' }, players)).toBe('s2');
+    expect(hostSeatOf({ seat: 's1', uid: 'u1' }, players)).toBe('s1');
+  });
+  it('적힌 자리에 다른 사람이 앉아 있어도 방장 본인을 찾는다', () => {
+    expect(hostSeatOf({ seat: 's1', uid: 'u3' }, players)).toBe('s3');
+  });
+  it('NPC 에게는 안 붙이고, 방장이 자리에 없으면 적힌 자리 그대로', () => {
+    expect(hostSeatOf({ seat: 's9', uid: 'npc' }, players)).toBe('s9');
+    expect(hostSeatOf({ seat: 's2', uid: 'gone' }, players)).toBe('s2');
+    expect(hostSeatOf(undefined, players)).toBeUndefined();
   });
 });
