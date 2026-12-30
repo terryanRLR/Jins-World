@@ -80,7 +80,7 @@ function Tagger(props: { p: number; look: boolean; song: string; last: boolean }
         {look && <path class="tg-ray" d="M-24 -8 L-150 -22 L-150 44z" fill="#fa5252" opacity=".28" />}
       </g>
       <g class="tg-me" style={{ transform: `translate(${x}px, 186px)` }}><path class="tg-leg" d="M-4 14 L-12 30 M4 14 L12 30" stroke="#1864ab" stroke-width="7" stroke-linecap="round" /><rect x="-10" y="-8" width="20" height="26" rx="8" fill="#339af0" /><path class="tg-arm" d="M-9 -2 L-19 8 M9 -2 L19 -10" stroke="#ffe0c2" stroke-width="6" stroke-linecap="round" /><circle cy="-22" r="16" fill="#ffe0c2" /><path d="M-16 -24 q2 -16 16 -16 t16 16 q-16 -8 -32 0z" fill="#5c3b1e" /><circle cx="3" cy="-20" r="2.2" fill="#212529" /><circle cx="10" cy="-20" r="2.2" fill="#212529" /><path d={look ? 'M3 -13 h7' : 'M2 -14 q5 6 9 0'} fill="none" stroke="#212529" stroke-width="2" stroke-linecap="round" /></g>
-      <rect x="10" y="12" width="124" height="34" rx="14" fill="#fff" /><text x="72" y="35" text-anchor="middle" font-size={look ? 22 : 14} font-weight="900" fill={look ? '#e03131' : '#343a40'}>{props.last ? '지금이야! 달려!' : look ? '멈춰!' : props.song || '…'}</text>
+      <rect x="10" y="10" width="180" height="34" rx="14" fill="#fff" /><text x="100" y="33" text-anchor="middle" font-size={look ? 22 : 14} font-weight="900" fill={look ? '#e03131' : '#343a40'}>{props.last ? '지금이야! 달려!' : look ? '멈춰!' : props.song || '…'}</text>
     </svg>
   );
 }
