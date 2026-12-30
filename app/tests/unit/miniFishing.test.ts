@@ -1,5 +1,5 @@
 // 🎣 얼음낚시: 모두 같은 호수, 채기와 밀당의 셈, 큰 놈, 나올 수 있는 점수, NPC, 소리
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   FISH, FI_DT, FI_MS, GIANT_MS, HANDS, LAND_MS, WARN_MS, chainBonus, fishEnd, fishMax, fishNpc, fishPack, fishPlan, inRun, inWarn, isFish, isGiant, isUnder, makeLake, playFishing, startFishing, stepFishing, tapFishing, type Bite, type FiEvent, type FiRun, type FishId, type Lake,
 } from '../../src/engine/mini/fishing';
@@ -9,6 +9,7 @@ import { skillOf, twistsFor } from '../../src/engine/mini/twist';
 import { clampResult, courseDetail, courseMs, courseValue, easeResult, lakeOf, npcCourse } from '../../src/engine/miniCourse';
 import { KINDS, MINI_LEVELS, SOLO_KINDS, groupOf, type MiniLevel } from '../../src/engine/miniMath';
 import * as F from '../../src/sound/fishingSound';
+import { CEIL } from '../../src/sound/sfx';
 import { measure } from './fakeAudio';
 
 const SEEDS = Array.from({ length: 24 }, (_, i) => 1 + i * 89_478_485); const IDS = Object.keys(FISH) as FishId[];
@@ -95,9 +96,12 @@ describe('🎣 점수와 NPC', () => {
 });
 
 describe('🎣 소리', () => {
+  // 소리는 낼 때마다 조금씩 다르다: 씨앗을 정해 늘 같은 순서로 뽑고, 여러 번 뽑아 가장 센 것을 본다 (miniSound.test.ts 와 같다)
+  let seed = 1; let spy: { mockRestore(): void }; beforeAll(() => { spy = vi.spyOn(Math, 'random').mockImplementation(() => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }); }); afterAll(() => spy.mockRestore());
+  const worst = (f: () => void) => Math.max(...Array.from({ length: 8 }, (_, i) => { seed = 1_000 + i * 77; return measure(f, 1.6).came; }));
   it('들리지만 찢어지지 않고, 자주 나는 것은 짧고 작다', () => {
     const often = [F.cast, F.nibble, () => F.reel(0.2), () => F.reel(1), F.creak, F.junk, F.away, () => F.thrash(false)]; const big = [F.dive, () => F.strike(true), F.snap, () => F.landed(1), () => F.landed(6), F.omen, F.crack, F.leap, () => F.thrash(true)];
-    for (const [i, f] of [...often, ...big].entries()) { const m = measure(f, 2); expect(m.peak, `${i}`).toBeGreaterThan(0.02); expect(m.came, `${i}`).toBeLessThan(0.98); expect(m.len, `${i}`).toBeLessThan(i < often.length ? 0.55 : 1.4); }
-    expect(measure(() => F.reel(0.5)).loud).toBeLessThan(measure(F.dive).loud * 0.6); expect(measure(() => { F.leap(); F.reel(1); F.creak(); F.crack(); }, 2).came).toBeLessThan(1);
+    for (const [i, f] of [...often, ...big].entries()) { const m = measure(f, 2); expect(m.peak, `${i}`).toBeGreaterThan(0.02); expect(worst(f), `${i}`).toBeLessThan(0.95); expect(m.len, `${i}`).toBeLessThan(i < often.length ? 0.55 : 1.4); }
+    expect(measure(() => F.reel(0.5)).loud).toBeLessThan(measure(F.dive).loud * 0.6); expect(measure(() => { F.leap(); F.reel(1); F.creak(); F.crack(); }, 2).peak).toBeLessThanOrEqual(CEIL);
   });
 });
