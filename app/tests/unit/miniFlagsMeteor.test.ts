@@ -49,7 +49,7 @@ describe('🚩 청기 백기', () => {
 
 describe('☄️ 운석 피하기', () => {
   it('크기 · 속도 · 방향이 확 다르다: 가장 큰 것은 가장 작은 것의 다섯 배, 가장 빠른 것은 네 배 넘게', () => {
-    for (const s of seeds.slice(0, 40)) for (const lv of MINI_LEVELS) {
+    for (const s of seeds.slice(0, 40).map((x) => x * 6)) for (const lv of MINI_LEVELS) { // 첫 판: 운석 폭풍
       const list = makeMeteors(s, lv).rocks.filter(isRock); const v = list.map((m) => Math.hypot(m.vx, m.vy)); const r = list.map((m) => m.r);
       expect(Math.max(...r) / Math.min(...r)).toBeGreaterThan(5); expect(Math.max(...v) / Math.min(...v)).toBeGreaterThan(4);
       expect(new Set(list.map((m) => m.k))).toEqual(new Set(['pebble', 'rock', 'giant', 'shard', 'comet']));
@@ -64,7 +64,7 @@ describe('☄️ 운석 피하기', () => {
     for (const y of c.flat()) y.rocks.forEach((m, i) => { expect(m.id).toBe(i); if (i) expect(m.t).toBeGreaterThanOrEqual(y.rocks[i - 1].t); expect(m.t).toBeLessThan(y.ms + WARN_MS); if (m.k !== 'shard') expect(m.y).toBeLessThan(0); });
   });
   it('거대 운석은 쪼개지고, 조각은 그 자리에서 튄다', () => {
-    const { rocks } = makeMeteors(9, 'normal'); const g = rocks.find((m) => m.k === 'giant')!;
+    const { rocks } = makeMeteors(12, 'normal'); const g = rocks.find((m) => m.k === 'giant')!;
     expect(rockAlive(g, g.end! - 1)).toBe(true); expect(rockAlive(g, g.end!)).toBe(false);
     const parts = rocks.filter((m) => m.k === 'shard' && m.t === g.end); expect(parts).toHaveLength(4);
     for (const q of parts) expect(Math.hypot(q.x - rockX(g, g.end!), q.y - rockY(g, g.end!))).toBeLessThan(g.r);

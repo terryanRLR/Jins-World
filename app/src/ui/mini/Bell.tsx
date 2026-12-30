@@ -38,8 +38,8 @@ export function BellGame(p: TableProps) {
     let id = 0; const loop = () => {
       const b = now.current.st.bell; const at = t(); const n = seenAt(b, at); const key = `${n}:${b.holds}:${b.step}:${b.list.length ? 1 : 0}`; const s = seen.current;
       if (key !== s.key) {
-        const ten = tenOf(sums(topsAt(b, at))); if (n > s.n && !isStopped()) S.card();
-        if (s.ten && !ten && n > s.n && b.step === 'flip') fx.say(table.current, `${FRUIT_NAME[s.ten]} 열이었는데!`, '#a5d8ff', 24);
+        const ten = tenOf(sums(topsAt(b, at)), b.goal); if (n > s.n && !isStopped()) S.card();
+        if (s.ten && !ten && n > s.n && b.step === 'flip') fx.say(table.current, `${FRUIT_NAME[s.ten]} ${b.goal === 9 ? '아홉이었는데' : '열이었는데'}!`, '#a5d8ff', 24);
         seen.current = { n, t: at, ten, key }; draw((x) => x + 1);
       } else s.t = at;
       id = requestAnimationFrame(loop);
@@ -69,7 +69,7 @@ export function BellGame(p: TableProps) {
   useEffect(() => { const down = (e: KeyboardEvent) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat && !(e.target as HTMLElement | null)?.closest?.('input, textarea')) { e.preventDefault(); ring(); } }; window.addEventListener('keydown', down); return () => window.removeEventListener('keydown', down); }, []);
 
   useTick(250, true); const left = Math.max(0, st.endAt - clockNow()); const sec = Math.ceil(left / 1000); const run = st.goAt > 0 && bell.step === 'flip'; useEffect(() => { if (run && sec <= 5 && sec > 0) S.hurry(sec); }, [sec]);
-  const nm = (x: string) => (x === me ? '나' : names[x] ?? '?'); const rang = Object.keys(bell.rang); const glow = bell.step === 'show' && last?.ok ? last.fruit as Fruit : '';
+  const nine = bell.goal === 9; const nm = (x: string) => (x === me ? '나' : names[x] ?? '?'); const rang = Object.keys(bell.rang); const glow = bell.step === 'show' && last?.ok ? last.fruit as Fruit : '';
   const order = last ? [...last.win, ...last.second, ...Object.keys(last.ms).filter((x) => !last.win.includes(x) && !last.second.includes(x) && !last.wrong.includes(x)).sort((a, b) => last.ms[a] - last.ms[b]), ...last.wrong] : [];
   return (
     <div class={`mini-box full bl k${bell.piles}`}>
@@ -79,14 +79,14 @@ export function BellGame(p: TableProps) {
         {bell.step !== 'flip' && (
           <div class={`bl-call${bell.step === 'show' ? (last?.ok ? ' ok' : ' bad') : ''}`} role="status">
             {bell.step === 'hold' ? <><b>땡! 누가 먼저였을까?</b><span class="bl-faces">{rang.map((x) => players[x] && <Avatar key={x} avatar={players[x].avatar} size={38} ring={players[x].color} />)}</span></>
-              : last && <><b>{last.ok ? <>{glow && <FruitIcon f={glow} />} {FRUIT_NAME[last.fruit as Fruit]} 딱 열 개!</> : '땡! 열이 아니에요'}</b>
+              : last && <><b>{last.ok ? <>{glow && <FruitIcon f={glow} />} {FRUIT_NAME[last.fruit as Fruit]} 딱 {nine ? '아홉' : '열'} 개!</> : nine ? '땡! 아홉이 아니에요' : '땡! 열이 아니에요'}</b>
                 <ol>{order.slice(0, 4).map((x) => <li key={x} class={last.wrong.includes(x) ? 'no' : last.win.includes(x) ? 'win' : ''}><span>{last.win.includes(x) ? '🔔' : last.wrong.includes(x) ? '🙈' : '·'} {nm(x)}</span><small>{secs(last.ms[x] ?? 0)}</small><i>{last.win.includes(x) ? '+3' : last.second.includes(x) ? '+1' : last.wrong.includes(x) ? '−1' : ''}</i></li>)}</ol></>}
           </div>
         )}
       </div>
       <button ref={bellBtn} class={`bl-btn${can ? ' live' : ''}`} disabled={!can} aria-label="종 치기" onPointerDown={(e) => { e.preventDefault(); ring(); }}>
         <BellArt shake={bell.step === 'hold' || wait} />
-        <span>{rest > 0 && bell.step === 'flip' ? `카드 ${rest}장 동안 쉬어요` : bell.step === 'flip' && !wait ? '같은 과일이 딱 열 개면 종!' : wait && bell.step === 'flip' ? '땡!' : '\u00a0'}</span>
+        <span>{rest > 0 && bell.step === 'flip' ? `카드 ${rest}장 동안 쉬어요` : bell.step === 'flip' && !wait ? `같은 과일이 딱 ${nine ? '아홉' : '열'} 개면 종!` : wait && bell.step === 'flip' ? '땡!' : '\u00a0'}</span>
       </button>
       {fx.layer}
     </div>

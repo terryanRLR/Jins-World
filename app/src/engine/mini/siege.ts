@@ -171,7 +171,9 @@ export function scars(P: string[], b: Pick<Board, 'fly' | 'wind'>): { t: number;
 export const landAfter = (P: string[], b: Pick<Board, 'fly' | 'wind' | 'land'>, until = 99): number[] => scars(P, b).filter((c) => c.t <= until).reduce((h, c) => dig(h, c.x, c.y, c.r), heightsOf(b.land));
 
 /** 새 차례: 땅과 자리를 옮겨 적고, 바람이 바뀌고, 연못이 차오르고, 가끔 선물이 내려온다 */
-export function siegeTurn<B extends Board>(b: B, P: string[], lv: MiniLevel, p: Dice): B {
+/** 🌪️ 돌발 규칙 「태풍 부는 날」의 바람 세기 */
+export const stormWind = (lv: MiniLevel): [number, number] => by(lv, [4, 6], [6, 8], [7, 9]);
+export function siegeTurn<B extends Board>(b: B, P: string[], lv: MiniLevel, p: Dice, storm = false): B {
   const turn = b.turn + 1; const h = landAfter(P, b); const on = { ...b.on, ...b.to };
   const pond = turn >= riseTurn(lv) ? b.pond + RISE : b.pond; const m = windMax(lv);
   let gift = Object.keys(b.won).length ? -1 : b.gift; if (gift >= 0 && groundAt(h, gift) < pond) gift = -1;
@@ -180,7 +182,7 @@ export function siegeTurn<B extends Board>(b: B, P: string[], lv: MiniLevel, p: 
     const dry = Array.from({ length: Math.floor(b.wide / 4) - 3 }, (_, i) => 8 + i * 4).filter((x) => groundAt(h, x) > pond + 2); const far = dry.filter((x) => P.every((q) => b.out[q] !== undefined || Math.abs(on[q] - x) > 11));
     if (far.length) gift = p.of(far);
   }
-  return { ...b, turn, land: landOf(h), pond, wind: p.int(-m, m), gift, on, to: {}, won: {}, moves: {}, fx: {}, fly: [], hits: [], len: 0 };
+  return { ...b, turn, land: landOf(h), pond, wind: storm ? p.int(...stormWind(lv)) * (p.chance(0.5) ? 1 : -1) : p.int(-m, m), gift, on, to: {}, won: {}, moves: {}, fx: {}, fly: [], hits: [], len: 0 };
 }
 
 const near = (ax: number, ay: number, bx: number, by: number) => Math.sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by));

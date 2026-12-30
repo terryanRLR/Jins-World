@@ -19,7 +19,7 @@ function ok(r: ReturnType<typeof minigames.apply>): MiniState {
 }
 /** 한 가지 게임으로 시작해서 소개를 넘긴다 */
 function go(kind: MiniKind, seats = four, seed = 7, s: Partial<MiniSettings> = {}): MiniState {
-  const st = minigames.init({ pick: kind, ...s }, ctx(0, seats), seed);
+  const st = minigames.init({ twist: 'off', pick: kind, ...s }, ctx(0, seats), seed);
   expect(st.phase).toBe('intro');
   expect(st.kind).toBe(kind);
   return minigames.tick(st, ctx(INTRO_MS, seats))!;
@@ -220,17 +220,17 @@ describe('미니게임 · 연속 모드 · 대리 · 보너스', () => {
     expect(minigames.settingsSchema!.find((d) => d.key === 'rounds')!.options.map((o) => o.value)).toEqual([1, 3, 5, 7]);
     for (const pick of ['series', 'meteor', 'bomb'] as const) {
       const seats = (['easy', 'normal', 'hard'] as NpcLevel[]).map((l) => seat(l, { isNpc: true, npcLevel: l }));
-      let st = minigames.init({ pick, rounds: 1 }, ctx(0, seats), 5); let now = 0;
+      let st = minigames.init({ twist: 'off', pick, rounds: 1 }, ctx(0, seats), 5); let now = 0;
       for (let i = 0; i < 400 && st.phase !== 'final'; i++) { now += 500; st = minigames.tick(st, ctx(now, seats)) ?? st; }
       expect(st.phase).toBe('final'); expect(st.kinds).toHaveLength(1); expect(Object.keys(st.bonus).length).toBeGreaterThan(0);
     }
   });
   it('옛 방에 저장된 스위치(난이도 없음 · 모르는 값)는 보통으로 읽는다', () => {
-    const st = minigames.init({ pick: 'mash', level: 'wild' as never }, ctx(0, four), 1);
+    const st = minigames.init({ twist: 'off', pick: 'mash', level: 'wild' as never }, ctx(0, four), 1);
     expect(st.s.level).toBe('normal'); expect(minigames.normalize({ s: { rounds: '1' } }).s).toMatchObject({ rounds: 1, level: 'normal' });
   });
   it('폭탄 셈 문제도 난이도를 따른다', () => {
-    const max = (level: 'easy' | 'hard') => { let m = 0; for (let s = 1; s < 60; s++) m = Math.max(m, quizAnswer(go('bomb', four, s, { level }).quiz)); return m; };
+    const max = (level: 'easy' | 'hard') => { let m = 0; for (let s = 1; s < 240; s++) { const q = go('bomb', four, s, { level }); if (q.bd === 0) m = Math.max(m, quizAnswer(q.quiz)); } return m; };
     expect(max('easy')).toBeLessThanOrEqual(45); expect(max('hard')).toBeGreaterThan(60);
   });
   it('자리를 비운 사람은 「보통」 NPC 가 대신 한다', () => {

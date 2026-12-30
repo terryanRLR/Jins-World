@@ -14,7 +14,7 @@ const seat = (id: string, o: Partial<SeatInfo> = {}): SeatInfo => ({ id, isNpc: 
 const npc = (id: string, n: NpcLevel) => seat(id, { isNpc: true, npcLevel: n });
 const people = P.map((x) => seat(x));
 const wash = (s: MiniState) => minigames.normalize(JSON.parse(JSON.stringify(s)));
-const start = (seats = people, level: MiniState['s']['level'] = 'normal', seed = 5) => wash(minigames.tick(minigames.init({ pick: 'siege', rounds: 1, level }, { now: 0, seats }, seed), { now: INTRO_MS, seats })!);
+const start = (seats = people, level: MiniState['s']['level'] = 'normal', seed = 5) => wash(minigames.tick(minigames.init({ twist: 'off', pick: 'siege', rounds: 1, level }, { now: 0, seats }, seed), { now: INTRO_MS, seats })!);
 const act = (st: MiniState, who: string, a: MiniAction, now: number, seats = people) => { const r = minigames.apply(st, who, a, { now, seats }); if (isError(r)) throw new Error(r.error); return wash(r); };
 /** 평평한 땅(높이 20) 위에 세 사람. 바람 없음 */
 const flat = (o: Partial<Battle> = {}): Battle => ({ ...EMPTY_BATTLE, turn: 1, wide: 120, land: 'k'.repeat(61), pond: 6, wind: 0, gift: -1, bag: { a: 'btu', b: 'btu', c: 'btu' }, on: { a: 20, b: 60, c: 100 }, hp: { a: 4, b: 4, c: 4 }, ...o });

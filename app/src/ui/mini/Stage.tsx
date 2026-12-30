@@ -9,6 +9,12 @@ import { Particles } from './particles';
 import { playNow } from './playClock';
 
 type G = CanvasRenderingContext2D;
+/** 돌발 규칙 「좌우 반대」: 손가락의 가로 자리와 ← → 키를 뒤집는다 (ui/mini/twist.tsx 가 판마다 켜고 끈다) */
+let mirror = false;
+export const setMirror = (on: boolean) => { mirror = on; };
+export const mirrored = () => mirror;
+const SWAP: Record<string, string> = { ArrowLeft: 'ArrowRight', ArrowRight: 'ArrowLeft' };
+export const keyOf = (key: string) => (mirror ? SWAP[key] ?? key : key);
 export interface Pointer { x: number; y: number; type: 'down' | 'move' | 'up'; touch: boolean; /** 손가락마다 다른 번호 (두 손가락으로 하는 게임) */ id?: number; /** 손가락이 닿은 시각 (e.timeStamp). 화면이 버벅여도 정확하다 */ at?: number }
 
 const slow = () => (navigator.hardwareConcurrency ?? 8) <= 4;
@@ -30,6 +36,8 @@ export function Stage(props: {
   /** 판 안 좌표 (화면 px) */
   onPointer?: (p: Pointer, w: number, h: number) => void;
   children?: ComponentChildren;
+  /** 「좌우 반대」를 이 화면이 스스로 한다 (당겨서 쏘는 게임) */
+  own?: boolean;
   /** 3D 게임: 위에 얹는 그림의 촘촘함과 1초에 많아야 몇 장 (ui/gfx.ts) */
   spec?: () => { over: number; fps: number };
 }) {
@@ -54,7 +62,8 @@ export function Stage(props: {
     if (!c || !f) return;
     if (type === 'down') { e.preventDefault(); try { c.setPointerCapture?.(e.pointerId); } catch { /* 없어도 된다 */ } }
     const b = c.getBoundingClientRect();
-    f({ x: e.clientX - b.left, y: e.clientY - b.top, type, touch: e.pointerType !== 'mouse', id: e.pointerId, at: e.timeStamp }, b.width, b.height);
+    const x = e.clientX - b.left;
+    f({ x: mirror && !now.current.own ? b.width - x : x, y: e.clientY - b.top, type, touch: e.pointerType !== 'mouse', id: e.pointerId, at: e.timeStamp }, b.width, b.height);
   };
   return (
     <div class={`mst ${props.class ?? ''}`}>

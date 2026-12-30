@@ -40,7 +40,7 @@ export function SudokuGame(p: GameProps) {
     const down = (e: KeyboardEvent) => {
       if (/^[1-6]$/.test(e.key)) { putNow.current(Number(e.key)); return; }
       const d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -(q?.n ?? 4), ArrowDown: q?.n ?? 4 }[e.key]; if (!d || !q) return;
-      e.preventDefault(); setSel((s) => { const t = s + d; return t < 0 || t >= q.n * q.n ? s : t; });
+      e.preventDefault(); setSel((s) => { const t = p.st.tw === 'flip' ? s - d : s + d; return t < 0 || t >= q.n * q.n ? s : t; });
     };
     window.addEventListener('keydown', down); return () => window.removeEventListener('keydown', down);
   }, [q]);

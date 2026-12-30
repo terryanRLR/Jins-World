@@ -1,6 +1,6 @@
 // 콩알총 대소동의 NPC: 어느 쪽으로 걸을지만 정한다 (쏘는 것은 누구나 저절로). 들판 셈(world.ts) 안에서 돌아서, 어느 폰에서나 같은 쪽으로 걷는다.
 // 먹깨비가 적은 쪽으로 비키면서, 쓰러진 사람에게 달려가고, 콩과 선물을 줍고, 식구들에게서 너무 멀어지지 않는다.
-import { COS, DIRS, SIN, SPAN, U, hash, isBoss } from './data';
+import { COS, DIRS, DRAGON, LID, SIN, SPAN, U, hash, isBoss } from './data';
 import { HELP_R, crowd, type Plan, type World } from './world';
 
 /** 난이도마다: 얼마나 앞을 보나 · 겁 · 딴생각 · 줍는 욕심 */
@@ -21,7 +21,7 @@ export function steer(p: Plan, w: World, i: number): number {
   // 바닥의 빨간 동그라미와 날아오는 씨앗
   let runX = 0; let runY = 0; for (let j = 0; j < w.nz; j++) if (w.zk[j] === 1) { const dx = x - w.zx[j]; const dy = y - w.zy[j]; const l = Math.sqrt(dx * dx + dy * dy) || 1; if (l < w.zr[j] + 500) { runX += (dx / l) * 6 * m.fear; runY += (dy / l) * 6 * m.fear; } }
   for (let j = 0; j < w.ns; j++) { const dx = x - w.sx[j]; const dy = y - w.sy[j]; const d = dx * dx + dy * dy; if (d < 5e6 && dx * w.svx[j] + dy * w.svy[j] > 0) { const s = dx * w.svy[j] - dy * w.svx[j] > 0 ? 1 : -1; const v = Math.sqrt(w.svx[j] ** 2 + w.svy[j] ** 2) || 1; runX += (w.svy[j] / v) * s * 1.6 * m.fear; runY -= (w.svx[j] / v) * s * 1.6 * m.fear; } }
-  for (let j = 0; j < w.ne; j++) if (isBoss(w.ek[j])) { const dx = x - w.ex[j]; const dy = y - w.ey[j]; const l = Math.sqrt(dx * dx + dy * dy) || 1; if (l < 5_200) { runX += (dx / l) * 3 * m.fear; runY += (dy / l) * 3 * m.fear; } if (w.es[j] && l < 9_000 && w.ek[j] === 7) { const s = dx * SIN[w.ed[j]] - dy * COS[w.ed[j]] > 0 ? 1 : -1; runX += SIN[w.ed[j]] * s * 4 * m.fear; runY -= COS[w.ed[j]] * s * 4 * m.fear; } }
+  for (let j = 0; j < w.ne; j++) if (isBoss(w.ek[j])) { const dx = x - w.ex[j]; const dy = y - w.ey[j]; const l = Math.sqrt(dx * dx + dy * dy) || 1; if (l < 5_200) { runX += (dx / l) * 3 * m.fear; runY += (dy / l) * 3 * m.fear; } if (l < 9_000 && ((w.ek[j] === LID && w.es[j]) || (w.ek[j] === DRAGON && w.es[j] > 2))) { const s = dx * SIN[w.ed[j]] - dy * COS[w.ed[j]] > 0 ? 1 : -1; runX += SIN[w.ed[j]] * s * 4 * m.fear; runY -= COS[w.ed[j]] * s * 4 * m.fear; } }
   let pick = -1; let most = -Infinity; const danger = crowd(w, x, y);
   for (let a = 0; a < 16; a++) {
     const d = (a * 4 + (i % 2) * 2) % DIRS; const ux = COS[d]; const uy = SIN[d]; let v = ux * (gx + runX) + uy * (gy + runY); v -= (crowd(w, x + ux * 1_700, y + uy * 1_700) * 0.62 + crowd(w, x + ux * 3_600, y + uy * 3_600) * 0.24) * m.fear;

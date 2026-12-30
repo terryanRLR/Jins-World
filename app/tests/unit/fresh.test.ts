@@ -36,7 +36,7 @@ describe('뽑기', () => {
 /** 게임을 여러 번 이어 한다. 심판처럼 나온 것을 모아 다음 게임에 넘긴다 */
 function night(pick: string, level: MiniLevel, games: number, take: (st: MiniState) => number[]): number[][] {
   let seen: Seen = {}; const out: number[][] = []; let now = 1_000;
-  for (let g = 0; g < games; g++) { const c = ctx(now, seen); const st = minigames.init({ pick: pick as 'vote', rounds: 1, level }, c, g * 7717 + 3); now += INTRO_MS + 100; const go = minigames.tick(st, { ...c, now })!; out.push(take(go)); seen = mergeSeen(seen, minigames.seen!(minigames.normalize(JSON.parse(JSON.stringify(go))))); now += 60_000; }
+  for (let g = 0; g < games; g++) { const c = ctx(now, seen); const st = minigames.init({ twist: 'off', pick: pick as 'vote', rounds: 1, level }, c, g * 7717 + 3); now += INTRO_MS + 100; const go = minigames.tick(st, { ...c, now })!; out.push(take(go)); seen = mergeSeen(seen, minigames.seen!(minigames.normalize(JSON.parse(JSON.stringify(go))))); now += 60_000; }
   return out;
 }
 const again = (list: number[][], back: number) => list.some((x, i) => list.slice(Math.max(0, i - back), i).some((y) => y.some((v) => x.includes(v))));

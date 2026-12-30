@@ -1,6 +1,6 @@
 // 🚦 신호등 반응속도 화면: 세 번. 초록이 실제로 그려진 때부터 누른 때까지를 이 폰에서 잰다.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { FAKE_MS, signalsOf } from '../../engine/miniCourse';
+import { FAKE_MS, signalsOf, trickSignals } from '../../engine/miniCourse';
 import { REACTION_FALSE, REACTION_TRIES, reactionAvg, reactionResult } from '../../engine/miniMath';
 import { buzz } from '../../sound/sfx';
 import * as S from '../../sound/miniSound';
@@ -11,7 +11,7 @@ import { playNow, toPlay } from './playClock';
 type Light = 'red' | 'yellow' | 'blue' | 'green' | 'off';
 
 export function Reaction(p: GameProps) {
-  const list = signalsOf(p.st.seed, p.st.s.level);
+  const trick = p.st.tw === 'trick'; const list = (trick ? trickSignals : signalsOf)(p.st.seed, p.st.s.level);
   const [tries, setTries] = useState<number[]>([]);
   const mine = useRef<number[]>([]);
   const c = useCourse(p, () => reactionAvg(mine.current), true);
@@ -58,7 +58,7 @@ export function Reaction(p: GameProps) {
     <div class="mini-box full">
       <div class="mr-tries">{Array.from({ length: REACTION_TRIES }, (_, i) => <span key={i} class={`${i === light.i && !c.done ? 'now' : ''}${tries[i] !== undefined ? (tries[i] < 0 ? ' no' : ' ok') : ''}`}>{i + 1}번 <b>{tries[i] === undefined ? '…' : tries[i] < 0 ? '땡' : `${tries[i]}ms`}</b></span>)}</div>
       <button ref={box} class={`mr-box ${c.done ? 'off' : light.on}${light.on === 'green' && !c.done && got === undefined ? ' mini-light green' : ''}`} onPointerDown={tap} aria-label={label}>
-        <span class="mr-lamps" aria-hidden="true">{(p.st.s.level === 'hard' ? ['red', 'yellow', 'blue', 'green'] : ['red', 'yellow', 'green']).map((x) => <i key={x} class={`${x}${light.on === x && !c.done ? ' on' : ''}`} />)}</span>
+        <span class="mr-lamps" aria-hidden="true">{(p.st.s.level === 'hard' || trick ? ['red', 'yellow', 'blue', 'green'] : ['red', 'yellow', 'green']).map((x) => <i key={x} class={`${x}${light.on === x && !c.done ? ' on' : ''}`} />)}</span>
         <b>{label}</b>
         <small>{c.done ? '결과를 기다려요' : got === undefined && light.on !== 'green' ? '초록이 되면 아무 데나 눌러요' : ' '}</small>
       </button>

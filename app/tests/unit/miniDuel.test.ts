@@ -14,7 +14,7 @@ const seat = (id: string, o: Partial<SeatInfo> = {}): SeatInfo => ({ id, isNpc: 
 const npc = (id: string, npcLevel: NpcLevel) => seat(id, { isNpc: true, npcLevel });
 const P = ['a', 'b', 'c']; const people = P.map((x) => seat(x));
 const wash = (s: MiniState) => minigames.normalize(JSON.parse(JSON.stringify(s)));
-const start = (seats = people, level: MiniState['s']['level'] = 'normal', seed = 5) => wash(minigames.tick(minigames.init({ pick: 'duel', rounds: 1, level }, { now: 0, seats }, seed), { now: INTRO_MS, seats })!);
+const start = (seats = people, level: MiniState['s']['level'] = 'normal', seed = 5) => wash(minigames.tick(minigames.init({ twist: 'off', pick: 'duel', rounds: 1, level }, { now: 0, seats }, seed), { now: INTRO_MS, seats })!);
 const act = (st: MiniState, who: string, a: MiniAction, now: number, seats = people) => { const r = minigames.apply(st, who, a, { now, seats }); if (isError(r)) throw new Error(r.error); return wash(r); };
 /** 아래쪽 줄을 그려서 판을 만든다 */
 const board = (...rows: string[]): ParcelRun => ({ ...startParcel('normal'), grid: '.'.repeat((PROWS - rows.length) * PW) + rows.join('') });

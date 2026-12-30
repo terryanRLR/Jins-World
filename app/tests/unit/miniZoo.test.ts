@@ -13,7 +13,7 @@ const seat = (id: string, o: Partial<SeatInfo> = {}): SeatInfo => ({ id, isNpc: 
 const npc = (id: string, npcLevel: NpcLevel) => seat(id, { isNpc: true, npcLevel });
 const P = ['a', 'b', 'c']; const people = P.map((x) => seat(x));
 const wash = (s: MiniState) => minigames.normalize(JSON.parse(JSON.stringify(s)));
-const start = (seats = people, level: MiniState['s']['level'] = 'normal', seed = 5, o: Partial<MiniState['s']> = { zoo: 'last' }) => wash(minigames.tick(minigames.init({ pick: 'zoo', rounds: 1, level, ...o }, { now: 0, seats }, seed), { now: INTRO_MS, seats })!);
+const start = (seats = people, level: MiniState['s']['level'] = 'normal', seed = 5, o: Partial<MiniState['s']> = { zoo: 'last' }) => wash(minigames.tick(minigames.init({ twist: 'off', pick: 'zoo', rounds: 1, level, ...o }, { now: 0, seats }, seed), { now: INTRO_MS, seats })!);
 const act = (st: MiniState, who: string, a: MiniAction, now: number, seats = people) => { const r = minigames.apply(st, who, a, { now, seats }); if (isError(r)) throw new Error(r.error); return wash(r); };
 /** 쉬움(6×6) 판을 그려서 만든다 */
 const board = (...rows: string[]): ZooRun => ({ ...startZoo(3, 'easy'), cells: rows.join('') });

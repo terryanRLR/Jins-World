@@ -10,7 +10,7 @@ import { Hud, useCourse, type GameProps } from './common';
 import { drawAim, drawBall, drawFlag, drawHole, layGolf, toField, toScreen, type Lay } from './golfArt';
 import { Particles } from './particles';
 import { label } from './siegeArt';
-import { Stage, type Pointer } from './Stage';
+import { Stage, keyOf, mirrored, type Pointer } from './Stage';
 import { isStopped } from './playClock';
 
 /** 넣은 뒤 다음 홀로 · 물에서 건지기 */
@@ -80,13 +80,13 @@ export function GolfGame(p: GameProps & { color?: string }) {
     if (q.type === 'up') { const a = aim.current; pull.current = null; aim.current = null; if (a) hit(a.x, a.y, a.pow); redraw(); return; }
     u.x = q.x; u.y = q.y; const dx = u.x0 - q.x; const dy = u.y0 - q.y; const d = Math.hypot(dx, dy);
     // 처음 자리로 돌아오면 안 친다
-    if (d < 14 || R.mode !== 'aim') { aim.current = null; return; } const f = toField(R.lay, dx / d, dy / d); const pow = Math.max(POW_MIN, Math.min(100, ((d - 10) / Math.max(100, Math.min(190, Math.max(w, h) * 0.4))) * 100)); aim.current = { ...f, pow };
+    if (d < 14 || R.mode !== 'aim') { aim.current = null; return; } const f = toField(R.lay, (mirrored() ? -dx : dx) / d, dy / d); const pow = Math.max(POW_MIN, Math.min(100, ((d - 10) / Math.max(100, Math.min(190, Math.max(w, h) * 0.4))) * 100)); aim.current = { ...f, pow };
     if (Math.floor(pow / 10) !== u.tick) { u.tick = Math.floor(pow / 10); S.stretch(pow / 100); buzz(6); }
   };
   // 키보드: 왼쪽 · 오른쪽으로 돌리고, 위 · 아래로 힘, 스페이스로 친다
   const keys = useRef<(e: KeyboardEvent) => void>(() => {}); keys.current = (e) => {
-    if (isStopped() || !c.running() || R.mode !== 'aim') return; const H = hand.current; const d = e.shiftKey ? 8 : 2;
-    if (e.key === 'ArrowLeft') H.a -= d; else if (e.key === 'ArrowRight') H.a += d; else if (e.key === 'ArrowUp') H.pow = Math.min(100, H.pow + d); else if (e.key === 'ArrowDown') H.pow = Math.max(POW_MIN, H.pow - d); else if (e.key === ' ' || e.key === 'Enter') { if (!H.on) { H.on = true; e.preventDefault(); return; } if (!e.repeat) { const a = handAim(); H.on = false; hit(a.x, a.y, a.pow); } e.preventDefault(); return; } else return; H.on = true; e.preventDefault();
+    if (isStopped() || !c.running() || R.mode !== 'aim') return; const H = hand.current; const d = e.shiftKey ? 8 : 2; const way = keyOf(e.key);
+    if (way === 'ArrowLeft') H.a -= d; else if (way === 'ArrowRight') H.a += d; else if (e.key === 'ArrowUp') H.pow = Math.min(100, H.pow + d); else if (e.key === 'ArrowDown') H.pow = Math.max(POW_MIN, H.pow - d); else if (e.key === ' ' || e.key === 'Enter') { if (!H.on) { H.on = true; e.preventDefault(); return; } if (!e.repeat) { const a = handAim(); H.on = false; hit(a.x, a.y, a.pow); } e.preventDefault(); return; } else return; H.on = true; e.preventDefault();
   };
   useEffect(() => { const f = (e: KeyboardEvent) => keys.current(e); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
 
@@ -94,7 +94,7 @@ export function GolfGame(p: GameProps & { color?: string }) {
   return (
     <div class="mini-box full gf">
       <Hud c={c} total={plan.ms}>⛳ {R.k + 1}/{holes.length}홀 <small>{R.mode === 'end' ? '다 끝냈어요' : `파 ${h.par} · ${Math.min(SHOT_MAX, R.n)}타${sum ? ` · 모두 ${sum + (R.mode === 'in' ? 0 : R.n)}타` : ''}`}</small></Hud>
-      <Stage label={`${R.k + 1}번 홀 ${h.name}. 뒤로 당겼다 놓아서 공 치기`} class="golf" step={step} draw={paint} onPointer={point}>
+      <Stage label={`${R.k + 1}번 홀 ${h.name}. 뒤로 당겼다 놓아서 공 치기`} class="golf" own step={step} draw={paint} onPointer={point}>
         {c.running() && R.k === 0 && R.n === 0 && !pull.current && <span class="mst-tip gf-tip">👆 아무 데나 누르고 뒤로 당겼다 놓아요. 처음 자리로 돌아오면 안 쳐요</span>}
       </Stage>
     </div>

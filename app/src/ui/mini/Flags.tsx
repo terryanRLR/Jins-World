@@ -86,7 +86,7 @@ export function Flags(p: GameProps) {
       <Hud c={c} total={courseMs('flags', p.st.seed, p.st.s.level)} right={`${Math.min(i + (phase === 'ready' ? 0 : 1), cmds.length)}/${cmds.length}`}>🚩 {total()}점</Hud>
       <div class={`fl-say ${mood}`} aria-live="assertive">
         {c.done ? `끝! ${right()}개 맞혔어요` : phase === 'ready' ? '준비…' : phase === 'ask' ? <span key={i}>{cmd.text}</span> : judged ? '⭕ 맞았어요!' : `❌ 「${cmd.text}」`}
-        {ask && <i key={`b${i}`} style={{ animationDuration: `${cmd.to - cmd.from}ms` }} />}
+        {ask && <i key={`b${i}`} style={{ animationDuration: `${(cmd.to - cmd.from) / c.pace}ms` }} />}
       </div>
       <div class="fl-stage" ref={man}><Helper pos={up.current} mood={mood} /></div>
       <div class="fl-keys">

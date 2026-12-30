@@ -1,10 +1,10 @@
 // 🌱 콩알총 대소동의 규칙: 들판 셈이 어디서나 같은가 · 적었다 읽어도 이어지나 · 무기 · 먹깨비 · 쓰러지고 일어나기 · 선물 · 카드 · 물결의 끝 · NPC 솜씨. 폰 여러 대는 kongNet.test.ts.
 import { describe, expect, it } from 'vitest';
 import { GAME_ABOUT } from '../../src/data/gameAbout';
-import { KONG_DEFAULTS, PICK_EACH, PICK_MS, choose, fameOf, fledOf, kong, offerOf, picking, praiseOf, routeOf, sackAt, sacksOf, starsOf, type KongState } from '../../src/engine/kong';
-import { ARMS, BAG, CARDS, FIELD, FOES, HELPS, INFO, KING, LAYER, LID, MAX_ARMS, MAX_HELPS, MAX_LV, NEW_GEAR, ROUTES, SHOTS, SPAN, WAVES, cardText, isArm, isBoss, lvOf, modsOf, ownedOf, raise, rocksOf, type Arm, type Card, type Gear } from '../../src/engine/kong/data';
+import { KONG_DEFAULTS, PICK_EACH, PICK_MS, choose, fameOf, fledOf, kong, offerOf, picking, praiseOf, fieldOf, routeOf, sackAt, sacksOf, starsOf, type KongState } from '../../src/engine/kong';
+import { ARMS, BAG, BOMBER, CARDS, DRAGON, FIELD, FIELDS, FLOORS, FOES, GRIND, GUARD, HELPS, INFO, KING, LAYER, LID, MOLE, SHIELD, THUNDER, TWISTS, MAX_ARMS, MAX_HELPS, MAX_LV, NEW_GEAR, ROUTES, SHOTS, SPAN, WAVES, cardText, dealNos, dealOf, floorsOf, isArm, isBoss, lvOf, modsOf, ownedOf, raise, rocksOf, waveOf, type Arm, type Card, type Gear } from '../../src/engine/kong/data';
 import { batchAt, loggedKey, packBatch, packKeys, unpackBatch } from '../../src/engine/kong/sync';
-import { HELP_T, SAFE, SELF_T, STATS, TEAM_T, beat, copyWorld, newWorld, packWorld, planOf, unpackWorld, type Env, type Event, type World } from '../../src/engine/kong/world';
+import { HELP_T, SAFE, SELF_T, STATS, TEAM_T, beat, copyWorld, newWorld, packWorld, planOf, unpackWorld, type Env, type Event, type Plan, type World } from '../../src/engine/kong/world';
 import { act, advance, pendingSeats, startLocal, type LocalSession } from '../../src/local/session';
 import { isError, type NpcLevel, type SeatInfo } from '../../src/engine/types';
 
@@ -12,20 +12,20 @@ const seat = (id: string, o: Partial<SeatInfo> = {}): SeatInfo => ({ id, isNpc: 
 const npcs = (n: number, l: NpcLevel): SeatInfo[] => Array.from({ length: n }, (_, i) => seat(`n${i}`, { isNpc: true, npcLevel: l }));
 const wash = (s: unknown): KongState => kong.normalize(JSON.parse(JSON.stringify(s)));
 const up = (l: [Card, number][], g: Gear = NEW_GEAR): Gear => { for (const [c, n] of l) for (let i = 0; i < n; i++) g = raise(g, c); return g; };
-const env = (n: number, o: Partial<Env> = {}): Env => ({ seed: 11, stage: 1, wave: 0, gear: Array(n).fill(NEW_GEAR), level: Array(n).fill('normal'), taste: 'normal', spare: 1, ...o });
+const env = (n: number, o: Partial<Env> = {}): Env => ({ seed: 11, stage: 1, wave: 0, field: 'bean', gear: Array(n).fill(NEW_GEAR), level: Array(n).fill('normal'), taste: 'normal', spare: 1, ...o });
 const AUTO = '*'.charCodeAt(0); const STILL = '.'.charCodeAt(0);
 const same = (a: World, b: World) => { expect(packWorld(a)).toBe(packWorld(b)); };
 /** 먹깨비 하나를 세워 둔다 */
 const put = (w: World, k: number, x: number, y: number, hp = 1_000): number => { const i = w.ne++; w.eid[i] = w.ids++; w.ek[i] = k; w.ex[i] = w.eox[i] = x; w.ey[i] = w.eoy[i] = y; w.eh[i] = hp; w.eg[i] = 0; w.es[i] = 0; w.ea[i] = 0; w.ed[i] = 0; w.ekx[i] = 0; w.eky[i] = 0; w.em[i] = 0; w.ez[i] = 0; return i; };
 /** 새 먹깨비가 안 오는 빈 들판 */
-const quiet = (n: number, o: Partial<Env> = {}) => { const p = { ...planOf(env(n, o)), cap: 0, rocks: [], end: 1e6, boss: -1 }; const w = newWorld(p); w.mobs = 99; w.bag = 1; return { p, w }; };
+const quiet = (n: number, o: Partial<Env> = {}, more: Partial<Plan> = {}) => { const p = { ...planOf(env(n, o)), cap: 0, rocks: [], end: 1e6, boss: -1, ...more }; const w = newWorld(p); w.mobs = 99; w.bag = 1; return { p, w }; };
 
 describe('들판 셈', () => {
   it('같은 글자를 넣으면 똑같고, 적었다 읽어도 · 베껴도 똑같이 이어진다', () => {
-    const strong = up([['pea', 4], ['fan', 5], ['bomb', 3], ['tofu', 5], ['oil', 3]]); const other = up([['whip', 5], ['boom', 5], ['zap', 5], ['stink', 5]]); const third = up([['puff', 5], ['mine', 5], ['bomb', 5]]);
-    for (const wave of [2, 6, 7]) {
-      const p = planOf(env(4, { wave, stage: wave + 1, gear: [strong, other, third, NEW_GEAR], level: ['easy', 'normal', 'hard', 'normal'] })); const keys = [AUTO, AUTO, AUTO, 'c'.charCodeAt(0)]; const a = newWorld(p); let b = newWorld(p); let c = newWorld(p);
-      while (!a.over && a.t < 900) { beat(p, a, keys); beat(p, b, keys); beat(p, c, keys); if (a.t % 10 === 0) { const raw = packWorld(b); b = unpackWorld(4, raw)!; expect(packWorld(b)).toBe(raw); } if (a.t % 70 === 0) c = copyWorld(c); if (a.t % 30 === 0) { same(a, b); same(a, c); } } expect(a.kills).toBeGreaterThan(60); same(a, b); same(a, c);
+    const strong = up([['pea', 4], ['fan', 5], ['bomb', 3], ['tofu', 5], ['oil', 3]]); const other = up([['whip', 5], ['boom', 5], ['zap', 5], ['stink', 5]]); const third = up([['puff', 5], ['mine', 5], ['dragon', 5], ['beam', 5]]);
+    for (const [wave, seed] of [[2, 1], [2, 2], [3, 3], [4, 4], [5, 5], [5, 6], [6, 7], [7, 8], [7, 9], [7, 10]]) {
+      const p = planOf(env(4, { wave, seed, field: FIELDS[seed % 6], stage: wave + 1, gear: [strong, other, third, NEW_GEAR], level: ['easy', 'normal', 'hard', 'normal'] })); const keys = [AUTO, AUTO, AUTO, 'c'.charCodeAt(0)]; const a = newWorld(p); let b = newWorld(p); let c = newWorld(p);
+      while (!a.over && a.t < 640) { beat(p, a, keys); beat(p, b, keys); beat(p, c, keys); if (a.t % 10 === 0) { const raw = packWorld(b); b = unpackWorld(4, raw)!; expect(packWorld(b)).toBe(raw); } if (a.t % 70 === 0) c = copyWorld(c); if (a.t % 30 === 0) { same(a, b); same(a, c); } } expect(a.kills).toBeGreaterThan(60); same(a, b); same(a, c);
     }
   });
   it('망가진 글은 null, 자리는 늘 들판 안의 정수', () => {
@@ -59,7 +59,28 @@ describe('먹깨비와 사람', () => {
     const got = (k: number) => { const { p, w } = quiet(1); w.hp[0] = 2; w.ni = 1; w.ik[0] = k; w.ix[0] = w.px[0]; w.iy[0] = w.py[0]; w.it[0] = 999; w.nn = 1; w.nx[0] = 2_000; w.ny[0] = 2_000; w.nv[0] = 5; put(w, 0, w.px[0] + 5_000, w.py[0], 20); beat(p, w, [STILL]); return w; };
     expect(got(0).hp[0]).toBe(4); expect(got(1).ne).toBe(0); const m = got(2); expect(m.nn).toBe(0); expect(m.did[STATS.indexOf('bean')]).toBe(5); const i = got(3); const x = i.ex[0]; const q = quiet(1); for (let k = 0; k < 6; k++) beat(q.p, i, [STILL]); expect(Math.abs(i.ex[0] - x)).toBeLessThan(700); expect(i.freeze).toBeGreaterThan(50);
   });
-  it('대장이 쓰러지면 물결이 끝나고, 안 쓰러져도 언젠가는 끝난다', () => { for (const wave of [2, 5, 7]) { const p = planOf(env(1, { wave, stage: 3 })); expect(p.boss).toBe(WAVES[wave].boss); const w = newWorld(p); let seen = 0; while (!w.over && w.t < 4_000) { w.safe[0] = w.t + 9; beat(p, w, [STILL]); if (w.t === 200) { expect([...w.ek.slice(0, w.ne)].some(isBoss)).toBe(true); seen = 1; } if (w.t === 400) for (let i = 0; i < w.ne; i++) if (isBoss(w.ek[i])) w.eh[i] = 1; } expect(seen).toBe(1); expect(w.over).toBe(1); } expect([LID, KING].every(isBoss)).toBe(true); expect(FOES.length).toBe(10); });
+  it('대장이 쓰러지면 물결이 끝나고, 안 쓰러져도 언젠가는 끝난다', () => { for (const wave of [2, 5, 7]) for (const seed of [1, 2, 3, 4]) { const p = planOf(env(1, { wave, stage: 3, seed })); expect(isBoss(p.boss)).toBe(true); const w = newWorld(p); let seen = 0; while (!w.over && w.t < 4_000) { w.safe[0] = w.t + 9; beat(p, w, [STILL]); if (w.t === 200) { expect([...w.ek.slice(0, w.ne)].some(isBoss)).toBe(true); seen = 1; } if (w.t === 400) for (let i = 0; i < w.ne; i++) if (isBoss(w.ek[i])) w.eh[i] = 1; } expect(seen).toBe(1); expect(w.over).toBe(1); } expect([LID, KING, GRIND, THUNDER, DRAGON].every(isBoss)).toBe(true); expect([SHIELD, BOMBER, MOLE, BAG].some(isBoss)).toBe(false); expect(FOES.length).toBe(16); });
+});
+
+describe('할 때마다 다른 싸움', () => {
+  it('같은 씨앗이면 늘 같고, 씨앗이 다르면 대장 · 들판 · 먹깨비 · 무기 · 별난 일이 달라진다', () => {
+    const l = Array.from({ length: 80 }, (_, i) => dealOf(i * 131 + 7)); expect(dealOf(138)).toEqual(l[1]); expect(new Set(l.map((d) => d.chiefs.join())).size).toBe(8); expect(new Set(l.flatMap((d) => d.fields)).size).toBe(6); expect(new Set(l.map((d) => d.odd.slice(0, 3).join())).size).toBeGreaterThan(30); expect(new Set(l.flatMap((d) => d.arms)).size).toBe(ARMS.length);
+    for (const d of l) { expect(new Set(d.fields).size).toBe(3); expect(d.arms[0]).toBe('pea'); expect(new Set(d.arms).size).toBe(9); expect(new Set(d.twists).size).toBe(5); }
+    for (let s = 1; s < 60; s++) WAVES.forEach((b, i) => { const w = waveOf(s, i); expect(w.secs).toBe(b.secs); expect(isBoss(w.boss)).toBe(b.boss >= 0); expect(w.mix.length).toBe(FOES.length); expect(w.mix.slice(LID, DRAGON + 1).every((v) => !v)).toBe(true); expect(w.mobs.length).toBe(b.mobs.length); for (const m of w.mobs) { expect(m.at).toBeGreaterThan(0.1); expect(m.at).toBeLessThan(0.9); } if (w.boss >= 0 || i === 0) expect(w.twist).toBe(''); else expect(TWISTS[w.twist as 'gold']).toBeTruthy(); expect(w.line.length).toBeGreaterThan(4); });
+  });
+  it('지난 게임의 들판과 대장은 쉬었다가 나오고, 고를 수 있는 무기만 새로 나온다', () => {
+    const seats = [seat('a'), seat('b')]; const one = wash(kong.init({}, { now: 0, seats }, 3)); const two = wash(kong.init({}, { now: 0, seats, seen: kong.seen!(one) }, 4)); const both = dealNos(one.seed).filter((x) => dealNos(two.seed).includes(x)); expect(both.length).toBeLessThanOrEqual(2); expect(dealOf(two.seed).chiefs.filter((k) => dealOf(one.seed).chiefs.includes(k)).length).toBeLessThan(2);
+    const open = dealOf(one.seed).arms; for (let r = 1; r < 40; r++) for (const c of offerOf({ ...one, round: r }, 'a', r % 3)) if (isArm(c)) expect(open).toContain(c); expect([1, 3, 5].map((round) => fieldOf({ ...one, round }))).toEqual(dealOf(one.seed).fields);
+  });
+  it('방패깨비는 한 번에 조금씩 덜 아프고, 폭탄깨비는 터지면서 옆 먹깨비를 날린다', () => { const g = up([['pea', 1]], '0'.repeat(CARDS.length)); const hit = (k: number) => { const { p, w } = quiet(1, { gear: [g] }); put(w, k, w.px[0] + 2_000, w.py[0], 5_000); for (let i = 0; i < 60; i++) { w.safe[0] = w.t + 9; beat(p, w, [STILL]); } return 5_000 - w.eh[0]; }; const a = hit(0); const b = hit(SHIELD); expect(a / b).toBeCloseTo(SHOTS.pea[0].dmg / (SHOTS.pea[0].dmg - GUARD), 0); const { p, w } = quiet(1, { gear: [g] }); const c = w.px[0] + 3_000; put(w, BOMBER, c, w.py[0], 1); for (let i = 0; i < 5; i++) put(w, 0, c + 900, w.py[0] - 800 + i * 400, 10); let n = 0; while (w.kills < 1 && n++ < 60) beat(p, w, [STILL]); expect(w.kills).toBeGreaterThan(3); });
+  it('두더지깨비는 땅속에서는 안 맞고 안 물고, 코앞에서 나온 뒤에야 맞는다', () => { const { p, w } = quiet(1); put(w, MOLE, w.px[0] + 7_000, w.py[0], 60); let up0 = 0; for (let i = 0; i < 160 && w.ne; i++) { const es = w.es[0]; const hp = w.eh[0]; beat(p, w, [STILL]); if (w.ne && es === 0 && w.es[0] === 0) expect(w.eh[0]).toBe(hp); if (w.ne && w.es[0] === 2) up0 = 1; } expect(up0 || w.kills).toBeTruthy(); expect(w.kills).toBe(1); });
+  it('바닥: 얼음판과 구름에서는 빨라지고, 얕은 물에서는 먹깨비가 더 느려진다', () => { for (const f of ['snow', 'beach', 'cloud'] as const) { for (let s = 1; s < 20; s++) { const l = floorsOf(s, 2, f); expect(l.length).toBeGreaterThan(5); expect(floorsOf(s, 2, f)).toEqual(l); } const walk = (on: boolean) => { const { p, w } = quiet(1, { field: f }); p.floors = on ? [{ x: w.px[0], y: w.py[0], r: 9_000 }] : []; const x = w.px[0]; for (let i = 0; i < 20; i++) beat(p, w, [48]); return w.px[0] - x; }; expect(walk(true) / walk(false)).toBeCloseTo(FLOORS[f]!.me, 1); } const run = (wet: boolean) => { const { p, w } = quiet(1, { field: 'beach', gear: ['0'.repeat(CARDS.length)] }); p.wet = wet ? new Uint8Array(FIELD * FIELD).fill(1) : new Uint8Array(FIELD * FIELD); put(w, 0, w.px[0] + 9_000, w.py[0], 99); const x = w.ex[0]; for (let i = 0; i < 40; i++) beat(p, w, [STILL]); return x - w.ex[0]; }; expect(run(true)).toBeLessThan(run(false) * 0.65); });
+  it('콩 용은 스스로 먹깨비를 찾아다니고, 광선은 한 줄을 다 꿰뚫는다', () => { const only = (c: Card, lv: number) => up([[c, lv]], '0'.repeat(CARDS.length)); const a = quiet(1, { gear: [only('dragon', 1)] }); for (const [x, y] of [[4_000, 0], [4_000, 4_000], [0, 4_500]]) put(a.w, 2, a.w.px[0] + x, a.w.py[0] + y, 9_000); for (let i = 0; i < 70; i++) { a.w.safe[0] = a.w.t + 9; beat(a.p, a.w, [STILL]); } expect([0, 1, 2].filter((i) => a.w.eh[i] < 9_000).length).toBeGreaterThan(1); const b = quiet(1, { gear: [only('beam', 1)] }); for (let i = 0; i < 6; i++) put(b.w, 2, b.w.px[0] + 2_000 + i * 1_300, b.w.py[0], 9_000); let n = 0; const ev: Event[] = []; while (!ev.some((e) => e.k === 'beam') && n++ < 60) beat(b.p, b.w, [STILL], (e) => ev.push(e)); expect([0, 1, 2, 3, 4].every((i) => b.w.eh[i] < 9_000)).toBe(true); });
+  it('별난 일: 황금 물결은 콩이 두 배, 보따리 잔치는 넷, 별똥별은 떨어진다', () => {
+    const find = (t: string) => { let s = 1; while (waveOf(s, 3).twist !== t) s++; return s; }; const run = (t: string) => { const p = planOf(env(2, { seed: find(t), wave: 3, stage: 4, gear: Array(2).fill(up([['pea', 4], ['bomb', 4], ['salt', 3]])) })); const w = newWorld(p); const ev: Event[] = []; while (!w.over && w.t < 760) { w.safe.fill(w.t + 9); beat(p, w, [AUTO, AUTO], (e) => ev.push(e)); } return { w, ev, p }; };
+    const g = run('gift'); expect(g.w.bag).toBe(4); expect(run('star').ev.filter((e) => e.k === 'star').length).toBeGreaterThan(8); const gold = run('gold'); const kills = gold.ev.filter((e) => e.k === 'kill' && e.f === 0).length; expect(kills).toBeGreaterThan(20); expect([...gold.w.nv.slice(0, gold.w.nn)].every((v) => v % 2 === 0 || v > 8)).toBe(true); expect(run('swarm').p.hp).toBeLessThan(run('beat').p.hp); expect(run('beat').p.walk[0]).toBeGreaterThan(run('gift').p.walk[0]);
+  });
+  it('새 대장 셋이 저마다 제 버릇을 부리고, 끝까지 정해진 만큼만 뱉는다', () => { for (const k of [GRIND, THUNDER, DRAGON]) { const { p, w } = quiet(3, {}, { boss: k, end: 1e6 }); const i = put(w, k, w.px[0] + 5_000, w.py[0], 1e6); w.bossId = w.eid[i]; const seen = new Set<number>(); let seeds = 0; let marks = 0; for (let t = 0; t < 700; t++) { w.safe.fill(w.t + 9); beat(p, w, [STILL, STILL, STILL]); seen.add(w.es[0]); seeds = Math.max(seeds, w.ns); marks = Math.max(marks, w.nz); } expect(seen.size, `${k}`).toBeGreaterThan(1); if (k !== THUNDER) expect(seeds).toBeGreaterThan(5); if (k !== GRIND) expect(marks).toBeGreaterThan(2); expect(seeds).toBeLessThan(140); } });
 });
 
 describe('글자 묶음', () => {
@@ -93,7 +114,7 @@ describe('한 게임', () => {
     // 마지막 물결을 끝내 본다: 대왕이 살아 있을 때와 쓰러졌을 때
     for (const dead of [false, true]) {
       const seats = npcs(2, 'normal'); let now = 1_000; let st = wash(kong.init({ taste: 'mild' }, { now, seats }, 5)); for (let i = 0; i < 100 && st.phase !== 'play'; i++) { now += 500; const n = kong.tick(st, { now, seats }); if (n) st = wash(n); }
-      const p = planOf({ seed: st.seed, stage: 6, wave: 7, gear: st.participants.map((x) => st.gear[x]), level: ['normal', 'normal'], taste: 'mild', spare: 2 }); const w = newWorld(p); w.t = p.end + 40 * 20 - 10; w.mobs = 99; w.bossId = 9_999; w.bossAt = dead ? w.t - 65 : 0;
+      const p = planOf({ seed: st.seed, stage: 6, wave: 7, field: 'bean', gear: st.participants.map((x) => st.gear[x]), level: ['normal', 'normal'], taste: 'mild', spare: 2 }); const w = newWorld(p); w.t = p.end + 40 * 20 - 10; w.mobs = 99; w.bossId = 9_999; w.bossAt = dead ? w.t - 65 : 0;
       st = wash({ ...st, round: 6, past: past([2]).slice(0, 5), w: packWorld(w), t: w.t, snap: w.t, goAt: now - w.t * 50 }); for (let i = 0; i < 40 && st.phase === 'play'; i++) { now += 500; const n = kong.tick(st, { now, seats }); if (n) st = wash(n); }
       expect(st.phase).toBe('result'); expect(st.past[5].win).toBe(true); expect(fledOf(st)).toBe(!dead); expect(starsOf(st)).toBe(dead ? 3 : 2); const e = st.log[st.log.length - 1]; expect([e.kind, e.n]).toEqual(dead ? ['kgend', 3] : ['kghold', 2]);
     }

@@ -6,9 +6,10 @@ import type { MiniLevel } from '../../engine/miniMath';
 import { serverNow } from '../../net/time';
 import { play } from '../../sound/sfx';
 import { hurry } from '../../sound/miniSound';
-import { isStopped, playNow } from './playClock';
+import { isStopped, pace, playNow } from './playClock';
+import { paceOf } from '../../engine/mini/twist';
 
-export type View = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue' | 'bots' | 'zoos' | 'bellX' | 'picX'> & MiniMarks;
+export type View = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue' | 'bots' | 'zoos' | 'bellX' | 'picX' | 'tugX'> & MiniMarks;
 export type Act = (a: MiniAction) => void;
 export interface GameProps { st: View; me: string; onAction: Act }
 
@@ -52,6 +53,8 @@ export interface Course {
   sent: { current: boolean };
   /** 결과를 한 번만 낸다 */
   send(v: number): void;
+  /** 돌발 규칙 「1.5배 빠르게」면 1.5 */
+  pace: number;
   /** 이미 냈나 (다시 들어온 폰도) */
   done: boolean;
 }
@@ -68,7 +71,7 @@ export function useCourse(p: GameProps, onEnd: () => number, quiet = false): Cou
   const [, redraw] = useState(0);
   // goAt 이 된 순간의 놀이 시각. 늦게 열려도 지난 만큼 뺀다
   useAtServer(st.goAt, () => {
-    t0.current = playNow() + Math.min(0, untilServer(st.goAt));
+    t0.current = playNow() + Math.min(0, untilServer(st.goAt)) * pace();
     if (!quiet) play('beep');
     redraw((x) => x + 1);
   }, [st.goAt]);
@@ -81,7 +84,7 @@ export function useCourse(p: GameProps, onEnd: () => number, quiet = false): Cou
   useAtServer(st.endAt, () => { if (!sent.current) send(end.current()); }, [st.endAt]);
   const left = () => Math.max(0, untilServer(st.endAt));
   return {
-    lv: st.s.level, seed: st.seed, left, sent, send,
+    lv: st.s.level, seed: st.seed, pace: paceOf(st.tw), left, sent, send,
     t: () => (t0.current === null ? -1 : playNow() - t0.current),
     running: () => !isStopped() && t0.current !== null && !sent.current && left() > 0,
     done: sent.current || st.res[me] !== undefined,
@@ -102,7 +105,7 @@ export function Hud(props: { c: Course; total: number; children: ComponentChildr
         <b class="mh-main">{props.children}</b>
         <span class="mh-right">{props.right ?? (c.done ? '끝!' : run ? `${sec}초` : '곧 시작!')}</span>
       </div>
-      <i class="mh-bar" style={{ transform: `scaleX(${run ? Math.min(1, left / props.total) : c.done ? 0 : 1})` }} />
+      <i class="mh-bar" style={{ transform: `scaleX(${run ? Math.min(1, (left * c.pace) / props.total) : c.done ? 0 : 1})` }} />
     </div>
   );
 }

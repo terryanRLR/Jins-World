@@ -12,7 +12,7 @@ const ok = (r: ReturnType<typeof minigames.apply>): MiniState => {
   return r;
 };
 function go(kind: string, seats: SeatInfo[], seed = 7): MiniState {
-  const st = minigames.init({ pick: kind as never }, ctx(0, seats), seed);
+  const st = minigames.init({ twist: 'off', pick: kind as never }, ctx(0, seats), seed);
   return minigames.tick(st, ctx(INTRO_MS, seats))!;
 }
 describe('🧨 폭탄 낱말 돌리기', () => {

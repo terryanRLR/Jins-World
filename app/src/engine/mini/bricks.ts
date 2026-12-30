@@ -111,6 +111,8 @@ export interface BricksRun {
   /** 마지막으로 벽돌을 깬 때 · 하늘에서 떨어뜨린 아이템 수 */
   last: number;
   gifts: number;
+  /** 돌발 규칙 「공이 우르르」: 새 공이 셋씩 나온다 */
+  many: boolean;
 }
 export type BricksEvent = { type: 'brick' | 'chip' | 'steel' | 'bar' | 'wall' | 'lost' | 'item' | 'clear' | 'serve'; x: number; y: number; k?: number; item?: Item; n?: number };
 
@@ -119,8 +121,8 @@ export const ballR = (run: BricksRun) => BALL_R * ((run.until.big ?? 0) > run.t 
 export const isOn = (run: BricksRun, i: Item) => (run.until[i] ?? 0) > run.t;
 const speedOf = (run: BricksRun, lv: MiniLevel) => Math.min(175, PLAN[lv].speed + run.stage * PLAN[lv].grow + Math.min(16, run.hits * 0.25)) * (isOn(run, 'slow') ? 0.7 : 1);
 
-export const startBricks = (seed: number, lv: MiniLevel): BricksRun => ({
-  t: 0, stage: 0, bricks: bricksStage(seed, lv, 0), balls: [], drops: [], bar: BR_W / 2, until: {}, score: 0, combo: 0, lost: 0, serve: 700, hits: 0, last: 700, gifts: 0,
+export const startBricks = (seed: number, lv: MiniLevel, many = false): BricksRun => ({
+  t: 0, stage: 0, bricks: bricksStage(seed, lv, 0), balls: [], drops: [], bar: BR_W / 2, until: {}, score: 0, combo: 0, lost: 0, serve: 700, hits: 0, last: 700, gifts: 0, many,
 });
 
 /** 막대를 goal 로 옮기며 시각 to 까지 진행한다 */
@@ -133,7 +135,7 @@ export function stepBricks(run: BricksRun, seed: number, lv: MiniLevel, goal: nu
     const move = 420 * s; run.bar += Math.max(-move, Math.min(move, goal - run.bar)); run.bar = Math.max(w / 2, Math.min(BR_W - w / 2, run.bar));
     if (run.serve && run.t >= run.serve) {
       run.serve = 0; const a = ((run.stage * 2 + run.lost) % 2 ? 1 : -1) * 0.38; const v = speedOf(run, lv);
-      run.balls.push({ x: run.bar, y: BAR_Y - r - 0.5, vx: Math.sin(a) * v, vy: -Math.cos(a) * v }); out.push({ type: 'serve', x: run.bar, y: BAR_Y });
+      for (const b of run.many ? [a, a * 0.15, -a] : [a]) run.balls.push({ x: run.bar, y: BAR_Y - r - 0.5, vx: Math.sin(b) * v, vy: -Math.cos(b) * v }); out.push({ type: 'serve', x: run.bar, y: BAR_Y });
     }
     const v = speedOf(run, lv); const pierce = isOn(run, 'pierce');
     for (const b of run.balls) {

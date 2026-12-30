@@ -1040,9 +1040,9 @@ game('우당탕 분식집', async () => {
   await E.page.locator('.bs-card').waitFor({ timeout: 8000 });
   await E.page.screenshot({ path: `${SHOTS}/22hk-분식집-메뉴.png` });
   await E.page.locator('.bs-card').waitFor({ state: 'detached', timeout: 15_000 });
-  // 떡 통을 누르면 손에 든다 (아래 줄 다섯 칸 가운데 첫째)
+  // 재료 통을 누르면 손에 든다. 자리는 날마다 섞이므로 아래 줄을 차례로 눌러 본다 (맨 끝은 음식물 통)
   const box = await E.page.locator('.mst.bunsik canvas').boundingBox(); const s = Math.min((box.width - 12) / 10, (box.height - 108) / 16); const spot = (x, y) => [box.x + 6 + (box.width - 12 - s * 10) / 2 + x * s, box.y + 50 + (box.height - 108 - s * 16) / 2 + y * s];
-  await E.page.mouse.click(...spot(1, 15)); await E.page.locator('.bs-hand', { hasText: '떡' }).first().waitFor({ timeout: 6000 });
+  const held = E.page.locator('.bs-hand', { hasText: /떡|고추장|면|달걀|어묵/ }).first(); for (const x of [3, 5, 7]) { await E.page.mouse.click(...spot(x, 15)); await E.page.waitForTimeout(1_500); if (await held.count()) break; } await held.waitFor({ timeout: 6000 });
   await E.page.mouse.click(...spot(0.95, 5.7)); await F.page.screenshot({ path: `${SHOTS}/22hl-분식집.png` });
   await E.page.locator('.bs-closed').waitFor({ timeout: 100_000 });
   await E.page.locator('.bs-final').waitFor({ timeout: 20_000 });
@@ -1277,6 +1277,9 @@ game('미니게임 마당 · 룰 카드', async () => {
       if (await pg.locator('.sc-help:not([disabled])').isVisible()) { if (!seen.has('화투사천성')) { seen.add('화투사천성'); await pg.screenshot({ path: `${SHOTS}/25-미니게임-화투사천성.png` }); } await pg.locator('.sc-help').click(); for (const b of await pg.locator('.sc-tile.help[data-card]').all()) await b.dispatchEvent('pointerdown').catch(() => {}); continue; }
       if (await click(pg.locator('.mst.zoo canvas').first(), '동물톡톡대결')) continue;
       if (await click(pg.locator('.mst.rhythm canvas').first(), '리듬장단')) continue;
+      // 새해 불꽃놀이: 가운데 대포를 꾹 눌렀다 떼고, 하늘을 톡
+      if (await pg.locator('.fw:not(.fw-show) .mst.fire canvas').isVisible()) { const b = await pg.locator('.mst.fire canvas').first().boundingBox(); if (b) { await pg.mouse.move(b.x + b.width / 2, b.y + b.height * 0.92); await pg.mouse.down(); await sleep(420); await pg.mouse.up(); await sleep(700); await pg.mouse.click(b.x + b.width / 2, b.y + b.height * 0.3); } if (!seen.has('새해불꽃놀이')) { seen.add('새해불꽃놀이'); await pg.screenshot({ path: `${SHOTS}/25-미니게임-새해불꽃놀이.png` }); } continue; }
+      if (await click(pg.locator('.mst.fishing canvas').first(), '얼음낚시')) continue;
       if (await click(pg.locator('.wr-foe:not([disabled])').first(), '운석전쟁')) continue;
       if (await click(pg.locator('.fl-key').first(), '청기백기')) continue;
       if (await click(pg.locator('.mini-choices .btn').first(), '고르기')) continue;

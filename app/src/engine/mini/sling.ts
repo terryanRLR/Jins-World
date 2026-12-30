@@ -92,10 +92,10 @@ export type SlEvent =
   | { type: 'knock'; mat: Mat | 'imp' | 'ground'; v: number; x: number; y: number } | { type: 'break'; mat: Mat; x: number; y: number; w: number; h: number; a: number } | { type: 'down'; x: number; y: number }
   | { type: 'imp'; x: number; y: number; n: number } | { type: 'bang'; x: number; y: number } | { type: 'gone'; x: number; y: number; kind: Ammo } | { type: 'load' } | { type: 'clear'; left: number } | { type: 'miss' } | { type: 'tower' } | { type: 'end' };
 /** 한 사람의 놀이 전부. t 는 놀이를 셈한 ms */
-export interface SlRun { k: number; w: World; tag: Map<number, Tag>; ammo: Ammo[]; score: number; cleared: number; t: number; shotAt: number; /** 얹혀 있나 */ ready: boolean; mode: 'play' | 'next' | 'end'; at: number; last: number }
+export interface SlRun { k: number; w: World; tag: Map<number, Tag>; ammo: Ammo[]; score: number; cleared: number; t: number; shotAt: number; /** 얹혀 있나 */ ready: boolean; mode: 'play' | 'next' | 'end'; at: number; last: number; /** 당기는 힘 (돌발 규칙 「달나라에서」면 약하다) */ g: number }
 
-export function build(t: Tower, lv: MiniLevel): Pick2 {
-  const w = newWorld(SG); const tag = new Map<number, Tag>(); const g = addBox(w, 400, 40, { x: 60, y: -20, heavy: 0, rub: 0.8 }); tag.set(g.id, { k: 'ground' });
+export function build(t: Tower, lv: MiniLevel, g0 = SG): Pick2 {
+  const w = newWorld(g0); const tag = new Map<number, Tag>(); const g = addBox(w, 400, 40, { x: 60, y: -20, heavy: 0, rub: 0.8 }); tag.set(g.id, { k: 'ground' });
   for (const [mat, x, y, wide, high] of t.blocks) {
     const m = MAT[mat]; const look = { x, y: y + (mat === 't' ? high / 3 : high / 2), heavy: m.heavy, rub: m.rub };
     const b = mat === 't' ? addPoly(w, [[-wide / 2, -high / 3], [wide / 2, -high / 3], [0, (high * 2) / 3]], look) : addBox(w, wide, high, look);
@@ -106,7 +106,9 @@ export function build(t: Tower, lv: MiniLevel): Pick2 {
   return { w, tag };
 }
 type Pick2 = { w: World; tag: Map<number, Tag> };
-export function startSling(set: Tower[], lv: MiniLevel): SlRun { return { k: 0, ...build(set[0], lv), ammo: [...set[0].ammo] as Ammo[], score: 0, cleared: 0, t: 0, shotAt: -9e9, ready: true, mode: 'play', at: 0, last: 0 }; }
+/** 🌙 달나라의 당기는 힘 */
+export const MOON_G = 40;
+export function startSling(set: Tower[], lv: MiniLevel, g = SG): SlRun { return { k: 0, g, ...build(set[0], lv, g), ammo: [...set[0].ammo] as Ammo[], score: 0, cleared: 0, t: 0, shotAt: -9e9, ready: true, mode: 'play', at: 0, last: 0 }; }
 export const speedOf = (pow: number) => V_MIN + (V_MAX - V_MIN) * Math.max(0, Math.min(1, pow));
 export const impsLeft = (r: SlRun) => r.w.list.filter((b) => r.tag.get(b.id)?.k === 'imp').length;
 
@@ -138,7 +140,7 @@ export function stepSling(set: Tower[], r: SlRun, lv: MiniLevel): SlEvent[] {
   const out: SlEvent[] = []; if (r.mode === 'end') return out; r.t += DT * 1000;
   if (r.mode === 'next' && r.t - r.at >= NEXT_MS) {
     if (r.k + 1 >= set.length) { r.mode = 'end'; out.push({ type: 'end' }); return out; }
-    r.k++; Object.assign(r, build(set[r.k], lv)); r.ammo = [...set[r.k].ammo] as Ammo[]; r.mode = 'play'; r.ready = true; r.shotAt = -9e9; r.last = r.t; out.push({ type: 'tower' }); return out;
+    r.k++; Object.assign(r, build(set[r.k], lv, r.g)); r.ammo = [...set[r.k].ammo] as Ammo[]; r.mode = 'play'; r.ready = true; r.shotAt = -9e9; r.last = r.t; out.push({ type: 'tower' }); return out;
   }
   for (const h of step(r.w)) {
     const A = r.tag.get(h.a.id); const B = r.tag.get(h.b.id); const s = A?.k === 'shot' ? A : B?.k === 'shot' ? B : null; const o = s === A ? B : A; if (s && s.hitAt < 0) s.hitAt = r.t;
@@ -162,9 +164,9 @@ export function stepSling(set: Tower[], r: SlRun, lv: MiniLevel): SlEvent[] {
   return out;
 }
 /** 미리 보이는 길 (점마다 판의 자리) */
-export function slingPeek(lv: MiniLevel, dx: number, dy: number, pow: number): [number, number][] {
-  const l = Math.hypot(dx, dy) || 1; const v = speedOf(pow); const vx = (dx / l) * v; const vy = (dy / l) * v; const end = (vy + Math.sqrt(vy * vy + 2 * SG * SY)) / SG; const out: [number, number][] = [];
-  for (let s = 0.04; s < end * PLAN[lv].peek; s += 0.045) out.push([SX + vx * s, SY + vy * s - (SG * s * s) / 2]); return out;
+export function slingPeek(lv: MiniLevel, dx: number, dy: number, pow: number, g = SG): [number, number][] {
+  const l = Math.hypot(dx, dy) || 1; const v = speedOf(pow); const vx = (dx / l) * v; const vy = (dy / l) * v; const end = (vy + Math.sqrt(vy * vy + 2 * g * SY)) / g; const out: [number, number][] = [];
+  for (let s = 0.04; s < end * PLAN[lv].peek; s += 0.045) out.push([SX + vx * s, SY + vy * s - (g * s * s) / 2]); return out;
 }
 
 // ── 결과 ──
@@ -175,8 +177,8 @@ export function slingMax(set: Tower[], passed: number): number { const n = Math.
 
 /** 시험과 NPC 점수를 맞출 때 쓰는 쏘기: 도깨비 하나를 겨눠 바로(또는 높이) 맞는 길을 찾고 손을 떤다 */
 export function botAim(r: SlRun, p: Pick, shake: number): { dx: number; dy: number; pow: number } | null {
-  const imps = r.w.list.filter((b) => r.tag.get(b.id)?.k === 'imp'); if (!imps.length) return null; const b = p.of(imps); const pow = p.num(0.75, 1); const v = speedOf(pow); const x = b.x - SX; const y = b.y - SY; const q = v ** 4 - SG * (SG * x * x + 2 * y * v * v); if (q < 0) return { dx: 1, dy: 0.9, pow: 1 };
-  const tan = (v * v + (p.chance(0.25) ? 1 : -1) * Math.sqrt(q)) / (SG * x); const a = Math.atan(tan) + p.num(-1, 1) * shake; return { dx: Math.cos(a), dy: Math.sin(a), pow: Math.max(0.05, Math.min(1, pow * (1 + p.num(-1, 1) * shake))) };
+  const imps = r.w.list.filter((b) => r.tag.get(b.id)?.k === 'imp'); if (!imps.length) return null; const b = p.of(imps); const pow = p.num(0.75, 1); const v = speedOf(pow); const x = b.x - SX; const y = b.y - SY; const q = v ** 4 - r.g * (r.g * x * x + 2 * y * v * v); if (q < 0) return { dx: 1, dy: 0.9, pow: 1 };
+  const tan = (v * v + (p.chance(0.25) ? 1 : -1) * Math.sqrt(q)) / (r.g * x); const a = Math.atan(tan) + p.num(-1, 1) * shake; return { dx: Math.cos(a), dy: Math.sin(a), pow: Math.max(0.05, Math.min(1, pow * (1 + p.num(-1, 1) * shake))) };
 }
 const NPC: Record<MiniLevel, [number, number, number]> = { easy: [2_700, 3_500, 4_400], normal: [2_000, 2_900, 3_900], hard: [1_900, 2_700, 3_700] };
 export function slingNpc(n: NpcLevel, lv: MiniLevel, p: Pick, set: Tower[]): number { const mean = NPC[lv][n === 'easy' ? 0 : n === 'normal' ? 1 : 2]; return Math.min(slingMax(set, SL_MS), Math.max(200, Math.round((mean + (p.num(-1, 1) + p.num(-1, 1)) * 480) / 10) * 10)); }

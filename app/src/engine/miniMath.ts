@@ -5,7 +5,7 @@ import type { NpcLevel } from './types';
 
 export type MiniKind = 'reaction' | 'nunchi' | 'mash' | 'shake' | 'bomb' | 'vote' | 'balance' | 'stopwatch' | 'touch' | 'flags' | 'colors'
   | 'oddcolor' | 'mathrace' | 'meteor' | 'stack' | 'wordbomb' | 'bricks' | 'dishes' | 'sudoku' | 'sky' | 'patch'
-  | 'rhythm' | 'sling' | 'golf' | 'pairs' | 'sachun' | 'ice' | 'snow' | 'siege' | 'flick' | 'war' | 'duel' | 'zoo' | 'pinball' | 'bubble' | 'tangram' | 'bell' | 'draw';
+  | 'firework' | 'fishing' | 'rhythm' | 'sling' | 'golf' | 'pairs' | 'sachun' | 'ice' | 'snow' | 'siege' | 'flick' | 'war' | 'duel' | 'zoo' | 'pinball' | 'bubble' | 'tangram' | 'bell' | 'draw' | 'tug';
 
 /** 난이도 스위치: 코스를 만드는 모든 게임이 따른다. 쉬움은 아이 · 어르신도 편하게 */
 export type MiniLevel = 'easy' | 'normal' | 'hard';
@@ -13,13 +13,13 @@ export const MINI_LEVELS: MiniLevel[] = ['easy', 'normal', 'hard'];
 
 export const KINDS: MiniKind[] = [
   'reaction', 'nunchi', 'mash', 'shake', 'bomb', 'vote', 'balance', 'stopwatch', 'touch', 'flags', 'colors',
-  'oddcolor', 'mathrace', 'meteor', 'stack', 'wordbomb', 'bricks', 'dishes', 'sudoku', 'sky', 'patch', 'golf', 'pairs', 'sachun', 'sling', 'rhythm',
-  'ice', 'snow', 'siege', 'flick', 'war', 'duel', 'zoo', 'pinball', 'bubble', 'tangram', 'bell', 'draw',
+  'oddcolor', 'mathrace', 'meteor', 'stack', 'wordbomb', 'bricks', 'dishes', 'sudoku', 'sky', 'patch', 'golf', 'pairs', 'sachun', 'sling', 'rhythm', 'firework', 'fishing',
+  'ice', 'snow', 'siege', 'flick', 'war', 'duel', 'zoo', 'pinball', 'bubble', 'tangram', 'bell', 'draw', 'tug',
 ];
 /** NPC 가 끼지 않는 게임 (가족 이야기 · 낱말을 가족이 심사해서, 설계안 1-5) */
 export const HUMAN_ONLY: MiniKind[] = ['vote', 'balance', 'wordbomb'];
 /** 한 명씩 해도 되는 게임 (폰 하나 모드, 설계안 2-6: 반응속도 · 연타 · 흔들기 + 같은 시드 코스) */
-export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch', 'touch', 'flags', 'colors', 'oddcolor', 'mathrace', 'meteor', 'stack', 'bricks', 'dishes', 'sudoku', 'sky', 'patch', 'golf', 'pairs', 'sachun', 'sling', 'rhythm'];
+export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch', 'touch', 'flags', 'colors', 'oddcolor', 'mathrace', 'meteor', 'stack', 'bricks', 'dishes', 'sudoku', 'sky', 'patch', 'golf', 'pairs', 'sachun', 'sling', 'rhythm', 'firework', 'fishing'];
 
 /**
  * 갈래 (오빠 요청 2026-12-22): 경쟁 = 각자 해서 기록을 겨룬다 (가장 빠르게 · 오래 · 많이), 배틀 = 서로 맞붙어서 살아남는다, 이야기 = 가족 생각을 고른다.
@@ -27,10 +27,10 @@ export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch',
  */
 export type MiniGroup = 'race' | 'battle' | 'talk';
 export const KIND_SHELVES: { group: MiniGroup; title: string; list: MiniKind[] }[] = [
-  { group: 'race', title: '🏁 경쟁: 오락실', list: ['sling', 'golf', 'sky', 'meteor', 'bricks', 'stack'] },
+  { group: 'race', title: '🏁 경쟁: 오락실', list: ['firework', 'fishing', 'sling', 'golf', 'sky', 'meteor', 'bricks', 'stack'] },
   { group: 'race', title: '🏁 경쟁: 머리 쓰기', list: ['sachun', 'pairs', 'patch', 'dishes', 'sudoku', 'mathrace', 'touch', 'oddcolor', 'colors'] },
   { group: 'race', title: '🏁 경쟁: 순발력', list: ['rhythm', 'reaction', 'flags', 'stopwatch', 'mash', 'shake'] },
-  { group: 'battle', title: '⚔️ 배틀: 끝까지 살아남기', list: ['zoo', 'pinball', 'bubble', 'tangram', 'flick', 'bell', 'siege', 'duel', 'ice', 'snow', 'war', 'nunchi', 'bomb', 'wordbomb'] },
+  { group: 'battle', title: '⚔️ 배틀: 끝까지 살아남기', list: ['tug', 'zoo', 'pinball', 'bubble', 'tangram', 'flick', 'bell', 'siege', 'duel', 'ice', 'snow', 'war', 'nunchi', 'bomb', 'wordbomb'] },
   { group: 'talk', title: '💬 가족 이야기', list: ['draw', 'vote', 'balance'] },
 ];
 export const groupOf = (k: MiniKind): MiniGroup => KIND_SHELVES.find((s) => s.list.includes(k))!.group;
@@ -43,21 +43,21 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: Ho
     hard: '세 번 해요! 초록일 때만 눌러요. 노랑도 파랑도 다 속임수! 초록 전에 누르면 1초로 쳐요.' } },
   nunchi: { title: '눈치게임', emoji: '👀', how: '1부터 차례로 숫자를 눌러요. 0.3초 안에 둘이 같이 누르면 둘 다 탈락, 끝까지 못 누른 사람도 탈락!' },
   mash: { title: '연타왕', emoji: '🚀', how: {
-    easy: '10초 동안 버튼을 최대한 많이 눌러서 로켓을 띄워요!',
-    normal: '10초 동안 마구 눌러서 로켓을 띄워요! 마지막 3초는 피버, 한 번이 두 번!',
-    hard: '왼쪽 · 오른쪽을 번갈아 눌러야 올라가요! 마지막 3초는 피버, 한 번이 두 번!' } },
+    easy: '10초 동안 최대한 많이 눌러요!',
+    normal: '10초 동안 마구 눌러요! 마지막 3초는 피버, 한 번이 두 번!',
+    hard: '10초 동안 마구 눌러요! 단추가 둘이면 번갈아 눌러야 해요. 마지막 3초는 피버, 한 번이 두 번!' } },
   shake: { title: '흔들기왕', emoji: '🍾', how: {
-    easy: '10초 동안 폰을 힘껏 흔들어서 탄산병을 터뜨려요! (폰을 꼭 쥐고)',
+    easy: '10초 동안 폰을 힘껏 흔들어요! (폰을 꼭 쥐고)',
     normal: '10초 동안 힘껏 흔들어요! 마지막 3초는 피버, 한 번이 두 번! (폰을 꼭 쥐고)',
     hard: '10초 동안 힘껏 흔들어요! 마지막 3초는 피버, 한 번이 두 번! (폰을 꼭 쥐고)' } },
-  bomb: { title: '폭탄 돌리기', emoji: '💣', how: '폭탄을 받으면 셈 문제를 맞혀서 다음 사람에게 넘겨요. 언제 터질지 몰라요!' },
+  bomb: { title: '폭탄 돌리기', emoji: '💣', how: '폭탄을 받으면 문제를 맞혀서 다음 사람에게 넘겨요. 언제 터질지 몰라요!' },
   vote: { title: '우리 가족 투표', emoji: '🗳️', how: '질문에 맞는 사람을 몰래 골라요. 가장 많이 뽑힌 사람을 고른 사람이 이겨요.' },
   balance: { title: '밸런스 게임', emoji: '⚖️', how: '둘 중 하나를 골라요. 적게 고른 쪽이 져요!' },
   stopwatch: { title: '스톱워치 멈추기', emoji: '⏱', how: {
     easy: '목표 시간에 딱 맞춰 멈춰요! 3초 뒤에는 숫자가 가려져요. 마음속으로 세어요.',
     normal: '목표 시간에 딱 맞춰 멈춰요! 2.5초 뒤에는 숫자가 가려져요. 마음속으로 세어요.',
     hard: '0.1초까지 정해진 목표에 멈춰요! 1.5초 뒤에는 숫자가 가려져요.' } },
-  touch: { title: '숫자 터치', emoji: '🔢', how: { easy: '1부터 16까지 차례로 빨리 눌러요!', normal: '1부터 25까지 차례로 빨리 눌러요. 30초 안에!', hard: '1부터 36까지 차례로 빨리 눌러요. 45초 안에!' } },
+  touch: { title: '숫자 터치', emoji: '🔢', how: { easy: '열여섯 칸을 차례에 맞게 빨리 눌러요!', normal: '스물다섯 칸을 차례에 맞게 빨리 눌러요. 30초 안에!', hard: '서른여섯 칸을 차례에 맞게 빨리 눌러요. 45초 안에!' } },
   flags: { title: '청기 백기', emoji: '🚩', how: {
     easy: '말하는 대로 깃발을 올리거나 내려요. 한 번 하면 둘 다 제자리로 돌아와요. 「마!」면 가만히!',
     normal: '말하는 대로 올리고 내려요. 한 번 하면 둘 다 제자리로! 「~하지 마」, 「~말고」를 조심해요.',
@@ -66,13 +66,13 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: Ho
     easy: '글자가 아니라 글자 「색」을 눌러요! 20초 동안 맞히면 +1, 틀리면 −1.',
     normal: '글자가 아니라 글자 「색」을 눌러요! 20초 동안 맞히면 +1, 틀리면 −1.',
     hard: '위에 「색」이라고 나오면 색을, 「글자」라고 나오면 글자를 눌러요! 맞히면 +1, 틀리면 −1.' } },
-  oddcolor: { title: '다른 색깔 찾기', emoji: '🔍', how: '한 칸만 색이 살짝 달라요. 찾아서 눌러요! 갈수록 칸이 많아지고 색이 비슷해져요. 20초 동안 몇 개?' },
+  oddcolor: { title: '다른 하나 찾기', emoji: '🔍', how: '한 칸만 달라요. 찾아서 눌러요! 갈수록 칸이 많아지고 더 닮아 가요. 20초 동안 몇 개?' },
   mathrace: { title: '암산 레이스', emoji: '🧮', how: {
     easy: '쉬운 더하기와 빼기를 25초 동안 최대한 많이! 맞히면 +1, 틀리면 −1.',
     normal: '25초 동안 최대한 많이! 갈수록 어려워지고 빈칸 □ 문제도 나와요. 맞히면 +1, 틀리면 −1.',
     hard: '두 자리, 나누기, 세 수 셈까지! 25초 동안 최대한 많이. 맞히면 +1, 틀리면 −1.' } },
   meteor: { title: '운석 피하기', emoji: '☄️', how: '화면을 누르고 움직이면 우주선이 따라와요. 운석을 피하고 별을 먹어요! 아슬아슬하게 스치면 점수를 더 줘요.' },
-  stack: { title: '시루떡 쌓기', emoji: '🍰', how: '왔다 갔다 하는 떡을 눌러서 떨어뜨려요. 삐져나온 만큼 잘려요. 세 번 이어서 딱 맞추면 떡이 다시 커져요!' },
+  stack: { title: '시루떡 쌓기', emoji: '🍰', how: '움직이는 떡을 눌러서 떨어뜨려요. 삐져나온 만큼 잘려요. 세 번 이어서 딱 맞추면 떡이 다시 커져요!' },
   bricks: { title: '벽돌 깨기', emoji: '🧱', how: {
     easy: '막대를 움직여 공을 튕기고 벽돌을 깨요! 떨어지는 아이템을 받으면 막대가 길어지거나 공이 늘어나요. 60초 점수 내기!',
     normal: '막대를 움직여 공을 튕기고 벽돌을 깨요! 떨어지는 아이템을 받아요: 긴 막대, 관통, 공 셋. 막대에 닿기 전에 이어서 깨면 점수가 커져요.',
@@ -101,6 +101,14 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: Ho
     easy: '상모 꼬리가 빙글빙글 돌아요. 꼬리 끝이 동그라미에 닿는 순간 아무 데나 톡! 처음 네 박은 듣고, 그다음 네 박은 몸풀기예요. 1분쯤 점수 내기!',
     normal: '상모 꼬리 끝이 닿는 순간 북을 쳐요! 빨강 「쿵」은 왼쪽, 파랑 「덕」은 오른쪽, 노랑 「덩」은 둘 다. 노란 띠에서는 마구 두드려요. 이어서 칠수록 점수가 커지고, 헛손질하면 깎여요.',
     hard: '빠르고 촘촘한 가락이에요! 빨강 「쿵」은 왼쪽, 파랑 「덕」은 오른쪽, 노랑 「덩」은 둘 다. 노란 띠에서는 마구 두드려요. 마지막 휘모리는 정신없이 몰아쳐요.' } },
+  firework: { title: '새해 불꽃놀이', emoji: '🎆', how: {
+    easy: '아래 대포를 꾹 눌렀다 떼면 불꽃이 슝! 고리가 불꽃에 딱 모이는 순간 하늘을 톡 눌러 터뜨려요. 같은 색을 이어 터뜨리면 점점 커져요. 50초 점수 내기!',
+    normal: '대포를 꾹 눌렀다 떼면 슝! 제일 높은 순간에 하늘을 톡! 같은 색을 이어 터뜨리면 점점 커지고, 큰 불꽃이 소원 등불을 밝히면 점수를 더 줘요. 마지막 10초는 마구 쏘는 마무리 불꽃!',
+    hard: '힘이 다 차면 다시 줄어들어요! 빠르게 올라가는 불꽃을 꼭대기에서 톡. 다섯 가지 색 가운데 같은 색을 이어서 크게, 소원 등불까지 노려요. 마지막 10초는 마무리 불꽃!' } },
+  fishing: { title: '얼음낚시', emoji: '🎣', how: {
+    easy: '찌가 물속으로 쑥! 들어가면 화면을 톡 눌러요. 그다음 꾹 누르면 줄이 감기고, 떼면 풀려요. 물고기가 힘쓸 때는 손을 떼요. 90초 점수 내기!',
+    normal: '찌가 쑥! 들어가는 순간 톡 눌러 채요. 살짝 까딱이는 건 가짜예요! 꾹 누르면 감고, 물고기가 힘쓰면 손을 떼요. 줄이 끊어지면 놓쳐요. 가끔 엄청 큰 놈이 와요!',
+    hard: '가짜 입질이 많고 줄이 금방 끊어져요! 쑥 들어갈 때만 톡, 쉴 때 꾹 감고 힘쓸 때 떼요. 줄이 팽팽할수록 빨리 감겨요. 이어서 낚으면 점수가 커져요.' } },
   golf: { title: '미니 골프', emoji: '⛳', how: {
     easy: '아무 데나 누르고 뒤로 당겼다 놓으면 공이 굴러가요. 벽에 튕겨서 구멍에 넣어요! 네 홀을 적게 치고 넣은 사람이 이겨요.',
     normal: '뒤로 당겼다 놓아서 공을 굴려요. 벽에 튕기고, 풍차를 피하고, 연못을 조심해요! 다섯 홀을 적게 치고 넣은 사람이 이겨요.',
@@ -158,6 +166,10 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: Ho
     easy: '돌아가며 한 명이 그리고 나머지가 맞혀요! 글자 수와 첫소리 힌트가 나와요. 빨리 맞힐수록 점수가 높고, 잘 그리면 그린 사람도 점수를 받아요.',
     normal: '돌아가며 한 명이 그리고 나머지가 맞혀요! 빨리 맞힐수록 점수가 높고, 많이 맞힐수록 그린 사람도 점수를 받아요. 글자는 쓰지 않기!',
     hard: '낮잠, 태풍, 숨바꼭질처럼 그리기 어려운 말이 나와요! 힌트는 글자 수뿐. 빨리 맞힐수록 점수가 높아요. 글자는 쓰지 않기!' } },
+  tug: { title: '줄다리기', emoji: '🪢', how: {
+    easy: '청군과 백군으로 나눠서 줄을 당겨요! 매듭이 손에 닿는 순간 「차!」 하고 아무 데나 톡. 편은 저절로 나눠요. 두 판을 먼저 이기면 승리!',
+    normal: '두 편으로 나눠서 「영차!」 박자에 맞춰 당겨요! 긴 매듭은 꾹 눌렀다가 끝에서 떼고, 「영차영차」에서는 마구 눌러요. 다 같이 잘 맞추면 황소가 나와요. 두 판 먼저!',
+    hard: '박자가 빠르고 촘촘해요! 헛손질하면 손이 미끄러져요. 긴 매듭은 꾹 눌렀다가 끝에서 떼고, 「영차영차」에서는 마구 눌러요. 기합을 모아 황소를 불러요. 두 판 먼저!' } },
   wordbomb: { title: '폭탄 낱말 돌리기', emoji: '🧨', how: '폭탄을 받으면 주제에 맞는 낱말을 써서 넘겨요. 가족이 👍 👎 로 심사해요. 언제 터질지 몰라요!' },
 };
 /** 동물 톡톡 대결의 「점수 내기」(기본). KIND_INFO 의 글은 「끝까지 버티기」 */
@@ -227,6 +239,9 @@ export const reactionAvg = (tries: number[]) => Math.round(Array.from({ length: 
 
 /** 연타: 1초에 25번이 넘으면 무시 → 앞 탭과 40ms 넘게 떨어진 것만 센다 */
 export const MASH_GAP_MS = 40;
+/** 무궁화 꽃: 술래가 돌아본 뒤 이만큼은 봐준다 · 그 뒤에 누르거나 흔들면 이만큼 깎인다 */
+export const LOOK_GRACE_MS = 320;
+export const CAUGHT = { mash: 5, shake: 3 } as const;
 /** 가장 큰 수 (10초 250번 + 피버 3초 75번 더) */
 export const MASH_MAX = 325;
 /** 마지막 3초는 피버: 한 번이 두 번 (쉬움은 없다) */
@@ -294,13 +309,13 @@ export interface NunchiGroup {
  * 누른 시각 순서로 줄 세워 판정한다. 받은 순서와 상관없이 같은 결과가 나온다.
  * 앞 사람과 0.3초 안에 누르면 같은 무리 → 둘 다(모두) 탈락, 그 숫자는 다음 사람이 다시 누른다.
  */
-export function judgeNunchi(presses: Press[]): NunchiGroup[] {
+export function judgeNunchi(presses: Press[], same = NUNCHI_SAME_MS): NunchiGroup[] {
   const sorted = [...presses].sort((a, b) => a.at - b.at || (a.seat < b.seat ? -1 : 1));
   const groups: NunchiGroup[] = [];
   let lastAt = -Infinity;
   for (const p of sorted) {
     const g = groups[groups.length - 1];
-    if (g && p.at - lastAt < NUNCHI_SAME_MS) {
+    if (g && p.at - lastAt < same) {
       g.seats.push(p.seat);
       g.clash = true;
     } else {
@@ -330,14 +345,18 @@ export interface Quiz {
   /** 빈칸 문제: 이 자리가 □ 로 나오고 그 수를 맞힌다 */
   hole?: 'a' | 'b';
   choices: number[];
+  /** 셈이 아닌 문제 (mini/bombQuiz.ts): 글 · 답 · 보기가 글이면 그 이름들 (choices 는 번호) */
+  ask?: string;
+  ans?: number;
+  names?: string[];
 }
 type Sum = Omit<Quiz, 'choices'>;
 
 const calc = (a: number, op: QuizOp, b: number) => (op === '+' ? a + b : op === '-' ? a - b : op === '×' ? a * b : a / b);
 /** 식을 다 셈한 값 */
 export const quizTotal = (q: Sum) => { const v = calc(q.a, q.op, q.b); return q.op2 ? calc(v, q.op2, q.c ?? 0) : v; };
-export const quizAnswer = (q: Sum) => (q.hole === 'a' ? q.a : q.hole === 'b' ? q.b : quizTotal(q));
-export const quizText = (q: Sum) => `${q.hole === 'a' ? '□' : q.a} ${q.op} ${q.hole === 'b' ? '□' : q.b}${q.op2 ? ` ${q.op2} ${q.c}` : ''} = ${q.hole ? quizTotal(q) : '?'}`;
+export const quizAnswer = (q: Sum) => (q.ans !== undefined ? q.ans : q.hole === 'a' ? q.a : q.hole === 'b' ? q.b : quizTotal(q));
+export const quizText = (q: Sum) => q.ask ?? `${q.hole === 'a' ? '□' : q.a} ${q.op} ${q.hole === 'b' ? '□' : q.b}${q.op2 ? ` ${q.op2} ${q.c}` : ''} = ${q.hole ? quizTotal(q) : '?'}`;
 
 /**
  * 셈 문제 하나. 보기 넷.

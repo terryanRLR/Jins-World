@@ -1,6 +1,6 @@
 // ☄️ 운석 피하기 그림: 우주 · 운석 · 혜성 · 우주선. 모두 코드로 직접 그린다 (남의 그림 없음).
 // 운석은 미리 그려 둔 그림을 돌려 가며 쓴다 (한 화면에 서른 개여도 가볍게).
-import { FIELD_H, FIELD_W, SHIP_R, WARN_MS, isRock, rockAlive, rockX, rockY, type MeteorCourse, type MeteorRun, type Rock } from '../../engine/mini/meteor';
+import { FIELD_H, FIELD_W, SHIP_R, WARN_MS, isRock, rockAlive, rockX, rockY, type Hole, type MeteorCourse, type MeteorRun, type Rock } from '../../engine/mini/meteor';
 import type { Particles } from './particles';
 
 type G = CanvasRenderingContext2D;
@@ -14,8 +14,51 @@ const cached = (key: string, make: () => HTMLCanvasElement) => { let c = store.g
 
 const SKIN = {
   pebble: ['#d8c3a5', '#8d7763', '#4e4038'], rock: ['#c0a9c9', '#7d6689', '#3f3150'],
-  giant: ['#ffb27a', '#b1452c', '#4a1420'], shard: ['#ffd08a', '#e0672f', '#7a1f1d'],
+  giant: ['#ffb27a', '#b1452c', '#4a1420'], shard: ['#ffd08a', '#e0672f', '#7a1f1d'], wall: ['#a596d1', '#5f5190', '#2a2150'],
 } as const;
+/** 불씨 색: 불꽃놀이 넷과 검은 구멍이 뿜는 보라 */
+export const SPARK = ['#ff8787', '#ffd43b', '#69db7c', '#74c0fc', '#da77f2'];
+/** 판마다 우주의 색 [위, 가운데, 아래] (boards.ts 의 순서) */
+const SPACE = [['#070b26', '#1b1f5a', '#33296b'], ['#04201c', '#0f4a43', '#1e6b52'], ['#12061f', '#341055', '#5b1d72'], ['#0a0a1c', '#1c1c46', '#3b2256'], ['#140d14', '#2f2032', '#4b2f3a'], ['#061430', '#12386e', '#2d6796']];
+/** 빛나는 불씨 (미리 그려 두어서 꼬리를 따로 안 칠한다) */
+function sparkSprite(mk: MakeCanvas, c: number): HTMLCanvasElement {
+  return cached(`spark${c}`, () => {
+    const S = 64; const cv = mk(S, S); const g = cv.getContext('2d') as G; const q = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    q.addColorStop(0, '#ffffff'); q.addColorStop(0.3, '#ffffff'); q.addColorStop(0.5, SPARK[c]); q.addColorStop(0.62, SPARK[c]); q.addColorStop(0.7, `${SPARK[c]}66`); q.addColorStop(1, `${SPARK[c]}00`); g.fillStyle = q; g.fillRect(0, 0, S, S); return cv;
+  });
+}
+/** 용의 몸 한 마디: 비늘 */
+function bodySprite(mk: MakeCanvas): HTMLCanvasElement {
+  return cached('dragon', () => {
+    const S = 96; const cv = mk(S, S); const g = cv.getContext('2d') as G; const R = S * 0.43; g.translate(S / 2, S / 2);
+    const q = g.createRadialGradient(-R * 0.35, -R * 0.4, R * 0.1, 0, 0, R * 1.1); q.addColorStop(0, '#d8f5a2'); q.addColorStop(0.5, '#37b24d'); q.addColorStop(1, '#0b5a34'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fill();
+    g.strokeStyle = 'rgba(8,70,40,.6)'; g.lineWidth = 3; for (const [x, y] of [[0, -0.42], [-0.36, -0.05], [0.36, -0.05], [0, 0.32]]) { g.beginPath(); g.arc(x * R, y * R, R * 0.36, 0.15, Math.PI - 0.15); g.stroke(); }
+    g.fillStyle = '#ffd43b'; g.beginPath(); g.moveTo(-R * 0.22, -R * 0.75); g.lineTo(0, -R * 1.12); g.lineTo(R * 0.22, -R * 0.75); g.fill(); return cv;
+  });
+}
+/** 용의 머리: 아래를 본다 */
+function headSprite(mk: MakeCanvas): HTMLCanvasElement {
+  return cached('dragonhead', () => {
+    const S = 160; const cv = mk(S, S); const g = cv.getContext('2d') as G; const R = S * 0.3; g.translate(S / 2, S * 0.48); g.lineCap = 'round'; g.lineJoin = 'round';
+    g.strokeStyle = '#ffe8a3'; g.lineWidth = 8; for (const d of [-1, 1]) { g.beginPath(); g.moveTo(d * R * 0.5, -R * 0.7); g.quadraticCurveTo(d * R * 0.75, -R * 1.25, d * R * 1.15, -R * 1.3); g.stroke(); g.beginPath(); g.moveTo(d * R * 0.68, -R * 1.1); g.lineTo(d * R * 0.62, -R * 1.45); g.stroke(); } // 뿔
+    g.strokeStyle = '#ff922b'; g.lineWidth = 5; for (const d of [-1, 1]) for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(d * R * 0.8, -R * 0.35 + i * R * 0.28); g.lineTo(d * R * (1.28 - i * 0.08), -R * 0.62 + i * R * 0.34); g.stroke(); } // 갈기
+    const q = g.createRadialGradient(-R * 0.3, -R * 0.5, R * 0.1, 0, 0, R * 1.3); q.addColorStop(0, '#d8f5a2'); q.addColorStop(0.5, '#37b24d'); q.addColorStop(1, '#0b5a34'); g.fillStyle = q;
+    g.beginPath(); g.moveTo(-R * 0.85, -R * 0.45); g.quadraticCurveTo(0, -R * 1.25, R * 0.85, -R * 0.45); g.quadraticCurveTo(R * 0.95, R * 0.3, R * 0.62, R * 0.95); g.quadraticCurveTo(0, R * 1.35, -R * 0.62, R * 0.95); g.quadraticCurveTo(-R * 0.95, R * 0.3, -R * 0.85, -R * 0.45); g.fill();
+    g.fillStyle = '#ffffff'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(d * R * 0.42, -R * 0.12, R * 0.27, R * 0.3, 0, 0, TAU); g.fill(); } g.fillStyle = '#212529'; for (const d of [-1, 1]) { g.beginPath(); g.arc(d * R * 0.4, -R * 0.02, R * 0.14, 0, TAU); g.fill(); }
+    g.strokeStyle = '#0b5a34'; g.lineWidth = 7; g.beginPath(); g.moveTo(-R * 0.72, -R * 0.52); g.lineTo(-R * 0.2, -R * 0.34); g.moveTo(R * 0.72, -R * 0.52); g.lineTo(R * 0.2, -R * 0.34); g.stroke(); // 눈썹
+    g.fillStyle = '#0b5a34'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(d * R * 0.24, R * 0.62, R * 0.09, R * 0.07, 0, 0, TAU); g.fill(); }
+    g.fillStyle = '#ffffff'; for (const d of [-1, 1]) { g.beginPath(); g.moveTo(d * R * 0.42, R * 1.02); g.lineTo(d * R * 0.32, R * 1.36); g.lineTo(d * R * 0.2, R * 1.1); g.fill(); }
+    g.strokeStyle = '#ffe066'; g.lineWidth = 4; for (const d of [-1, 1]) { g.beginPath(); g.moveTo(d * R * 0.55, R * 0.72); g.quadraticCurveTo(d * R * 1.3, R * 0.8, d * R * 1.3, R * 0.2); g.stroke(); } // 수염
+    return cv;
+  });
+}
+/** 검은 구멍: 돌아가는 소용돌이 */
+function drawHole(g: G, h: Hole, t: number) {
+  const m = Math.min(1, (t - h.t) / 450) * Math.min(1, Math.max(0, h.end - t) / 350); if (m <= 0) return; const R = 10.5 * m;
+  g.save(); g.translate(h.x, h.y); const q = g.createRadialGradient(0, 0, R * 0.25, 0, 0, R * 1.5); q.addColorStop(0, '#000'); q.addColorStop(0.42, '#1a0533'); q.addColorStop(0.6, 'rgba(204,93,232,.75)'); q.addColorStop(1, 'rgba(120,60,255,0)'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, R * 1.5, 0, TAU); g.fill();
+  g.rotate((t / 1000) * 3.4 * h.dir); g.strokeStyle = '#f3d9fa'; g.lineWidth = 0.7; g.lineCap = 'round'; for (let k = 0; k < 3; k++) { g.rotate(TAU / 3); g.beginPath(); for (let i = 0; i <= 8; i++) { const a = (i / 8) * 2.2 * h.dir; const r = R * (0.45 + 0.75 * (i / 8)); g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.stroke(); }
+  g.restore();
+}
 
 /** 울퉁불퉁한 바위. 왼쪽 위에서 빛이 온다 */
 function rockSprite(mk: MakeCanvas, k: keyof typeof SKIN, v: number): HTMLCanvasElement {
@@ -56,8 +99,8 @@ function starTile(mk: MakeCanvas, layer: number): HTMLCanvasElement {
   });
 }
 
-export function drawSpace(g: G, w: number, h: number, t: number, hot: number, mk: MakeCanvas, full: boolean) {
-  const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#070b26'); bg.addColorStop(0.55, '#1b1f5a'); bg.addColorStop(1, hot > 0.7 ? '#5c1f4a' : '#33296b');
+export function drawSpace(g: G, w: number, h: number, t: number, hot: number, mk: MakeCanvas, full: boolean, board = 0) {
+  const sky = SPACE[board] ?? SPACE[0]; const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, sky[0]); bg.addColorStop(0.55, sky[1]); bg.addColorStop(1, hot > 0.7 ? '#5c1f4a' : sky[2]);
   g.fillStyle = bg; g.fillRect(-20, -20, w + 40, h + 40);
   for (const [fx, fy, r, c] of [[0.2, 0.3, 0.55, 'rgba(120,80,255,.26)'], [0.85, 0.6, 0.6, hot > 0.5 ? 'rgba(255,90,90,.24)' : 'rgba(60,190,255,.2)']] as const) {
     const R = Math.max(w, h) * r; const n = g.createRadialGradient(w * fx, h * fy, 0, w * fx, h * fy, R); n.addColorStop(0, c); n.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = n; g.fillRect(-20, -20, w + 40, h + 40);
@@ -107,10 +150,11 @@ export function drawMeteor(g: G, w: number, h: number, c: MeteorCourse, run: Met
   const k = Math.min(w / FIELD_W, h / FIELD_H); const ox = (w - FIELD_W * k) / 2; const oy = (h - FIELD_H * k) / 2;
   const hot = Math.min(1, t / c.ms);
   g.save(); if (fx.ps.shake > 0) fx.ps.jolt(g);
-  drawSpace(g, w, h, t, hot, mk, fx.ps.full);
+  drawSpace(g, w, h, t, hot, mk, fx.ps.full, c.board);
   g.translate(ox, oy); g.scale(k, k);
   if (ox > 6 || oy > 6) { g.strokeStyle = 'rgba(160,190,255,.35)'; g.lineWidth = 0.5; g.strokeRect(0, 0, FIELD_W, FIELD_H); }
   g.save(); g.beginPath(); g.rect(0, 0, FIELD_W, FIELD_H); g.clip();
+  for (const o of c.holes ?? []) if (t > o.t && t < o.end) drawHole(g, o, t);
   // 혜성 경고 줄
   for (let i = run.first; i < c.rocks.length; i++) {
     const m = c.rocks[i]; if (m.t > t + WARN_MS) break;
@@ -127,6 +171,12 @@ export function drawMeteor(g: G, w: number, h: number, c: MeteorCourse, run: Met
     if (m.k === 'star') star(g, x, y + Math.sin(t / 200 + m.id) * 0.8, m.r * 0.8, Math.sin(t / 300 + m.id) * 0.4);
     else if (m.k === 'shield') { g.save(); g.shadowColor = '#63e6be'; g.shadowBlur = 14; g.fillStyle = 'rgba(99,230,190,.35)'; g.strokeStyle = '#c3fae8'; g.lineWidth = 0.7; g.beginPath(); g.arc(x, y, m.r, 0, TAU); g.fill(); g.stroke(); g.restore(); g.font = '5.6px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('🛡', x, y + 0.4); }
     else if (m.k === 'comet') comet(g, m, x, y);
+    else if (m.k === 'shard' && m.c !== undefined) { const s = m.r * 4.2; g.drawImage(sparkSprite(mk, m.c), x - s / 2, y - s / 2, s, s); }
+    else if (m.k === 'shell') { // 불꽃탄: 심지가 타는 동그란 탄
+      const left = m.end ? Math.max(0, (m.end - t) / 900) : 1; const s = m.r * 4.2 * (1 + 0.18 * Math.sin(t / 45) * (1 - Math.min(1, left))); g.drawImage(sparkSprite(mk, m.c ?? 1), x - s / 2, y - s / 2, s, s); g.strokeStyle = SPARK[m.c ?? 1]; g.globalAlpha = 0.55; g.lineWidth = 1.3; g.beginPath(); g.moveTo(x, y - m.r); g.lineTo(x + Math.sin(t / 60) * 1.2, y - m.r * 3.6); g.stroke(); g.globalAlpha = 1;
+    } else if (m.k === 'head' || m.k === 'body') { // 가는 쪽을 본다
+      const turn = -Math.atan2((m.a ?? 0) * (m.w ?? 0) * Math.cos(((m.w ?? 0) * (t - m.t)) / 1000), m.vy); const s = m.r * (m.k === 'head' ? 3.5 : 2.4); g.save(); g.translate(x, y); g.rotate(turn); g.drawImage(m.k === 'head' ? headSprite(mk) : bodySprite(mk), -s / 2, -s / 2, s, s); g.restore();
+    }
     else {
       const big = m.k === 'giant'; const near = big && m.end ? Math.max(0, 1 - (m.end - t) / 700) : 0;
       if (m.k === 'pebble' || m.k === 'shard') { // 뒤로 흩어지는 꼬리
@@ -134,7 +184,7 @@ export function drawMeteor(g: G, w: number, h: number, c: MeteorCourse, run: Met
         const tail = g.createLinearGradient(x, y, x - ux * len, y - uy * len); tail.addColorStop(0, m.k === 'shard' ? 'rgba(255,150,60,.6)' : 'rgba(255,216,168,.42)'); tail.addColorStop(1, 'rgba(255,190,120,0)');
         g.fillStyle = tail; g.beginPath(); g.moveTo(x - uy * m.r * 0.8, y + ux * m.r * 0.8); g.lineTo(x - ux * len, y - uy * len); g.lineTo(x + uy * m.r * 0.8, y - ux * m.r * 0.8); g.fill();
       }
-      g.save(); g.translate(x + (near ? Math.sin(t * 0.9) * near * 0.8 : 0), y); g.rotate((t / 1000) * (big ? 0.25 : 1 + (m.id % 5) * 0.35) * (m.id % 2 ? 1 : -1) + m.id); const s = (m.r / 0.43) * (1 + near * 0.06);
+      g.save(); g.translate(x + (near ? Math.sin(t * 0.9) * near * 0.8 : 0), y); g.rotate(m.k === 'wall' ? m.id : (t / 1000) * (big ? 0.25 : 1 + (m.id % 5) * 0.35) * (m.id % 2 ? 1 : -1) + m.id); const s = (m.r / 0.43) * (1 + near * 0.06);
       g.drawImage(rockSprite(mk, m.k as keyof typeof SKIN, m.id % 6), -s / 2, -s / 2, s, s);
       if (near > 0) { g.globalAlpha = near * 0.5 * Math.abs(Math.sin(t / 40)); g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, m.r * 0.9, 0, TAU); g.fill(); }
       g.restore();

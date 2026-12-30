@@ -44,7 +44,7 @@ import { KongGame } from './KongGame';
 import { RingGame } from './RingGame';
 import { TankGame } from './TankGame';
 import { YachtGame } from './YachtGame';
-import { MiniGame, askSensor } from './MiniGame';
+import { BoardTag, MiniGame, askSensor } from './MiniGame';
 import { courseMs, type CourseKind } from '../engine/miniCourse';
 import { KIND_INFO, howOf, type MiniKind, type MiniLevel } from '../engine/miniMath';
 import { RuleBadge, RuleCardPick } from './RuleCards';
@@ -63,6 +63,7 @@ import { WinCtx, WinLayer, useWinShow } from './WinShow';
 import { MomentLayer, useMoments } from './Moments';
 import { RestScreen, RestSheet } from './Rest';
 import { stopPlay } from './mini/playClock';
+import { TwistBar } from './mini/twist';
 import { NO_PAUSE, type PauseField, type Why } from '../engine/pause';
 import { buzz, play, unlockAudio } from '../sound/sfx';
 
@@ -350,7 +351,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
   const again = () => { setViewer(''); setSess((s) => startLocal(s.game, s.seats, props.saved.settings[s.game] ?? {}, newSeed(), s)); };
 
   // ── 미니게임 한 명씩: 그 사람이 「시작」을 누르면 폰 안 시계로 하고 결과만 낸다 ──
-  const full = sess.full as unknown as { phase?: string; kind?: string; round?: number; seed?: number; s?: { level?: MiniLevel } };
+  const full = sess.full as unknown as { phase?: string; kind?: string; round?: number; seed?: number; bd?: number; s?: { level?: MiniLevel }; tw?: string };
   const soloTurn = sess.game === 'minigames' && full.phase === 'go' && !!me && pending.includes(me);
   const turnKey = `${full.round}:${me}`;
   const [turn, setTurn] = useState<{ key: string; goAt: number; endAt: number } | null>(null);
@@ -361,7 +362,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
     if (full.kind === 'shake') await askSensor();
     const t = wall();
     const kind = full.kind as CourseKind;
-    setTurn({ key: turnKey, goAt: t + 3000, endAt: t + 3000 + courseMs(kind, full.seed ?? 0, full.s?.level ?? 'normal') });
+    setTurn({ key: turnKey, goAt: t + 3000, endAt: t + 3000 + courseMs(kind, full.seed ?? 0, full.s?.level ?? 'normal', full.tw) });
   };
   // 같은 그림 찾기와 화투 사천성은 앞사람이 하는 것을 보면 자리를 다 안다: 한 명마다 다른 판을 편다 (점수 규칙은 같다)
   const seedAt = full.kind === 'pairs' || full.kind === 'sachun' ? { seed: (full.seed ?? 0) + humans.findIndex((x) => x.id === me) * 104_729 } : {};
@@ -406,6 +407,8 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
                 <div class="mini-emoji"><MiniIcon id={full.kind as string} emoji={kindInfo.emoji} /></div>
                 <h2>{names[me]} 차례! {kindInfo.title}</h2>
                 <p>{howOf(full.kind as MiniKind, full.s?.level ?? 'normal')}</p>
+                <BoardTag kind={full.kind} bd={full.bd} />
+                <TwistBar tw={full.tw ?? ''} kind={full.kind as MiniKind} full />
                 <button class="btn primary huge" onClick={() => { void startTurn(); }}>준비됐어요, 시작! ▶</button>
               </div>
             )
@@ -430,7 +433,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
           )}>{view}</FinalExtra.Provider>
         </main>
       )}</Guard>
-      {!cover && !me && st.phase !== 'final' && <p class="hint center-line">NPC 가 하는 중이에요…</p>}
+      {!cover && !me && st.phase !== 'final' && !(sess.game === 'minigames' && st.phase === 'result') && <p class="hint center-line">NPC 가 하는 중이에요…</p>}
       {cover && <Cover seat={seatOf(want)} onOk={() => setViewer(want)} />}
       {!rest && <Guard name="연출" quiet on={`${(state as { round?: number }).round}`}><MomentLayer now={moments} players={players} names={names} me={me} /><WinLayer /></Guard>}
       {restOpen && !rest && <RestSheet p={NO_PAUSE} me="" names={names} alone onRest={stopFor} onCancel={() => {}} onClose={() => setRestOpen(false)} />}

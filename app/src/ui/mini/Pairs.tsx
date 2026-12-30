@@ -28,7 +28,9 @@ export function PairsGame(p: GameProps) {
   const c = useCourse(p, () => pairPack(R.score, R.last)); const after = (ms: number, f: () => void) => { const h = playLater(f, ms); later.current.push(h); return h; };
   const at = (i: number) => grid.current?.children[i];
   /** 새 판: 잠깐 다 보여 주고 덮는다 */
-  const open = () => { busy.current = true; all.current = true; miss.current = null; S.unfold(); redraw(); after(set[R.k].show, () => { all.current = false; S.flick(); redraw(); after(260, () => { busy.current = false; redraw(); }); }); };
+  const open = () => {
+    if (p.st.tw === 'blind') { busy.current = false; miss.current = null; S.unfold(); redraw(); return; } // 돌발 규칙 「안 보여 줘요」
+    busy.current = true; all.current = true; miss.current = null; S.unfold(); redraw(); after(set[R.k].show, () => { all.current = false; S.flick(); redraw(); after(260, () => { busy.current = false; redraw(); }); }); };
   const began = useRef(false); const live = c.running(); useEffect(() => { if (live && !began.current) { began.current = true; open(); } }, [live]);
   useEffect(() => () => { later.current.forEach(stopLater); }, []);
   const cover = () => { if (missLater.current) stopLater(missLater.current); missLater.current = null; miss.current = null; };

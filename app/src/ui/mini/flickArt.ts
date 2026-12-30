@@ -1,6 +1,6 @@
 // ⚫ 알까기 그림: 둥근 나무판 · 바둑알(고른 색과 얼굴) · 겨눈 길 · 판이 깎이는 테두리. 모두 코드로 그린다.
 import { paintFace } from '../faces';
-import { KNOCK_R, SR } from '../../engine/mini/flick';
+import { KNOCK_R, SR, type Peg } from '../../engine/mini/flick';
 import type { Player } from '../../net/room';
 import { label } from './siegeArt';
 
@@ -15,21 +15,49 @@ export const TY = (t: Table, y: number) => t.cy + y * t.k;
 
 const hash = (n: number) => { const s = Math.sin(n * 91.7) * 43758.5; return s - Math.floor(s); };
 /** rad 판 반지름 · cut 이번에 깎일 곳(같으면 없음) */
-export function drawTable(g: G, t: Table, rad: number, cut: number, clock: number, full: boolean) {
+export function drawTable(g: G, t: Table, rad: number, cut: number, clock: number, full: boolean, o: { ice?: boolean; pegs?: Peg[]; /** 버섯이 눌렸다 돌아온 정도 0 ~ 1 */ boing?: number } = {}) {
   const R = rad * t.k; const { cx, cy } = t; const deep = Math.max(5, t.k * 4.6);
   g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(cx, cy + deep * 1.7, R * 1.01, R * 0.99, 0, 0, TAU); g.fill();
-  g.fillStyle = '#7a4a1e'; g.beginPath(); g.arc(cx, cy + deep, R, 0, TAU); g.fill();
-  const wood = g.createRadialGradient(cx - R * 0.35, cy - R * 0.45, R * 0.1, cx, cy, R * 1.05); wood.addColorStop(0, '#f6d391'); wood.addColorStop(0.65, '#e6b566'); wood.addColorStop(1, '#cf9440'); g.fillStyle = wood; g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.fill();
+  g.fillStyle = o.ice ? '#3b7fb0' : '#7a4a1e'; g.beginPath(); g.arc(cx, cy + deep, R, 0, TAU); g.fill();
+  const wood = g.createRadialGradient(cx - R * 0.35, cy - R * 0.45, R * 0.1, cx, cy, R * 1.05); for (const [at, c] of o.ice ? [[0, '#ffffff'], [0.6, '#cfeaff'], [1, '#8cc8f0']] as const : [[0, '#f6d391'], [0.65, '#e6b566'], [1, '#cf9440']] as const) wood.addColorStop(at, c); g.fillStyle = wood; g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.fill();
   g.save(); g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.clip();
   // 나뭇결
-  g.lineWidth = Math.max(1, t.k * 0.5); for (let i = 0; i < 9; i++) { const y = cy + (i / 8 - 0.5) * 2 * R * 0.95; g.strokeStyle = `rgba(150,92,30,${0.08 + hash(i) * 0.09})`; g.beginPath(); g.moveTo(cx - R, y); g.quadraticCurveTo(cx, y + (hash(i + 3) - 0.5) * R * 0.22, cx + R, y + (hash(i + 7) - 0.5) * R * 0.1); g.stroke(); }
+  if (o.ice) { g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = Math.max(1, t.k * 0.6); for (let i = 0; i < 7; i++) { const a = hash(i) * TAU; const d = hash(i + 20) * R * 0.8; const x = cx + Math.cos(a) * d; const y = cy + Math.sin(a) * d; const l = R * (0.12 + hash(i + 40) * 0.2); g.beginPath(); g.moveTo(x - l, y + l * 0.3); g.quadraticCurveTo(x, y - l * 0.1, x + l, y - l * 0.35); g.stroke(); } } // 스케이트 자국
+  else { g.lineWidth = Math.max(1, t.k * 0.5); for (let i = 0; i < 9; i++) { const y = cy + (i / 8 - 0.5) * 2 * R * 0.95; g.strokeStyle = `rgba(150,92,30,${0.08 + hash(i) * 0.09})`; g.beginPath(); g.moveTo(cx - R, y); g.quadraticCurveTo(cx, y + (hash(i + 3) - 0.5) * R * 0.22, cx + R, y + (hash(i + 7) - 0.5) * R * 0.1); g.stroke(); } }
   // 바둑판 줄
-  g.strokeStyle = 'rgba(74,43,12,.5)'; g.lineWidth = Math.max(1, t.k * 0.28); g.beginPath(); for (let i = -4; i <= 4; i++) { const v = i * 10 * t.k; g.moveTo(cx + v, cy - R); g.lineTo(cx + v, cy + R); g.moveTo(cx - R, cy + v); g.lineTo(cx + R, cy + v); } g.stroke();
-  g.fillStyle = 'rgba(74,43,12,.7)'; for (const [x, y] of [[0, 0], [-20, -20], [20, -20], [-20, 20], [20, 20]]) { g.beginPath(); g.arc(cx + x * t.k, cy + y * t.k, Math.max(1.6, t.k * 0.8), 0, TAU); g.fill(); }
+  g.strokeStyle = o.ice ? 'rgba(40,110,170,.28)' : 'rgba(74,43,12,.5)'; g.lineWidth = Math.max(1, t.k * 0.28); g.beginPath(); for (let i = -4; i <= 4; i++) { const v = i * 10 * t.k; g.moveTo(cx + v, cy - R); g.lineTo(cx + v, cy + R); g.moveTo(cx - R, cy + v); g.lineTo(cx + R, cy + v); } g.stroke();
+  for (const q of o.pegs ?? []) if (q.k === 'h') drawPit(g, t, q);
+  g.fillStyle = o.ice ? 'rgba(40,110,170,.4)' : 'rgba(74,43,12,.7)'; if (!o.pegs?.some((q) => q.k !== 'f')) for (const [x, y] of [[0, 0], [-20, -20], [20, -20], [-20, 20], [20, 20]]) { g.beginPath(); g.arc(cx + x * t.k, cy + y * t.k, Math.max(1.6, t.k * 0.8), 0, TAU); g.fill(); }
   if (cut < rad) { // 곧 깎일 자리
     const r = cut * t.k; g.globalAlpha = full ? 0.3 + 0.12 * Math.sin(clock / 260) : 0.36; g.fillStyle = '#e03131'; g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.arc(cx, cy, r, 0, TAU, true); g.fill(); g.globalAlpha = 1; g.strokeStyle = '#fff'; g.lineWidth = Math.max(1.5, t.k * 0.5); g.setLineDash([t.k * 2.6, t.k * 2]); g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke(); g.setLineDash([]);
   }
   g.restore(); g.strokeStyle = 'rgba(255,240,205,.75)'; g.lineWidth = Math.max(1.5, t.k * 0.55); g.beginPath(); g.arc(cx, cy, R - g.lineWidth / 2, 0, TAU); g.stroke();
+  for (const q of o.pegs ?? []) if (q.k === 'p') drawPin(g, t, q); else if (q.k === 'm') drawShroom(g, t, q, o.boing ?? 1);
+}
+/** 가운데 구멍: 안쪽 벽이 보이는 깊은 우물 */
+function drawPit(g: G, t: Table, q: Peg) {
+  const x = TX(t, q.x); const y = TY(t, q.y); const r = q.r * t.k; g.fillStyle = '#5b3413'; g.beginPath(); g.arc(x, y, r * 1.09, 0, TAU); g.fill();
+  const d = g.createRadialGradient(x, y + r * 0.3, r * 0.1, x, y, r); d.addColorStop(0, '#05020a'); d.addColorStop(0.72, '#1c0f1f'); d.addColorStop(1, '#4a2a12'); g.fillStyle = d; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+  g.strokeStyle = 'rgba(255,224,160,.55)'; g.lineWidth = Math.max(1.5, t.k * 0.5); g.beginPath(); g.arc(x, y, r * 1.05, Math.PI * 0.15, Math.PI * 0.85); g.stroke();
+}
+/** 나무 말뚝 */
+function drawPin(g: G, t: Table, q: Peg) {
+  const x = TX(t, q.x); const y = TY(t, q.y); const r = q.r * t.k; g.fillStyle = 'rgba(50,25,5,.4)'; g.beginPath(); g.ellipse(x + r * 0.25, y + r * 0.45, r * 1.15, r * 1.05, 0, 0, TAU); g.fill(); g.fillStyle = '#6b3410'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+  const d = g.createRadialGradient(x - r * 0.3, y - r * 0.4, r * 0.1, x, y - r * 0.15, r); d.addColorStop(0, '#ffd8a8'); d.addColorStop(1, '#c0742e'); g.fillStyle = d; g.beginPath(); g.arc(x, y - r * 0.18, r * 0.86, 0, TAU); g.fill(); g.strokeStyle = 'rgba(107,52,16,.7)'; g.lineWidth = Math.max(1, r * 0.1); for (const k of [0.3, 0.58]) { g.beginPath(); g.arc(x, y - r * 0.18, r * k, 0, TAU); g.stroke(); }
+}
+/** 통통 버섯: 눌리면 납작해졌다 부풀어 오른다 */
+function drawShroom(g: G, t: Table, q: Peg, m: number) {
+  const x = TX(t, q.x); const y = TY(t, q.y); const r = q.r * t.k * (1 + Math.sin(m * Math.PI * 3) * 0.16 * (1 - m)); g.fillStyle = 'rgba(50,25,5,.4)'; g.beginPath(); g.ellipse(x + r * 0.12, y + r * 0.32, r * 1.06, r, 0, 0, TAU); g.fill();
+  g.fillStyle = '#ffe8cc'; g.beginPath(); g.arc(x, y + r * 0.12, r, 0, TAU); g.fill(); const d = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r); d.addColorStop(0, '#ff8787'); d.addColorStop(0.7, '#f03e3e'); d.addColorStop(1, '#c92a2a'); g.fillStyle = d; g.beginPath(); g.arc(x, y, r * 0.96, 0, TAU); g.fill();
+  g.fillStyle = '#fff'; for (const [a, b, s] of [[-0.1, -0.52, 0.2], [0.5, -0.1, 0.17], [-0.52, 0.06, 0.18], [0.08, 0.5, 0.2], [0.02, 0.0, 0.13]]) { g.beginPath(); g.arc(x + a * r, y + b * r, s * r, 0, TAU); g.fill(); }
+}
+/** 울타리: 판 가장자리를 따라 세운 하얀 널빤지. 알보다 위에 그린다 */
+export function drawFence(g: G, t: Table, rad: number, pegs: Peg[]) {
+  const R = rad * t.k; for (const q of pegs) if (q.k === 'f') {
+    const a0 = Math.atan2(q.y, q.x); const half = Math.acos(Math.min(1, q.r)); g.lineCap = 'round';
+    for (const [c, w, dy] of [['rgba(50,25,5,.4)', 4.4, 1.6], ['#a86f3a', 4, 0.7], ['#fff4e6', 2.9, 0]] as const) { g.strokeStyle = c; g.lineWidth = Math.max(3, t.k * w); g.beginPath(); g.arc(t.cx, t.cy + dy * t.k, R - t.k * 0.6, a0 - half, a0 + half); g.stroke(); }
+    g.strokeStyle = '#c98f5a'; g.lineWidth = Math.max(1, t.k * 0.5); const n = Math.max(2, Math.round((half * 2 * rad) / 6)); for (let i = 0; i <= n; i++) { const a = a0 - half + (i / n) * half * 2; g.beginPath(); g.moveTo(t.cx + Math.cos(a) * (R - t.k * 2), t.cy + Math.sin(a) * (R - t.k * 2)); g.lineTo(t.cx + Math.cos(a) * (R + t.k * 0.8), t.cy + Math.sin(a) * (R + t.k * 0.8)); g.stroke(); }
+  }
 }
 export interface StoneLook { x: number; y: number; /** 1 보다 작으면 떨어지는 중 */ z: number; me: boolean; picked: boolean; iron: boolean; turn: number }
 export function drawStone(g: G, t: Table, p: Player | undefined, q: StoneLook, clock: number) {

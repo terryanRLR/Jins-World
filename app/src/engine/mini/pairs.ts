@@ -79,11 +79,12 @@ export function pairMax(set: PairBoard[], passed = PR_MS): number {
 /** NPC: 카드 하나를 뒤집는 데 걸리는 ms · 본 카드를 다음 손까지 기억할 확률 · 처음에 보여 줄 때 외우는 비율 */
 const BRAIN: Record<NpcLevel, { ms: [number, number]; keep: number; glance: number }> = { easy: { ms: [1_250, 2_100], keep: 0.86, glance: 0.12 }, normal: { ms: [950, 1_600], keep: 0.93, glance: 0.25 }, hard: { ms: [720, 1_150], keep: 0.97, glance: 0.42 } };
 /** 뒤집어 본 것만으로 끝까지 해 본다. see 는 시험용: NPC 가 본 카드가 나올 때마다 부른다 */
-export function pairsNpc(set: PairBoard[], n: NpcLevel, p: Pick, see?: (k: number, i: number) => void): { score: number; last: number } {
+/** blind = 돌발 규칙 「안 보여 줘요」: 처음에 못 본다 */
+export function pairsNpc(set: PairBoard[], n: NpcLevel, p: Pick, see?: (k: number, i: number) => void, blind = false): { score: number; last: number } {
   const r = startPairs(set); const B = BRAIN[n]; let t = 0;
   while (r.k < set.length) {
-    const board = set[r.k]; t += board.show + 500; const know = new Map<number, Card>(); const look = (i: number) => { see?.(r.k, i); return r.cards[i]; };
-    r.cards.forEach((_, i) => { if (p.chance(B.glance)) know.set(i, look(i)); });
+    const board = set[r.k]; t += (blind ? 0 : board.show) + 500; const know = new Map<number, Card>(); const look = (i: number) => { see?.(r.k, i); return r.cards[i]; };
+    if (!blind) r.cards.forEach((_, i) => { if (p.chance(B.glance)) know.set(i, look(i)); });
     for (;;) {
       for (const i of [...know.keys()]) if (r.gone[i] || !p.chance(B.keep)) know.delete(i);
       const open = r.gone.flatMap((g, i) => (g ? [] : [i])); const seen = [...know.entries()]; let a = -1; let b = -1;

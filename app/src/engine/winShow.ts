@@ -11,7 +11,8 @@ import { RESULT_MS as IN_MS } from './indian';
 import { RESULT_MS as LC_MS } from './liar';
 import { RESULT_MS as MF_MS } from './mafia';
 import { CITIZEN_WIN, LIAR_WIN, RESULT_MS as LF_MS } from './liarfind';
-import { RESULT_MS as MG_MS } from './minigames';
+import { RESULT_MS as MG_MS, showOf } from './minigames';
+import { type Tug, tugWhy } from './mini/tug';
 import { holdMs } from './moments';
 import { RESULT_MS as OC_MS } from './onecard';
 import { RESULT_MS as PR_MS } from './practice';
@@ -337,14 +338,16 @@ function roundOf(st: Raw, now: number): Part | null {
       return { kind: 'win', stars: w, winners: w, delta: r.got, unit: 'point', why: bad ? '🕶️ 마피아가 이겼다!' : '🎉 마피아를 다 찾았다!', level: PLAIN_LEVEL };
     }
     case 'minigames': {
+      // 합동 불꽃이 터지는 동안은 누가 이겼는지 아껴 둔다
+      const at = st.phaseAt + showOf(st as { phase?: string; kind?: string }); if (now < at) return null;
       const rank = obj<number>(st.rank);
       const pts = obj<number>(st.pts);
       const w = P.filter((x) => rank[x] === 1);
       const boom = st.kind === 'bomb' || st.kind === 'wordbomb';
-      if (w.length === 0 || (w.length === P.length && P.length > 1)) return { ...nobody('모두 똑같아요 🤝', pts), unit: 'point' };
+      if (w.length === 0 || (w.length === P.length && P.length > 1)) return { ...nobody('모두 똑같아요 🤝', pts), unit: 'point', at };
       return {
-        kind: 'win', stars: w, winners: w, delta: Object.fromEntries(P.map((x) => [x, pts[x] ?? 0])), unit: 'point', level: PLAIN_LEVEL,
-        ...(boom && st.loser ? { whoWhy: String(st.loser), why: '펑! 💥' } : { why: '이번 판 1등' }),
+        kind: 'win', stars: w, winners: w, delta: Object.fromEntries(P.map((x) => [x, pts[x] ?? 0])), unit: 'point', level: PLAIN_LEVEL, at,
+        ...(boom && st.loser ? { whoWhy: String(st.loser), why: '펑! 💥' } : { why: st.kind === 'tug' ? tugWhy(st.tug as Tug) : '이번 판 1등' }),
       };
     }
     case 'practice': {
@@ -373,8 +376,8 @@ function finalOf(st: Raw): Part | null {
   if (st.game === 'yacht') return make(arr<string>(st.winners), obj<number>(st.payout), 'chip');
   if (st.game === 'minigames') return make(top(obj<number>(st.total)), obj<number>(st.total), 'point', FINAL_MIN);
   if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay' || st.game === 'mywords' || st.game === 'mafia' || st.game === 'kart' || st.game === 'bloom' || st.game === 'tank' || st.game === 'ring') return make(top(obj<number>(st.points)), obj<number>(st.points), 'point', FINAL_MIN);
-  if (st.game === 'bunsik') { const n = arr<{ stars: number }>(st.days).reduce((x, d) => x + d.stars, 0); const all = Object.keys(obj<number[]>(st.did)); const part = n > 0 ? make(all, {}, 'none', n >= daysOf(st.s as never).length * 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }
-  if (st.game === 'kimjang') { const n = arr<{ stars: number }>(st.bouts).reduce((x, d) => x + d.stars, 0); const all = Object.keys(obj<number[]>(st.did)); const part = n > 0 ? make(all, {}, 'none', n >= yardsOf(st.s as never).length * 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }
+  if (st.game === 'bunsik') { const n = arr<{ stars: number }>(st.days).reduce((x, d) => x + d.stars, 0); const all = Object.keys(obj<number[]>(st.did)); const part = n > 0 ? make(all, {}, 'none', n >= daysOf(st as never).length * 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }
+  if (st.game === 'kimjang') { const n = arr<{ stars: number }>(st.bouts).reduce((x, d) => x + d.stars, 0); const all = Object.keys(obj<number[]>(st.did)); const part = n > 0 ? make(all, {}, 'none', n >= yardsOf(st as never).length * 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }
   if (st.game === 'kong') { const n = kongStars(st as unknown as KongState); const part = n > 0 ? make(Object.keys(obj<number[]>(st.did)), {}, 'none', n >= 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }
   if (st.game === 'chuiniu' && st.s?.lose === 'dice') return make(top(obj<number>(st.alive)), {}, 'none', FINAL_MIN);
   const bank = obj<Chips>(st.bank);
