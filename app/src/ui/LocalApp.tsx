@@ -433,7 +433,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
           )}>{view}</FinalExtra.Provider>
         </main>
       )}</Guard>
-      {!cover && !me && st.phase !== 'final' && <p class="hint center-line">NPC 가 하는 중이에요…</p>}
+      {!cover && !me && st.phase !== 'final' && !(sess.game === 'minigames' && st.phase === 'result') && <p class="hint center-line">NPC 가 하는 중이에요…</p>}
       {cover && <Cover seat={seatOf(want)} onOk={() => setViewer(want)} />}
       {!rest && <Guard name="연출" quiet on={`${(state as { round?: number }).round}`}><MomentLayer now={moments} players={players} names={names} me={me} /><WinLayer /></Guard>}
       {restOpen && !rest && <RestSheet p={NO_PAUSE} me="" names={names} alone onRest={stopFor} onCancel={() => {}} onClose={() => setRestOpen(false)} />}
