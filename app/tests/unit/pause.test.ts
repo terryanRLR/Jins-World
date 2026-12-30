@@ -162,7 +162,7 @@ describe('다른 사람이 있을 때', () => {
     }
   });
   it('게임이 끝나면 예약은 사라지고, 끝난 뒤에는 못 멈춘다', () => {
-    const t = new Table('minigames', four(), { pick: 'nunchi', rounds: 1 }); t.run(5_000); t.act('A', { type: 'rest', why: 'rest' });
+    const t = new Table('minigames', four(), { pick: 'nunchi', rounds: 1, twist: 'off' }); t.run(5_000); t.act('A', { type: 'rest', why: 'rest' });
     t.run(60_000); expect(t.st.phase).toBe('final'); expect(t.p.now).toBeNull(); expect(t.act('A', { type: 'rest', why: 'rest' })).toMatch(/끝났어요/);
   });
   it('안 온 사람 자리는 NPC 가 맡고, 왔다고 하면 돌려준다. 다음 판에서 빠지지 않는다', () => {
@@ -215,7 +215,7 @@ describe('시계와 심판 폰', () => {
     expect(gameTimeOf(p, 6_000)).toBe(5_000); expect(gameTimeOf(p, 5_300)).toBe(4_600); expect(gameTimeOf(p, 4_000)).toBe(3_600);
   });
   it('눈치게임: 쉰 뒤에도 누른 시각이 맞다', () => {
-    const t = new Table('minigames', solo(), { pick: 'nunchi', rounds: 1 }); t.run(4_500); t.act('A', { type: 'rest', why: 'rest' }); t.now += 60_000; t.act('A', { type: 'back' }); t.run(3_500);
+    const t = new Table('minigames', solo(), { pick: 'nunchi', rounds: 1, twist: 'off' }); t.run(4_500); t.act('A', { type: 'rest', why: 'rest' }); t.now += 60_000; t.act('A', { type: 'back' }); t.run(3_500);
     t.now += 100; const at = t.now - 40; expect(t.act('A', { type: 'press', at }, at)).toBeNull();
     expect(t.st.presses.find((x: Any) => x.seat === 'A').at).toBe(at - t.p.shift);
   });

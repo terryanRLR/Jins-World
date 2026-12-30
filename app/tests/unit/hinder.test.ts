@@ -45,7 +45,7 @@ expect(MINI_DEFAULTS.hinder).toBe('on');
 });
 
 describe('⚔️ 배틀 미니게임', () => {
-  const start = (kind: MiniKind, seats: SeatInfo[], seed: number, o: Partial<MiniState['s']> = off) => wash(minigames, minigames.tick(minigames.init({ pick: kind, rounds: 1, zoo: 'last', ...o }, { now: 0, seats }, seed), { now: INTRO_MS, seats })!);
+  const start = (kind: MiniKind, seats: SeatInfo[], seed: number, o: Partial<MiniState['s']> = off) => wash(minigames, minigames.tick(minigames.init({ twist: 'off', pick: kind, rounds: 1, zoo: 'last', ...o }, { now: 0, seats }, seed), { now: INTRO_MS, seats })!);
   const send = (st: MiniState, who: string, a: MiniAction, now: number) => minigames.apply(st, who, a, { now, seats: people });
   it('밤송이 · 반품 · 운석을 아무도 못 보낸다', () => {
     let st = start('zoo', people, 3); const r = send(st, 'a', { type: 'send', n: 5, load: 2 }, st.goAt + 5_000); expect(isError(r)).toBe(false); expect((r as MiniState).bt.box).toEqual([]); expect((r as MiniState).bt.load.a).toBe(2);

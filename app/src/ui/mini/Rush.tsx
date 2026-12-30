@@ -73,22 +73,22 @@ export function Rush(p: GameProps & { kind: 'mash' | 'shake' }) {
   const [n, setN] = useState(0);
   const [side, setSide] = useState<0 | 1>(0);
   const [sensor, setSensor] = useState<'wait' | 'on' | 'off'>(mash ? 'off' : shakeSensor);
-  const two = mash && lv === 'hard';
+  const two = mash && (lv === 'hard' || p.st.tw === 'swap'); const hot = p.st.tw === 'fever'; // 돌발 규칙 「끝까지 피버」
   const fx = useFx();
   const art = useRef<HTMLDivElement>(null);
   const lastN = useRef(0);
   const calc = () => {
     const late = RUSH_MS - FEVER_MS;
-    if (!mash && sensor === 'on') { const all = countShakes(samples.current); return withFever(all, all - countShakes(samples.current.filter((x) => x.t < late)), lv); }
+    if (!mash && sensor === 'on') { const all = countShakes(samples.current); return hot ? all * 2 : withFever(all, all - countShakes(samples.current.filter((x) => x.t < late)), lv); }
     const list = two ? alternate(taps.current) : taps.current.map((x) => x.t);
-    const all = countTaps(list); const v = withFever(all, all - countTaps(list.filter((x) => x < late)), lv);
+    const all = countTaps(list); const v = hot ? all * 2 : withFever(all, all - countTaps(list.filter((x) => x < late)), lv);
     return mash ? v : Math.floor(v / 2);
   };
   const c = useCourse(p, () => { const v = calc(); setN(v); if (mash) S.liftoff(); else S.cork(); fx.ok(art.current, 12); fx.say(art.current, `${v}!`, '#ffe066', 54); buzz([40, 30, 80]); return v; });
   useTick(120, !c.done);
   const t = c.t();
   const run = c.running();
-  const fever = hasFever(lv) && run && t >= RUSH_MS - FEVER_MS;
+  const fever = run && (hot || (hasFever(lv) && t >= RUSH_MS - FEVER_MS));
   useEffect(() => { if (fever) { S.fever(); fx.say(art.current, '피버! ×2', '#ff922b', 46); buzz(60); } }, [fever]);
   const bump = () => {
     const v = calc(); if (v === lastN.current) return;
@@ -122,7 +122,7 @@ export function Rush(p: GameProps & { kind: 'mash' | 'shake' }) {
   return (
     <div class={`mini-box full ru${fever ? ' fever' : ''}`}>
       <Hud c={c} total={RUSH_MS}>{mash ? '🚀' : '🍾'} {shown}{fever ? <small> ×2 피버!</small> : null}</Hud>
-      <div class="ru-stage" ref={art}><Art p={shown / (mash ? (lv === 'easy' ? 80 : 105) : lv === 'easy' ? 35 : 45)} fever={fever} gone={c.done} /></div>
+      <div class="ru-stage" ref={art}><Art p={shown / (mash ? (lv === 'easy' ? 80 : 105) : lv === 'easy' ? 35 : 45) / (hot ? 1.8 : 1)} fever={fever} gone={c.done} /></div>
       {sensor === 'off' || mash ? (
         <div class={`ru-keys${two ? ' two' : ''}`}>
           {(two ? [0, 1] as const : [0] as const).map((s) => (

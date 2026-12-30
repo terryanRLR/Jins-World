@@ -69,6 +69,8 @@ export interface Bell {
   bells: number;
   holds: number;
   last: BellEnd | null;
+  /** 몇 개를 만드나: 열 (돌발 규칙 「오늘은 아홉」이면 아홉) */
+  goal: number;
 }
 export interface Ring { seat: string; n: number; t: number }
 /** 심판만 아는 것 */
@@ -86,7 +88,7 @@ export interface BellX {
   /** NPC 가 칠 때 (t, go 부터 ms) 와 보고 있던 카드 번호 (n) */
   plan: Record<string, { t: number; n: number }>;
 }
-export const EMPTY_BELL: Bell = { step: 'flip', piles: 0, list: [], n: 0, stop: 0, score: {}, hit: {}, rang: {}, rest: {}, bells: 0, holds: 0, last: null };
+export const EMPTY_BELL: Bell = { step: 'flip', piles: 0, list: [], n: 0, stop: 0, score: {}, hit: {}, rang: {}, rest: {}, bells: 0, holds: 0, last: null, goal: TEN };
 export const EMPTY_BELLX: BellX = { rings: [], seen: {}, ten: {}, base: 1, nextAt: 0, quiet: 0, plan: {} };
 export const fixBell = (b: Partial<Bell> | null | undefined): Bell => ({
   ...EMPTY_BELL, ...(b ?? {}), list: Object.values(b?.list ?? []), score: b?.score ?? {}, hit: b?.hit ?? {}, rang: b?.rang ?? {}, rest: b?.rest ?? {},
@@ -115,35 +117,35 @@ export function topsAt(b: { piles: number; list: string[]; stop: number }, t: nu
 export function sums(top: (Flip | null)[]): Record<Fruit, number> {
   const s: Record<Fruit, number> = { a: 0, b: 0, c: 0, d: 0 }; for (const f of top) if (f) for (const [x, c] of picOf(f.pic)) s[x] += c; return s;
 }
-export const tenOf = (s: Record<Fruit, number>): Fruit | '' => FRUITS.find((f) => s[f] === TEN) ?? '';
+export const tenOf = (s: Record<Fruit, number>, goal = TEN): Fruit | '' => FRUITS.find((f) => s[f] === goal) ?? '';
 
 // ═══ 카드 만들기 ═══
-export function bellStart(P: string[], lv: MiniLevel): { bell: Bell; x: BellX } {
-  return { bell: { ...EMPTY_BELL, piles: pilesOf(lv), score: Object.fromEntries(P.map((s) => [s, 0])), hit: {} }, x: { ...EMPTY_BELLX, nextAt: RESUME_MS } };
+export function bellStart(P: string[], lv: MiniLevel, goal = TEN): { bell: Bell; x: BellX } {
+  return { bell: { ...EMPTY_BELL, goal, piles: pilesOf(lv), score: Object.fromEntries(P.map((s) => [s, 0])), hit: {} }, x: { ...EMPTY_BELLX, nextAt: RESUME_MS } };
 }
 /** 다음 카드: 가끔은 열이 되게, 가끔은 아홉 · 열하나로 속인다 */
 export function nextCard(b: Bell, quiet: number, lv: MiniLevel, p: Pick): { k: number; pic: string } {
-  const top = topsAt({ ...b, stop: 0 }, Infinity); const F = FRUITS.slice(0, kinds(lv));
+  const { goal } = b; const top = topsAt({ ...b, stop: 0 }, Infinity); const F = FRUITS.slice(0, kinds(lv));
   const empty = top.flatMap((f, i) => (f ? [] : [i])); const old = [...top].filter((f): f is Flip => !!f).sort((x, y) => x.n - y.n);
   const k = empty.length ? p.of(empty) : old[old.length > 1 && p.chance(0.3) ? 1 : 0].k;
   const rest = sums(top.map((f, i) => (i === k ? null : f)));
   const make = (): string => {
     // 많이 모인 과일이 더 잘 나온다 (그래야 열 가까이 간다)
-    const w = F.map((f) => 1 + (rest[f] >= 3 && rest[f] < TEN ? rest[f] * 0.45 : 0)); let r = p.num(0, w.reduce((x, y) => x + y, 0)); let i = 0; while (i < F.length - 1 && r >= w[i]) { r -= w[i]; i++; }
+    const w = F.map((f) => 1 + (rest[f] >= 3 && rest[f] < goal ? rest[f] * 0.45 : 0)); let r = p.num(0, w.reduce((x, y) => x + y, 0)); let i = 0; while (i < F.length - 1 && r >= w[i]) { r -= w[i]; i++; }
     const f = F[i]; if (lv !== 'hard' || p.chance(0.55)) return `${f}${p.int(1, 5)}`;
     const g = p.of(F.filter((x) => x !== f)); return `${f}${p.int(1, 3)}${g}${p.int(1, 3)}`;
   };
   const after = (pic: string) => { const s = { ...rest }; for (const [x, c] of picOf(pic)) s[x] += c; return s; };
   const list = Array.from({ length: 40 }, make); const want = empty.length <= 1 && quiet >= 1 && p.chance(0.32 + 0.2 * (quiet - 1));
-  if (want) { const hit = list.find((c) => tenOf(after(c))) ?? F.flatMap((f) => (TEN - rest[f] >= 1 && TEN - rest[f] <= 5 ? [`${f}${TEN - rest[f]}`] : []))[0]; if (hit) return { k, pic: hit }; }
-  const safe = list.filter((c) => !tenOf(after(c))); const near = safe.filter((c) => { const s = after(c); return F.some((f) => s[f] === 9 || s[f] === 11); });
+  if (want) { const hit = list.find((c) => tenOf(after(c), goal)) ?? F.flatMap((f) => (goal - rest[f] >= 1 && goal - rest[f] <= 5 ? [`${f}${goal - rest[f]}`] : []))[0]; if (hit) return { k, pic: hit }; }
+  const safe = list.filter((c) => !tenOf(after(c), goal)); const near = safe.filter((c) => { const s = after(c); return F.some((f) => Math.abs(s[f] - goal) === 1); });
   return { k, pic: (p.chance(0.35) && near[0]) || safe[0] || list[0] };
 }
 
 // ═══ NPC ═══ 카드가 뒤집힌 뒤에 보고 친다. 못 볼 때도, 아홉을 열로 잘못 셀 때도 있다
 const NPC: Record<NpcLevel, { ms: number; sd: number; miss: number; slip: number }> = { easy: { ms: 2_100, sd: 460, miss: 0.35, slip: 0.05 }, normal: { ms: 1_600, sd: 360, miss: 0.17, slip: 0.025 }, hard: { ms: 1_200, sd: 280, miss: 0.06, slip: 0.008 } };
-export function npcBell(n: NpcLevel, lv: MiniLevel, top: (Flip | null)[], fresh: boolean, p: Pick): number | null {
-  const c = NPC[n]; const s = sums(top); const ten = tenOf(s); const near = FRUITS.some((f) => s[f] === 9 || s[f] === 11);
+export function npcBell(n: NpcLevel, lv: MiniLevel, top: (Flip | null)[], fresh: boolean, p: Pick, goal = TEN): number | null {
+  const c = NPC[n]; const s = sums(top); const ten = tenOf(s, goal); const near = FRUITS.some((f) => Math.abs(s[f] - goal) === 1);
   if (ten ? !fresh || p.chance(c.miss) : !p.chance(near ? c.slip : c.slip / 5)) return null;
   return Math.round(Math.max(480, c.ms * by(lv, 1.12, 1, 0.92) + (p.num(-1, 1) + p.num(-1, 1)) * c.sd));
 }
@@ -154,10 +156,10 @@ export function deal(b0: Bell, x0: BellX, lv: MiniLevel, npcs: [string, NpcLevel
   const all = [...b0.list.map(readFlip), f];
   // 이미 뒤집힌 다른 카드에 덮인 것은 지운다 (조금 늦은 폰도 보고 있을 수 있어서 넉넉히)
   const keep = all.filter((a) => !all.some((z) => z.k === a.k && z.n > a.n && z.at < now - 4_000));
-  const bell = { ...b0, n: f.n, list: keep.map(flipText) }; const top = topsAt({ ...bell, stop: 0 }, Infinity); const ten = tenOf(sums(top)); const was = x0.ten[f.n - 1] ?? -1;
+  const bell = { ...b0, n: f.n, list: keep.map(flipText) }; const top = topsAt({ ...bell, stop: 0 }, Infinity); const ten = tenOf(sums(top), b0.goal); const was = x0.ten[f.n - 1] ?? -1;
   const at = ten ? (was >= 0 ? was : f.at) : -1; const fresh = at === f.at; const plan = { ...x0.plan };
   for (const [seat, n] of npcs) { if (plan[seat] && plan[seat].t < f.at) continue; // 앞 카드를 보고 치려던 참이면 그대로
-    const ms = npcBell(n, lv, top, fresh, p); if (ms !== null) plan[seat] = { t: f.at + ms, n: f.n }; }
+    const ms = npcBell(n, lv, top, fresh, p, b0.goal); if (ms !== null) plan[seat] = { t: f.at + ms, n: f.n }; }
   const tens = Object.fromEntries(Object.entries<number>({ ...x0.ten, [f.n]: at }).filter(([n]) => Number(n) > f.n - 8));
   return { bell, x: { ...x0, ten: tens, nextAt: f.at + gapMs(lv, f.n, f.n - x0.base + 1), quiet: ten ? 0 : x0.quiet + 1, plan } };
 }
@@ -182,7 +184,7 @@ export function judge(b: Bell, x: BellX): { bell: Bell; x: BellX } {
   const at = Object.fromEntries(b.list.map(readFlip).map((f) => [f.n, f.at])); const ms = Object.fromEntries(x.rings.filter((r) => since(r) >= 0 || wrong.includes(r.seat)).map((r) => [r.seat, Math.max(0, r.t - (since(r) >= 0 ? since(r) : at[r.n] ?? r.t))]));
   const score = { ...b.score }; const hit = { ...b.hit }; const rest = { ...b.rest }; const add = (s: string, v: number) => { score[s] = Math.max(0, (score[s] ?? 0) + v); };
   for (const s of win) { add(s, POINT.win); hit[s] = (hit[s] ?? 0) + 1; } for (const s of second) add(s, POINT.second); for (const s of wrong) { add(s, POINT.wrong); rest[s] = n + 1 + REST_CARDS; }
-  const upTo = ok ? right[0].n : n; const fruit = ok ? tenOf(sums(topsAt({ ...b, stop: 0, list: b.list.filter((f) => readFlip(f).n <= upTo) }, Infinity))) : '';
+  const upTo = ok ? right[0].n : n; const fruit = ok ? tenOf(sums(topsAt({ ...b, stop: 0, list: b.list.filter((f) => readFlip(f).n <= upTo) }, Infinity)), b.goal) : '';
   return { bell: { ...b, step: 'show', score, hit, rest, bells: b.bells + (ok ? 1 : 0), last: { ok, fruit, win, second, wrong, ms } }, x: { ...x, rings: [], seen: {} } };
 }
 /** 판정을 다 보여 준 뒤: 맞았으면 판을 치우고 새로, 아니면 멈췄던 곳부터. now 는 go 부터 ms */

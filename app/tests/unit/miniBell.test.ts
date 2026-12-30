@@ -14,7 +14,7 @@ const wash = (s: unknown): MiniState => minigames.normalize(JSON.parse(JSON.stri
 
 class Game {
   now = 0; st: MiniState;
-  constructor(public seats: SeatInfo[], level: MiniState['s']['level'] = 'normal', seed = 5) { this.st = wash(minigames.init({ pick: 'bell', rounds: 1, level } as never, { now: 0, seats }, seed)); while (this.st.phase !== 'go') this.tick(); }
+  constructor(public seats: SeatInfo[], level: MiniState['s']['level'] = 'normal', seed = 5) { this.st = wash(minigames.init({ twist: 'off', pick: 'bell', rounds: 1, level } as never, { now: 0, seats }, seed)); while (this.st.phase !== 'go') this.tick(); }
   tick(ms = 500) { this.now += ms; const n = minigames.tick(this.st, { now: this.now, seats: this.seats }); if (n) this.st = wash(n); }
   act(seat: string, a: MiniAction, at = this.now) { const r = minigames.apply(this.st, seat, a.type === 'ring' ? { ...a, at } : a, { now: this.now, seats: this.seats }); if (isError(r)) throw new Error(r.error); this.st = wash(r); }
   get t() { return this.now - this.st.goAt; }

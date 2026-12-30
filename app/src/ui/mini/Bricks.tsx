@@ -9,7 +9,7 @@ import { buzz } from '../../sound/sfx';
 import * as S from '../../sound/miniSound';
 import { fullFx } from '../Moments';
 import { Particles } from './particles';
-import { Stage, type Pointer } from './Stage';
+import { Stage, keyOf, type Pointer } from './Stage';
 import { Hud, useCourse, type GameProps } from './common';
 
 type G = CanvasRenderingContext2D;
@@ -65,14 +65,14 @@ function draw(g: G, w: number, h: number, run: BricksRun, lv: MiniLevel, f: Fx) 
 
 export function Bricks(p: GameProps) {
   const lv = p.st.s.level; const seed = p.st.seed;
-  const run = useRef<BricksRun | null>(null); run.current ??= startBricks(seed, lv); const R = run.current;
+  const run = useRef<BricksRun | null>(null); run.current ??= startBricks(seed, lv, p.st.tw === 'balls'); const R = run.current;
   const c = useCourse(p, () => R.score);
   const goal = useRef(BR_W / 2); const keys = useRef(new Set<string>()).current;
   const fx = useRef<Fx | null>(null); fx.current ??= { ps: new Particles(fullFx()), tail: [], drop: 1, bump: 0, clock: 0 };
   const [hud, setHud] = useState({ score: 0, on: '' }); const shown = useRef(0);
   useEffect(() => {
-    const down = (e: KeyboardEvent) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { keys.add(e.key); e.preventDefault(); } };
-    const up = (e: KeyboardEvent) => { if (keys.delete(e.key) && keys.size === 0) goal.current = R.bar; };
+    const down = (e: KeyboardEvent) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { keys.add(keyOf(e.key)); e.preventDefault(); } };
+    const up = (e: KeyboardEvent) => { if (keys.delete(keyOf(e.key)) && keys.size === 0) goal.current = R.bar; };
     window.addEventListener('keydown', down); window.addEventListener('keyup', up);
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
   }, []);

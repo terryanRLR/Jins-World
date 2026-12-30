@@ -15,7 +15,7 @@ import { Hearts, type BattleProps } from './Battle';
 import { untilServer, useTick } from './common';
 import { LOOK, drawParcel, layoutOf, newParcelFx, type ParcelFx } from './parcelArt';
 import { Particles } from './particles';
-import { Stage, type Pointer } from './Stage';
+import { Stage, keyOf, mirrored, type Pointer } from './Stage';
 import { isStopped, playLater, playNow, stopLater, type Later } from './playClock';
 
 /** 이만큼 넘게 멈췄던 폰은 대리가 쌓던 판(높이)을 이어받는다. 자리 비움 기준(10초)보다 조금 짧게 */
@@ -120,15 +120,15 @@ export function DuelGame(p: BattleProps) {
   };
   // 단추: 누르고 있으면 이어서 움직인다
   const rep = useRef<Later | null>(null);
-  const hold = (dx: number) => ({
-    onPointerDown: (e: PointerEvent) => { e.preventDefault(); go(dx); const again = () => { go(dx); rep.current = playLater(again, 62); }; if (rep.current) stopLater(rep.current); rep.current = playLater(again, 210); },
+  const hold = (side: number) => ({
+    onPointerDown: (e: PointerEvent) => { e.preventDefault(); const dx = mirrored() ? -side : side; go(dx); const again = () => { go(dx); rep.current = playLater(again, 62); }; if (rep.current) stopLater(rep.current); rep.current = playLater(again, 210); },
     onPointerUp: release, onPointerLeave: release, onPointerCancel: release, onContextMenu: (e: Event) => e.preventDefault(),
   });
   function release() { if (rep.current) stopLater(rep.current); rep.current = null; }
   useEffect(() => release, []);
   const keysRef = useRef({ go, turn, drop }); keysRef.current = { go, turn, drop };
   useEffect(() => {
-    const down = (e: KeyboardEvent) => { if ((e.target as HTMLElement | null)?.closest?.('input, textarea')) return; const k = keysRef.current; if (e.key === 'ArrowLeft') k.go(-1); else if (e.key === 'ArrowRight') k.go(1); else if (e.key === 'ArrowUp') { if (!e.repeat) k.turn(); } else if (e.key === 'ArrowDown') soft.current = true; else if (e.key === ' ') { if (!e.repeat) k.drop(); } else return; e.preventDefault(); };
+    const down = (e: KeyboardEvent) => { if ((e.target as HTMLElement | null)?.closest?.('input, textarea')) return; const k = keysRef.current; const way = keyOf(e.key); if (way === 'ArrowLeft') k.go(-1); else if (way === 'ArrowRight') k.go(1); else if (e.key === 'ArrowUp') { if (!e.repeat) k.turn(); } else if (e.key === 'ArrowDown') soft.current = true; else if (e.key === ' ') { if (!e.repeat) k.drop(); } else return; e.preventDefault(); };
     const up = (e: KeyboardEvent) => { if (e.key === 'ArrowDown') soft.current = false; };
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
   }, []);

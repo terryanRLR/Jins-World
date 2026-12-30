@@ -18,6 +18,7 @@ import {
   type MiniKind, type MiniLevel, type Quiz, MASH_MAX, REACTION_MISS_MS, REACTION_MIN_MS, REACTION_TRIES, SHAKE_MAX, hasFever, makeQuiz, normal,
   npcMash, npcReaction, npcShake, reactionAvg,
 } from './miniMath';
+import { paceOf, skillOf } from './mini/twist';
 import type { NpcLevel } from './types';
 
 export type CourseKind = Exclude<MiniKind, 'nunchi' | 'bomb' | 'vote' | 'balance' | 'wordbomb' | 'ice' | 'snow' | 'siege' | 'flick' | 'war' | 'duel' | 'zoo' | 'pinball' | 'bubble' | 'tangram' | 'bell' | 'draw'>;
@@ -56,6 +57,16 @@ export const signalsOf = memo((seed, lv): Signal[] => {
     const s = { green, end: green + GREEN_MS, fakes };
     t = s.end + 500;
     return s;
+  });
+});
+
+/** 🤡 속임수 잔치: 초록이 되는 때는 그대로 두고, 기다리는 동안을 가짜 불로 채운다 */
+export const trickSignals = memo((seed, lv): Signal[] => {
+  const p = picker(seed + 77); let from = 600;
+  return signalsOf(seed, lv).map((s) => {
+    const fakes: Signal['fakes'] = []; let at = from + p.int(350, 600);
+    while (at + FAKE_MS + 260 < s.green) { fakes.push({ t: at, c: p.chance(0.5) ? 'blue' : 'yellow' }); at += FAKE_MS + p.int(140, 420); }
+    from = s.end + 500; return { ...s, fakes };
   });
 });
 
@@ -377,10 +388,14 @@ export const COURSE: Record<CourseKind, Def> = {
 
 export const COURSE_KINDS = Object.keys(COURSE) as CourseKind[];
 export const isCourse = (k: string): k is CourseKind => k in COURSE;
-export const courseMs = (kind: CourseKind, seed: number, lv: MiniLevel) => COURSE[kind].ms(seed, lv);
+/** 돌발 규칙 「1.5배 빠르게」면 그만큼 일찍 끝난다 */
+export const courseMs = (kind: CourseKind, seed: number, lv: MiniLevel, tw = '') => Math.round(COURSE[kind].ms(seed, lv) / paceOf(tw));
 
-/** 받은 결과를 받을 수 있는 범위로 */
-export const clampResult = (kind: CourseKind, v: number, seed: number, lv: MiniLevel, passed = Infinity) => COURSE[kind].clamp(v, seed, lv, passed);
+/** 받은 결과를 받을 수 있는 범위로. 돌발 규칙에서는 그 규칙으로 나올 수 있는 데까지 */
+export function clampResult(kind: CourseKind, v: number, seed: number, lv: MiniLevel, passed = Infinity, tw = ''): number {
+  if (tw === 'fever' && (kind === 'mash' || kind === 'shake')) return clamp(v, 0, kind === 'mash' ? 500 : 200);
+  return COURSE[kind].clamp(v, seed, lv, passed * paceOf(tw));
+}
 
 /** 순위 값 (클수록 위). 안 낸 사람은 꼴찌 */
 export function courseValue(kind: CourseKind, v: number | undefined): number {
@@ -388,12 +403,37 @@ export function courseValue(kind: CourseKind, v: number | undefined): number {
   return COURSE[kind].low ? -v : v;
 }
 
+/** NPC 의 결과를 솜씨 k 배로 (돌발 규칙이 힘들면 1 보다 작다). 결과 숫자에 여러 가지를 담은 게임은 점수 쪽만 */
+export function easeResult(kind: CourseKind, v: number, k: number, seed: number, lv: MiniLevel): number {
+  if (k === 1) return v;
+  const head = (m: number) => Math.round(Math.floor(v / m) * k) * m + (v % m);
+  switch (kind) {
+    case 'reaction': return Math.round(Math.min(REACTION_MISS_MS, v / k));
+    case 'stopwatch': return v >= STOP_NONE ? v : Math.round(v / k);
+    case 'touch': { // 늦어져서 시간 안에 못 끝내면 그때까지 누른 개수만큼
+      if (v >= TOUCH_UNFINISHED) return TOUCH_UNFINISHED + Math.min(touchN(lv), Math.round(touchN(lv) - (touchN(lv) - (v - TOUCH_UNFINISHED)) * k));
+      const ms = Math.round(v / k); return ms <= touchMs(lv) ? ms : TOUCH_UNFINISHED + (touchN(lv) - Math.floor((touchMs(lv) / ms) * touchN(lv)));
+    }
+    case 'golf': return golfPack(Math.min(golfPlan(lv).n * SHOT_MAX, Math.round(golfShots(v) / k)), (v % 10_000) * 100);
+    case 'flags': { const right = Math.min(flagsOf(seed, lv).length, Math.round((v % 100) * k)); return flagPack(Math.min(right * 15, Math.round(Math.floor(v / 100) * k)), right); }
+    case 'meteor': return meteorPack(Math.round(Math.floor(v / 100) * k), Math.min(1, k) * (v % 100) * 1000);
+    case 'sky': return Math.round(Math.floor(v / 2) * k) * 2 + (v % 2);
+    case 'pairs': case 'sachun': case 'patch': case 'rhythm': return head(1000);
+    case 'dishes': case 'sudoku': return Math.round((v * k) / 5) * 5;
+    case 'sling': return Math.round((v * k) / 10) * 10;
+    default: return Math.round(v * k);
+  }
+}
+
 /** NPC 가 얼마나 했고 언제 내나 (go 시작부터 ms) */
-export function npcCourse(kind: CourseKind, level: NpcLevel, rng0: number, seed: number, lv: MiniLevel): { v: number; at: number; rng: number } {
+export function npcCourse(kind: CourseKind, level: NpcLevel, rng0: number, seed: number, lv: MiniLevel, tw = ''): { v: number; at: number; rng: number } {
   const p = picker(rng0);
   const d = COURSE[kind];
-  const v = d.npc(level, lv, p, seed);
-  return { v, at: d.npcAt ? d.npcAt(v, seed, lv) : d.ms(seed, lv) + 300, rng: p.state() };
+  // 🙈 같은 그림 찾기는 NPC 도 정말 안 보고 한다
+  const raw = kind === 'pairs' && tw === 'blind' ? (() => { const r = pairsNpc(pairsOf(seed, lv), level, p, undefined, true); return pairPack(r.score, r.last); })() : d.npc(level, lv, p, seed);
+  const fever = tw === 'fever' ? (hasFever(lv) ? 2 / 1.3 : 2) : 1;
+  const v = tw ? clampResult(kind, easeResult(kind, raw, skillOf(tw, kind) * fever, seed, lv), seed, lv, Infinity, tw) : raw;
+  return { v, at: Math.round((d.npcAt ? d.npcAt(v, seed, lv) : d.ms(seed, lv) + 300) / paceOf(tw)), rng: p.state() };
 }
 
 /** 결과 화면 한 줄 */

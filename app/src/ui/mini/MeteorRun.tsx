@@ -6,7 +6,7 @@ import { buzz } from '../../sound/sfx';
 import * as S from '../../sound/miniSound';
 import { fullFx } from '../Moments';
 import { Particles } from './particles';
-import { Stage, type Pointer } from './Stage';
+import { Stage, keyOf, type Pointer } from './Stage';
 import { Hud, useCourse, type GameProps } from './common';
 import { drawMeteor, type MeteorFx } from './meteorArt';
 import { playLater } from './playClock';
@@ -40,8 +40,8 @@ export function MeteorRun(p: GameProps & { color?: string }) {
   const [hud, setHud] = useState({ score: 0, hp: course.hearts, shield: false });
   const warned = useRef(0); const wave = useRef(0); const shown = useRef(0);
   useEffect(() => {
-    const down = (e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) { keys.add(e.key); e.preventDefault(); } };
-    const up = (e: KeyboardEvent) => { if (keys.delete(e.key) && keys.size === 0) { goal.x = run.x; goal.y = run.y; } };
+    const down = (e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) { keys.add(keyOf(e.key)); e.preventDefault(); } };
+    const up = (e: KeyboardEvent) => { if (keys.delete(keyOf(e.key)) && keys.size === 0) { goal.x = run.x; goal.y = run.y; } };
     window.addEventListener('keydown', down); window.addEventListener('keyup', up);
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
   }, []);

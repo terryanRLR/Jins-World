@@ -133,6 +133,8 @@ export interface PbRun {
   calm: number;
   sentAt: number;
   sent: number;
+  /** 돌발 규칙 「공이 우르르」: 달이 공을 둘씩 떨어뜨린다 */
+  many: boolean;
   rng: number;
 }
 export type PbEvent =
@@ -141,7 +143,7 @@ export type PbEvent =
   | { type: 'drain' | 'save' | 'drop' | 'moon'; x: number; y: number; n: number }
   | { type: 'jam' | 'free' | 'send'; k: Jam };
 
-export const startPinball = (seed: number, score = 0, t = 0, board: BoardId = boardOf(seed)): PbRun => ({ board, t, score, mult: 1, balls: [], hold: t + HOLD_MS, dropAt: 0, lost: 0, flip: [REST, REST], press: [false, false], heat: [0, 0], stars: BOARDS[board].stars.map(() => false), lanes: BOARDS[board].lanes.map(() => false), holes: 0, spin: 0, spun: 0, jam: null, wait: [], calm: 0, sentAt: -99_999, sent: 0, rng: (seed >>> 0) || 1 });
+export const startPinball = (seed: number, score = 0, t = 0, board: BoardId = boardOf(seed), many = false): PbRun => ({ many, board, t, score, mult: 1, balls: [], hold: t + HOLD_MS, dropAt: 0, lost: 0, flip: [REST, REST], press: [false, false], heat: [0, 0], stars: BOARDS[board].stars.map(() => false), lanes: BOARDS[board].lanes.map(() => false), holes: 0, spin: 0, spun: 0, jam: null, wait: [], calm: 0, sentAt: -99_999, sent: 0, rng: (seed >>> 0) || 1 });
 const rnd = (r: PbRun) => { r.rng = (Math.imul(r.rng, 1664525) + 1013904223) >>> 0; return r.rng / 4294967296; };
 /** 지금 점수에 곱하는 것 */
 export const multOf = (r: PbRun) => r.mult * (r.t >= PB_MS - FULL_MS ? 2 : 1) * (r.jam ? 1.5 : 1);
@@ -149,7 +151,7 @@ const add = (r: PbRun, n: number) => { const v = Math.round((n * multOf(r)) / 10
 
 /** 달이 들고 있는 공을 떨어뜨린다 */
 export function dropBall(r: PbRun): PbEvent[] {
-  if (r.hold < 0 || r.t < 0) return []; const x = moonX(r.t); r.hold = -1; r.dropAt = r.t; r.balls.push({ x, y: MOON_Y + 4, vx: Math.cos(r.t / 620) * 14 + (rnd(r) - 0.5) * 4, vy: 8, hole: -1, slow: 0 }); return [{ type: 'drop', x, y: MOON_Y, n: 0 }];
+  if (r.hold < 0 || r.t < 0) return []; const x = moonX(r.t); r.hold = -1; r.dropAt = r.t; r.balls.push({ x, y: MOON_Y + 4, vx: Math.cos(r.t / 620) * 14 + (rnd(r) - 0.5) * 4, vy: 8, hole: -1, slow: 0 }); if (r.many && r.balls.length < 2) r.balls.push({ x: x < 50 ? x + 14 : x - 14, y: MOON_Y + 4, vx: (rnd(r) - 0.5) * 16, vy: 4, hole: -1, slow: 0 }); return [{ type: 'drop', x, y: MOON_Y, n: 0 }];
 }
 /** 방망이를 누르고 뗀다. 막 두드리면 지친다 */
 export function press(r: PbRun, i: 0 | 1, on: boolean): boolean { if (r.press[i] === on) return false; r.press[i] = on; if (on) r.heat[i] = Math.min(TIRED + 1.6, r.heat[i] + 1); return on; }

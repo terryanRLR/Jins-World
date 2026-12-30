@@ -19,7 +19,7 @@ function board(rows: string[], now = 1, next = 2): BuRun { const r = startBubble
 const go = (r: BuRun, aim: number) => { expect(shoot(r, 'normal', aim)).toBe(true); return stepBubble(r, 'normal', r.t + 1_500); };
 const seat = (id: string, npcLevel?: NpcLevel): SeatInfo => ({ id, name: id, isNpc: !!npcLevel, role: 'player', awayMs: 0, brb: false, ...(npcLevel ? { npcLevel } : {}) } as unknown as SeatInfo);
 const wash = (s: unknown) => minigames.normalize(JSON.parse(JSON.stringify(s))) as MiniState;
-const start = (seats: SeatInfo[], seed = 5, o: Partial<MiniState['s']> = {}) => wash(minigames.tick(minigames.init({ pick: 'bubble', rounds: 1, ...o }, { now: 0, seats }, seed), { now: INTRO_MS, seats })!);
+const start = (seats: SeatInfo[], seed = 5, o: Partial<MiniState['s']> = {}) => wash(minigames.tick(minigames.init({ twist: 'off', pick: 'bubble', rounds: 1, ...o }, { now: 0, seats }, seed), { now: INTRO_MS, seats })!);
 const act = (st: MiniState, who: string, a: MiniAction, now: number, seats: SeatInfo[]) => { const r = minigames.apply(st, who, a, { now, seats }); return isError(r) ? r.error : wash(r); };
 
 describe('방울방울 개구리 · 판', () => {
