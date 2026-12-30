@@ -44,7 +44,7 @@ export class KimjangRun {
     this.slip.clear(); for (const f of this.w.foes) { const q = was.get(f.id); if (q === undefined) continue; const off = q - this.raws(f, T) + (paceOf(this.e, f, this.w.t + 1) * Math.min(200, T - this.last)) / STEP; if (Math.abs(off) > 1) this.slip.set(f.id, off); }
   }
   step(T: number): void {
-    if (this.dirty) this.build(T); else if (T > this.w.t * STEP) { const was = new Map(this.w.foes.map((f) => [f.id, { d: f.d, back: f.back }])); this.rest = runTaps(this.e, this.w, this.rest, T, this.say(T, false)); for (const f of this.w.foes) { const q = was.get(f.id); /* 바둑이에게 쫓긴 것 */ if (q && !f.back && q.d - f.d > 800) this.slip.set(f.id, q.d - f.d); } }
+    if (this.dirty) this.build(T); else if (T > this.w.t * STEP) { const was = new Map(this.w.foes.map((f) => [f.id, { d: f.d, back: f.back }])); this.rest = runTaps(this.e, this.w, this.rest, T, this.say(T, false)); for (const f of this.w.foes) { const q = was.get(f.id); /* 바둑이에게 쫓기거나 기름에 미끄러져 온 쪽으로 밀려난 것 */ if (q && q.back === f.back && (f.back ? f.d - q.d : q.d - f.d) > 250) this.slip.set(f.id, q.d - f.d + (this.slip.get(f.id) ?? 0)); } }
     const k = Math.exp(-Math.max(0, T - this.last) / 160); for (const [i, v] of this.slip) { if (Math.abs(v) < 4) this.slip.delete(i); else this.slip.set(i, v * k); } this.last = T; if (this.seen.size > 1_500) this.seen = new Set([...this.seen].slice(-600));
   }
   /** 화면에 그릴 자리 (입구에서 간 거리) */

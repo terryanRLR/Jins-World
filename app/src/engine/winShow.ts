@@ -375,8 +375,8 @@ function finalOf(st: Raw): Part | null {
   if (st.game === 'yacht') return make(arr<string>(st.winners), obj<number>(st.payout), 'chip');
   if (st.game === 'minigames') return make(top(obj<number>(st.total)), obj<number>(st.total), 'point', FINAL_MIN);
   if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay' || st.game === 'mywords' || st.game === 'mafia' || st.game === 'kart' || st.game === 'bloom' || st.game === 'tank' || st.game === 'ring') return make(top(obj<number>(st.points)), obj<number>(st.points), 'point', FINAL_MIN);
-  if (st.game === 'bunsik') { const n = arr<{ stars: number }>(st.days).reduce((x, d) => x + d.stars, 0); const all = Object.keys(obj<number[]>(st.did)); const part = n > 0 ? make(all, {}, 'none', n >= daysOf(st.s as never).length * 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }
-  if (st.game === 'kimjang') { const n = arr<{ stars: number }>(st.bouts).reduce((x, d) => x + d.stars, 0); const all = Object.keys(obj<number[]>(st.did)); const part = n > 0 ? make(all, {}, 'none', n >= yardsOf(st.s as never).length * 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }
+  if (st.game === 'bunsik') { const n = arr<{ stars: number }>(st.days).reduce((x, d) => x + d.stars, 0); const all = Object.keys(obj<number[]>(st.did)); const part = n > 0 ? make(all, {}, 'none', n >= daysOf(st as never).length * 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }
+  if (st.game === 'kimjang') { const n = arr<{ stars: number }>(st.bouts).reduce((x, d) => x + d.stars, 0); const all = Object.keys(obj<number[]>(st.did)); const part = n > 0 ? make(all, {}, 'none', n >= yardsOf(st as never).length * 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }
   if (st.game === 'kong') { const n = kongStars(st as unknown as KongState); const part = n > 0 ? make(Object.keys(obj<number[]>(st.did)), {}, 'none', n >= 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }
   if (st.game === 'chuiniu' && st.s?.lose === 'dice') return make(top(obj<number>(st.alive)), {}, 'none', FINAL_MIN);
   const bank = obj<Chips>(st.bank);
