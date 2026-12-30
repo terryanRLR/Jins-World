@@ -50,6 +50,7 @@ import { Load, ZooGame } from './mini/Zoo';
 import { PinballGame } from './mini/Pinball';
 import { BubbleGame } from './mini/Bubble';
 import { TangramGame } from './mini/Tangram';
+import { TugGame, TugScore, TugTeams, tugDetail, tugMark } from './mini/Tug';
 import { Night, TwistBar, TwistReveal, useTwist } from './mini/twist';
 import { zooPlan } from '../engine/mini/zoo';
 
@@ -278,6 +279,8 @@ function detail(st: View, x: string): string {
       return `${st.tg.score[x] ?? 0}점 · ${Math.round((st.tg.time[x] ?? 0) / 1000)}초`;
     case 'bell':
       return `${st.bell.score[x] ?? 0}점 · 🔔 ${st.bell.hit[x] ?? 0}번`;
+    case 'tug':
+      return tugDetail(st.tug, x);
     case 'draw':
       return `${st.pic.score[x] ?? 0}점`;
     default:
@@ -359,6 +362,7 @@ export function MiniGame(props: {
         <span class={`mini-lv ${st.s.level}`}>{LEVEL_NAME[st.s.level]}</span>
         <p>{howOf(kind, st.s.level, st.s)}</p>
         <BoardTag kind={kind} bd={st.bd} />
+        {kind === 'tug' && <TugTeams st={st} me={mySeat} players={players} names={names} />}
         <TwistBar tw={st.tw} kind={kind} full />
         <div class="mini-count" key={left}>{left}</div>
         {kind === 'shake' && iPlay && sensorNow() === 'wait' && <SensorButton onDone={() => buzz(20)} />}
@@ -375,6 +379,7 @@ export function MiniGame(props: {
         : kind === 'wordbomb' ? <WordBomb key={st.round} st={st} me={mySeat} names={names} onAction={props.onAction} />
         : kind === 'tangram' ? <TangramGame key={st.round} st={st} me={mySeat} players={players} names={names} onAction={props.onAction} />
         : kind === 'bell' ? <BellGame key={st.round} st={st} me={mySeat} players={players} names={names} onAction={props.onAction} />
+        : kind === 'tug' ? <TugGame key={st.round} st={st} me={mySeat} players={players} names={names} onAction={props.onAction} />
         : kind === 'draw' ? <DrawGame key={st.round} st={st} me={mySeat} players={players} names={names} priv={props.priv?.round === st.round ? props.priv.pic : null} onAction={props.onAction} />
         : kind === 'nunchi' ? <Nunchi st={st} me={mySeat} names={names} onAction={props.onAction} />
           : kind === 'bomb' ? <Bomb st={st} me={mySeat} names={names} onAction={props.onAction} />
@@ -385,6 +390,7 @@ export function MiniGame(props: {
       <div class="mini-box">
         <WinPlate small />
         {isTwist(st.tw) && <div class="tw-tag"><b>{TWISTS[st.tw].emoji} {TWISTS[st.tw].title}</b>{st.tw === 'double' ? ' 받은 점수가 모두 ×2!' : ' 판이었어요'}</div>}
+        {kind === 'tug' && <TugScore g={st.tug} names={names} />}
         {kind === 'draw' && <DrawAlbum st={st} names={names} me={mySeat} />}
         {kind === 'balance' && <div class="mini-question">{st.optA} {st.tally.a ?? 0} : {st.tally.b ?? 0} {st.optB}</div>}
         {kind === 'vote' && <div class="mini-question">「{st.question}」</div>}
@@ -412,6 +418,7 @@ export function MiniGame(props: {
       else if (kind === 'nunchi' && st.presses.some((x) => x.seat === seat)) mark = '🙋';
       else if (kind === 'tangram') mark = st.tg.step === 'show' ? `${st.tg.score[seat] ?? 0}점` : st.tg.got[seat] !== undefined ? '✅' : `🧩${st.tg.put[seat] ?? 0}/7`;
       else if (kind === 'bell') mark = `🔔${st.bell.score[seat] ?? 0}${(st.bell.rest[seat] ?? 0) > st.bell.n && st.bell.step === 'flip' ? ' 🙈' : ''}`;
+      else if (kind === 'tug') mark = tugMark(st.tug, seat);
       else if (kind === 'draw') mark = st.holder === seat ? '🖍️' : st.pic.got[seat] !== undefined ? '✅' : '';
       else if (kind === 'flick') mark = isOut(st.bt, seat) && !(st.bt.step === 'show' && st.bt.out[seat] === st.bt.turn) ? '👆' : `⚫${(st.bt.hp[seat] ?? 0) - (st.bt.step === 'show' ? st.bt.fx[seat] ?? 0 : 0)}${st.bt.step === 'pick' && st.voted[seat] ? ' ✔' : ''}`; // 펼치는 동안은 결과를 미리 말하지 않는다
       else if (isBattle(kind) && st.bt.step === 'show' && (st.bt.fx[seat] === -1 || (kind === 'siege' && st.bt.fx[seat]))) mark = `❤️${(st.bt.hp[seat] ?? 0) - st.bt.fx[seat]}`; // 펼치는 동안은 결과를 미리 말하지 않는다

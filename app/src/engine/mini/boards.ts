@@ -74,6 +74,12 @@ export const BOARDS = {
     { emoji: '💬', title: '낱말 폭탄', text: '반대말, 첫소리, 글자 수를 맞혀서 넘겨요!' },
     { emoji: '🎪', title: '뒤죽박죽 폭탄', text: '셈, 눈썰미, 낱말 문제가 섞여서 나와요!' },
   ],
+  tug: [
+    { emoji: '🏫', title: '가을 운동회', text: '만국기 펄럭이는 운동장이에요. 힘껏 당겨요!' },
+    { emoji: '🦀', title: '푹푹 갯벌', text: '발이 푹푹 빠져서 줄이 자꾸 가운데로 돌아와요. 끝까지 몰라요!' },
+    { emoji: '⛸️', title: '얼음 호수', text: '한번 밀리면 쭉 미끄러져요! 처음부터 바짝 당겨요.' },
+    { emoji: '🏮', title: '달밤 잔치', text: '박자가 빨라졌다 느려졌다 해요! 북소리를 잘 들어요.' },
+  ],
 } satisfies Partial<Record<MiniKind, Board[]>>;
 export type BoardKind = keyof typeof BOARDS;
 export const BOARD_KINDS = Object.keys(BOARDS) as BoardKind[];

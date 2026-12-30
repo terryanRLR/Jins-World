@@ -5,7 +5,7 @@ import type { NpcLevel } from './types';
 
 export type MiniKind = 'reaction' | 'nunchi' | 'mash' | 'shake' | 'bomb' | 'vote' | 'balance' | 'stopwatch' | 'touch' | 'flags' | 'colors'
   | 'oddcolor' | 'mathrace' | 'meteor' | 'stack' | 'wordbomb' | 'bricks' | 'dishes' | 'sudoku' | 'sky' | 'patch'
-  | 'rhythm' | 'sling' | 'golf' | 'pairs' | 'sachun' | 'ice' | 'snow' | 'siege' | 'flick' | 'war' | 'duel' | 'zoo' | 'pinball' | 'bubble' | 'tangram' | 'bell' | 'draw';
+  | 'rhythm' | 'sling' | 'golf' | 'pairs' | 'sachun' | 'ice' | 'snow' | 'siege' | 'flick' | 'war' | 'duel' | 'zoo' | 'pinball' | 'bubble' | 'tangram' | 'bell' | 'draw' | 'tug';
 
 /** 난이도 스위치: 코스를 만드는 모든 게임이 따른다. 쉬움은 아이 · 어르신도 편하게 */
 export type MiniLevel = 'easy' | 'normal' | 'hard';
@@ -14,7 +14,7 @@ export const MINI_LEVELS: MiniLevel[] = ['easy', 'normal', 'hard'];
 export const KINDS: MiniKind[] = [
   'reaction', 'nunchi', 'mash', 'shake', 'bomb', 'vote', 'balance', 'stopwatch', 'touch', 'flags', 'colors',
   'oddcolor', 'mathrace', 'meteor', 'stack', 'wordbomb', 'bricks', 'dishes', 'sudoku', 'sky', 'patch', 'golf', 'pairs', 'sachun', 'sling', 'rhythm',
-  'ice', 'snow', 'siege', 'flick', 'war', 'duel', 'zoo', 'pinball', 'bubble', 'tangram', 'bell', 'draw',
+  'ice', 'snow', 'siege', 'flick', 'war', 'duel', 'zoo', 'pinball', 'bubble', 'tangram', 'bell', 'draw', 'tug',
 ];
 /** NPC 가 끼지 않는 게임 (가족 이야기 · 낱말을 가족이 심사해서, 설계안 1-5) */
 export const HUMAN_ONLY: MiniKind[] = ['vote', 'balance', 'wordbomb'];
@@ -30,7 +30,7 @@ export const KIND_SHELVES: { group: MiniGroup; title: string; list: MiniKind[] }
   { group: 'race', title: '🏁 경쟁: 오락실', list: ['sling', 'golf', 'sky', 'meteor', 'bricks', 'stack'] },
   { group: 'race', title: '🏁 경쟁: 머리 쓰기', list: ['sachun', 'pairs', 'patch', 'dishes', 'sudoku', 'mathrace', 'touch', 'oddcolor', 'colors'] },
   { group: 'race', title: '🏁 경쟁: 순발력', list: ['rhythm', 'reaction', 'flags', 'stopwatch', 'mash', 'shake'] },
-  { group: 'battle', title: '⚔️ 배틀: 끝까지 살아남기', list: ['zoo', 'pinball', 'bubble', 'tangram', 'flick', 'bell', 'siege', 'duel', 'ice', 'snow', 'war', 'nunchi', 'bomb', 'wordbomb'] },
+  { group: 'battle', title: '⚔️ 배틀: 끝까지 살아남기', list: ['tug', 'zoo', 'pinball', 'bubble', 'tangram', 'flick', 'bell', 'siege', 'duel', 'ice', 'snow', 'war', 'nunchi', 'bomb', 'wordbomb'] },
   { group: 'talk', title: '💬 가족 이야기', list: ['draw', 'vote', 'balance'] },
 ];
 export const groupOf = (k: MiniKind): MiniGroup => KIND_SHELVES.find((s) => s.list.includes(k))!.group;
@@ -158,6 +158,10 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: Ho
     easy: '돌아가며 한 명이 그리고 나머지가 맞혀요! 글자 수와 첫소리 힌트가 나와요. 빨리 맞힐수록 점수가 높고, 잘 그리면 그린 사람도 점수를 받아요.',
     normal: '돌아가며 한 명이 그리고 나머지가 맞혀요! 빨리 맞힐수록 점수가 높고, 많이 맞힐수록 그린 사람도 점수를 받아요. 글자는 쓰지 않기!',
     hard: '낮잠, 태풍, 숨바꼭질처럼 그리기 어려운 말이 나와요! 힌트는 글자 수뿐. 빨리 맞힐수록 점수가 높아요. 글자는 쓰지 않기!' } },
+  tug: { title: '줄다리기', emoji: '🪢', how: {
+    easy: '청군과 백군으로 나눠서 줄을 당겨요! 매듭이 손에 닿는 순간 「차!」 하고 아무 데나 톡. 편은 저절로 나눠요. 두 판을 먼저 이기면 승리!',
+    normal: '두 편으로 나눠서 「영차!」 박자에 맞춰 당겨요! 긴 매듭은 꾹 눌렀다가 끝에서 떼고, 「영차영차」에서는 마구 눌러요. 다 같이 잘 맞추면 황소가 나와요. 두 판 먼저!',
+    hard: '박자가 빠르고 촘촘해요! 헛손질하면 손이 미끄러져요. 긴 매듭은 꾹 눌렀다가 끝에서 떼고, 「영차영차」에서는 마구 눌러요. 기합을 모아 황소를 불러요. 두 판 먼저!' } },
   wordbomb: { title: '폭탄 낱말 돌리기', emoji: '🧨', how: '폭탄을 받으면 주제에 맞는 낱말을 써서 넘겨요. 가족이 👍 👎 로 심사해요. 언제 터질지 몰라요!' },
 };
 /** 동물 톡톡 대결의 「점수 내기」(기본). KIND_INFO 의 글은 「끝까지 버티기」 */

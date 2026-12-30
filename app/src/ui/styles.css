@@ -3290,3 +3290,11 @@ em.tc.red { color: #ff8787; } em.tc.blue { color: #74c0fc; }
 .tg-me { transition: transform .2s ease-out; } .tg-leg, .tg-arm { animation: tg-run .22s linear infinite alternate; transform-box: fill-box; transform-origin: 50% 0; } .tg.look .tg-leg, .tg.look .tg-arm { animation: none; } .tg.look .tg-it { animation: none; }
 @keyframes tg-run { from { transform: scaleX(1); } to { transform: scaleX(-1); } }
 @media (prefers-reduced-motion: reduce) { .tg-leg, .tg-arm { animation: none; } }
+
+/* ═══ 🪢 줄다리기 (ui/mini/Tug.tsx) ═══ 놀이판은 그림판 하나. 소개에 두 편, 결과에 몇 대 몇 */
+.mst.tug { background: #6cc0f5; } .mst.tug canvas { -webkit-tap-highlight-color: transparent; } .mg-body > .mini-box.tug { gap: 6px; } .tug-tip { top: 50%; text-align: center; word-break: keep-all; }
+.tug-teams { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; width: 100%; max-width: 460px; margin: 4px auto; }
+.tug-team { border-radius: 14px; padding: 7px 6px; background: rgba(47,116,208,.42); border: 2px solid transparent; } .tug-team.s1 { background: rgba(255,255,255,.2); } .tug-team.mine { border-color: #ffd43b; }
+.tug-team b { display: block; font-size: 15px; white-space: nowrap; } .tug-team span { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 7px; margin-top: 4px; } .tug-team i { display: flex; flex-direction: column; align-items: center; gap: 2px; font-style: normal; width: 46px; } .tug-team em { font-style: normal; font-size: 28px; line-height: 36px; } .tug-team small { font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tug-score { text-align: center; } .tug-score b { font-size: 21px; } .tug-score span { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin-top: 3px; } .tug-score small { font-size: 14px; opacity: .85; } .tug-score small.won { color: var(--gold); opacity: 1; }
+.short .tug-team { padding: 4px; } .short .tug-team i { width: 40px; } .short .tug-team small { font-size: 11px; }

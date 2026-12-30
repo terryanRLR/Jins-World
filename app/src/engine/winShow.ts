@@ -12,6 +12,7 @@ import { RESULT_MS as LC_MS } from './liar';
 import { RESULT_MS as MF_MS } from './mafia';
 import { CITIZEN_WIN, LIAR_WIN, RESULT_MS as LF_MS } from './liarfind';
 import { RESULT_MS as MG_MS } from './minigames';
+import { type Tug, tugWhy } from './mini/tug';
 import { holdMs } from './moments';
 import { RESULT_MS as OC_MS } from './onecard';
 import { RESULT_MS as PR_MS } from './practice';
@@ -344,7 +345,7 @@ function roundOf(st: Raw, now: number): Part | null {
       if (w.length === 0 || (w.length === P.length && P.length > 1)) return { ...nobody('모두 똑같아요 🤝', pts), unit: 'point' };
       return {
         kind: 'win', stars: w, winners: w, delta: Object.fromEntries(P.map((x) => [x, pts[x] ?? 0])), unit: 'point', level: PLAIN_LEVEL,
-        ...(boom && st.loser ? { whoWhy: String(st.loser), why: '펑! 💥' } : { why: '이번 판 1등' }),
+        ...(boom && st.loser ? { whoWhy: String(st.loser), why: '펑! 💥' } : { why: st.kind === 'tug' ? tugWhy(st.tug as Tug) : '이번 판 1등' }),
       };
     }
     case 'practice': {
