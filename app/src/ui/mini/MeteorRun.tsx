@@ -1,6 +1,7 @@
 // ☄️ 운석 피하기 화면. 셈은 engine/mini/meteor.ts, 그림은 meteorArt.ts.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { FIELD_H, FIELD_W, SAFE_MS, SHIP_START, meteorCourse, meteorScore, startMeteor, stepMeteor, type MeteorEvent, type MeteorRun as MeteorState } from '../../engine/mini/meteor';
+import { boardInfo } from '../../engine/mini/boards';
 import { meteorPack } from '../../engine/miniCourse';
 import { buzz } from '../../sound/sfx';
 import * as S from '../../sound/miniSound';
@@ -8,7 +9,7 @@ import { fullFx } from '../Moments';
 import { Particles } from './particles';
 import { Stage, type Pointer } from './Stage';
 import { Hud, useCourse, type GameProps } from './common';
-import { drawMeteor, type MeteorFx } from './meteorArt';
+import { SPARK, drawMeteor, type MeteorFx } from './meteorArt';
 import { playLater } from './playClock';
 
 const mk = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -22,6 +23,7 @@ export function paintMeteor(e: MeteorEvent, run: MeteorState, f: MeteorFx) {
   else if (e.type === 'near') { S.near(); ps.text(run.x, run.y - 9, '아슬! +5', '#8ce99a', 5.2, 650); ps.ring(run.x, run.y, '#8ce99a', 8, 260); }
   else if (e.type === 'shield') { S.shieldOn(); ps.ring(e.x, e.y, '#63e6be', 14); ps.text(e.x, e.y - 4, '보호막!', '#63e6be', 6.5); }
   else if (e.type === 'block') { S.shieldPop(); ps.ring(run.x, run.y, '#63e6be', 20); ps.burst(run.x, run.y, ['#63e6be', '#ffffff'], 18, 60, { size: 1.6, shard: true }); ps.quake(1); buzz(30); }
+  else if (e.type === 'crack' && e.c !== undefined) { S.firework(); ps.burst(e.x, e.y, [SPARK[e.c], '#ffffff', '#fff3bf'], 26, 52, { size: 1.3, ms: 800 }); ps.ring(e.x, e.y, SPARK[e.c], 16); }
   else if (e.type === 'crack') { S.crumble(); ps.burst(e.x, e.y, ['#ff922b', '#ffd43b', '#e8590c', '#5c1a1a'], 34, 72, { size: 2.6, shard: true, ms: 800 }); ps.ring(e.x, e.y, '#ffd43b', 24); ps.quake(1.6); }
   else if (e.type === 'hit') { S.blast(e.r); f.flash = 0.6; ps.burst(e.x, e.y, ['#ff6b35', '#ffd43b', '#ffffff', '#adb5bd'], 30, 66, { size: 1.8, ms: 700 }); ps.burst(e.x, e.y, ['#868e96', '#495057'], 10, 44, { size: 2, shard: true }); ps.ring(e.x, e.y, '#ffffff', 18); ps.quake(2.6); buzz([60, 40, 60]); }
   else if (run.hp > 0) { S.clear(); for (let i = 0; i < 5; i++) ps.burst(15 + i * 17, 40 + (i % 2) * 18, ['#ffe066', '#ff8787', '#74c0fc', '#8ce99a'], 16, 46, { size: 1.4, ms: 1100, gravity: 30 }); ps.text(50, 60, '끝까지 버텼다!', '#ffe066', 10, 2200); }
@@ -46,12 +48,15 @@ export function MeteorRun(p: GameProps & { color?: string }) {
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
   }, []);
 
+  // 들어오자마자 어느 판인지
+  const info = boardInfo('meteor', course.board ?? 0); const hello = useRef(false);
   const paint = (e: MeteorEvent) => paintMeteor(e, run, fx.current!);
 
   const step = (dt: number) => {
     const f = fx.current!; f.ps.step(dt); f.flash = Math.max(0, f.flash - dt / 500);
     const t = c.t();
     if (t < 0) return;
+    if (!hello.current) { hello.current = true; if (info && t < 1_500) f.banner = { text: `${info.emoji} ${info.title}!`, at: t }; }
     if (keys.size) { goal.x = run.x + (keys.has('ArrowRight') ? 30 : 0) - (keys.has('ArrowLeft') ? 30 : 0); goal.y = run.y + (keys.has('ArrowDown') ? 30 : 0) - (keys.has('ArrowUp') ? 30 : 0); }
     if (run.over === null && p.st.res[p.me] === undefined) {
       // 하다가 다시 들어온 폰: 지난 운석을 한꺼번에 맞지 않게 지금부터

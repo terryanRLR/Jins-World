@@ -40,7 +40,9 @@ export interface Battle extends SiegeState, FlickState {
   // ── 살얼음판 ──
   /** 한 줄에 몇 칸 */
   w: number;
-  /** 칸마다 한 글자: . 멀쩡 · # 금 감 · x 깨짐 */
+  /** 어느 얼음판 (boards.ts 의 ice 순서). 알까기도 같이 쓴다 */
+  map: number;
+  /** 칸마다 한 글자: . 멀쩡 · # 금 감 · x 깨짐 · _ 처음부터 없는 자리 */
   tiles: string;
   /** 물고기가 있는 칸 (−1 없음) */
   fish: number;
@@ -48,6 +50,8 @@ export interface Battle extends SiegeState, FlickState {
   on: Record<string, number>;
   /** 이번에 깨진 칸 (공백으로 이은 번호) */
   fell: string;
+  /** 미리 알려 주는 위험한 칸: 파도가 칠 줄 · 고래가 올라올 자리. 두 섬에서는 펼친 뒤 기운 섬의 칸 */
+  warn: string;
   // ── 눈싸움 ──
   ammo: Record<string, number>;
   /** 바로 앞 턴에 막았나 (물풍선 포격은 비를 뿌렸나, 알까기는 판을 두드렸나) */
@@ -66,7 +70,7 @@ export interface Battle extends SiegeState, FlickState {
   box: string[];
   nbox: number;
 }
-export const EMPTY_BATTLE: Battle = { ...EMPTY_SIEGE, ...EMPTY_FLICK, turn: 0, step: 'pick', hp: {}, out: {}, moves: {}, fx: {}, w: 0, tiles: '', fish: -1, on: {}, fell: '', ammo: {}, tired: {}, shots: [], sky: {}, load: {}, score: {}, box: [], nbox: 0 };
+export const EMPTY_BATTLE: Battle = { ...EMPTY_SIEGE, ...EMPTY_FLICK, turn: 0, step: 'pick', hp: {}, out: {}, moves: {}, fx: {}, w: 0, map: 0, tiles: '', fish: -1, on: {}, fell: '', warn: '', ammo: {}, tired: {}, shots: [], sky: {}, load: {}, score: {}, box: [], nbox: 0 };
 export const fixBattle = (b: Partial<Battle> | undefined): Battle => ({
   ...EMPTY_BATTLE, ...(b ?? {}), hp: b?.hp ?? {}, out: b?.out ?? {}, moves: b?.moves ?? {}, fx: b?.fx ?? {}, on: b?.on ?? {}, ammo: b?.ammo ?? {}, tired: b?.tired ?? {}, shots: Object.values(b?.shots ?? []), sky: b?.sky ?? {}, load: b?.load ?? {}, score: b?.score ?? {}, box: Object.values(b?.box ?? []), ...fixSiege(b), ...fixFlick(b),
 });
@@ -92,27 +96,55 @@ function together(b: Battle, P: string[], hp: Record<string, number>, out: Recor
 
 // ═══ 🧊 살얼음판 ═══
 const iceSize = (n: number) => (n <= 2 ? [4, 4] : n <= 5 ? [4, 5] : [5, 5]) as [number, number];
+/** 얼음판 번호 (boards.ts 의 ice 순서) */
+export const ICE = { square: 0, heart: 1, wave: 2, whale: 3, frost: 4, isles: 5 } as const;
+/** 네모가 아닌 판의 모양: 둘까지 · 다섯까지 · 여덟까지. _ 는 처음부터 바다 */
+const ICE_SHAPE: Record<number, [string[], string[], string[]]> = {
+  1: [['.._..', '.....', '.....', '_..._', '__.__'], ['.._..', '.....', '.....', '_..._', '__.__'], ['_.._.._', '.......', '.......', '_....._', '__...__', '___.___']],
+  3: [['....', '....', '....', '....'], ['_..._', '.....', '.....', '.....', '_..._'], ['_...._', '......', '......', '......', '_...._']],
+  4: [['__.__', '_..._', '.....', '_..._', '__.__'], ['._._.', '_..._', '.....', '_..._', '._._.'], ['.__.__.', '_....._', '.......', '_....._', '.__.__.']],
+  5: [['.._..', '.._..', '.._..', '.._..'], ['.._..', '.._..', '.._..', '.._..', '.._..'], ['..._...', '..._...', '..._...', '..._...']],
+};
+export function iceShape(map: number, n: number): { w: number; tiles: string } {
+  const rows = ICE_SHAPE[map]?.[n <= 2 ? 0 : n <= 5 ? 1 : 2]; if (rows) return { w: rows[0].length, tiles: rows.join('') };
+  const [w, h] = iceSize(n); return { w, tiles: '.'.repeat(w * h) };
+}
+/** 서 있을 수 있는 칸인가 */
+const ground = (c: string | undefined) => c === '.' || c === '#';
 /** 아직 남은 칸들 */
-export const left = (b: Battle) => [...b.tiles].flatMap((c, i) => (c === 'x' ? [] : [i]));
+export const left = (b: Battle) => [...b.tiles].flatMap((c, i) => (ground(c) ? [i] : []));
 const mark = (s: string, i: number, c: string) => s.slice(0, i) + c + s.slice(i + 1);
+export const warned = (b: Battle) => new Set(b.warn ? b.warn.split(' ').map(Number) : []);
+/** 두 섬: 이 칸은 왼쪽(0) 섬인가 오른쪽(1) 섬인가 */
+export const isleOf = (b: Battle, i: number) => (i % b.w < b.w / 2 ? 0 : 1);
 
-export function iceStart(P: string[], lv: MiniLevel, p: Pick): Battle {
-  const [w, h] = iceSize(P.length); const hp = maxHp('ice', lv); const spots = p.shuffle(Array.from({ length: w * h }, (_, i) => i));
-  return iceTurn({ ...EMPTY_BATTLE, w, tiles: '.'.repeat(w * h), hp: Object.fromEntries(P.map((x) => [x, hp])), on: Object.fromEntries(P.map((x, i) => [x, spots[i]])) }, lv, p);
+export function iceStart(P: string[], lv: MiniLevel, p: Pick, map = 0): Battle {
+  const { w, tiles } = iceShape(map, P.length); const hp = maxHp('ice', lv); const spots = p.shuffle([...tiles].flatMap((c, i) => (c === '.' ? [i] : [])));
+  return iceTurn({ ...EMPTY_BATTLE, w, map, tiles, hp: Object.fromEntries(P.map((x) => [x, hp])), on: Object.fromEntries(P.map((x, i) => [x, spots[i]])) }, lv, p);
+}
+/** 이번 차례에 위험한 칸: 파도는 한 줄, 고래는 네 칸 (한 차례 걸러). 설 곳은 늘 넷 넘게 남긴다 */
+function danger(b: Battle, tiles: string, turn: number, p: Pick): number[] {
+  const W = b.w; const H = tiles.length / W; const rest = [...tiles].flatMap((c, i) => (ground(c) ? [i] : [])); const list: number[][] = [];
+  if (b.map === ICE.wave) { for (let r = 0; r < H; r++) list.push(rest.filter((i) => Math.floor(i / W) === r)); for (let c = 0; c < W; c++) list.push(rest.filter((i) => i % W === c)); }
+  else if (b.map === ICE.whale && turn % 2 === 0) for (let r = 0; r + 1 < H; r++) for (let c = 0; c + 1 < W; c++) list.push([0, 1, W, W + 1].map((d) => r * W + c + d).filter((i) => ground(tiles[i])));
+  const good = list.filter((q) => q.length >= 2 && rest.length - q.length >= 4); return good.length ? p.of(good) : [];
 }
 /** 새 턴: 금이 더 가고, 가끔 물고기가 올라온다 (금 간 칸 위로) */
 export function iceTurn(b: Battle, lv: MiniLevel, p: Pick): Battle {
   let tiles = b.tiles; const turn = b.turn + 1;
+  // 다시 어는 호수: 깨진 자리가 얇게 언다. 9번째부터는 봄이 와서 안 언다 (그래야 끝난다)
+  if (b.map === ICE.frost && turn > 1 && turn < 9) for (const i of p.shuffle([...tiles].flatMap((c, i) => (c === 'x' ? [i] : []))).slice(0, lv === 'easy' ? 1 : 2)) tiles = mark(tiles, i, '#');
   const ok = p.shuffle([...tiles].flatMap((c, i) => (c === '.' ? [i] : [])));
   const want = by(lv, 3, 4, 5) + Math.floor(turn / 3);
   // 멀쩡한 칸을 늘 둘은 남긴다
   while ([...tiles].filter((c) => c === '#').length < want && ok.length > 2) tiles = mark(tiles, ok.pop()!, '#');
-  let fish = b.fish >= 0 && tiles[b.fish] !== 'x' ? b.fish : -1;
-  const cracks = [...tiles].flatMap((c, i) => (c === '#' ? [i] : []));
-  if (fish < 0 && turn >= 2 && cracks.length && p.chance(0.7)) fish = p.of(cracks);
-  return { ...b, turn, step: 'pick', tiles, fish, moves: {}, fx: {}, fell: '' };
+  const bad = danger(b, tiles, turn, p);
+  let fish = b.fish >= 0 && ground(tiles[b.fish]) && !bad.includes(b.fish) ? b.fish : -1;
+  const cracks = [...tiles].flatMap((c, i) => (c === '#' && !bad.includes(i) ? [i] : []));
+  if (fish < 0 && cracks.length && (b.map === ICE.heart || (turn >= 2 && p.chance(0.7)))) fish = p.of(cracks);
+  return { ...b, turn, step: 'pick', tiles, fish, moves: {}, fx: {}, fell: '', warn: bad.join(' ') };
 }
-export const iceOk = (b: Battle, v: string) => /^\d+$/.test(v) && Number(v) < b.tiles.length && b.tiles[Number(v)] !== 'x';
+export const iceOk = (b: Battle, v: string) => /^\d+$/.test(v) && Number(v) < b.tiles.length && ground(b.tiles[Number(v)]);
 
 /** 모두 한꺼번에 뛰어서 내린다. votes = 고른 칸 (탈락한 사람은 두드릴 칸) */
 export function iceShow(b: Battle, P: string[], votes: Record<string, string>, lv: MiniLevel, p: Pick): Battle {
@@ -123,31 +155,39 @@ export function iceShow(b: Battle, P: string[], votes: Record<string, string>, l
     on[x] = at; moves[x] = String(at);
   }
   const crowd = (i: number) => live.filter((x) => on[x] === i).length;
-  const down = new Set<number>();
-  for (const i of rest) if (crowd(i) >= 2 || (b.tiles[i] === '#' && p.chance(i === b.fish ? 0.35 : 0.55))) down.add(i);
+  const risk = warned(b); const wave = b.map === ICE.wave ? risk : new Set<number>(); const whale = b.map === ICE.whale ? risk : new Set<number>();
+  // 두 섬: 사람이 더 몰린 섬이 기운다. 기운 섬의 금 간 얼음은 모두 깨지고, 다른 섬은 안 깨진다
+  const side = [0, 1].map((k) => live.filter((x) => isleOf(b, on[x]) === k).length); const heavy = b.map === ICE.isles && side[0] !== side[1] ? (side[0] > side[1] ? 0 : 1) : -1;
+  const down = new Set<number>(whale);
+  for (const i of rest) {
+    const odds = heavy < 0 ? (i === b.fish ? 0.35 : 0.55) : isleOf(b, i) === heavy ? 1 : 0;
+    if (crowd(i) >= 2 || (b.tiles[i] === '#' && (odds === 1 || (odds > 0 && p.chance(odds))))) down.add(i);
+  }
   // 갑자기 깨지는 칸
   const sound = p.shuffle(rest.filter((i) => !down.has(i) && b.tiles[i] === '.')); const surprise = by(lv, 0, b.turn >= 4 ? 1 : 0, b.turn >= 4 ? 2 : 1);
   for (let k = 0; k < surprise && sound.length > 1; k++) down.add(sound.pop()!);
   if (down.size === 0) down.add(p.of(rest.filter((i) => b.tiles[i] === '#').concat(rest)));
-  // 한꺼번에 다 사라져서 모두 비기지 않게 설 곳을 남긴다 (겹친 칸은 봐주지 않는다)
-  const spare = p.shuffle([...down].filter((i) => crowd(i) < 2)); while (down.size > rest.length - (rest.length > 3 ? 2 : 1) && spare.length) down.delete(spare.pop()!);
+  // 한꺼번에 다 사라져서 모두 비기지 않게 설 곳을 남긴다 (겹친 칸과 고래가 뚫은 칸은 봐주지 않는다)
+  const spare = p.shuffle([...down].filter((i) => crowd(i) < 2 && !whale.has(i))); while (down.size > rest.length - (rest.length > 3 ? 2 : 1) && spare.length) down.delete(spare.pop()!);
   const hp = { ...b.hp }; const out = { ...b.out }; const fx: Record<string, number> = {}; let fish = b.fish;
   for (const x of live) {
-    if (down.has(on[x])) { hp[x] = Math.max(0, hp[x] - 1); fx[x] = -1; if (hp[x] === 0) out[x] = b.turn; } else if (on[x] === fish) { hp[x] = Math.min(maxHp('ice', lv) + 1, hp[x] + 1); fx[x] = 1; }
+    if (down.has(on[x]) || wave.has(on[x])) { hp[x] = Math.max(0, hp[x] - 1); fx[x] = -1; if (hp[x] === 0) out[x] = b.turn; } else if (on[x] === fish) { hp[x] = Math.min(maxHp('ice', lv) + 1, hp[x] + 1); fx[x] = 1; }
   }
   if (fish >= 0 && (down.has(fish) || live.some((x) => on[x] === fish))) fish = -1;
   if (rest.length - down.size > 1) together(b, P, hp, out);
   let tiles = b.tiles; for (const i of down) tiles = mark(tiles, i, 'x');
+  // 파도가 쓸고 간 줄은 금이 간다 (멀쩡한 칸은 늘 둘 남긴다)
+  for (const i of p.shuffle([...wave])) if (tiles[i] === '.' && [...tiles].filter((c) => c === '.').length > 2) tiles = mark(tiles, i, '#');
   // 탈락한 사람이 물속에서 두드린 칸은 다음 턴에 금이 간다
   for (const x of P) if (isOut(b, x) && votes[x] !== undefined && iceOk(b, votes[x])) { const i = Number(votes[x]); moves[x] = votes[x]; if (tiles[i] === '.' && [...tiles].filter((c) => c === '.').length > 1) tiles = mark(tiles, i, '#'); }
-  return { ...b, step: 'show', tiles, fish, on, hp, out, moves, fx, fell: [...down].join(' ') };
+  return { ...b, step: 'show', tiles, fish, on, hp, out, moves, fx, fell: [...down].join(' '), warn: heavy >= 0 ? rest.filter((i) => isleOf(b, i) === heavy).join(' ') : b.warn };
 }
 export function iceNpc(b: Battle, seat: string, n: NpcLevel, lv: MiniLevel, p: Pick): string {
-  const rest = left(b); const ok = rest.filter((i) => b.tiles[i] === '.');
-  if (isOut(b, seat)) return String(p.of(ok.length ? ok : rest));
-  if (n === 'easy' && p.chance(0.7)) return String(p.of(rest));
+  const rest = left(b); const risk = warned(b); const safe = rest.filter((i) => !risk.has(i)); const ok = safe.filter((i) => b.tiles[i] === '.'); const good = ok.length ? ok : safe.length ? safe : rest;
+  if (isOut(b, seat)) return String(p.of(good));
+  if (n === 'easy' && p.chance(0.7)) return String(p.of(p.chance(0.5) && safe.length ? safe : rest));
   if (b.fish >= 0 && (b.hp[seat] ?? 0) <= maxHp('ice', lv) && p.chance(n === 'hard' ? 0.35 : 0.25)) return String(b.fish);
-  return String(p.of(ok.length ? ok : rest));
+  return String(p.of(good));
 }
 
 // ═══ ⛄ 눈싸움 ═══
@@ -207,7 +247,7 @@ export const siegeShow = (b: Battle, P: string[], votes: Record<string, string>,
 
 // ═══ ⚫ 알까기 ═══ 셈은 flick.ts. 하트 대신 남은 알 수를 hp 에 적는다
 export { flickNpc, flickOk } from './flick';
-export const flickStart = (P: string[], lv: MiniLevel, p: Pick): Battle => nextFlick({ ...EMPTY_BATTLE, ...newFlick(P, lv, p) }, lv);
+export const flickStart = (P: string[], lv: MiniLevel, p: Pick, map = 0): Battle => nextFlick({ ...EMPTY_BATTLE, map, ...newFlick(P, lv, p, map) }, lv);
 export const flickTurn = (b: Battle, lv: MiniLevel): Battle => ({ ...nextFlick(b, lv), step: 'pick' });
 export const flickShow = (b: Battle, P: string[], votes: Record<string, string>, p: Pick): Battle => rollAll(b, P, votes, p, (hp, out) => together(b, P, hp, out));
 

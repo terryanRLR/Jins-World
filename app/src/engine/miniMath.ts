@@ -43,21 +43,21 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: Ho
     hard: '세 번 해요! 초록일 때만 눌러요. 노랑도 파랑도 다 속임수! 초록 전에 누르면 1초로 쳐요.' } },
   nunchi: { title: '눈치게임', emoji: '👀', how: '1부터 차례로 숫자를 눌러요. 0.3초 안에 둘이 같이 누르면 둘 다 탈락, 끝까지 못 누른 사람도 탈락!' },
   mash: { title: '연타왕', emoji: '🚀', how: {
-    easy: '10초 동안 버튼을 최대한 많이 눌러서 로켓을 띄워요!',
-    normal: '10초 동안 마구 눌러서 로켓을 띄워요! 마지막 3초는 피버, 한 번이 두 번!',
-    hard: '왼쪽 · 오른쪽을 번갈아 눌러야 올라가요! 마지막 3초는 피버, 한 번이 두 번!' } },
+    easy: '10초 동안 최대한 많이 눌러요!',
+    normal: '10초 동안 마구 눌러요! 마지막 3초는 피버, 한 번이 두 번!',
+    hard: '10초 동안 마구 눌러요! 단추가 둘이면 번갈아 눌러야 해요. 마지막 3초는 피버, 한 번이 두 번!' } },
   shake: { title: '흔들기왕', emoji: '🍾', how: {
-    easy: '10초 동안 폰을 힘껏 흔들어서 탄산병을 터뜨려요! (폰을 꼭 쥐고)',
+    easy: '10초 동안 폰을 힘껏 흔들어요! (폰을 꼭 쥐고)',
     normal: '10초 동안 힘껏 흔들어요! 마지막 3초는 피버, 한 번이 두 번! (폰을 꼭 쥐고)',
     hard: '10초 동안 힘껏 흔들어요! 마지막 3초는 피버, 한 번이 두 번! (폰을 꼭 쥐고)' } },
-  bomb: { title: '폭탄 돌리기', emoji: '💣', how: '폭탄을 받으면 셈 문제를 맞혀서 다음 사람에게 넘겨요. 언제 터질지 몰라요!' },
+  bomb: { title: '폭탄 돌리기', emoji: '💣', how: '폭탄을 받으면 문제를 맞혀서 다음 사람에게 넘겨요. 언제 터질지 몰라요!' },
   vote: { title: '우리 가족 투표', emoji: '🗳️', how: '질문에 맞는 사람을 몰래 골라요. 가장 많이 뽑힌 사람을 고른 사람이 이겨요.' },
   balance: { title: '밸런스 게임', emoji: '⚖️', how: '둘 중 하나를 골라요. 적게 고른 쪽이 져요!' },
   stopwatch: { title: '스톱워치 멈추기', emoji: '⏱', how: {
     easy: '목표 시간에 딱 맞춰 멈춰요! 3초 뒤에는 숫자가 가려져요. 마음속으로 세어요.',
     normal: '목표 시간에 딱 맞춰 멈춰요! 2.5초 뒤에는 숫자가 가려져요. 마음속으로 세어요.',
     hard: '0.1초까지 정해진 목표에 멈춰요! 1.5초 뒤에는 숫자가 가려져요.' } },
-  touch: { title: '숫자 터치', emoji: '🔢', how: { easy: '1부터 16까지 차례로 빨리 눌러요!', normal: '1부터 25까지 차례로 빨리 눌러요. 30초 안에!', hard: '1부터 36까지 차례로 빨리 눌러요. 45초 안에!' } },
+  touch: { title: '숫자 터치', emoji: '🔢', how: { easy: '열여섯 칸을 차례에 맞게 빨리 눌러요!', normal: '스물다섯 칸을 차례에 맞게 빨리 눌러요. 30초 안에!', hard: '서른여섯 칸을 차례에 맞게 빨리 눌러요. 45초 안에!' } },
   flags: { title: '청기 백기', emoji: '🚩', how: {
     easy: '말하는 대로 깃발을 올리거나 내려요. 한 번 하면 둘 다 제자리로 돌아와요. 「마!」면 가만히!',
     normal: '말하는 대로 올리고 내려요. 한 번 하면 둘 다 제자리로! 「~하지 마」, 「~말고」를 조심해요.',
@@ -66,13 +66,13 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: Ho
     easy: '글자가 아니라 글자 「색」을 눌러요! 20초 동안 맞히면 +1, 틀리면 −1.',
     normal: '글자가 아니라 글자 「색」을 눌러요! 20초 동안 맞히면 +1, 틀리면 −1.',
     hard: '위에 「색」이라고 나오면 색을, 「글자」라고 나오면 글자를 눌러요! 맞히면 +1, 틀리면 −1.' } },
-  oddcolor: { title: '다른 색깔 찾기', emoji: '🔍', how: '한 칸만 색이 살짝 달라요. 찾아서 눌러요! 갈수록 칸이 많아지고 색이 비슷해져요. 20초 동안 몇 개?' },
+  oddcolor: { title: '다른 하나 찾기', emoji: '🔍', how: '한 칸만 달라요. 찾아서 눌러요! 갈수록 칸이 많아지고 더 닮아 가요. 20초 동안 몇 개?' },
   mathrace: { title: '암산 레이스', emoji: '🧮', how: {
     easy: '쉬운 더하기와 빼기를 25초 동안 최대한 많이! 맞히면 +1, 틀리면 −1.',
     normal: '25초 동안 최대한 많이! 갈수록 어려워지고 빈칸 □ 문제도 나와요. 맞히면 +1, 틀리면 −1.',
     hard: '두 자리, 나누기, 세 수 셈까지! 25초 동안 최대한 많이. 맞히면 +1, 틀리면 −1.' } },
   meteor: { title: '운석 피하기', emoji: '☄️', how: '화면을 누르고 움직이면 우주선이 따라와요. 운석을 피하고 별을 먹어요! 아슬아슬하게 스치면 점수를 더 줘요.' },
-  stack: { title: '시루떡 쌓기', emoji: '🍰', how: '왔다 갔다 하는 떡을 눌러서 떨어뜨려요. 삐져나온 만큼 잘려요. 세 번 이어서 딱 맞추면 떡이 다시 커져요!' },
+  stack: { title: '시루떡 쌓기', emoji: '🍰', how: '움직이는 떡을 눌러서 떨어뜨려요. 삐져나온 만큼 잘려요. 세 번 이어서 딱 맞추면 떡이 다시 커져요!' },
   bricks: { title: '벽돌 깨기', emoji: '🧱', how: {
     easy: '막대를 움직여 공을 튕기고 벽돌을 깨요! 떨어지는 아이템을 받으면 막대가 길어지거나 공이 늘어나요. 60초 점수 내기!',
     normal: '막대를 움직여 공을 튕기고 벽돌을 깨요! 떨어지는 아이템을 받아요: 긴 막대, 관통, 공 셋. 막대에 닿기 전에 이어서 깨면 점수가 커져요.',
@@ -227,6 +227,9 @@ export const reactionAvg = (tries: number[]) => Math.round(Array.from({ length: 
 
 /** 연타: 1초에 25번이 넘으면 무시 → 앞 탭과 40ms 넘게 떨어진 것만 센다 */
 export const MASH_GAP_MS = 40;
+/** 무궁화 꽃: 술래가 돌아본 뒤 이만큼은 봐준다 · 그 뒤에 누르거나 흔들면 이만큼 깎인다 */
+export const LOOK_GRACE_MS = 320;
+export const CAUGHT = { mash: 5, shake: 3 } as const;
 /** 가장 큰 수 (10초 250번 + 피버 3초 75번 더) */
 export const MASH_MAX = 325;
 /** 마지막 3초는 피버: 한 번이 두 번 (쉬움은 없다) */
@@ -330,14 +333,18 @@ export interface Quiz {
   /** 빈칸 문제: 이 자리가 □ 로 나오고 그 수를 맞힌다 */
   hole?: 'a' | 'b';
   choices: number[];
+  /** 셈이 아닌 문제 (mini/bombQuiz.ts): 글 · 답 · 보기가 글이면 그 이름들 (choices 는 번호) */
+  ask?: string;
+  ans?: number;
+  names?: string[];
 }
 type Sum = Omit<Quiz, 'choices'>;
 
 const calc = (a: number, op: QuizOp, b: number) => (op === '+' ? a + b : op === '-' ? a - b : op === '×' ? a * b : a / b);
 /** 식을 다 셈한 값 */
 export const quizTotal = (q: Sum) => { const v = calc(q.a, q.op, q.b); return q.op2 ? calc(v, q.op2, q.c ?? 0) : v; };
-export const quizAnswer = (q: Sum) => (q.hole === 'a' ? q.a : q.hole === 'b' ? q.b : quizTotal(q));
-export const quizText = (q: Sum) => `${q.hole === 'a' ? '□' : q.a} ${q.op} ${q.hole === 'b' ? '□' : q.b}${q.op2 ? ` ${q.op2} ${q.c}` : ''} = ${q.hole ? quizTotal(q) : '?'}`;
+export const quizAnswer = (q: Sum) => (q.ans !== undefined ? q.ans : q.hole === 'a' ? q.a : q.hole === 'b' ? q.b : quizTotal(q));
+export const quizText = (q: Sum) => q.ask ?? `${q.hole === 'a' ? '□' : q.a} ${q.op} ${q.hole === 'b' ? '□' : q.b}${q.op2 ? ` ${q.op2} ${q.c}` : ''} = ${q.hole ? quizTotal(q) : '?'}`;
 
 /**
  * 셈 문제 하나. 보기 넷.

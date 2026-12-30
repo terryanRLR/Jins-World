@@ -1,8 +1,8 @@
-// 머리와 손이 빨라야 하는 버튼 게임들: ⏱ 스톱워치 · 🔢 숫자 터치 · 🎨 색깔 함정 · 🔍 다른 색깔 찾기 · 🧮 암산 레이스
+// 머리와 손이 빨라야 하는 버튼 게임들: ⏱ 스톱워치 · 🔢 숫자 터치 · 🎨 색깔 함정 · 🔍 다른 하나 찾기 · 🧮 암산 레이스
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   COLOR_HEX, COLOR_MS, COLOR_NAME, MATH_MS, ODD_LOCK_MS, ODD_MS, STOP_NONE, TOUCH_UNFINISHED, colorAnswer, colorScore, colorsOf,
-  layoutOf, oddColor, oddOf, quizzesOf, stopShow, targetOf, touchMs, touchN, touchSide,
+  layoutOf, oddColor, oddOf, quizzesOf, stopShow, targetOf, touchFaces, touchMs, touchN, touchSide, type OddItem,
 } from '../../engine/miniCourse';
 import { quizAnswer, quizText } from '../../engine/miniMath';
 import { buzz } from '../../sound/sfx';
@@ -64,6 +64,7 @@ export function Stopwatch(p: GameProps) {
 // ── 🔢 숫자 터치 ──
 export function Touch(p: GameProps) {
   const lv = p.st.s.level; const N = touchN(lv); const list = layoutOf(p.st.seed, lv);
+  const faces = touchFaces(p.st.seed, lv); const color = (n: number) => { const { c } = faces[n - 1]; return c === undefined ? '' : c ? ' blue' : ' red'; };
   const next = useRef(1); const [, draw] = useState(0); const [miss, setMiss] = useState(0); const [time, setTime] = useState<number | null>(null);
   const c = useCourse(p, () => TOUCH_UNFINISHED + (N - (next.current - 1)));
   const fx = useFx(); const run = c.running();
@@ -76,10 +77,12 @@ export function Touch(p: GameProps) {
   };
   return (
     <div class="mini-box full">
-      <Hud c={c} total={touchMs(lv)}>{time !== null ? `${secs(time, 1)}초 만에!` : c.done ? `${next.current - 1}까지` : <>다음 <em>{next.current}</em></>}</Hud>
+      <Hud c={c} total={touchMs(lv)}>{time !== null ? `${secs(time, 1)}초 만에!` : c.done ? `${next.current - 1}칸까지` : <>다음 <em class={`tc${color(next.current)}`}>{faces[next.current - 1]?.text}</em></>}</Hud>
       <div class={`mini-grid5 side${touchSide(lv)}`} style={{ gridTemplateColumns: `repeat(${touchSide(lv)}, 1fr)` }}>
         {list.map((n) => (
-          <button key={n} class={`mini-num${n < next.current ? ' done' : ''}${miss === n ? ' miss' : ''}`} style={{ '--h': (n * 360) / N }} onPointerDown={tap(n)} disabled={!run || n < next.current}>{run || c.done ? n : ''}</button>
+          <button key={n} class={`mini-num${color(n)}${n < next.current ? ' done' : ''}${miss === n ? ' miss' : ''}`} style={{ '--h': (n * 360) / N }} onPointerDown={tap(n)} disabled={!run || n < next.current}
+            aria-label={`${faces[n - 1].c === undefined ? '' : faces[n - 1].c ? '파랑 ' : '빨강 '}${faces[n - 1].text}`}>
+            {run || c.done ? (faces[n - 1].size ? <span class="wild" style={{ fontSize: `${faces[n - 1].size}em`, transform: `rotate(${faces[n - 1].turn}deg)` }}>{faces[n - 1].text}</span> : faces[n - 1].text) : ''}</button>
         ))}
       </div>
       {fx.layer}
@@ -118,7 +121,16 @@ export function Colors(p: GameProps) {
   );
 }
 
-// ── 🔍 다른 색깔 찾기 ──
+// ── 🔍 다른 하나 찾기 ──
+const ODD_HINT = { color: '색이 살짝 다른 칸 하나를 찾아요', pic: '다른 그림 하나를 찾아요', glyph: '다른 글자 하나를 찾아요', tilt: '다른 쪽을 보는 화살표를 찾아요', size: '크기가 다른 동그라미를 찾아요' } as const;
+/** 칸 하나 (색이 다른 문제는 바탕색으로만) */
+function OddMark(props: { q: OddItem; odd: boolean }) {
+  const { q, odd } = props;
+  if (q.k === 'pic' || q.k === 'glyph') return <span class={`od-${q.k}`} aria-hidden="true">{q.mark![odd ? 1 : 0]}</span>;
+  if (q.k === 'tilt') return <svg viewBox="0 0 40 40" aria-hidden="true" style={{ transform: `rotate(${q.base! + (odd ? q.d : 0)}deg)` }}><path d="M20 4 L32 19 H24 V36 H16 V19 H8 Z" fill="#fff" /></svg>;
+  if (q.k === 'size') return <i class="od-dot" style={{ width: `${q.base! + (odd ? q.d : 0)}%` }} aria-hidden="true" />;
+  return null;
+}
 export function OddColor(p: GameProps) {
   const list = oddOf(p.st.seed, p.st.s.level); const found = useRef(0); const combo = useRef(0); const [i, setI] = useState(0); const [lock, setLock] = useState(0);
   const c = useCourse(p, () => found.current); const fx = useFx();
@@ -132,10 +144,10 @@ export function OddColor(p: GameProps) {
   return (
     <div class="mini-box full">
       <Hud c={c} total={ODD_MS}>🔍 {found.current}개<Combo n={combo.current} /></Hud>
-      <div class={`mini-odd${locked ? ' locked' : ''}`} key={i} style={{ gridTemplateColumns: `repeat(${q?.n ?? 2}, 1fr)`, gap: (q?.n ?? 2) > 5 ? 3 : 5 }}>
-        {run && q ? Array.from({ length: q.n * q.n }, (_, k) => <button key={k} class="mini-odd-cell" aria-label={`${k + 1}번 칸`} style={{ background: oddColor(q, k === q.at) }} onPointerDown={tap(k)} />) : <div class="mini-odd-wait">🔍</div>}
+      <div class={`mini-odd n${q?.n ?? 2}${locked ? ' locked' : ''}`} key={i} style={{ gridTemplateColumns: `repeat(${q?.n ?? 2}, 1fr)`, gap: (q?.n ?? 2) > 5 ? 3 : 5 }}>
+        {run && q ? Array.from({ length: q.n * q.n }, (_, k) => <button key={k} class={`mini-odd-cell${q.k === 'pic' || q.k === 'glyph' ? ' paper' : ''}`} aria-label={`${k + 1}번 칸`} style={{ background: q.k === 'color' ? oddColor(q, k === q.at) : q.k === 'pic' || q.k === 'glyph' ? undefined : `hsl(${q.h} 55% 42%)` }} onPointerDown={tap(k)}><OddMark q={q} odd={k === q.at} /></button>) : <div class="mini-odd-wait">🔍</div>}
       </div>
-      <div class="hint">{locked ? '❌ 아니에요! 1초 쉬어요' : '색이 살짝 다른 칸 하나를 찾아요'}</div>
+      <div class="hint">{locked ? '❌ 아니에요! 1초 쉬어요' : ODD_HINT[q?.k ?? 'color']}</div>
       {fx.layer}
     </div>
   );

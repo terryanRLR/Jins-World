@@ -2,20 +2,20 @@
 // 겨눈 것은 이 폰에만 있다가 「준비 완료」 때 심판에게만 간다. 펼칠 때는 심판이 적어 준 길을 모두의 폰이 똑같이 튼다.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { alive, isOut } from '../../engine/mini/battle';
-import { HALF, POW_LOW, READY_MS, SR, angleOf, cutTurn, flickMs, flickText, knockText, readFlick, readKnock, rollAt, rollOf, sight, sightFar, stonesOf, wayOf, type Flick, type Roll, type Stone } from '../../engine/mini/flick';
+import { HALF, POW_LOW, READY_MS, SR, angleOf, cutTurn, flickMs, flickText, knockText, pegOf, readFlick, readKnock, rollAt, rollOf, sight, sightFar, stonesOf, wayOf, type Flick, type Roll, type Stone } from '../../engine/mini/flick';
 import { AIM_GRACE_MS } from '../../engine/mini/siege';
 import { buzz, play } from '../../sound/sfx';
 import * as S from '../../sound/miniSound';
 import { fullFx } from '../Moments';
 import { type BattleProps } from './Battle';
 import { untilServer, useTick } from './common';
-import { TX, TY, drawArrow, drawKnock, drawSight, drawStone, drawTable, label, tableOf, type Table } from './flickArt';
+import { TX, TY, drawArrow, drawFence, drawKnock, drawSight, drawStone, drawTable, label, tableOf, type Table } from './flickArt';
 import { Particles } from './particles';
 import { Stage, type Pointer } from './Stage';
 import { isStopped, playLater, stopLater, type Later } from './playClock';
 
 interface Ev { ms: number; go: () => void }
-interface Film { key: string; clock: number; list: Stone[]; rolls: Roll[][]; drops: Map<number, number>; ev: Ev[]; next: number; rad: number; hp: Record<string, number>; banner: { text: string; at: number; c: string } | null; t: Table | null }
+interface Film { /** 버섯이 마지막으로 눌린 때 */ boing?: number; key: string; clock: number; list: Stone[]; rolls: Roll[][]; drops: Map<number, number>; ev: Ev[]; next: number; rad: number; hp: Record<string, number>; banner: { text: string; at: number; c: string } | null; t: Table | null }
 const turnMax = 1.4;
 
 export function FlickGame(p: BattleProps) {
@@ -42,15 +42,15 @@ export function FlickGame(p: BattleProps) {
 
   /** 알 i 가 펼친 뒤 ms 에 있는 자리 */
   const where = (i: number, ms: number) => {
-    const F = film.current; const t = ms - READY_MS; const s = F.list[i]; let r: Roll | null = null; for (const q of F.rolls[i] ?? []) if (q.t0 <= t) r = q; else break; const at = r ? rollAt(r, t) : { x: s.x, y: s.y, v: 0 }; const d = F.drops.get(i);
-    if (d === undefined || t < d) return { ...at, z: 1, d: 0 }; const e = Math.min(1, (t - d) / 460); return { x: at.x * (1 + 0.05 * e), y: at.y * (1 + 0.05 * e) + e * e * 7, v: 0, z: 1 - 0.7 * e, d: e };
+    const F = film.current; const t = ms - READY_MS; const s = F.list[i]; let r: Roll | null = null; for (const q of F.rolls[i] ?? []) if (q.t0 <= t) r = q; else break; const at = r ? rollAt(r, t, now.current.st.bt.drag || undefined) : { x: s.x, y: s.y, v: 0 }; const d = F.drops.get(i);
+    if (d === undefined || t < d) return { ...at, z: 1, d: 0 }; const e = Math.min(1, (t - d) / 460); if (at.x * at.x + at.y * at.y < (F.rad * F.rad) / 3) return { x: at.x * (1 - 0.6 * e), y: at.y * (1 - 0.6 * e), v: 0, z: 1 - 0.7 * e, d: e }; /* 가운데 구멍으로 */ return { x: at.x * (1 + 0.05 * e), y: at.y * (1 + 0.05 * e) + e * e * 7, v: 0, z: 1 - 0.7 * e, d: e };
   };
   // ── 펼치기: 심판이 적어 준 길로 할 일을 차례대로 적는다 ──
   const plan = () => {
     const F = film.current; const q = now.current.st.bt; const list: Ev[] = []; F.list = stonesOf(P, q.stones); F.rolls = F.list.map(() => []); for (const s of q.rolls) { const r = rollOf(s); F.rolls[r.i]?.push(r); } F.drops = new Map(q.drops.map((d) => d.split(':').map(Number) as [number, number])); F.rad = q.rad; F.hp = Object.fromEntries(P.map((x) => [x, (q.hp[x] ?? 0) - (q.fx[x] ?? 0)]));
     const shot = P.some((x) => readFlick(q.moves[x])); const knock = P.some((x) => readKnock(q.moves[x], q.rad));
     if (shot || knock) list.push({ ms: READY_MS, go: () => { if (shot) S.flickOff(); if (knock) { S.knock(); ps.current.quake(2.5); } if (q.moves[me]) buzz(30); } });
-    for (const s of q.taps) { const [t, x, y, v] = s.split(':').map(Number); list.push({ ms: READY_MS + t, go: () => { S.clack(v); const T = F.t; if (T) { ps.current.burst(TX(T, x), TY(T, y), ['#ffffff', '#ffe8a3'], 4 + Math.round(v / 12), 60 + v * 1.6, { size: Math.max(2, T.k * 0.8), ms: 300 }); if (v > 60) ps.current.quake(v / 40); } } }); }
+    for (const s of q.taps) { const [t, x, y, v] = s.split(':').map(Number); const k = s.split(':')[4]; list.push({ ms: READY_MS + t, go: () => { if (k === 'm') { S.boing(); F.boing = F.clock; } else if (k === 'f') S.cushion(v); else S.clack(v); const T = F.t; if (T) { ps.current.burst(TX(T, x), TY(T, y), ['#ffffff', '#ffe8a3'], 4 + Math.round(v / 12), 60 + v * 1.6, { size: Math.max(2, T.k * 0.8), ms: 300 }); if (v > 60) ps.current.quake(v / 40); } } }); }
     for (const [i, t] of F.drops) { const x = F.list[i].by; list.push({ ms: READY_MS + t, go: () => { S.tumble(); F.hp = { ...F.hp, [x]: Math.max(0, (F.hp[x] ?? 0) - 1) }; const w = where(i, READY_MS + t); const T = F.t; if (T) ps.current.text(TX(T, w.x * 0.86), TY(T, w.y * 0.86), x === me ? '으악!' : '툭!', x === me ? '#ff8787' : '#fff', Math.max(17, T.k * 6), 900); if (x === me) buzz([50, 30, 70]); } }); }
     if (q.cut < q.rad) list.push({ ms: q.len - 1_700, go: () => { S.chop(); F.rad = q.cut; const T = F.t; if (T) for (let a = 0; a < 24; a++) { const w = wayOf(a * 30); ps.current.burst(TX(T, w.x * q.rad), TY(T, w.y * q.rad), ['#cf9440', '#7a4a1e', '#f6d391'], 2, 90, { size: T.k * 1.6, ms: 700, shard: true, gravity: 260 }); } ps.current.quake(3); } });
     const fell = P.filter((x) => q.out[x] === q.turn); const lost = P.filter((x) => (q.fx[x] ?? 0) < 0);
@@ -69,13 +69,14 @@ export function FlickGame(p: BattleProps) {
     if (b.step === 'pick' && sent.current.turn !== b.turn && touched.current && !isOut(b, me) && !q.players[me]?.brb && P.includes(me) && untilServer(q.st.deadline) - AIM_GRACE_MS <= 60) { pull.current = null; send(flickText(aimRef.current)); S.thud(); }
   };
   const draw = (g: CanvasRenderingContext2D, w: number, h: number) => {
-    const F = film.current; const q = now.current.st; const b = q.bt; const T = tableOf(w, h); F.t = T; const full = ps.current.full; const showing = b.step === 'show'; const ms = -untilServer(q.phaseAt); const over = isOut(b, me) && !(showing && b.out[me] === b.turn);
-    g.save(); ps.current.jolt(g); drawTable(g, T, F.rad, showing && F.rad === b.cut ? F.rad : Math.min(F.rad, b.cut), F.clock, full);
+    const F = film.current; const q = now.current.st; const b = q.bt; const T = tableOf(w, h); F.t = T; const full = ps.current.full; const showing = b.step === 'show'; const ms = -untilServer(q.phaseAt); const over = isOut(b, me) && !(showing && b.out[me] === b.turn); const pegs = b.pegs.map(pegOf);
+    g.save(); ps.current.jolt(g); drawTable(g, T, F.rad, showing && F.rad === b.cut ? F.rad : Math.min(F.rad, b.cut), F.clock, full, { ice: b.drag > 0, pegs, boing: F.boing === undefined ? 1 : Math.min(1, (F.clock - F.boing) / 420) });
     const all = F.list.map((s, i) => ({ s, i, at: where(i, showing ? ms : -1) })); const a = aimRef.current;
     // 떨어지는 알은 판 아래로
     const look = (o: (typeof all)[number]) => drawStone(g, T, players[o.s.by], { x: o.at.x, y: o.at.y, z: o.at.z, me: o.s.by === me, picked: !showing && !over && o.s.by === me && o.s.n === a.n, iron: showing ? readFlick(b.moves[o.s.by])?.n === o.s.n && !!readFlick(b.moves[o.s.by])?.iron : o.s.by === me && o.s.n === a.n && a.iron, turn: Math.max(-turnMax, Math.min(turnMax, ((o.at.x - o.s.x) / SR) * 0.35)) }, F.clock);
     for (const o of all) if (o.at.z > 0.31) look(o);
-    if (!showing && !over) { const s = F.list.find((v) => v.by === me && v.n === a.n); if (s) { const d = wayOf(a.a); const v = sight(F.list, s, a.a, a.pow, sightFar(q.s.level)); drawSight(g, T, s.x, s.y, d.x, d.y, v, q.s.level !== 'hard'); } }
+    if (!showing && !over) { const s = F.list.find((v) => v.by === me && v.n === a.n); if (s) { const d = wayOf(a.a); const v = sight(F.list, s, a.a, a.pow, sightFar(q.s.level), b); drawSight(g, T, s.x, s.y, d.x, d.y, v, q.s.level !== 'hard'); } }
+    drawFence(g, T, F.rad, pegs);
     // 튕기기 바로 전: 모두가 겨눈 쪽을 한꺼번에 보여 준다
     if (showing && ms < READY_MS + 120) { const m = Math.min(1, Math.max(0, ms / 420)); for (const s of F.list) { const f = readFlick(b.moves[s.by]); if (f && f.n === s.n) { const d = wayOf(f.a); drawArrow(g, T, s.x, s.y, d.x, d.y, (4 + f.pow * 0.16) * m, players[s.by]?.color ?? '#fff'); } } }
     if (showing) for (const x of P) { const k = readKnock(b.moves[x], b.rad); if (k && ms < READY_MS + 700) drawKnock(g, T, k.x, k.y, Math.max(0, Math.min(1, (ms - READY_MS + 150) / 850)), players[x]?.avatar.face ?? ''); }

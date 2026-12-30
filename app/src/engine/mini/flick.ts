@@ -25,10 +25,14 @@ export interface FlickState {
   taps: string[];
   /** 무쇠알을 벌써 쓴 사람 */
   iron: Record<string, boolean>;
+  /** 판에 있는 것: "x:y:크기:종류" (pegOf). 판이 작아지면 치운다 (울타리는 남는다) */
+  pegs: string[];
+  /** 미끄러지다 멈추는 정도. 0 이면 보통 (DRAG) */
+  drag: number;
 }
-export const EMPTY_FLICK: FlickState = { stones: [], after: [], rad: 0, cut: 0, rolls: [], drops: [], taps: [], iron: {} };
-export const fixFlick = (b: Partial<FlickState> | undefined): Omit<FlickState, 'rad' | 'cut'> =>
-  ({ stones: Object.values(b?.stones ?? []), after: Object.values(b?.after ?? []), rolls: Object.values(b?.rolls ?? []), drops: Object.values(b?.drops ?? []), taps: Object.values(b?.taps ?? []), iron: b?.iron ?? {} });
+export const EMPTY_FLICK: FlickState = { stones: [], after: [], rad: 0, cut: 0, rolls: [], drops: [], taps: [], iron: {}, pegs: [], drag: 0 };
+export const fixFlick = (b: Partial<FlickState> | undefined): Omit<FlickState, 'rad' | 'cut' | 'drag'> =>
+  ({ stones: Object.values(b?.stones ?? []), after: Object.values(b?.after ?? []), rolls: Object.values(b?.rolls ?? []), drops: Object.values(b?.drops ?? []), taps: Object.values(b?.taps ?? []), iron: b?.iron ?? {}, pegs: Object.values(b?.pegs ?? []) });
 
 const by = <T>(lv: MiniLevel, a: T, b: T, c: T) => (lv === 'easy' ? a : lv === 'hard' ? c : b);
 /** 한 사람의 알 수. 사람이 많으면 적게 */
@@ -80,6 +84,26 @@ export function readKnock(v: string | undefined, rad: number): { x: number; y: n
   const m = /^k:(-?\d{1,2}):(-?\d{1,2})$/.exec(v ?? ''); if (!m) return null; const x = Number(m[1]); const y = Number(m[2]); return x * x + y * y <= (rad + 1) * (rad + 1) ? { x, y } : null;
 }
 
+// ── 판 (boards.ts 의 flick 순서) ── 모두 사람 수만큼 돌려도 같은 모양이라 어느 자리에 앉아도 똑같다
+export const FLICK = { wood: 0, hole: 1, shroom: 2, ice: 3, pins: 4, fence: 5 } as const;
+/** h 구멍(가운데가 넘어가면 떨어진다) · m 버섯(더 세게 튕긴다) · p 말뚝 · f 울타리(x, y 는 방향, r 은 벌어진 각의 코사인) */
+export interface Peg { x: number; y: number; r: number; k: 'h' | 'm' | 'p' | 'f' }
+export const pegOf = (t: string): Peg => { const a = t.split(':'); return { x: Number(a[0]), y: Number(a[1]), r: Number(a[2]), k: a[3] as Peg['k'] }; };
+export const HOLE_R = 10;
+export const SHROOM_R = 7.5;
+export const ICE_DRAG = 27;
+/** 판이 이보다 작아지면 구멍 · 버섯 · 말뚝을 치운다 */
+export const TINY = 30;
+const r3 = (v: number) => Math.round(v * 1000) / 1000;
+function pegsFor(map: number, n: number, spin: number): string[] {
+  const ring = (count: number, off: number, dist: number, size: number, k: Peg['k']) => Array.from({ length: count }, (_, i) => { const w = wayOf(spin + Math.round((i * HALF) / count + off)); return `${r3(w.x * dist)}:${r3(w.y * dist)}:${size}:${k}`; });
+  if (map === FLICK.hole) return [`0:0:${HOLE_R}:h`]; if (map === FLICK.shroom) return [`0:0:${SHROOM_R}:m`];
+  // 말뚝은 사람과 사람 사이에, 울타리는 사람 등 뒤에
+  if (map === FLICK.pins) { const c = n <= 2 ? n * 2 : n; return ring(c, HALF / c / 2, 20, n >= 6 ? 2.4 : 3, 'p'); }
+  if (map === FLICK.fence) return ring(n, 0, 1, r3(wayOf(Math.round((HALF / 2 / n) * 0.47)).x), 'f');
+  return [];
+}
+
 type Board = FlickState & { turn: number; hp: Record<string, number>; out: Record<string, number>; tired: Record<string, boolean>; soak: Record<string, number>; moves: Record<string, string>; len: number };
 export function flickOk(b: Board, P: string[], seat: string, v: string): string | null {
   if (b.out[seat] !== undefined) return b.tired[seat] ? '훈수꾼은 한 번 쉬어요' : readKnock(v, b.rad) ? null : '판 위를 두드려요';
@@ -89,7 +113,7 @@ export function flickOk(b: Board, P: string[], seat: string, v: string): string 
 }
 
 /** 알을 놓는다: 사람마다 가장자리에서 똑같이 먼 자리에 둥글게 */
-export function flickStart(P: string[], lv: MiniLevel, p: Dice): FlickState & Pick<Board, 'hp'> {
+export function flickStart(P: string[], lv: MiniLevel, p: Dice, map = 0): FlickState & Pick<Board, 'hp'> {
   const n = P.length; const m = stonesFor(lv, n); const spin = p.int(0, HALF - 1); const order = p.shuffle(P); const stones: Stone[] = [];
   order.forEach((x, i) => {
     const w = wayOf(spin + Math.round((i * HALF) / n)); const put = (k: number, r: number, side: number) => stones.push({ by: x, n: k, x: r2(w.x * r - w.y * side), y: r2(w.y * r + w.x * side) });
@@ -98,29 +122,34 @@ export function flickStart(P: string[], lv: MiniLevel, p: Dice): FlickState & Pi
   });
   // 순서가 자리를 알려 주지 않게 앉은 차례로 적는다
   stones.sort((a, b) => P.indexOf(a.by) - P.indexOf(b.by) || a.n - b.n);
-  return { ...EMPTY_FLICK, rad: RAD, cut: RAD, stones: stones.map((s) => stoneText(P, s)), hp: Object.fromEntries(P.map((x) => [x, m])) };
+  return { ...EMPTY_FLICK, pegs: pegsFor(map, n, spin), drag: map === FLICK.ice ? ICE_DRAG : 0, rad: RAD, cut: RAD, stones: stones.map((s) => stoneText(P, s)), hp: Object.fromEntries(P.map((x) => [x, m])) };
+}
+/** 울타리는 5번째부터 모두 똑같이 짧아지다가 9번째에 없어진다 (여럿이 하면 안 끝나서) */
+function fewer(pegs: string[], turn: number): string[] {
+  if (turn < 5) return pegs; return pegs.flatMap((t) => { const q = pegOf(t); if (q.k !== 'f') return [t]; return turn >= 9 ? [] : [`${q.x}:${q.y}:${r3(Math.cos(Math.acos(Math.min(1, q.r)) * 0.68))}:f`]; });
 }
 export function flickTurn<B extends Board>(b: B, lv: MiniLevel): B {
   const turn = b.turn + 1; const rad = b.turn ? b.cut : b.rad; const stones = b.turn ? b.after : b.stones;
-  return { ...b, turn, rad, cut: turn >= cutTurn(lv) ? rad - CUT : rad, stones, after: [], rolls: [], drops: [], taps: [], moves: {}, fx: {}, len: 0 };
+  return { ...b, turn, rad, pegs: fewer(rad < TINY ? b.pegs.filter((t) => t.endsWith(':f')) : b.pegs, turn), cut: turn >= cutTurn(lv) ? rad - CUT : rad, stones, after: [], rolls: [], drops: [], taps: [], moves: {}, fx: {}, len: 0 };
 }
 
 // ── 구르는 길 ── 부딪히기 전까지는 곧게 가며 고르게 느려진다: 시각을 넣으면 자리가 바로 나온다
 export interface Roll { i: number; t0: number; x: number; y: number; vx: number; vy: number }
 export const rollText = (r: Roll) => [r.i, r.t0, r.x, r.y, r.vx, r.vy].join(':');
 export function rollOf(s: string): Roll { const [i, t0, x, y, vx, vy] = s.split(':').map(Number); return { i, t0, x, y, vx, vy }; }
-export function rollAt(r: Omit<Roll, 'i'>, ms: number): { x: number; y: number; v: number } {
+export function rollAt(r: Omit<Roll, 'i'>, ms: number, drag = DRAG): { x: number; y: number; v: number } {
   const v = Math.sqrt(r.vx * r.vx + r.vy * r.vy); if (v < 1e-6) return { x: r.x, y: r.y, v: 0 };
-  const t = Math.min(Math.max(0, ms - r.t0) / 1000, v / DRAG); const d = (v * t - 0.5 * DRAG * t * t) / v; return { x: r.x + r.vx * d, y: r.y + r.vy * d, v: Math.max(0, v - DRAG * t) };
+  if (ms - r.t0 >= (v / drag) * 1000) { const d = v / (2 * drag); return { x: r.x + r.vx * d, y: r.y + r.vy * d, v: 0 }; } // 다 섰다 (아주 조금 남은 빠르기 때문에 9초를 다 기다리지 않게)
+  const t = Math.min(Math.max(0, ms - r.t0) / 1000, v / drag); const d = (v * t - 0.5 * drag * t * t) / v; return { x: r.x + r.vx * d, y: r.y + r.vy * d, v: Math.max(0, v - drag * t) };
 }
 const speedOf = (pow: number) => (V_MAX * pow) / 100;
 /** 힘 pow 로 튕기면 아무것도 안 맞을 때 가는 거리 */
-export const reachOf = (pow: number) => { const v = speedOf(pow); return (v * v) / (2 * DRAG); };
+export const reachOf = (pow: number, drag = DRAG) => { const v = speedOf(pow); return (v * v) / (2 * drag); };
 
 const STEP = 4;
 /** 한꺼번에 튕긴다. 심판만 부른다 */
 export function flickShow<B extends Board>(b: B, P: string[], votes: Record<string, string>, p: Dice, together: (hp: Record<string, number>, out: Record<string, number>) => void): B {
-  const S = stonesOf(P, b.stones); const live = P.filter((x) => b.out[x] === undefined); const moves: Record<string, string> = {}; const iron = { ...b.iron }; const tired: Record<string, boolean> = {};
+  const S = stonesOf(P, b.stones); const drag = b.drag || DRAG; const pegs = b.pegs.map(pegOf); const holes = pegs.filter((q) => q.k === 'h'); const posts = pegs.filter((q) => q.k === 'm' || q.k === 'p'); const walls = pegs.filter((q) => q.k === 'f'); const live = P.filter((x) => b.out[x] === undefined); const moves: Record<string, string> = {}; const iron = { ...b.iron }; const tired: Record<string, boolean> = {};
   const push = S.map(() => ({ x: 0, y: 0 })); const mass = S.map(() => 1);
   for (const x of P) {
     const v = votes[x]; if (v === undefined || flickOk(b, P, x, v) !== null) continue; moves[x] = v;
@@ -136,22 +165,35 @@ export function flickShow<B extends Board>(b: B, P: string[], votes: Record<stri
   /** 누가 밀었나: 남의 알을 떨어뜨린 사람을 가린다 */
   const cred = S.map((s) => s.by); const soak = { ...b.soak };
   const fall = (i: number, t: number) => { on[i] = false; drops.push(`${i}:${t}`); last = Math.max(last, t + 250); if (cred[i] && cred[i] !== S[i].by) soak[cred[i]] = (soak[cred[i]] ?? 0) + 1; };
+  /** 지금 빠르기의 방향까지 */
+  const going = (i: number, v: number) => { const r = now[i]; const w = Math.sqrt(r.vx * r.vx + r.vy * r.vy); const q = w > 1e-6 ? v / w : 0; return { x: r.vx * q, y: r.vy * q }; };
+  /** 알 i 가 (nx, ny) 쪽을 보는 벽에 부딪혔다. e 만큼 되튄다 */
+  const bounce = (i: number, t: number, p0: { x: number; y: number; v: number }, nx: number, ny: number, e: number, least: number, k: string): boolean => {
+    const v = going(i, p0.v); const into = -(v.x * nx + v.y * ny); if (into <= 0.02) return false; const out = Math.min(V_MAX, Math.max(least, into * e)); const j = into + out;
+    now[i] = { i, t0: t, x: r2(p0.x), y: r2(p0.y), vx: r2(v.x + j * nx), vy: r2(v.y + j * ny) }; rolls.push(rollText(now[i])); if (into > 3) taps.push(`${t}:${Math.round(p0.x - nx * SR)}:${Math.round(p0.y - ny * SR)}:${Math.round(into)}:${k}`); return true;
+  };
   for (let t = 0; t <= 9_000; t += STEP) {
-    const at = now.map((r) => rollAt(r, t)); let moving = false;
+    const at = now.map((r) => rollAt(r, t, drag)); let moving = false;
+    if (pegs.length) for (let i = 0; i < S.length; i++) if (on[i]) {
+      const q = at[i]; const d2 = q.x * q.x + q.y * q.y;
+      if (holes.some((h) => (q.x - h.x) * (q.x - h.x) + (q.y - h.y) * (q.y - h.y) < h.r * h.r)) { fall(i, t); continue; }
+      if (q.v <= 0) continue;
+      for (const o of posts) { const dx = q.x - o.x; const dy = q.y - o.y; const e2 = dx * dx + dy * dy; if (e2 >= (o.r + SR) * (o.r + SR) || e2 < 1e-9) continue; const d = Math.sqrt(e2); if (bounce(i, t, q, dx / d, dy / d, o.k === 'm' ? 1.35 : 0.82, o.k === 'm' ? 46 : 0, o.k)) at[i] = rollAt(now[i], t, drag); }
+      if (walls.length && d2 > (b.rad - SR * 0.6) * (b.rad - SR * 0.6)) { const d = Math.sqrt(d2); if (walls.some((f) => (q.x * f.x + q.y * f.y) / d > f.r) && bounce(i, t, q, -q.x / d, -q.y / d, 0.72, 0, 'f')) at[i] = rollAt(now[i], t, drag); }
+    }
     for (let i = 0; i < S.length; i++) if (on[i]) { if (at[i].x * at[i].x + at[i].y * at[i].y > b.rad * b.rad) { fall(i, t); continue; } if (at[i].v > 0) { moving = true; last = Math.max(last, t); } }
     if (!moving) break;
     for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) {
       if (!on[i] || !on[j] || (at[i].v === 0 && at[j].v === 0) || rolls.length > 240) continue;
       const dx = at[j].x - at[i].x; const dy = at[j].y - at[i].y; const d2 = dx * dx + dy * dy; if (d2 >= 4 * SR * SR || d2 < 1e-9) continue;
-      const d = Math.sqrt(d2); const nx = dx / d; const ny = dy / d; const vel = (k: number) => { const r = now[k]; const v = Math.sqrt(r.vx * r.vx + r.vy * r.vy); const q = v > 1e-6 ? at[k].v / v : 0; return { x: r.vx * q, y: r.vy * q }; };
-      const a = vel(i); const c = vel(j); const near = (a.x - c.x) * nx + (a.y - c.y) * ny; if (near <= 0.02) continue;
+      const d = Math.sqrt(d2); const nx = dx / d; const ny = dy / d; const a = going(i, at[i].v); const c = going(j, at[j].v); const near = (a.x - c.x) * nx + (a.y - c.y) * ny; if (near <= 0.02) continue;
       const J = ((1 + BOUNCE) * near) / (1 / mass[i] + 1 / mass[j]);
       if (at[i].v >= at[j].v) cred[j] = cred[i]; else cred[i] = cred[j];
       now[i] = { i, t0: t, x: r2(at[i].x), y: r2(at[i].y), vx: r2(a.x - (J / mass[i]) * nx), vy: r2(a.y - (J / mass[i]) * ny) }; now[j] = { i: j, t0: t, x: r2(at[j].x), y: r2(at[j].y), vx: r2(c.x + (J / mass[j]) * nx), vy: r2(c.y + (J / mass[j]) * ny) };
-      rolls.push(rollText(now[i]), rollText(now[j])); if (near > 3) taps.push(`${t}:${Math.round(at[i].x + nx * SR)}:${Math.round(at[i].y + ny * SR)}:${Math.round(near)}`); at[i] = rollAt(now[i], t); at[j] = rollAt(now[j], t);
+      rolls.push(rollText(now[i]), rollText(now[j])); if (near > 3) taps.push(`${t}:${Math.round(at[i].x + nx * SR)}:${Math.round(at[i].y + ny * SR)}:${Math.round(near)}`); at[i] = rollAt(now[i], t, drag); at[j] = rollAt(now[j], t, drag);
     }
   }
-  const end = now.map((r) => rollAt(r, 99_000)); let stop = last;
+  const end = now.map((r) => rollAt(r, 99_000, drag)); let stop = last;
   if (b.cut < b.rad) { stop = last + CUT_MS; S.forEach((_, i) => { if (on[i] && end[i].x * end[i].x + end[i].y * end[i].y > b.cut * b.cut) { on[i] = false; drops.push(`${i}:${stop}`); } }); }
   const hp = { ...b.hp }; const out = { ...b.out }; const fx: Record<string, number> = {}; const after: Stone[] = S.flatMap((s, i) => (on[i] ? [{ ...s, x: r2(end[i].x), y: r2(end[i].y) }] : []));
   for (const x of live) { hp[x] = after.filter((s) => s.by === x).length; if (hp[x] === 0) out[x] = b.turn; }
@@ -175,14 +217,14 @@ export function flickNpc(b: Board, P: string[], seat: string, n: NpcLevel, p: Di
     if (b.tired[seat] || !foes.length) return ''; // 가장자리에 가까운 알의 안쪽을 두드린다
     const edge = [...foes].sort((u, v) => len(v.x, v.y) - len(u.x, u.y)); const s = n === 'easy' ? p.of(foes) : p.of(edge.slice(0, 3)); const d = Math.max(1, len(s.x, s.y)); const k = Math.max(0, d - 6 + g() * (n === 'easy' ? 6 : 2)) / d; return knockText(s.x * k, s.y * k);
   }
-  if (!mine.length) return '';
+  if (!mine.length) return ''; const drag = b.drag || DRAG;
   if (!foes.length) return flickText({ n: mine[0].n, a: 0, pow: POW_LOW, iron: false });
   type Shot = { s: Stone; a: number; pow: number; cost: number }; const list: Shot[] = [];
   for (const s of mine) for (const f of foes) {
     const dx = f.x - s.x; const dy = f.y - s.y; const d = len(dx, dy); const ux = dx / d; const uy = dy / d;
     const blocked = S.some((o) => { if (o === s || o === f) return false; const ox = o.x - s.x; const oy = o.y - s.y; const along = ox * ux + oy * uy; return along > 0 && along < d && Math.abs(ox * uy - oy * ux) < SR * 1.95; });
     // 맞은 알이 그 방향으로 가장자리까지 가야 할 거리
-    const dot = f.x * ux + f.y * uy; const need = -dot + Math.sqrt(Math.max(0, dot * dot - (f.x * f.x + f.y * f.y) + b.rad * b.rad)) + 3; const hit = Math.sqrt(2 * DRAG * need) / ((1 + BOUNCE) / 2); const v = Math.sqrt(hit * hit + 2 * DRAG * Math.max(0, d - 2 * SR));
+    const dot = f.x * ux + f.y * uy; const need = -dot + Math.sqrt(Math.max(0, dot * dot - (f.x * f.x + f.y * f.y) + b.rad * b.rad)) + 3; const hit = Math.sqrt(2 * drag * need) / ((1 + BOUNCE) / 2); const v = Math.sqrt(hit * hit + 2 * drag * Math.max(0, d - 2 * SR));
     const out = Math.max(0, len(s.x, s.y) - b.cut + 3); list.push({ s, a: angleOf(ux, uy), pow: Math.min(100, (v / V_MAX) * 100), cost: v / V_MAX + (blocked ? 1.2 : 0) + p.num(0, n === 'easy' ? 1.5 : n === 'normal' ? 0.5 : 0.15) - (out > 0 ? 0.25 : 0) });
   }
   list.sort((u, v) => u.cost - v.cost); let best = list[0]; const [da, dp] = SHAKY[n];
@@ -195,15 +237,18 @@ export function flickNpc(b: Board, P: string[], seat: string, n: NpcLevel, p: Di
     }
   }
   // 곧 깎일 자리에 있는 알은 안쪽으로 들여놓을 때도 있다
-  const risky = mine.filter((s) => len(s.x, s.y) > b.cut - 1); if (risky.length && best.s !== risky[0] && p.chance({ easy: 0.15, normal: 0.45, hard: 0.7 }[n])) { const s = p.of(risky); const d = len(s.x, s.y); best = { s, a: angleOf(-s.x, -s.y), pow: Math.min(60, (Math.sqrt(2 * DRAG * (d - b.cut + 12)) / V_MAX) * 100), cost: 0 }; }
-  const heavy = !b.iron[seat] && b.turn >= 2 && best.pow > 55 && p.chance({ easy: 0.15, normal: 0.3, hard: 0.5 }[n]);
+  const risky = mine.filter((s) => len(s.x, s.y) > b.cut - 1); if (risky.length && best.s !== risky[0] && p.chance({ easy: 0.15, normal: 0.45, hard: 0.7 }[n])) { const s = p.of(risky); const d = len(s.x, s.y); best = { s, a: angleOf(-s.x, -s.y), pow: Math.min(60, (Math.sqrt(2 * drag * (d - b.cut + 12)) / V_MAX) * 100), cost: 0 }; }
+  const heavy = !b.iron[seat] && b.turn >= 2 && best.pow > (b.drag ? 38 : 55) && p.chance({ easy: 0.15, normal: 0.3, hard: 0.5 }[n]);
   return flickText({ n: best.s.n, a: (((best.a + Math.round(g() * da * 2)) % HALF) + HALF) % HALF, pow: Math.max(POW_LOW, Math.min(100, Math.round(best.pow + g() * dp))), iron: heavy });
 }
 
-/** 겨눈 길: 처음 닿는 알까지 (다른 알이 모두 가만히 있다고 치고). far 는 미리 보여 줄 가장 먼 거리 */
-export function sight(S: Stone[], from: Stone, a: number, pow: number, far: number): { d: number; hit: Stone | null; push: { x: number; y: number } | null } {
-  const w = wayOf(a); let d = Math.min(far, reachOf(pow)); let hit: Stone | null = null;
-  for (const o of S) { if (o === from || (o.by === from.by && o.n === from.n)) continue; const ox = o.x - from.x; const oy = o.y - from.y; const along = ox * w.x + oy * w.y; const off2 = ox * ox + oy * oy - along * along; if (along <= 0 || off2 >= 4 * SR * SR) continue; const t = along - Math.sqrt(4 * SR * SR - off2); if (t < d) { d = Math.max(0, t); hit = o; } }
+/** 겨눈 길: 처음 닿는 알까지 (다른 알이 모두 가만히 있다고 치고). 말뚝 · 버섯 · 구멍에서도 멈춘다. far 는 미리 보여 줄 가장 먼 거리 */
+export function sight(S: Stone[], from: Stone, a: number, pow: number, far: number, o: { pegs?: string[]; drag?: number } = {}): { d: number; hit: Stone | null; push: { x: number; y: number } | null } {
+  const w = wayOf(a); let d = Math.min(far, reachOf(pow, o.drag || DRAG)); let hit: Stone | null = null;
+  /** (x, y) 에서 r 만큼 떨어진 곳까지 가는 거리 */
+  const until = (x: number, y: number, r: number) => { const ox = x - from.x; const oy = y - from.y; const along = ox * w.x + oy * w.y; const off2 = ox * ox + oy * oy - along * along; return along <= 0 || off2 >= r * r ? Infinity : along - Math.sqrt(r * r - off2); };
+  for (const q of S) { if (q === from || (q.by === from.by && q.n === from.n)) continue; const t = until(q.x, q.y, 2 * SR); if (t < d) { d = Math.max(0, t); hit = q; } }
+  for (const q of (o.pegs ?? []).map(pegOf)) if (q.k !== 'f') { const t = until(q.x, q.y, q.k === 'h' ? q.r : q.r + SR); if (t < d) { d = Math.max(0, t); hit = null; } }
   if (!hit) return { d, hit: null, push: null }; const nx = hit.x - (from.x + w.x * d); const ny = hit.y - (from.y + w.y * d); const l = Math.sqrt(nx * nx + ny * ny) || 1; return { d, hit, push: { x: nx / l, y: ny / l } };
 }
 /** 미리 보이는 거리 */

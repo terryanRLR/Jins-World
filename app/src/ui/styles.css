@@ -566,7 +566,7 @@ button.card { border: none; padding: 0; font: inherit; cursor: pointer; }
 .short .reaction-bar { padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
 .short .side { max-height: calc(100vh - 16px); top: 8px; }
 
-/* ── 미니게임 다섯 더: 다른 색깔 · 암산 · 운석 · 시루떡 · 폭탄 낱말 ── */
+/* ── 미니게임 다섯 더: 다른 하나 · 암산 · 운석 · 시루떡 · 폭탄 낱말 ── */
 .mini-odd { display: grid; gap: 4px; aspect-ratio: 1; width: min(100%, 360px); margin: 0 auto; transition: opacity 0.15s; }
 .mini-odd.locked { opacity: 0.45; }
 .mini-odd-cell { border: none; border-radius: 8px; min-width: 0; min-height: 0; touch-action: manipulation; }
@@ -1406,6 +1406,16 @@ p.fb-act { text-align: center; font-size: 17px; padding: 8px 0; }
 @keyframes ic-fall { 20% { transform: rotate(-4deg); } 40% { transform: rotate(5deg) scale(1.02); opacity: 1; } 100% { transform: translateY(18%) scale(.35) rotate(24deg); opacity: 0; } }
 .ic-fish { position: absolute; right: 4%; top: 2%; font-size: 26px; animation: ic-flop 1s ease-in-out infinite; }
 @keyframes ic-flop { 50% { transform: rotate(-16deg) translateY(-3px); } }
+/* 🗺️ 얼음판마다: 파도가 칠 줄 · 고래 그림자 · 기우는 섬 */
+.ic-risk { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: clamp(20px, 7cqw, 34px); pointer-events: none; animation: ic-wave .8s calc(var(--i) * -.16s) ease-in-out infinite alternate; }
+.ic-tile.wave .ic-top { fill: #a5d8ff; } .ic-tile.wave .ic-side { fill: #4dabf7; }
+.ic-tile.whale .ic-risk { background: radial-gradient(circle, rgba(8,20,60,.78) 30%, rgba(8,20,60,.45) 58%, transparent 72%); animation-duration: .55s; }
+.ic-tile.whale .ic-top { fill: #a9c4e4; } .ic-tile.mine.wave .ic-top, .ic-tile.mine.whale .ic-top { fill: #ffa94d; }
+.ic-grid.show .ic-tile.wave .ic-risk { animation: ic-splash 1s .55s ease-out both; font-size: clamp(26px, 10cqw, 48px); }
+.ic-grid.show .ic-tile.tilt { animation: ic-tilt 1s .6s ease-in-out both; }
+@keyframes ic-wave { from { transform: translateY(-7%); } to { transform: translateY(9%); } }
+@keyframes ic-splash { 0% { transform: translateY(60%) scale(.6); opacity: .4; } 45% { transform: translateY(-34%) scale(1.25); opacity: 1; } 100% { transform: translateY(20%) scale(1); opacity: .25; } }
+@keyframes ic-tilt { 0%, 100% { transform: none; } 35% { transform: translateY(16%) rotate(7deg); } 65% { transform: translateY(9%) rotate(-4deg); } }
 .ic-who { position: absolute; inset: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; align-content: center; gap: 1px; pointer-events: none; }
 .ic-who > span { display: inline-flex; } .ic-who.n3 .avatar, .ic-who.n4 .avatar { zoom: .72; }
 .ic-who.faint { opacity: .45; }
@@ -1470,7 +1480,7 @@ p.fb-act { text-align: center; font-size: 17px; padding: 8px 0; }
 .wide .mg-body > .mini-box.sn { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; } .wide .sn > .mh { grid-column: 1 / -1; } .wide .sn > .sn-foes { grid-row: 2 / 5; grid-column: 1; } .wide .sn > .sn-foes.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .wide .sn > .sn-foes.n7 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .wide .wr-foes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .short .sn-card { min-height: 76px; padding: 4px 2px; } .short .sn-act { min-height: 64px; font-size: 17px; } .short .sn-act span { font-size: 22px; } .short .sn-name { font-size: 14px; } .short .bt-line { min-height: 0; } .short .ic-fish { font-size: 18px; } .short .ic-who .avatar { zoom: .75; }
-@media (prefers-reduced-motion: reduce) { .mh-right, .ic-fish, .sk-cell, .nc-btn, .bb, .bb-spark, .fl-man, .ru-body, .ru-flame, .ru .mini-tap { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .mh-right, .ic-fish, .ic-risk, .ic-tile, .sk-cell, .nc-btn, .bb, .bb-spark, .fl-man, .ru-body, .ru-flame, .ru .mini-tap { animation: none !important; } }
 /* 가로: 그림 옆에 버튼 */
 .wide .mg-body > .mini-box.fl, .wide .mg-body > .mini-box.ru { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows: auto auto minmax(0, 1fr); }
 .wide .fl > .mh, .wide .fl > .fl-say, .wide .ru > .mh { grid-column: 1 / -1; }
@@ -3238,3 +3248,26 @@ html:not(.wide) .gp:not(.open) .gp-long { display: none; }
 /* 고를 것이 많은 설정 (그림 다섯 단계): 좁은 폰에서는 두 줄로 */
 .set-rows .row.layout-row.many .chips.seg { flex-wrap: wrap; justify-content: stretch; width: 100%; }
 .set-rows .row.layout-row.many .chips.seg .chip { flex: 1 1 23%; white-space: nowrap; }
+
+/* ── 🗺️ 판이 여러 가지인 미니게임 (0.93.0): 소개의 판 이름 · 숫자 터치 · 다른 하나 찾기 · 폭탄 문제 · 연타왕 ── */
+.mini-bd { display: flex; flex-direction: column; gap: 1px; max-width: 350px; padding: 8px 16px; border-radius: 16px; background: #ffe066; color: #3b2a00; box-shadow: 0 4px 0 #c99a00; animation: pop-in .3s .15s ease-out both; }
+.mini-bd b { font-size: 21px; font-weight: 900; } .mini-bd span { font-size: 16px; font-weight: 700; line-height: 1.35; word-break: keep-all; }
+.head-bd { font-weight: 700; opacity: .85; font-size: .86em; }
+.short .mini-bd { padding: 5px 12px; max-width: 520px; } .short .mini-bd b { font-size: 17px; } .short .mini-bd span { font-size: 14px; }
+.mini-num.red { background: #ff8787; box-shadow: inset 0 -4px 0 #e03131; color: #4a0505; } .mini-num.blue { background: #74c0fc; box-shadow: inset 0 -4px 0 #1c7ed6; color: #04264a; }
+.mini-num.red.done, .mini-num.blue.done { background: rgba(255,255,255,.12); box-shadow: none; color: transparent; } .mini-num.red.miss, .mini-num.blue.miss { background: #ffd43b; }
+.mini-num .wild { display: inline-block; line-height: 1; }
+em.tc.red { color: #ff8787; } em.tc.blue { color: #74c0fc; }
+.mini-odd-cell { display: flex; align-items: center; justify-content: center; padding: 0; overflow: hidden; line-height: 1; color: #212529; }
+.mini-odd-cell.paper { background: #f8f9fa; }
+.mini-odd-cell svg { width: 72%; height: 72%; } .od-dot { display: block; aspect-ratio: 1; border-radius: 50%; background: #fff3bf; }
+.mini-odd { container-type: inline-size; } .od-pic, .od-glyph { font-size: calc(62cqw / var(--n, 2)); font-weight: 800; }
+.mini-odd.n2 { --n: 2; } .mini-odd.n3 { --n: 3; } .mini-odd.n4 { --n: 4; } .mini-odd.n5 { --n: 5; } .mini-odd.n6 { --n: 6; } .mini-odd.n7 { --n: 7; } .mini-odd.n8 { --n: 8; } 
+.mt-board.say { white-space: pre-line; text-align: center; font-size: clamp(20px, 6.2vw, 30px); line-height: 1.35; padding: 6px 10px; word-break: keep-all; overflow-wrap: anywhere; flex-basis: 170px; }
+.short .mt-board.say { font-size: 19px; }
+.ru-stage.cave { flex: 3 1 0; min-height: 200px; } .ru-cave { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); width: min(100%, 460px); height: 100%; border-radius: 20px; background: radial-gradient(circle at 50% 40%, #5f4632, #2b1c12); box-shadow: inset 0 0 40px rgba(0,0,0,.6); }
+.ru-ore { border: none; background: none; padding: 2px; min-width: 0; min-height: 0; touch-action: manipulation; animation: pop-in .12s ease-out; } .ru-ore svg { width: 100%; height: 100%; } .ru-ore:active svg { transform: scale(.92); }
+.ru-keys .mini-tap.stop, .mini-shake.stop { background: #c92a2a; color: #fff; }
+.tg-me { transition: transform .2s ease-out; } .tg-leg, .tg-arm { animation: tg-run .22s linear infinite alternate; transform-box: fill-box; transform-origin: 50% 0; } .tg.look .tg-leg, .tg.look .tg-arm { animation: none; } .tg.look .tg-it { animation: none; }
+@keyframes tg-run { from { transform: scaleX(1); } to { transform: scaleX(-1); } }
+@media (prefers-reduced-motion: reduce) { .tg-leg, .tg-arm { animation: none; } }

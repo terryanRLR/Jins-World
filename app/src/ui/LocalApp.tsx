@@ -44,7 +44,7 @@ import { KongGame } from './KongGame';
 import { RingGame } from './RingGame';
 import { TankGame } from './TankGame';
 import { YachtGame } from './YachtGame';
-import { MiniGame, askSensor } from './MiniGame';
+import { BoardTag, MiniGame, askSensor } from './MiniGame';
 import { courseMs, type CourseKind } from '../engine/miniCourse';
 import { KIND_INFO, howOf, type MiniKind, type MiniLevel } from '../engine/miniMath';
 import { RuleBadge, RuleCardPick } from './RuleCards';
@@ -350,7 +350,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
   const again = () => { setViewer(''); setSess((s) => startLocal(s.game, s.seats, props.saved.settings[s.game] ?? {}, newSeed(), s)); };
 
   // ── 미니게임 한 명씩: 그 사람이 「시작」을 누르면 폰 안 시계로 하고 결과만 낸다 ──
-  const full = sess.full as unknown as { phase?: string; kind?: string; round?: number; seed?: number; s?: { level?: MiniLevel } };
+  const full = sess.full as unknown as { phase?: string; kind?: string; round?: number; seed?: number; bd?: number; s?: { level?: MiniLevel } };
   const soloTurn = sess.game === 'minigames' && full.phase === 'go' && !!me && pending.includes(me);
   const turnKey = `${full.round}:${me}`;
   const [turn, setTurn] = useState<{ key: string; goAt: number; endAt: number } | null>(null);
@@ -406,6 +406,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
                 <div class="mini-emoji"><MiniIcon id={full.kind as string} emoji={kindInfo.emoji} /></div>
                 <h2>{names[me]} 차례! {kindInfo.title}</h2>
                 <p>{howOf(full.kind as MiniKind, full.s?.level ?? 'normal')}</p>
+                <BoardTag kind={full.kind} bd={full.bd} />
                 <button class="btn primary huge" onClick={() => { void startTurn(); }}>준비됐어요, 시작! ▶</button>
               </div>
             )

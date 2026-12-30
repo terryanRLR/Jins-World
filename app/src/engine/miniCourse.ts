@@ -13,11 +13,12 @@ import { SC_MS, sachunMax, sachunNpc, sachunPack, sachunSet, type ScBoard } from
 import { SL_MS, slingMax, slingNpc, slingSet, type Tower } from './mini/sling';
 import { SKY_MS, skyCourse, skyMax } from './mini/sky';
 import { makeRhythm, rhNotes, rhythmMax, rhythmNpc, type Rhythm } from './mini/rhythm';
-import { meteorCourse, meteorMax, meteorPlan } from './mini/meteor';
+import { meteorCourse, meteorMax, meteorPlan, meteorRich } from './mini/meteor';
 import {
-  type MiniKind, type MiniLevel, type Quiz, MASH_MAX, REACTION_MISS_MS, REACTION_MIN_MS, REACTION_TRIES, SHAKE_MAX, hasFever, makeQuiz, normal,
+  type MiniKind, type MiniLevel, type Quiz, CAUGHT, FEVER_MS, LOOK_GRACE_MS, MASH_MAX, REACTION_MISS_MS, REACTION_MIN_MS, REACTION_TRIES, SHAKE_MAX, countShakes, countTaps, hasFever, makeQuiz, normal, withFever,
   npcMash, npcReaction, npcShake, reactionAvg,
 } from './miniMath';
+import { boardOf } from './mini/boards';
 import type { NpcLevel } from './types';
 
 export type CourseKind = Exclude<MiniKind, 'nunchi' | 'bomb' | 'vote' | 'balance' | 'wordbomb' | 'ice' | 'snow' | 'siege' | 'flick' | 'war' | 'duel' | 'zoo' | 'pinball' | 'bubble' | 'tangram' | 'bell' | 'draw'>;
@@ -61,6 +62,30 @@ export const signalsOf = memo((seed, lv): Signal[] => {
 
 // ── 🚀 연타왕 · 🍾 흔들기왕 ──
 export const RUSH_MS = 10_000;
+/** 🌺 무궁화 꽃이 피었습니다: 술래가 돌아보는 동안 [부터, 까지]. 마지막 3초는 안 돌아본다 (전력 질주) */
+export const looksOf = memo((seed, lv): [number, number][] => {
+  const p = picker(seed + 3); const out: [number, number][] = []; let t = p.int(1_300, 2_100);
+  while (t < RUSH_MS - 3_900) { const len = p.int(...by<[number, number]>(lv, [800, 950], [850, 1_100], [950, 1_250])); out.push([t, t + len]); t += len + p.int(...by<[number, number]>(lv, [1_500, 2_300], [1_000, 2_100], [700, 1_700])); }
+  return out;
+});
+export const isLooking = (list: [number, number][], t: number, grace = 0) => list.some(([a, b]) => t >= a + grace && t < b);
+/** 연타 점수: 피버를 더하고, 술래가 볼 때 누른 것은 안 세고 하나에 5씩 깎는다. caught 는 들킨 횟수 */
+export function tapScore(times: number[], lv: MiniLevel, looks: [number, number][] = []): { v: number; caught: number } {
+  const ok = times.filter((t) => !isLooking(looks, t)); const all = countTaps(ok); const caught = countTaps(times.filter((t) => isLooking(looks, t, LOOK_GRACE_MS)));
+  return { v: Math.max(0, withFever(all, all - countTaps(ok.filter((t) => t < RUSH_MS - FEVER_MS)), lv) - caught * CAUGHT.mash), caught };
+}
+/** 흔들기 점수: 위와 같고 하나에 3씩 깎는다 */
+export function shakeScore(list: { t: number; a: number }[], lv: MiniLevel, looks: [number, number][] = []): { v: number; caught: number } {
+  const ok = list.filter((x) => !isLooking(looks, x.t)); const all = countShakes(ok); const caught = countShakes(list.filter((x) => isLooking(looks, x.t, LOOK_GRACE_MS)));
+  return { v: Math.max(0, withFever(all, all - countShakes(ok.filter((x) => x.t < RUSH_MS - FEVER_MS)), lv) - caught * CAUGHT.shake), caught };
+}
+/** 💎 보석 광산: 바위가 나오는 자리(3×3) · 몇 번에 깨지나 · 보석 색 */
+export interface Ore { at: number; hp: number; c: number }
+export const oresOf = memo((seed, lv): Ore[] => {
+  const p = picker(seed + 5); let last = 4; return Array.from({ length: 60 }, (_, i) => { let at = i ? p.int(0, 8) : 4; if (i && at === last) at = (at + p.int(1, 8)) % 9; last = at; return { at, hp: p.int(...by<[number, number]>(lv, [7, 11], [5, 9], [4, 7])), c: p.int(0, 4) }; });
+});
+/** 판마다 NPC 가 얼마나 덜 하나 (사람 손을 어림했다) */
+const MASH_EASE = [1, 0.72, 0.85]; const SHAKE_EASE = [1, 0.72];
 
 // ── ⏱ 스톱워치 정확히 멈추기 ──
 /** 이만큼만 숫자가 보이고 그다음은 가려진다 */
@@ -79,7 +104,21 @@ export const touchN = (lv: MiniLevel) => touchSide(lv) ** 2;
 export const touchMs = (lv: MiniLevel) => by(lv, 25_000, 30_000, 45_000);
 /** 다 못 누르면 결과 = 이 값 + 못 누른 개수 (다 누른 사람보다 늘 아래) */
 export const TOUCH_UNFINISHED = 100_000;
+/** 칸마다 몇 번째로 누를 것인가 (1부터) */
 export const layoutOf = memo((seed, lv) => picker(seed).shuffle(Array.from({ length: touchN(lv) }, (_, i) => i + 1)));
+const GANADA = [...'가나다라마바사아자차카타파하거너더러머버서어저처커터퍼허고노도로모보소오'];
+/** 판(boards.ts 의 touch)마다: k 번째로 누를 칸에 적힌 것 · 색(빨강 파랑 판) · 제멋대로 글씨의 크기와 기울기 */
+export interface TouchFace { text: string; c?: 0 | 1; size?: number; turn?: number }
+export const touchFaces = memo((seed, lv): TouchFace[] => {
+  const n = touchN(lv); const p = picker(seed + 9); const bd = boardOf('touch', seed); let v = 0;
+  return Array.from({ length: n }, (_, i): TouchFace => {
+    if (bd === 1) return { text: String(n - i) }; if (bd === 2) return { text: GANADA[i] }; if (bd === 3) return { text: String(Math.floor(i / 2) + 1), c: (i % 2) as 0 | 1 };
+    if (bd === 4) { v += p.int(1, by(lv, 4, 4, 3)); return { text: String(v) }; }
+    if (bd === 5) return { text: String(i + 1), size: p.of([0.6, 0.8, 1.05, 1.35]), turn: p.int(-50, 50) }; return { text: String(i + 1) };
+  });
+});
+/** 판마다 NPC 가 얼마나 더 걸리나 (사람 눈을 어림했다) */
+const TOUCH_SLOW = [1, 1.08, 1.12, 1.18, 1.2, 1.12];
 
 // ── 🚩 청기 백기 ──
 export const flagsOf: (seed: number, lv: MiniLevel) => FlagCmd[] = memo(makeFlags);
@@ -116,12 +155,24 @@ export function colorScore(answers: boolean[]): number {
   return s;
 }
 
-// ── 🔍 다른 색깔 찾기 ──
+// ── 🔍 다른 하나 찾기 ──
 export const ODD_MS = 20_000;
 export const ODD_N = 40;
 /** 틀리게 누르면 잠깐 못 누른다 */
 export const ODD_LOCK_MS = 1_000;
+/** 닮은 그림 짝 · 닮은 글자 짝 (앞뒤는 그때그때 바뀐다) */
+const PIC_PAIRS: [string, string][] = [['🐻', '🐨'], ['🐯', '🦁'], ['🐭', '🐹'], ['🍎', '🍅'], ['🍊', '🍑'], ['🌕', '🌝'], ['😀', '😃'], ['😄', '😆'], ['🙂', '🙃'], ['🐤', '🐥'], ['🌻', '🌼'], ['🌷', '🌹'], ['🍒', '🍓'], ['🚗', '🚕'], ['🚌', '🚎'], ['⚽', '🏀'], ['🐶', '🐺'], ['🐱', '🐯'], ['🐧', '🐦'], ['🍙', '🍘'], ['🏠', '🏡'], ['🌲', '🌳'], ['🐳', '🐋'], ['🍋', '🍌'], ['🕐', '🕑'], ['🕒', '🕓'], ['🐰', '🐇'], ['🐵', '🙈'], ['🙉', '🙊'], ['🎂', '🍰'], ['🚂', '🚃'], ['💗', '💓']];
+const GLYPH_PAIRS: [string, string][] = [...'를틀대데몸뭄곰공웅응밥밤홍흥댕맹귀커유윤닭닮빵뺑강감문운별벌봄볼달탈꽃꽂눈논산신김긴랑량왕윙콩쿵벽벅봉붕형혈냥낭69오우명멍뽀뿌팔필솔술옷웃'].reduce<[string, string][]>((a, c, i, all) => (i % 2 ? a : [...a, [c, all[i + 1]]]), []);
+/** 무엇이 다른가: 색 · 그림 · 글자 · 기울기 · 크기 */
+export type OddKind = 'color' | 'pic' | 'glyph' | 'tilt' | 'size';
+/** 판마다 NPC 가 얼마나 찾나 (사람 눈을 어림했다) */
+const ODD_EASE = [1, 1.05, 0.9, 1.05, 0.9, 0.95];
 export interface OddItem {
+  k: OddKind;
+  /** 그림 · 글자: [보통 칸, 다른 칸] */
+  mark?: [string, string];
+  /** 기울기는 보통 칸의 각도, 크기는 보통 칸의 크기(%). 다른 칸은 d 만큼 다르다 */
+  base?: number;
   /** 판 크기 (n×n) */
   n: number;
   /** 다른 칸 */
@@ -135,11 +186,16 @@ export interface OddItem {
 }
 /** 갈수록 칸이 늘고 색 차이는 작아진다. 쉬움 5×5 까지, 보통 7×7, 어려움 8×8 */
 export const oddOf = memo((seed, lv): OddItem[] => {
-  const p = picker(seed);
+  const p = picker(seed); const bd = boardOf('oddcolor', seed); const pics = p.shuffle(PIC_PAIRS); const glyphs = p.shuffle(GLYPH_PAIRS);
   return Array.from({ length: ODD_N }, (_, i) => {
     const n = by(lv, Math.min(2 + Math.floor(i / 3), 5), Math.min(2 + Math.floor(i / 2), 7), Math.min(3 + Math.floor(i / 2), 8));
     const size = by(lv, Math.max(9, Math.round(30 - i * 1.2)), Math.max(4, Math.round(24 - i * 1.2)), Math.max(3, Math.round(16 - i)));
-    return { n, at: p.int(0, n * n - 1), h: p.int(0, 359), s: p.int(55, 80), l: p.int(40, 58), d: p.chance(0.5) ? size : -size };
+    const base: OddItem = { k: 'color', n, at: p.int(0, n * n - 1), h: p.int(0, 359), s: p.int(55, 80), l: p.int(40, 58), d: p.chance(0.5) ? size : -size };
+    if (bd === 0) return base; const k = bd === 5 ? (['color', 'pic', 'glyph', 'tilt', 'size'] as const)[i % 5] : (['color', 'pic', 'glyph', 'tilt', 'size'] as const)[bd]; if (k === 'color') return base;
+    const ease = (a: number, b: number) => Math.round(Math.max(b, a - ((a - b) * i) / 18)); const sign = p.chance(0.5) ? 1 : -1;
+    if (k === 'tilt') return { ...base, k, base: p.int(0, 7) * 45, d: sign * by(lv, ease(100, 45), ease(80, 26), ease(60, 18)) };
+    if (k === 'size') return { ...base, k, base: 62, d: sign * by(lv, ease(26, 14), ease(24, 10), ease(20, 8)) };
+    const [a, b] = k === 'pic' ? pics[i % pics.length] : glyphs[i % glyphs.length]; return { ...base, k, mark: sign > 0 ? [a, b] : [b, a] };
   });
 });
 export const oddColor = (o: OddItem, odd: boolean) => `hsl(${o.h} ${o.s}% ${odd ? o.l + o.d : o.l}%)`;
@@ -173,10 +229,27 @@ export const STACK_GROW = 6;
 
 /** 층마다 떡이 한 번 왔다 갔다 하는 ms. 갈수록 빨라진다 */
 export const cakesOf = memo((seed, lv): number[] => {
-  const p = picker(seed);
+  const p = picker(seed); const bd = boardOf('stack', seed); const pace = [1, 1, 1.2, 1.05, 1.1, 0.95][bd];
   const [from, step, low] = by(lv, [2300, 35, 1100], [1850, 50, 720], [1500, 50, 560]);
-  return Array.from({ length: STACK_N }, (_, i) => Math.max(low, from - i * step) + p.int(-100, 100));
+  // 무지개떡은 층마다 빠르기가 제각각
+  return Array.from({ length: STACK_N }, (_, i) => Math.round((Math.max(low, from - i * step) + p.int(-100, 100)) * pace * (bd === 1 ? p.of([0.62, 0.8, 1, 1.3, 1.55]) : 1)));
 });
+/** 판(boards.ts 의 stack)마다 떡이 가는 길: 왔다 갔다의 어디쯤(0 ~ 1)을 바꾼다 */
+function pathOf(bd: number, u: number, i: number): number {
+  if (bd === 2) return (1 - Math.cos(Math.PI * u)) / 2; // 그네: 끝에서 느리고 가운데에서 빠르다
+  if (bd === 5) { const k = 5 + (i % 4); const q = u * k; const f = Math.floor(q); const m = Math.min(1, (q - f) / 0.42); return Math.min(1, (f + m * m * (3 - 2 * m)) / k); } // 멈칫멈칫
+  return u;
+}
+/** 층 i 의 움직이는 떡의 왼쪽 끝 (판마다 다른 길) */
+export function cakeX(bd: number, L: number, w: number, period: number, t: number, i: number): number {
+  const ph = (((t % period) + period) % period) / period; const tri = pathOf(bd, ph < 0.5 ? ph * 2 : 2 - ph * 2, i); return i % 2 === 0 ? L - w + tri * 2 * w : L + w - tri * 2 * w;
+}
+/** 흔들흔들 케이크: 쌓은 것이 접시째 옆으로 간 만큼. 높을수록 크게 (t 는 go 부터 ms) */
+export const cakeSway = (bd: number, t: number, floors: number) => (bd === 3 ? Math.sin((t / 2_700) * Math.PI * 2) * (2 + 4 * Math.min(1, floors / 8)) : 0);
+/** 도깨비떡: 얼마나 보이나 (0 ~ 1) */
+export function cakeSeen(bd: number, t: number): number { if (bd !== 4) return 1; const q = ((t % 1_050) + 1_050) % 1_050; return q < 430 ? 1 : q < 560 ? 1 - (q - 430) / 130 : q < 920 ? 0 : (q - 920) / 130; }
+/** 판마다 NPC 가 몇 층을 쌓나 (로봇으로 재서) */
+const STACK_EASE = [1, 0.95, 0.9, 0.78, 0.8, 0.95];
 
 /** 층 i 의 움직이는 떡의 왼쪽 끝. 아래 떡 바로 옆(안 겹침)에서 시작해 반대쪽 옆까지 갔다가 돌아온다 */
 export function slideX(L: number, w: number, period: number, t: number, i: number): number {
@@ -246,12 +319,12 @@ export const COURSE: Record<CourseKind, Def> = {
   },
   mash: {
     ms: () => RUSH_MS, end: true, clamp: (v) => clamp(v, 0, MASH_MAX),
-    npc: (n, lv, p) => Math.round(npcMash(n, p.int(1, 2 ** 31)).n * (hasFever(lv) ? 1.3 : 1) * (lv === 'hard' ? 0.85 : 1)),
+    npc: (n, lv, p, s) => { const bd = boardOf('mash', s); return Math.round(npcMash(n, p.int(1, 2 ** 31)).n * (hasFever(lv) ? 1.3 : 1) * (lv === 'hard' && bd !== 2 ? 0.85 : 1) * MASH_EASE[bd]); },
     detail: (v) => `${v}회`,
   },
   shake: {
     ms: () => RUSH_MS, end: true, clamp: (v) => clamp(v, 0, SHAKE_MAX),
-    npc: (n, lv, p) => Math.round(npcShake(n, p.int(1, 2 ** 31)).n * (hasFever(lv) ? 1.3 : 1)),
+    npc: (n, lv, p, s) => Math.round(npcShake(n, p.int(1, 2 ** 31)).n * (hasFever(lv) ? 1.3 : 1) * SHAKE_EASE[boardOf('shake', s)]),
     detail: (v) => `${v}회`,
   },
   stopwatch: {
@@ -263,14 +336,14 @@ export const COURSE: Record<CourseKind, Def> = {
   touch: {
     ms: (_s, lv) => touchMs(lv), end: false, low: true,
     clamp: (v, _s, lv, passed) => (v >= TOUCH_UNFINISHED ? clamp(v, TOUCH_UNFINISHED, TOUCH_UNFINISHED + touchN(lv)) : clamp(v, 1_000, touchMs(lv)) > passed + 1_500 ? TOUCH_UNFINISHED + touchN(lv) : clamp(v, 1_000, touchMs(lv))),
-    npc: (n, lv, p) => {
-      const k = by(lv, 0.6, 1, 1.55);
+    npc: (n, lv, p, s) => {
+      const k = by(lv, 0.6, 1, 1.55) * TOUCH_SLOW[boardOf('touch', s)];
       const ms = Math.round(clamp(bell(p, [26_000, 20_000, 15_000][nth(n)] * k, [4_000, 3_000, 2_500][nth(n)] * k), 5_000, 90_000));
       // 시간 안에 못 끝내면 그때까지 누른 개수만큼
       return ms <= touchMs(lv) ? ms : TOUCH_UNFINISHED + (touchN(lv) - Math.floor((touchMs(lv) / ms) * touchN(lv)));
     },
     npcAt: (v, _s, lv) => (v < TOUCH_UNFINISHED ? v : touchMs(lv) + 300),
-    detail: (v, _s, lv) => (v >= TOUCH_UNFINISHED ? `${touchN(lv) - (v - TOUCH_UNFINISHED)}까지` : `${(v / 1000).toFixed(1)}초`),
+    detail: (v, _s, lv) => (v >= TOUCH_UNFINISHED ? `${touchN(lv) - (v - TOUCH_UNFINISHED)}칸까지` : `${(v / 1000).toFixed(1)}초`),
   },
   flags: {
     ms: (s, lv) => flagsMs(flagsOf(s, lv)), end: true,
@@ -284,7 +357,7 @@ export const COURSE: Record<CourseKind, Def> = {
   },
   oddcolor: {
     ms: () => ODD_MS, end: true, clamp: (v) => clamp(v, 0, ODD_N),
-    npc: table({ easy: [10, 14, 18], normal: [7, 11, 15], hard: [5, 8, 12] }, 2, 0, ODD_N), detail: (v) => `${v}개 찾음`,
+    npc: (n, lv, p, s) => Math.min(ODD_N, Math.round(table({ easy: [10, 14, 18], normal: [7, 11, 15], hard: [5, 8, 12] }, 2, 0, ODD_N)(n, lv, p) * ODD_EASE[boardOf('oddcolor', s)])), detail: (v) => `${v}개 찾음`,
   },
   mathrace: {
     ms: () => MATH_MS, end: true, clamp: (v) => clamp(v, 0, MATH_N),
@@ -293,18 +366,19 @@ export const COURSE: Record<CourseKind, Def> = {
   meteor: {
     ms: (_s, lv) => meteorPlan(lv).ms, end: false,
     clamp: (v, s, lv, passed) => { const c = meteorCourse(s, lv); const t = Math.min(c.ms, passed + 1_500); return meteorPack(clamp(Math.floor(v / 100), 0, meteorMax(c, t)), Math.min((v % 100) * 1000, t)); },
-    npc: (n, lv, p) => {
+    npc: (n, lv, p, s) => {
       const full = meteorPlan(lv).ms;
       const t = clamp(bell(p, [[0.8, 0.97, 1.1], [0.5, 0.8, 1.02], [0.3, 0.6, 0.92]][by(lv, 0, 1, 2)][nth(n)] * full, full * 0.14), 4_000, full);
       const rate = [[14, 17, 20], [15, 18, 21], [16, 19, 22]][by(lv, 0, 1, 2)][nth(n)];
-      return meteorPack(Math.round((t / 1000) * rate + p.int(-15, 15)), t);
+      const got = Math.round(((t / 1000) * rate + p.int(-15, 15)) * meteorRich(s, lv));
+      return meteorPack(clamp(got, 0, meteorMax(meteorCourse(s, lv), Math.floor(t / 1000) * 1000)), t);
     },
     npcAt: (v, _s, lv) => Math.min((v % 100) * 1000, meteorPlan(lv).ms) + 400,
     detail: (v, _s, lv) => `${Math.floor(v / 100)}점 · ${(v % 100) * 1000 >= meteorPlan(lv).ms ? '끝까지!' : `${v % 100}초`}`,
   },
   stack: {
     ms: () => STACK_MS, end: false, clamp: (v) => clamp(v, 0, STACK_N),
-    npc: table({ easy: [9, 14, 20], normal: [7, 12, 18], hard: [5, 9, 15] }, 2.6, 1, STACK_N), detail: (v) => `${v}층`,
+    npc: (n, lv, p, s) => Math.max(1, Math.round(table({ easy: [9, 14, 20], normal: [7, 12, 18], hard: [5, 9, 15] }, 2.6, 1, STACK_N)(n, lv, p) * STACK_EASE[boardOf('stack', s)])), detail: (v) => `${v}층`,
   },
   bricks: {
     ms: () => BR_MS, end: true, clamp: (v) => clamp(v, 0, bricksMax(BR_MS)),

@@ -5,7 +5,7 @@
 // 투표 · 밸런스 게임에는 NPC 가 끼지 않는다.
 import { rngInt } from './rng';
 import {
-  type MiniKind, type MiniLevel, type Press, type Quiz, HUMAN_ONLY, KINDS, KIND_INFO, KIND_SHELVES, MINI_LEVELS, NUNCHI_SAME_MS, SOLO_KINDS, groupOf, judgeNunchi, makeQuiz,
+  type MiniKind, type MiniLevel, type Press, type Quiz, HUMAN_ONLY, KINDS, KIND_INFO, KIND_SHELVES, MINI_LEVELS, NUNCHI_SAME_MS, SOLO_KINDS, groupOf, judgeNunchi,
   npcNunchiDelay, npcQuiz, quizAnswer, rankBy,
 } from './miniMath';
 import { type Hinder, fixHinder, hinderSwitch } from './hinder';
@@ -14,6 +14,8 @@ import { BALANCE_QUESTIONS, VOTE_QUESTIONS, WORD_TOPICS } from '../data/question
 import { addSeen, fixSeen, freshSeed, pickFresh, type Seen } from './fresh';
 import { bricksPicks } from './mini/bricks';
 import { golfPicks } from './mini/golf';
+import { boardCount, hasBoards, seedFor } from './mini/boards';
+import { makeBombQuiz } from './mini/bombQuiz';
 import {
   type Battle, type BattleKind, type TurnKind, DUEL_MS, EMPTY_BATTLE, SEND_MAX, WAR_MS, addBox, pinStart, alive, battleOver, battleValue, boxesOf, closedRest, duelStart, fixBattle, flickNpc, flickOk, flickShow, flickStart, flickTurn, iceNpc, iceOk, iceShow, iceStart, iceTurn, isBattle, isOut, isTurn, pickMs, showMs, siegeNpc, siegeOk, siegeShow, siegeStart, siegeTurn,
   snowNpc, snowOk, snowShow, snowStart, snowTurn, warNpcHurt, warNpcOut, warNpcThrow, warStart, warThrow, zooStart,
@@ -111,6 +113,8 @@ export interface MiniState extends BaseState {
   goAt: number;
   endAt: number;
   seed: number;
+  /** 어느 판인가 (mini/boards.ts). 판이 하나뿐인 게임은 0. 소개할 때부터 보인다 */
+  bd: number;
   /** 판이나 대장이 셋인 게임: 지난번에 나온 것 (이어서 하면 돌아가며 나온다) */
   trio: Record<string, number>;
   /** 이번 게임에서 나온 질문 · 홀 · 벽돌 판 (숨은 정보, engine/fresh.ts) */
@@ -256,9 +260,12 @@ function startRound(st0: MiniState, ctx: Ctx): MiniState {
   const total = { ...st.total };
   for (const seat of seats.map((x) => x.id)) total[seat] = total[seat] ?? 0;
   const round = st.round + 1;
+  // 판이 여러 가지인 게임은 소개 전에 판을 정한다: 요즘 나온 판은 쉰다. 시드에 판 번호가 들어 있다 (소개하는 동안 시드는 안 보인다)
+  let rng = r.state; let bd = 0; let seed = 0;
+  if (hasBoards(kind)) { const b = pickFresh(boardCount(kind), seenOf(st, ctx, `b:${kind}`), rng); const q = rngInt(b.state, 10, 2 ** 31 - 40); bd = b.value; seed = seedFor(kind, q.value, bd); rng = q.state; st = noteUsed(st, `b:${kind}`, [bd]); }
   return {
-    ...st, rng: r.state, round, kind, kinds: [...st.kinds, kind], phase: 'intro', phaseAt: ctx.now, deadline: 0,
-    participants, res: {}, proxy: {}, goAt: 0, endAt: 0, seed: 0, presses: [], holder: '', quiz: EMPTY_QUIZ, passes: 0,
+    ...st, rng, bd, round, kind, kinds: [...st.kinds, kind], phase: 'intro', phaseAt: ctx.now, deadline: 0,
+    participants, res: {}, proxy: {}, goAt: 0, endAt: 0, seed, presses: [], holder: '', quiz: EMPTY_QUIZ, passes: 0,
     explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {}, bt: EMPTY_BATTLE, bots: {}, zoos: {}, tg: EMPTY_TG, bell: EMPTY_BELL, bellX: EMPTY_BELLX, pic: EMPTY_PIC, picX: EMPTY_PICX,
     rank: {}, pts: {}, total,
     log: pushLog(st.log, { at: ctx.now, kind: 'mround', n: round }),
@@ -292,7 +299,7 @@ function startGo(st0: MiniState, ctx: Ctx): MiniState {
     const takes = kind === 'golf' ? (x: number) => golfPicks(x, lv) : kind === 'bricks' ? bricksPicks : null;
     const key = kind === 'golf' ? `golf:${lv}` : kind;
     const draw = () => { const r = rngInt(rng, 1, 2 ** 31 - 4); rng = r.state; return r.value; };
-    const { seed, trio } = nextSeed(st, takes ? freshSeed(seenOf(st, ctx, key), draw, takes) : draw());
+    const { seed, trio } = hasBoards(kind) ? st : nextSeed(st, takes ? freshSeed(seenOf(st, ctx, key), draw, takes) : draw());
     if (takes) st = noteUsed(st, key, takes(seed));
     for (const x of autoSeats) {
       const r = npcCourse(kind, autoOf(ctx, x).level, rng, seed, lv);
@@ -322,14 +329,14 @@ function startGo(st0: MiniState, ctx: Ctx): MiniState {
     case 'bomb': {
       const h = rngInt(rng, 0, st.participants.length - 1);
       const t = rngInt(h.state, BOMB_MIN_MS, BOMB_MAX_MS);
-      const q = makeQuiz(t.state, st.s.level);
+      const q = makeBombQuiz(t.state, st.s.level, st.bd);
       return scheduleBomb({ ...st, rng: q.rng, holder: st.participants[h.value], quiz: q.quiz, explodeAt: now + t.value, deadline: 0 }, ctx);
     }
     case 'wordbomb': {
       // 사람만: 주제에 맞는 낱말을 쓰면 나머지 가족이 3초 안에 👍 👎 로 심사한다
       const h = rngInt(rng, 0, st.participants.length - 1);
       const t = rngInt(h.state, WORD_MIN_MS, WORD_MAX_MS);
-      const k = rngInt(t.state, 0, WORD_TOPICS.length - 1);
+      const k = pickFresh(WORD_TOPICS.length, seenOf(st, ctx, 'topic'), t.state); st = noteUsed(st, 'topic', [k.value]);
       return { ...st, rng: k.state, holder: st.participants[h.value], topic: WORD_TOPICS[k.value], explodeAt: now + t.value, deadline: 0, npcDue: {} };
     }
     case 'vote': {
@@ -368,7 +375,7 @@ function startBattle(st: MiniState, kind: BattleKind, ctx: Ctx): MiniState {
     const { seed, trio } = nextSeed(st, p.int(1, 2 ** 31 - 4)); const npcDue: Record<string, number> = {}; for (const x of P) if (autoOf(ctx, x).auto) { npcDue[x] = ctx.now + p.int(1_500, 3_500); npcDue[`s:${x}`] = ctx.now + SCORED[kind].send(autoOf(ctx, x).level, p); }
     return { ...st, seed, trio, bt: pinStart(P), npcDue, endAt: ctx.now + SCORED[kind].ms, deadline: ctx.now + SCORED[kind].ms + GRACE_MS, rng: p.state() };
   }
-  const bt = kind === 'ice' ? iceStart(P, lv, p) : kind === 'siege' ? siegeStart(P, lv, p) : kind === 'flick' ? flickStart(P, lv, p) : snowStart(P, lv);
+  const bt = kind === 'ice' ? iceStart(P, lv, p, st.bd) : kind === 'siege' ? siegeStart(P, lv, p) : kind === 'flick' ? flickStart(P, lv, p, st.bd) : snowStart(P, lv);
   return openTurn({ ...st, bt, rng: p.state() }, ctx);
 }
 /** 몰래 고르는 시간을 연다. NPC 와 자리 비운 사람은 조금 있다가 고른다 */
@@ -759,7 +766,7 @@ function doPress(st: MiniState, seat: string, at: number, now: number): MiniStat
 function doAnswer(st: MiniState, v: number, ctx: Ctx): MiniState {
   const now = ctx.now;
   const right = v === quizAnswer(st.quiz);
-  const q = makeQuiz(st.rng, st.s.level);
+  const q = makeBombQuiz(st.rng, st.s.level, st.bd);
   const holder = right ? nextSeat(st, st.holder) : st.holder;
   const log = right ? st.log : pushLog(st.log, { at: now, kind: 'mmiss', seats: [st.holder] });
   return scheduleBomb({ ...st, rng: q.rng, quiz: q.quiz, holder, passes: st.passes + (right ? 1 : 0), log }, ctx);
@@ -793,7 +800,7 @@ const setOpts = (opts: SettingDef['options']) => opts;
 export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> = {
   id: 'minigames',
   title: '미니게임 마당',
-  rulesVersion: 21,
+  rulesVersion: 23,
   defaultSettings: MINI_DEFAULTS,
   settingsSchema: [
     { key: 'pick', label: '게임', help: '경쟁은 기록 내기, 배틀은 맞붙기예요. 섞기는 무작위로 이어 해요', options: setOpts([
@@ -820,7 +827,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
     }
     const st: MiniState = {
       game: 'minigames', s, round: 0, kinds: [], kind: '', phase: 'wait', phaseAt: ctx.now, deadline: 0,
-      participants: [], res: {}, proxy: {}, goAt: 0, endAt: 0, seed: 0, presses: [], holder: '', quiz: EMPTY_QUIZ, passes: 0,
+      participants: [], res: {}, proxy: {}, goAt: 0, endAt: 0, seed: 0, bd: 0, presses: [], holder: '', quiz: EMPTY_QUIZ, passes: 0,
       explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {}, bt: EMPTY_BATTLE, bots: {}, zoos: {}, tg: EMPTY_TG, bell: EMPTY_BELL, bellX: EMPTY_BELLX, pic: EMPTY_PIC, picX: EMPTY_PICX,
       trio: {}, used: {}, rank: {}, pts: {}, total: {}, bonus: {}, bank, startNet, rng: seed >>> 0, log: [],
     };
@@ -1084,7 +1091,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
     // 숨겨 둔 NPC 결과(~자리)는 늘 뺀다
     const shown: Record<string, number> = {};
     for (const [k, v] of Object.entries(res)) if (!k.startsWith('~')) shown[k] = v;
-    if (st.phase !== 'go') return { ...rest, res: shown };
+    if (st.phase !== 'go') return { ...rest, res: shown, ...(st.phase === 'intro' ? { seed: 0 } : {}) };
     // 하는 동안은 남의 기록 · 심사를 안 보이고, 냈는지만 알린다 (내 것은 privateView 로)
     const marks = (o: Record<string, unknown>) => Object.fromEntries(Object.keys(o).map((x) => [x, true]));
     return { ...rest, res: {}, sent: marks(shown), judge: {}, judged: marks(st.judge) };
@@ -1143,6 +1150,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
       goAt: r.goAt ?? 0,
       endAt: r.endAt ?? 0,
       seed: r.seed ?? 0,
+      bd: r.bd ?? 0,
       trio: r.trio ?? {},
       used: fixSeen(r.used),
       presses: (r.presses ?? []).map((p) => ({ seat: p.seat, at: p.at })),

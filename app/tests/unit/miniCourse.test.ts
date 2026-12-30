@@ -64,16 +64,16 @@ describe('미니게임 코스 만들기 (같은 시드면 모두 같은 문제)'
     expect(colorScore([false, false, true, true, true])).toBe(3);
     expect(colorScore([true, false, false, true])).toBe(1);
   });
-  it('다른 색깔 찾기: 칸은 늘고 색 차이는 줄어든다. 어려울수록 차이가 작다', () => {
+  it('다른 하나 찾기 (색 판): 칸은 늘고 색 차이는 줄어든다. 어려울수록 차이가 작다', () => {
     for (const lv of MINI_LEVELS) {
-      const odd = oddOf(11, lv);
+      const odd = oddOf(12, lv);
       expect(odd).toHaveLength(ODD_N);
       for (let i = 0; i < odd.length; i++) {
         if (i) { expect(odd[i].n).toBeGreaterThanOrEqual(odd[i - 1].n); expect(Math.abs(odd[i].d)).toBeLessThanOrEqual(Math.abs(odd[i - 1].d)); }
         expect(odd[i].at).toBeGreaterThanOrEqual(0); expect(odd[i].at).toBeLessThan(odd[i].n ** 2); expect(Math.abs(odd[i].d)).toBeGreaterThanOrEqual(3);
       }
     }
-    const last = MINI_LEVELS.map((lv) => oddOf(3, lv)[ODD_N - 1]);
+    const last = MINI_LEVELS.map((lv) => oddOf(6, lv)[ODD_N - 1]);
     expect(last.map((o) => o.n)).toEqual([5, 7, 8]);
     expect(Math.abs(last[0].d)).toBeGreaterThan(Math.abs(last[1].d)); expect(Math.abs(last[1].d)).toBeGreaterThan(Math.abs(last[2].d));
   });
@@ -137,7 +137,7 @@ describe('미니게임 코스 · 결과 받기', () => {
       expect(courseValue(k, undefined)).toBeLessThan(courseValue(k, STOP_NONE)); expect(courseValue(k, undefined)).toBeLessThan(courseValue(k, 0));
     }
     expect(courseValue('touch', 29_000)).toBeGreaterThan(courseValue('touch', TOUCH_UNFINISHED + 1));
-    expect(courseDetail('touch', TOUCH_UNFINISHED + 3, 1, 'normal')).toBe('22까지'); expect(courseDetail('stopwatch', 120, 1, 'normal')).toBe('0.12초 차이');
+    expect(courseDetail('touch', TOUCH_UNFINISHED + 3, 1, 'normal')).toBe('22칸까지'); expect(courseDetail('stopwatch', 120, 1, 'normal')).toBe('0.12초 차이');
     expect(courseDetail('flags', flagPack(104, 9), 1, 'normal')).toBe('104점 · 9/12'); expect(courseDetail('reaction', 312, 1, 'easy')).toBe('평균 312ms');
   });
   it('끝난 뒤에 내는 게임은 그 전 결과를 안 받고, 마감 뒤에도 안 받는다', () => {

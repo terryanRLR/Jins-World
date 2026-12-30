@@ -230,7 +230,7 @@ describe('미니게임 · 연속 모드 · 대리 · 보너스', () => {
     expect(st.s.level).toBe('normal'); expect(minigames.normalize({ s: { rounds: '1' } }).s).toMatchObject({ rounds: 1, level: 'normal' });
   });
   it('폭탄 셈 문제도 난이도를 따른다', () => {
-    const max = (level: 'easy' | 'hard') => { let m = 0; for (let s = 1; s < 60; s++) m = Math.max(m, quizAnswer(go('bomb', four, s, { level }).quiz)); return m; };
+    const max = (level: 'easy' | 'hard') => { let m = 0; for (let s = 1; s < 240; s++) { const q = go('bomb', four, s, { level }); if (q.bd === 0) m = Math.max(m, quizAnswer(q.quiz)); } return m; };
     expect(max('easy')).toBeLessThanOrEqual(45); expect(max('hard')).toBeGreaterThan(60);
   });
   it('자리를 비운 사람은 「보통」 NPC 가 대신 한다', () => {

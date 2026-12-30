@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentType } from 'preact';
 import { INTRO_MS, QUESTION_MAX, WORD_MAX } from '../engine/minigames';
 import { HUMAN_ONLY, KIND_INFO, howOf, judgeNunchi, quizAnswer, quizText, type MiniKind } from '../engine/miniMath';
+import { boardInfo } from '../engine/mini/boards';
 import { courseDetail, isCourse, type CourseKind } from '../engine/miniCourse';
 import { WORD_CHAIN } from '../data/questions';
 import type { ChatMsg, Player } from '../net/room';
@@ -196,11 +197,11 @@ function Bomb(props: { st: View; me: string; names: Record<string, string>; onAc
     <div class="mini-box full">
       <BombArt st={st} mine={mine} />
       <div class={`hint strong${mine ? ' bb-mine' : ''}`}>{mine ? '내가 들고 있어요! 빨리 맞혀요' : `${iga(props.names[st.holder] ?? '?')} 들고 있어요`} · {st.passes}번 넘김</div>
-      <div class="mt-board" ref={board} key={quizText(st.quiz)}>{quizText(st.quiz)}</div>
+      <div class={`mt-board${st.quiz.ask ? ' say' : ''}`} ref={board} key={`${st.passes}${quizText(st.quiz)}`}>{quizText(st.quiz)}</div>
       {mine && (
         <div class="mini-choices">
           {st.quiz.choices.map((c) => (
-            <button key={`${st.passes}:${c}`} class="btn big" onClick={(e) => { if (c === quizAnswer(st.quiz)) S.good(2); else { S.bad(); fx.bad(e.currentTarget); buzz(30); } props.onAction({ type: 'answer', v: c }); }}>{c}</button>
+            <button key={`${st.passes}:${c}`} class="btn big" onClick={(e) => { if (c === quizAnswer(st.quiz)) S.good(2); else { S.bad(); fx.bad(e.currentTarget); buzz(30); } props.onAction({ type: 'answer', v: c }); }}>{st.quiz.names?.[c] ?? c}</button>
           ))}
         </div>
       )}
@@ -280,6 +281,11 @@ function detail(st: View, x: string): string {
   }
 }
 
+/** 🗺️ 이번 판의 이름표 (판이 여러 가지인 게임의 소개에) */
+export function BoardTag(p: { kind?: string; bd?: number }) {
+  const b = boardInfo((p.kind ?? '') as MiniKind | '', p.bd ?? 0); return b && <div class="mini-bd"><b>{b.emoji} {b.title}</b><span>{b.text}</span></div>;
+}
+
 export function MiniGame(props: {
   state: View | null;
   priv: { round?: number; vote?: string | null; pic?: PicPriv } | null;
@@ -312,6 +318,8 @@ export function MiniGame(props: {
   if (!st || st.game !== 'minigames') return <div class="center hint">게임을 준비하고 있어요…</div>;
   const kind = st.kind as MiniKind;
   const info = kind ? KIND_INFO[kind] : null;
+  /** 이번 판 (판이 여러 가지인 게임만) */
+  const bd = boardInfo(st.kind, st.bd ?? 0);
   const iPlay = st.participants.includes(mySeat);
   const seated = Object.entries(players).filter(([, p]) => p.role === 'player')
     .sort(([, a], [, b]) => (a.joinedAt ?? 0) - (b.joinedAt ?? 0));
@@ -342,6 +350,7 @@ export function MiniGame(props: {
         <h2>{info.title}</h2>
         <span class={`mini-lv ${st.s.level}`}>{LEVEL_NAME[st.s.level]}</span>
         <p>{howOf(kind, st.s.level, st.s)}</p>
+        <BoardTag kind={kind} bd={st.bd} />
         <div class="mini-count" key={left}>{left}</div>
         {kind === 'shake' && iPlay && sensorNow() === 'wait' && <SensorButton onDone={() => buzz(20)} />}
       </div>
@@ -423,7 +432,7 @@ export function MiniGame(props: {
   return (
     <div class="dice-game fit-game mg">
       <div class="round-head g-head">
-        <b>{st.round}/{st.s.rounds}판 · <GameLabel text={info ? `${info.emoji} ${info.title}` : '⚡ 미니게임 마당'} /></b>
+        <b>{st.round}/{st.s.rounds}판 · <GameLabel text={info ? `${info.emoji} ${info.title}` : '⚡ 미니게임 마당'} />{bd && st.phase !== 'intro' && <small class="head-bd"> {bd.emoji} {bd.title}</small>}</b>
         <span class="head-right">
           {(st.phase === 'go' || st.phase === 'ask') && st.deadline > 0 && !isCourse(kind) && !isBattle(kind) && kind !== 'bomb' && kind !== 'wordbomb' && kind !== 'bell' && kind !== 'tangram' && kind !== 'draw' && (
             <span class="timer">⏱ {Math.max(0, Math.ceil((st.deadline - now) / 1000))}</span>
