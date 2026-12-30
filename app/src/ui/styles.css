@@ -2831,6 +2831,7 @@ html:not(.wide) .rd-word { display: none; }
 .wide .fit .bl-time { top: 44px; } .wide .fit .bl-help { top: 82px; right: 7px; } .wide .fit:has(.bl-who) > .room-head .chip { background: rgba(25,22,38,.55); } .wide .fit:has(.bl-who) > .room-head :is(.room-code, b) { text-shadow: 0 1px 3px rgba(25,22,38,.9); }
 /* ── 🥁 리듬 장단 ── 손 자리까지 그림판 하나에 그린다. 누르는 동안 화면이 커지거나 글자가 잡히지 않게 */
 .mst.fire { background: #0a0e33; } .mst.fire canvas { touch-action: none; -webkit-tap-highlight-color: transparent; } .mg-body > .mini-box.fw { gap: 6px; } .fw-tip { top: 46%; text-align: center; word-break: keep-all; font-size: 19px; } .fw-chain { color: #ffe066; }
+/* 🎣 얼음낚시 */ .mst.fishing { background: #1c6a9c; } .mst.fishing canvas { touch-action: none; -webkit-tap-highlight-color: transparent; }
 .mst.rhythm { background: #2c2255; } .mst.rhythm canvas { touch-action: none; -webkit-tap-highlight-color: transparent; } .mg-body > .mini-box.rh { gap: 6px; } .rh-tip { top: auto; bottom: 26%; text-align: center; word-break: keep-all; }
 
 /* ═══ 🍢 우당탕 분식집 ═══ 부엌은 그림판(.mst.bunsik) 하나, 위에 시간과 별, 아래에 「지금 할 일」. 큰 글자 · 알림 · 결과는 카트(.kt-*)와 같이 쓴다 */

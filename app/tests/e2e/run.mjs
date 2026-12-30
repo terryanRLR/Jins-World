@@ -1279,6 +1279,7 @@ game('미니게임 마당 · 룰 카드', async () => {
       if (await click(pg.locator('.mst.rhythm canvas').first(), '리듬장단')) continue;
       // 새해 불꽃놀이: 가운데 대포를 꾹 눌렀다 떼고, 하늘을 톡
       if (await pg.locator('.fw:not(.fw-show) .mst.fire canvas').isVisible()) { const b = await pg.locator('.mst.fire canvas').first().boundingBox(); if (b) { await pg.mouse.move(b.x + b.width / 2, b.y + b.height * 0.92); await pg.mouse.down(); await sleep(420); await pg.mouse.up(); await sleep(700); await pg.mouse.click(b.x + b.width / 2, b.y + b.height * 0.3); } if (!seen.has('새해불꽃놀이')) { seen.add('새해불꽃놀이'); await pg.screenshot({ path: `${SHOTS}/25-미니게임-새해불꽃놀이.png` }); } continue; }
+      if (await click(pg.locator('.mst.fishing canvas').first(), '얼음낚시')) continue;
       if (await click(pg.locator('.wr-foe:not([disabled])').first(), '운석전쟁')) continue;
       if (await click(pg.locator('.fl-key').first(), '청기백기')) continue;
       if (await click(pg.locator('.mini-choices .btn').first(), '고르기')) continue;

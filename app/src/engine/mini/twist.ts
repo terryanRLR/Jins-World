@@ -8,7 +8,7 @@ import { type MiniKind, type MiniLevel, KINDS } from '../miniMath';
 import type { Pick } from './pick';
 
 export type TwistId = 'double' | 'fast' | 'mirror' | 'dark' | 'flip' | 'gray' | 'blind' | 'fever' | 'swap' | 'trick' | 'hop' | 'minor' | 'wide' | 'nine'
-  | 'crack' | 'ammo' | 'heart' | 'storm' | 'iron' | 'mono' | 'moon' | 'balls' | 'rainbow' | 'twin' | 'bull';
+  | 'crack' | 'ammo' | 'heart' | 'storm' | 'iron' | 'mono' | 'moon' | 'balls' | 'rainbow' | 'twin' | 'bull' | 'huge';
 
 interface Twist {
   emoji: string;
@@ -22,7 +22,7 @@ interface Twist {
 
 export const TWISTS: Record<TwistId, Twist> = {
   double: { emoji: '🎁', title: '점수 두 배', text: '이번 판은 받는 점수가 모두 두 배예요!', kinds: KINDS },
-  fast: { emoji: '⚡', title: '1.5배 빠르게', text: { all: '모든 것이 1.5배 빨라요! 정신 바짝 차려요.', flags: '명령이 1.5배 빨라요! 정신 바짝 차려요.', stack: '떡이 1.5배 빨리 왔다 갔다 해요!', firework: '불꽃이 1.5배 빨리 올라가요! 눈을 떼지 마요.' }, kinds: ['meteor', 'sky', 'stack', 'bricks', 'flags', 'firework'], ok: (k, lv) => k !== 'firework' || lv !== 'hard' },
+  fast: { emoji: '⚡', title: '1.5배 빠르게', text: { all: '모든 것이 1.5배 빨라요! 정신 바짝 차려요.', flags: '명령이 1.5배 빨라요! 정신 바짝 차려요.', stack: '떡이 1.5배 빨리 왔다 갔다 해요!', firework: '불꽃이 1.5배 빨리 올라가요! 눈을 떼지 마요.', fishing: '물고기도 줄도 1.5배 빨라요! 정신 바짝 차려요.' }, kinds: ['meteor', 'sky', 'stack', 'bricks', 'flags', 'firework', 'fishing'], ok: (k, lv) => k !== 'firework' || lv !== 'hard' },
   mirror: {
     emoji: '🪞', title: '좌우 반대',
     text: { all: '왼쪽으로 움직이면 오른쪽으로 가요!', pinball: '왼쪽을 누르면 오른쪽 방망이가 움직여요!', rhythm: '빨강 「쿵」은 오른쪽, 파랑 「덕」은 왼쪽을 쳐요!', duel: '◀ 를 누르면 오른쪽, ▶ 를 누르면 왼쪽으로 가요!', golf: '당긴 쪽의 왼쪽과 오른쪽이 바뀌어서 날아가요!', firework: '왼쪽 대포를 누르면 오른쪽 대포가 나가요!' },
@@ -54,6 +54,7 @@ export const TWISTS: Record<TwistId, Twist> = {
   rainbow: { emoji: '🌈', title: '무지개 방울', text: '세 번째 방울마다 무지개 방울이에요! 아무 색에나 붙어요.', kinds: ['bubble'] },
   twin: { emoji: '👯', title: '쌍둥이 불꽃', text: '한 번 쏘면 불꽃이 둘씩 올라가요! 하나씩 톡, 톡 터뜨려요.', kinds: ['firework'] },
   bull: { emoji: '🐂', title: '황소 대잔치', text: '기합이 두 배 넘게 빨리 차요! 황소가 자꾸자꾸 나와서 도와줘요.', kinds: ['tug'] },
+  huge: { emoji: '🐋', title: '큰 놈만 문다', text: '오늘은 큰 놈만 물어요! 엄청 큰 놈도 세 번이나 와요. 천천히 밀당해요.', kinds: ['fishing'] },
 };
 export const TWIST_IDS = Object.keys(TWISTS) as TwistId[];
 export const isTwist = (v: unknown): v is TwistId => typeof v === 'string' && v in TWISTS;
@@ -103,10 +104,10 @@ export const goalOf = (tw: string): number => (tw === 'nine' ? 9 : 10);
 
 /**
  * NPC 에게 이 규칙이 얼마나 힘든가 (1 보다 작으면 못하고, 크면 잘한다). 사람과 같은 규칙으로 겨루게 NPC 의 결과에 곱한다.
- * 공 · 달나라 · 무지개와 빠른 벽돌 · 시루떡은 로봇으로 재서 맞췄고 (miniTwist.test.ts), 나머지는 사람 손을 어림했다.
+ * 공 · 달나라 · 무지개 · 큰 놈과 빠른 벽돌 · 시루떡은 로봇으로 재서 맞췄고 (miniTwist.test.ts), 나머지는 사람 손을 어림했다.
  */
 const HARDER: Partial<Record<TwistId, number | ({ all: number } & Partial<Record<MiniKind, number>>)>> = {
-  fast: { all: 0.85, bricks: 0.88, stack: 0.7 }, balls: { all: 1.7, pinball: 1.6 }, rainbow: 1.35, moon: 0.9,
+  fast: { all: 0.85, bricks: 0.88, stack: 0.7 }, balls: { all: 1.7, pinball: 1.6 }, rainbow: 1.35, moon: 0.9, huge: 1.32,
   mirror: { all: 0.8, golf: 0.9, rhythm: 0.85, firework: 0.92 }, dark: { all: 0.85, golf: 0.95, stack: 0.8 }, flip: { all: 0.85, mathrace: 0.8, stack: 0.9, sudoku: 0.8 }, gray: { all: 0.85, sachun: 0.95, firework: 0.9 },
   blind: { all: 0.75, pairs: 1, tug: 0.85 }, swap: 0.85, trick: 0.8,
 };

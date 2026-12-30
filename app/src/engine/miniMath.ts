@@ -5,7 +5,7 @@ import type { NpcLevel } from './types';
 
 export type MiniKind = 'reaction' | 'nunchi' | 'mash' | 'shake' | 'bomb' | 'vote' | 'balance' | 'stopwatch' | 'touch' | 'flags' | 'colors'
   | 'oddcolor' | 'mathrace' | 'meteor' | 'stack' | 'wordbomb' | 'bricks' | 'dishes' | 'sudoku' | 'sky' | 'patch'
-  | 'firework' | 'rhythm' | 'sling' | 'golf' | 'pairs' | 'sachun' | 'ice' | 'snow' | 'siege' | 'flick' | 'war' | 'duel' | 'zoo' | 'pinball' | 'bubble' | 'tangram' | 'bell' | 'draw' | 'tug';
+  | 'firework' | 'fishing' | 'rhythm' | 'sling' | 'golf' | 'pairs' | 'sachun' | 'ice' | 'snow' | 'siege' | 'flick' | 'war' | 'duel' | 'zoo' | 'pinball' | 'bubble' | 'tangram' | 'bell' | 'draw' | 'tug';
 
 /** 난이도 스위치: 코스를 만드는 모든 게임이 따른다. 쉬움은 아이 · 어르신도 편하게 */
 export type MiniLevel = 'easy' | 'normal' | 'hard';
@@ -13,13 +13,13 @@ export const MINI_LEVELS: MiniLevel[] = ['easy', 'normal', 'hard'];
 
 export const KINDS: MiniKind[] = [
   'reaction', 'nunchi', 'mash', 'shake', 'bomb', 'vote', 'balance', 'stopwatch', 'touch', 'flags', 'colors',
-  'oddcolor', 'mathrace', 'meteor', 'stack', 'wordbomb', 'bricks', 'dishes', 'sudoku', 'sky', 'patch', 'golf', 'pairs', 'sachun', 'sling', 'rhythm', 'firework',
+  'oddcolor', 'mathrace', 'meteor', 'stack', 'wordbomb', 'bricks', 'dishes', 'sudoku', 'sky', 'patch', 'golf', 'pairs', 'sachun', 'sling', 'rhythm', 'firework', 'fishing',
   'ice', 'snow', 'siege', 'flick', 'war', 'duel', 'zoo', 'pinball', 'bubble', 'tangram', 'bell', 'draw', 'tug',
 ];
 /** NPC 가 끼지 않는 게임 (가족 이야기 · 낱말을 가족이 심사해서, 설계안 1-5) */
 export const HUMAN_ONLY: MiniKind[] = ['vote', 'balance', 'wordbomb'];
 /** 한 명씩 해도 되는 게임 (폰 하나 모드, 설계안 2-6: 반응속도 · 연타 · 흔들기 + 같은 시드 코스) */
-export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch', 'touch', 'flags', 'colors', 'oddcolor', 'mathrace', 'meteor', 'stack', 'bricks', 'dishes', 'sudoku', 'sky', 'patch', 'golf', 'pairs', 'sachun', 'sling', 'rhythm', 'firework'];
+export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch', 'touch', 'flags', 'colors', 'oddcolor', 'mathrace', 'meteor', 'stack', 'bricks', 'dishes', 'sudoku', 'sky', 'patch', 'golf', 'pairs', 'sachun', 'sling', 'rhythm', 'firework', 'fishing'];
 
 /**
  * 갈래 (오빠 요청 2026-12-22): 경쟁 = 각자 해서 기록을 겨룬다 (가장 빠르게 · 오래 · 많이), 배틀 = 서로 맞붙어서 살아남는다, 이야기 = 가족 생각을 고른다.
@@ -27,7 +27,7 @@ export const SOLO_KINDS: MiniKind[] = ['reaction', 'mash', 'shake', 'stopwatch',
  */
 export type MiniGroup = 'race' | 'battle' | 'talk';
 export const KIND_SHELVES: { group: MiniGroup; title: string; list: MiniKind[] }[] = [
-  { group: 'race', title: '🏁 경쟁: 오락실', list: ['firework', 'sling', 'golf', 'sky', 'meteor', 'bricks', 'stack'] },
+  { group: 'race', title: '🏁 경쟁: 오락실', list: ['firework', 'fishing', 'sling', 'golf', 'sky', 'meteor', 'bricks', 'stack'] },
   { group: 'race', title: '🏁 경쟁: 머리 쓰기', list: ['sachun', 'pairs', 'patch', 'dishes', 'sudoku', 'mathrace', 'touch', 'oddcolor', 'colors'] },
   { group: 'race', title: '🏁 경쟁: 순발력', list: ['rhythm', 'reaction', 'flags', 'stopwatch', 'mash', 'shake'] },
   { group: 'battle', title: '⚔️ 배틀: 끝까지 살아남기', list: ['tug', 'zoo', 'pinball', 'bubble', 'tangram', 'flick', 'bell', 'siege', 'duel', 'ice', 'snow', 'war', 'nunchi', 'bomb', 'wordbomb'] },
@@ -105,6 +105,10 @@ export const KIND_INFO: Record<MiniKind, { title: string; emoji: string; how: Ho
     easy: '아래 대포를 꾹 눌렀다 떼면 불꽃이 슝! 고리가 불꽃에 딱 모이는 순간 하늘을 톡 눌러 터뜨려요. 같은 색을 이어 터뜨리면 점점 커져요. 50초 점수 내기!',
     normal: '대포를 꾹 눌렀다 떼면 슝! 제일 높은 순간에 하늘을 톡! 같은 색을 이어 터뜨리면 점점 커지고, 큰 불꽃이 소원 등불을 밝히면 점수를 더 줘요. 마지막 10초는 마구 쏘는 마무리 불꽃!',
     hard: '힘이 다 차면 다시 줄어들어요! 빠르게 올라가는 불꽃을 꼭대기에서 톡. 다섯 가지 색 가운데 같은 색을 이어서 크게, 소원 등불까지 노려요. 마지막 10초는 마무리 불꽃!' } },
+  fishing: { title: '얼음낚시', emoji: '🎣', how: {
+    easy: '찌가 물속으로 쑥! 들어가면 화면을 톡 눌러요. 그다음 꾹 누르면 줄이 감기고, 떼면 풀려요. 물고기가 힘쓸 때는 손을 떼요. 90초 점수 내기!',
+    normal: '찌가 쑥! 들어가는 순간 톡 눌러 채요. 살짝 까딱이는 건 가짜예요! 꾹 누르면 감고, 물고기가 힘쓰면 손을 떼요. 줄이 끊어지면 놓쳐요. 가끔 엄청 큰 놈이 와요!',
+    hard: '가짜 입질이 많고 줄이 금방 끊어져요! 쑥 들어갈 때만 톡, 쉴 때 꾹 감고 힘쓸 때 떼요. 줄이 팽팽할수록 빨리 감겨요. 이어서 낚으면 점수가 커져요.' } },
   golf: { title: '미니 골프', emoji: '⛳', how: {
     easy: '아무 데나 누르고 뒤로 당겼다 놓으면 공이 굴러가요. 벽에 튕겨서 구멍에 넣어요! 네 홀을 적게 치고 넣은 사람이 이겨요.',
     normal: '뒤로 당겼다 놓아서 공을 굴려요. 벽에 튕기고, 풍차를 피하고, 연못을 조심해요! 다섯 홀을 적게 치고 넣은 사람이 이겨요.',
