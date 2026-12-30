@@ -9,7 +9,7 @@ import { hurry } from '../../sound/miniSound';
 import { isStopped, pace, playNow } from './playClock';
 import { paceOf } from '../../engine/mini/twist';
 
-export type View = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue' | 'bots' | 'zoos' | 'bellX' | 'picX'> & MiniMarks;
+export type View = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue' | 'bots' | 'zoos' | 'bellX' | 'picX' | 'tugX'> & MiniMarks;
 export type Act = (a: MiniAction) => void;
 export interface GameProps { st: View; me: string; onAction: Act }
 

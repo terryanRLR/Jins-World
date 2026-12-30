@@ -31,6 +31,7 @@ import { type Bell, type BellX, AHEAD_MS, BELLS, BELL_MS, EMPTY_BELL, EMPTY_BELL
 import { type Pic, type PicX, CHOOSE_MS, EMPTY_PIC, EMPTY_PICX, GUESS_MAX, REVEAL_MS, WRAP_MS, addSaid, canDoodle, drawMs, fixPic, fixPicX, gains, hintOf, isNear, isRight, masked, npcGuess, npcPlan, npcSayMs, orderOf, planAt, wordsFor } from './mini/draw';
 import { addInk, cutInk } from './mini/ink';
 import { readWord } from '../data/drawWords';
+import { type Tug, type TugX, EMPTY_TUG, EMPTY_TUGX, drawSides, fixTug, fixTugX, sideOf as tugSide, startTug, takePull, tickTug, tugMaxMs, tugPts, tugWinner } from './mini/tug';
 import { COURSE, clampResult, courseMs, courseValue, isCourse, npcCourse } from './miniCourse';
 import {
   type BaseState, type Chips, type Ctx, type GameRules, type LogEntry, type NpcLevel, type SeatInfo, type SettingDef,
@@ -163,6 +164,9 @@ export interface MiniState extends BaseState {
   tg: Tg;
   bell: Bell;
   bellX: BellX;
+  /** 줄다리기: 두 편과 줄 (공개) · 아직 줄에 안 옮긴 소식 (숨은 정보) */
+  tug: Tug;
+  tugX: TugX;
   /** 그림 맞히기: 그림과 힌트 (공개) · 낱말 (숨은 정보: 그리는 사람과 맞힌 사람에게만) */
   pic: Pic;
   picX: PicX;
@@ -209,6 +213,8 @@ export type MiniAction =
   | { type: 'seen'; h: number }
   /** 칠교 겨루기: n 번째 그림에 k 조각 놓았다 (일곱이면 다 채운 것, at 그 폰의 서버 시각 · h 도움 받은 수) */
   | { type: 'tan'; n: number; k: number; at?: number; h?: number }
+  /** 줄다리기: l 째 판 c 째 묶음에서 저마다 맞힌 정도 (한 글자씩 0~9) */
+  | { type: 'pull'; l: number; c: number; v: string }
   /** 그림 맞히기: 낱말 고르기 · 새로 그은 만큼 · i 번째 선부터 지우기 · 답 */
   | { type: 'choose'; i: number }
   | { type: 'ink'; i: number; from: number; h: string; p: string }
@@ -280,10 +286,13 @@ function startRound(st0: MiniState, ctx: Ctx): MiniState {
   const p = picker(rng); const tired = seenOf(st, ctx, 'twist').slice(-TWIST_REST).map((i) => TWIST_IDS[i] ?? '');
   const tw = st.s.twist === 'off' ? '' : drawTwist(kind, st.s.level, participants.length, round, st.s.rounds, st.tws, tired, p, bd);
   if (tw) st = noteUsed(st, 'twist', [TWIST_IDS.indexOf(tw)]);
+  rng = st.s.twist === 'off' ? rng : p.state();
+  // 줄다리기는 편을 소개 전에 나눠서 보여 준다. 다른 게임 동안은 지난 편만 기억한다 (다음에는 다르게 나누게)
+  let tug = startTug(st.tug.sides); if (kind === 'tug') { const q = picker(rng); tug = startTug(drawSides(seats.map((x) => ({ id: x.id, npc: x.isNpc, level: x.npcLevel ?? 'normal', total: total[x.id] })), st.tug.sides, q)); rng = q.state(); }
   return {
-    ...st, rng: st.s.twist === 'off' ? rng : p.state(), bd, round, kind, tw, tws: [...st.tws, tw || '-'], kinds: [...st.kinds, kind], phase: 'intro', phaseAt: ctx.now, deadline: 0,
+    ...st, rng, bd, round, kind, tw, tws: [...st.tws, tw || '-'], kinds: [...st.kinds, kind], phase: 'intro', phaseAt: ctx.now, deadline: 0,
     participants, res: {}, proxy: {}, goAt: 0, endAt: 0, seed, presses: [], holder: '', quiz: EMPTY_QUIZ, passes: 0,
-    explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {}, bt: EMPTY_BATTLE, bots: {}, zoos: {}, tg: EMPTY_TG, bell: EMPTY_BELL, bellX: EMPTY_BELLX, pic: EMPTY_PIC, picX: EMPTY_PICX,
+    explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {}, bt: EMPTY_BATTLE, bots: {}, zoos: {}, tg: EMPTY_TG, bell: EMPTY_BELL, bellX: EMPTY_BELLX, pic: EMPTY_PIC, picX: EMPTY_PICX, tug, tugX: EMPTY_TUGX,
     rank: {}, pts: {}, total,
     log: pushLog(st.log, { at: ctx.now, kind: 'mround', n: round }),
   };
@@ -329,6 +338,7 @@ function startGo(st0: MiniState, ctx: Ctx): MiniState {
   }
   if (isBattle(st.kind)) return startBattle({ ...st, rng }, st.kind, ctx);
   if (st.kind === 'tangram') return openTan({ ...st, rng, seed: picker(rng).int(1, 2 ** 31 - 2), tg: EMPTY_TG, endAt: now + TG_MAX_MS(st.s.level) }, ctx, 0);
+  if (st.kind === 'tug') return { ...st, rng, endAt: now + tugMaxMs(st.s.level) };
   if (st.kind === 'bell') return dealCards({ ...st, rng, ...asBell(bellStart(st.participants, st.s.level, goalOf(st.tw))), endAt: now + BELL_MS, deadline: now + BELL_MS }, ctx);
   if (st.kind === 'draw') {
     const p = picker(rng); const real = st.participants.filter((x) => !autoOf(ctx, x).auto); const order = orderOf(real, st.participants.filter((x) => !real.includes(x)), p);
@@ -638,6 +648,14 @@ function tickBell(st0: MiniState, ctx: Ctx): MiniState | null {
   st = dealCards(st, ctx); return same();
 }
 
+// ── 🪢 줄다리기 (engine/mini/tug.ts) ──
+function pullRope(st0: MiniState, ctx: Ctx): MiniState | null {
+  const now = ctx.now; let st = st0; const auto: Record<string, NpcLevel> = {}; if (now >= st.endAt) return endRound(st, now);
+  for (const x of st.participants) { const a = autoOf(ctx, x); if (a.auto) auto[x] = a.level; if (a.auto && !a.npc) st = markProxy(st, x, now); }
+  const p = picker(st.rng); const r = tickTug(st.tug, st.tugX, { t: now - st.goAt, P: st.participants, seed: st.seed, lv: st.s.level, bd: st.bd, tw: st.tw, auto, skill: skillOf(st.tw, 'tug') }, p);
+  if (r?.done) return endRound(st, now); return r ? { ...st, tug: r.g, tugX: r.x, rng: p.state() } : st === st0 ? null : st;
+}
+
 // ── 🖍️ 그림 맞히기 (engine/mini/draw.ts) ──
 /** 다음 사람이 낱말을 고른다. 다 그렸으면 판을 끝낸다 */
 function openPic(st: MiniState, ctx: Ctx): MiniState {
@@ -742,10 +760,13 @@ function endRound(st: MiniState, now: number): MiniState {
     case 'bell': for (const x of P) values[x] = bellValue(st.bell, x); break;
     case 'tangram': for (const x of P) values[x] = tgValue(st.tg, x, st.s.level); break;
     case 'draw': for (const x of P) values[x] = st.pic.score[x] ?? 0; break;
+    case 'tug': { const w = tugWinner(st.tug); for (const x of P) values[x] = w >= 0 && tugSide(st.tug, x) === w ? 1 : 0; break; }
     default:
       break;
   }
   const { rank, pts } = rankBy(values);
+  // 편 먹고 하는 게임: 이긴 편은 편이 크든 작든 모두 같은 점수
+  if (st.kind === 'tug') for (const x of P) if (pts[x] > 0) pts[x] = tugPts(st.tug);
   for (const x of P) pts[x] *= timesOf(st.tw);
   const total = { ...st.total };
   for (const x of P) total[x] = (total[x] ?? 0) + pts[x];
@@ -851,7 +872,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
     const st: MiniState = {
       game: 'minigames', s, round: 0, kinds: [], kind: '', tw: '', tws: [], phase: 'wait', phaseAt: ctx.now, deadline: 0,
       participants: [], res: {}, proxy: {}, goAt: 0, endAt: 0, seed: 0, bd: 0, presses: [], holder: '', quiz: EMPTY_QUIZ, passes: 0,
-      explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {}, bt: EMPTY_BATTLE, bots: {}, zoos: {}, tg: EMPTY_TG, bell: EMPTY_BELL, bellX: EMPTY_BELLX, pic: EMPTY_PIC, picX: EMPTY_PICX,
+      explodeAt: 0, loser: '', topic: '', word: '', words: [], judge: {}, judgeEnd: 0, question: '', optA: '', optB: '', custom: false, votes: {}, voted: {}, tally: {}, npcDue: {}, bt: EMPTY_BATTLE, bots: {}, zoos: {}, tg: EMPTY_TG, bell: EMPTY_BELL, bellX: EMPTY_BELLX, pic: EMPTY_PIC, picX: EMPTY_PICX, tug: EMPTY_TUG, tugX: EMPTY_TUGX,
       trio: {}, used: {}, rank: {}, pts: {}, total: {}, bonus: {}, bank, startNet, rng: seed >>> 0, log: [],
     };
     return startRound(st, ctx);
@@ -961,6 +982,11 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
         if (st.bell.step !== 'hold' || Number(a.h) !== st.bell.holds || st.bell.rang[seat]) return st;
         const next = { ...st, bellX: { ...st.bellX, seen: { ...st.bellX.seen, [seat]: true } } }; return closeBell(next, ctx) ?? next;
       }
+      case 'pull': {
+        // 늦거나 두 번 온 소식은 조용히 버린다
+        if (st.phase !== 'go' || st.kind !== 'tug') return { error: '지금은 할 수 없어요' };
+        const x = takePull(st.tug, st.tugX, { t: now - st.goAt, seed: st.seed, lv: st.s.level, bd: st.bd }, seat, a); return x ? { ...st, tugX: x } : st;
+      }
       case 'choose': {
         if (st.phase !== 'go' || st.kind !== 'draw' || st.pic.step !== 'pick') return { error: '지금은 고를 수 없어요' };
         if (seat !== st.holder) return { error: '그릴 사람만 골라요' };
@@ -1056,6 +1082,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
     if (st.kind === 'tangram') return tickTan(st, ctx);
     if (st.kind === 'bell') return tickBell(st, ctx);
     if (st.kind === 'draw') return tickPic(st, ctx);
+    if (st.kind === 'tug') return pullRope(st, ctx);
     switch (st.kind) {
       case 'nunchi': {
         // NPC: 정해 둔 시각에 누른다. 보통 · 어려움은 남이 막 누른 순간이면 조금 미룬다
@@ -1110,7 +1137,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
   },
 
   publicView(st) {
-    const { rng: _r, explodeAt: _e, votes: _v, npcDue: _n, bots: _b, zoos: _z, bellX: _x, picX: _p, used: _u, res, ...rest } = st;
+    const { rng: _r, explodeAt: _e, votes: _v, npcDue: _n, bots: _b, zoos: _z, bellX: _x, picX: _p, tugX: _t, used: _u, res, ...rest } = st;
     // 숨겨 둔 NPC 결과(~자리)는 늘 뺀다
     const shown: Record<string, number> = {};
     for (const [k, v] of Object.entries(res)) if (!k.startsWith('~')) shown[k] = v;
@@ -1142,7 +1169,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
 
   lazy: (a, before, after) => (a?.type === 'tan' && !!before && !!after && Object.keys(before.tg.got).length === Object.keys(after.tg.got).length && before.tg.step === after.tg.step) || ((a?.type === 'ring' || a?.type === 'seen') && !!before && !!after
     // 종: 처음 울린 것과 판정은 바로 알리고, 그 사이의 대답은 모아 둔다 (느린 심판 폰이 하나씩 쓰다 밀리지 않게)
-    ? before.bell.step === after.bell.step : false) || a?.type === 'send' || a?.type === 'beat' || a?.type === 'ink' || a?.type === 'cut',
+    ? before.bell.step === after.bell.step : false) || a?.type === 'send' || a?.type === 'beat' || a?.type === 'pull' || a?.type === 'ink' || a?.type === 'cut',
 
   chips(st) {
     return st.bank;
@@ -1201,6 +1228,8 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
       bellX: fixBellX(r.bellX),
       pic: fixPic(r.pic),
       picX: fixPicX(r.picX),
+      tug: fixTug(r.tug),
+      tugX: fixTugX(r.tugX),
       votes: r.votes ?? {},
       voted: r.voted ?? {},
       tally: r.tally ?? {},

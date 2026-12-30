@@ -23,7 +23,7 @@ import { boardOf } from './mini/boards';
 import { paceOf, skillOf } from './mini/twist';
 import type { NpcLevel } from './types';
 
-export type CourseKind = Exclude<MiniKind, 'nunchi' | 'bomb' | 'vote' | 'balance' | 'wordbomb' | 'ice' | 'snow' | 'siege' | 'flick' | 'war' | 'duel' | 'zoo' | 'pinball' | 'bubble' | 'tangram' | 'bell' | 'draw'>;
+export type CourseKind = Exclude<MiniKind, 'nunchi' | 'bomb' | 'vote' | 'balance' | 'wordbomb' | 'ice' | 'snow' | 'siege' | 'flick' | 'war' | 'duel' | 'zoo' | 'pinball' | 'bubble' | 'tangram' | 'bell' | 'draw' | 'tug'>;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const by = <T>(lv: MiniLevel, easy: T, mid: T, hard: T) => (lv === 'easy' ? easy : lv === 'hard' ? hard : mid);
