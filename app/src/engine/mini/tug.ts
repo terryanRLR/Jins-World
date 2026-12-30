@@ -246,7 +246,7 @@ export const sidePower = (sides: string[][], hit: (seat: string) => number): [nu
 // ═══ 내 폰에서 당기기 ═══ 시각은 곡의 시각. 이 폰(과 이 손)이 고르게 늦는 만큼은 배워서 뺀다 (리듬 장단과 같은 방법)
 /** 만점 폭 · 맞는 폭 (±ms) */
 export const TUG_WIN: Record<MiniLevel, { full: number; ok: number }> = { easy: { full: 60, ok: 190 }, normal: { full: 32, ok: 128 }, hard: { full: 25, ok: 98 } };
-const WARM_OK = 260; const BIAS_MAX = 230;
+const WARM_OK = 340; const BIAS_MAX = 300;
 /** 헛손질하면 다음 것이 이만큼 미끄러진다. 마구 누르면 쌓인다 (많아야 most). 쉬움은 아이들이 마구 눌러도 조금만 */
 export const SLIP: Record<MiniLevel, { one: number; most: number }> = { easy: { one: 2, most: 3 }, normal: { one: 3, most: 7 }, hard: { one: 3, most: 8 } };
 const ROLL_GAP = 60;

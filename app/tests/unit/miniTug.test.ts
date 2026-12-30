@@ -78,7 +78,7 @@ describe('🪢 곡과 줄', () => {
 describe('🪢 내 폰에서 당기기', () => {
   const song = tugSong(11, 0, 'normal', 0); const hits = (e: TugEvent[]) => e.filter((x) => x.type === 'hit') as { q: number; i: number }[];
   it('가까울수록 높은 점수, 벗어나면 0', () => { for (const lv of LVS) { let was = 9; for (let d = 0; d <= 260; d += 5) { const q = pullGrade(d, lv); expect(q).toBeLessThanOrEqual(was); expect(pullGrade(-d, lv)).toBe(q); was = q; } expect(pullGrade(0, lv)).toBe(9); expect(pullGrade(TUG_WIN[lv].ok + 1, lv)).toBe(0); } });
-  it.each([0, 60, 150, -70])('고르게 %i ms 늦는 폰은 몸풀기에서 배워서 손해가 없다', (late) => {
+  it.each([0, 60, 150, 280, -70])('고르게 %i ms 늦는 폰은 몸풀기에서 배워서 손해가 없다', (late) => {
     const r = startPull(song); const got: number[] = []; for (const n of song.notes) { if (n.k === 'r') { for (let t = n.t + 10; t < n.end; t += 110) tapPull(song, r, t + late, 'normal'); continue; } const e = tapPull(song, r, n.t + late, 'normal'); e.push(...liftPull(song, r, n.end + late, 'normal')); if (n.c >= 0) got.push(...hits(e).map((x) => x.q)); }
     expect(got.reduce((a, b) => a + b, 0) / got.length).toBeGreaterThan(8); let sent = ''; for (const e of stepPull(song, r, 9e6, 'normal')) if (e.type === 'chunk') sent += e.v; expect(sent.length).toBeGreaterThan(0);
   });

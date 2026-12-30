@@ -19,7 +19,7 @@ export interface Frame {
   ly: number; hx: number; kn: number;
 }
 export function frameTug(w: number, h: number, n: number): Frame {
-  const lane = Math.max(64, Math.min(150, h * 0.34)); const sh = h - lane; const go = w * 0.13;
+  const lane = Math.max(Math.min(64, h * 0.45), Math.min(150, h * 0.34)); const sh = h - lane; const go = w * 0.13;
   // 얼굴은 한 편이 다 들어가는 크기로. 둘씩 엇갈려 서니 조금 겹쳐도 된다
   const face = Math.max(24, Math.min(sh * 0.3, 74, ((w / 2 - w * 0.05 - go * 0.8) / Math.max(1.6, n * 0.62 + 0.5))));
   return { w, h, sh, ground: sh - Math.max(8, sh * 0.07), face, go, ly: sh + lane * 0.5, hx: Math.max(46, w * 0.2), kn: Math.min(30, lane * 0.23) };
