@@ -2,9 +2,10 @@
 // 나는 걷기만 하고 총은 저절로 나간다. 물결 하나를 막을 때마다 카드를 골라 무기를 키운다. 이기고 지는 사람이 없다.
 // 먹깨비 수백 마리를 폰마다 똑같이 보이게 하는 법: 아무것도 안 보내고 저마다 똑같이 셈한다 (kong/world.ts). 방에는 사람마다 「어느 쪽으로 걸었나」 글자만 적는다.
 // 심판은 LAG 만큼 늦게 글자를 굳히고(log), 폰은 굳은 데까지 굴린 들판에서 지금까지를 내 글자와 남의 소식으로 이어 굴린다 (kong/run.ts).
-import { ARMS, BEAT, CARDS, FIELDS, HELPS, INFO, MAX_ARMS, MAX_HELPS, MAX_LV, NEW_GEAR, ROUTES, TASTES, WAVES, hash, isArm, lvOf, ownedOf, raise, type Card, type Field, type Gear, type Length, type Taste } from './kong/data';
+import { ARMS, BEAT, CARDS, FIELDS, FIELD_NAME, HELPS, INFO, MAX_ARMS, MAX_HELPS, MAX_LV, NEW_GEAR, ROUTES, TASTES, WAVES, dealNos, dealOf, hash, isArm, lvOf, ownedOf, raise, type Card, type Field, type Gear, type Length, type Taste } from './kong/data';
 import { AUTO, LOG, LOST, batchAt, keyAt, packBox, packFix, packKeys, roll, spotIn, unpackBatch, unpackBox, unpackFix, type Fix } from './kong/sync';
 import { STATS, TIDY, newWorld, packWorld, planOf, unpackWorld, type Env, type Plan, type Stat } from './kong/world';
+import { freshSeed, type Seen } from './fresh';
 import { rngInt, shuffle } from './rng';
 import { type BaseState, type Ctx, type GameRules, type LogEntry, type NpcLevel, type SettingDef, isSittingOut, needsProxy, pushLog } from './types';
 
@@ -36,7 +37,7 @@ export type KongView = Omit<KongState, 'rng'>;
 
 export const routeOf = (s: KongSettings): readonly number[] => ROUTES[s.len];
 export const waveNo = (st: Pick<KongState, 'round' | 's'>): number => routeOf(st.s)[Math.max(0, st.round - 1)] ?? 0;
-export const fieldOf = (st: Pick<KongState, 'round' | 's'>): Field => (st.s.field === 'tour' ? FIELDS[Math.floor((Math.max(0, st.round - 1) * 3) / routeOf(st.s).length) % 3] : st.s.field);
+export const fieldOf = (st: Pick<KongState, 'round' | 's' | 'seed'>): Field => (st.s.field === 'tour' ? dealOf(st.seed).fields[Math.floor((Math.max(0, st.round - 1) * 3) / routeOf(st.s).length) % 3] : st.s.field);
 export const playNo = (st: Pick<KongState, 'seed' | 'round'>): number => (st.seed % 46_655) * 9 + (st.round % 9);
 const levelOf = (ctx: Ctx, seat: string): NpcLevel => { const i = ctx.seats.find((x) => x.id === seat); return i?.isNpc ? i.npcLevel ?? 'normal' : 'normal'; };
 const isAuto = (ctx: Ctx, seat: string): boolean => { const i = ctx.seats.find((x) => x.id === seat); return !i || i.isNpc || needsProxy(i); };
@@ -50,13 +51,13 @@ export const sacksOf = (beans: number, n: number): number => { let k = 0; while 
 /** 이 사람이 n 번째로 받는 세 장. 가진 것에 따라 달라지고, 어느 폰에서 셈해도 같다 */
 export function offerOf(st: Pick<KongState, 'seed' | 'round' | 'participants' | 'gear'>, seat: string, n: number): Card[] {
   const g = st.gear[seat] ?? NEW_GEAR; const who = st.participants.indexOf(seat); const first = st.round <= 1 && n === 0; const own = ownedOf(g); const arms = own.filter((x) => isArm(x.c)).length; const helps = own.length - arms;
-  const pool = CARDS.map((c) => { const lv = lvOf(g, c); if (lv >= MAX_LV) return { c, w: 0 }; if (first) return { c, w: isArm(c) && !lv ? 1 : 0 }; if (lv) return { c, w: isArm(c) ? 3.4 : 2.2 }; return { c, w: isArm(c) ? (arms < MAX_ARMS ? 1.5 : 0) : helps < MAX_HELPS ? 1.3 : 0 }; }).filter((x) => x.w > 0);
+  const open = dealOf(st.seed).arms; const pool = CARDS.map((c) => { const lv = lvOf(g, c); if (lv >= MAX_LV || (isArm(c) && !lv && !open.includes(c))) return { c, w: 0 }; if (first) return { c, w: isArm(c) && !lv ? 1 : 0 }; if (lv) return { c, w: isArm(c) ? 3.4 : 2.2 }; return { c, w: isArm(c) ? (arms < MAX_ARMS ? 1.5 : 0) : helps < MAX_HELPS ? 1.3 : 0 }; }).filter((x) => x.w > 0);
   const out: Card[] = []; for (let k = 0; k < 3 && pool.length; k++) { let v = hash(st.seed, st.round * 100 + n, who, 91 + k) * pool.reduce((a, x) => a + x.w, 0); let i = 0; while (i < pool.length - 1 && v >= pool[i].w) { v -= pool[i].w; i++; } out.push(pool[i].c); pool.splice(i, 1); } return out;
 }
 /** NPC 가 고르는 카드: 둘째 무기까지는 새 무기를, 그다음은 많이 키운 것을 마저 */
 export function choose(g: Gear, l: Card[], level: NpcLevel, luck: number): Card { if (level === 'easy' && luck < 0.6) return l[Math.floor(luck * 10) % l.length]; const arms = ownedOf(g).filter((x) => isArm(x.c)).length; const v = (c: Card) => { const lv = lvOf(g, c); return isArm(c) ? (lv ? 4 + lv : arms < 3 ? 6.5 : 3) : c === 'salt' || c === 'oil' ? 5 + lv * 0.5 : c === 'heart' ? 3.5 : 2.5 + lv * 0.2; }; return [...l].sort((a, b) => v(b) - v(a))[0]; }
 
-export function envOf(st: Pick<KongState, 'seed' | 'round' | 's' | 'participants' | 'gear' | 'spare' | 'proxy'>, level: Record<string, NpcLevel>): Env { return { seed: st.seed, stage: st.round, wave: waveNo(st), gear: st.participants.map((x) => st.gear[x] ?? NEW_GEAR), level: st.participants.map((x) => level[x] ?? 'normal'), taste: st.s.taste, spare: st.spare }; }
+export function envOf(st: Pick<KongState, 'seed' | 'round' | 's' | 'participants' | 'gear' | 'spare' | 'proxy'>, level: Record<string, NpcLevel>): Env { return { seed: st.seed, stage: st.round, wave: waveNo(st), field: fieldOf(st), gear: st.participants.map((x) => st.gear[x] ?? NEW_GEAR), level: st.participants.map((x) => level[x] ?? 'normal'), taste: st.s.taste, spare: st.spare }; }
 /** NPC 의 난이도는 자리에서 온다. 폰은 방 사람들의 표(players)에서 같은 것을 읽는다 */
 export const planFor = (st: Parameters<typeof envOf>[0], level: Record<string, NpcLevel>): Plan => planOf(envOf(st, level));
 const levels = (st: KongState, ctx: Ctx): Record<string, NpcLevel> => Object.fromEntries(st.participants.map((x) => [x, levelOf(ctx, x)]));
@@ -65,7 +66,7 @@ const levels = (st: KongState, ctx: Ctx): Record<string, NpcLevel> => Object.fro
 function begin(st0: KongState, ctx: Ctx): KongState {
   const seats = ctx.seats.filter((x) => x.role === 'player' && !isSittingOut(x)); if (!seats.length) return { ...st0, phase: 'wait', phaseAt: ctx.now, participants: [] };
   // 자리가 여덟을 넘으면 사람부터 앉힌다
-  const mix = shuffle(seats, st0.rng); const P = [...mix.items.filter((x) => !x.isNpc), ...mix.items.filter((x) => x.isNpc)].map((x) => x.id).slice(0, MAX_PLAYERS); const sd = rngInt(mix.state, 1, 2_000_000_000);
+  const mix = shuffle(seats, st0.rng); const P = [...mix.items.filter((x) => !x.isNpc), ...mix.items.filter((x) => x.isNpc)].map((x) => x.id).slice(0, MAX_PLAYERS); let rng = mix.state; const seed = freshSeed(ctx.seen?.kong, () => { const r = rngInt(rng, 1, 2_000_000_000); rng = r.state; return r.value; }, dealNos, 160); const sd = { value: seed, state: rng };
   return cards({ ...st0, participants: P, seed: sd.value, rng: sd.state, spare: TASTES[st0.s.taste].spare + (P.length <= 2 ? 1 : 0), gear: Object.fromEntries(P.map((x) => [x, NEW_GEAR])) }, ctx, 1);
 }
 /** 다음 물결 앞의 카드 고르기 */
@@ -127,12 +128,12 @@ const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinit
 export const kong: GameRules<KongState, KongAction, Partial<KongSettings>> = {
   id: 'kong',
   title: '콩알총 대소동',
-  rulesVersion: 1,
+  rulesVersion: 2,
   defaultSettings: KONG_DEFAULTS,
   settingsSchema: [
     { key: 'taste', label: '매운맛', help: '순한맛은 하트가 많고 먹깨비가 약해요. 매운맛은 많이 나오고 하트가 적어요', options: opt([['normal', '보통맛'], ['mild', '순한맛'], ['hot', '매운맛']]) },
     { key: 'len', label: '길이', help: '물결마다 카드를 골라 무기를 키워요', options: opt([['normal', '물결 6 (7분쯤)'], ['short', '물결 5 (6분쯤)'], ['long', '물결 8 (10분쯤)']]) },
-    { key: 'field', label: '들판', options: opt([['tour', '돌아가며'], ['bean', '한낮 콩밭'], ['market', '노을 장터'], ['moon', '달밤 논두렁']]) },
+    { key: 'field', label: '들판', help: '대장과 먹깨비, 고를 수 있는 무기는 할 때마다 달라져요', options: opt([['tour', '돌아가며'], ...FIELDS.map((k): [Field, string] => [k, FIELD_NAME[k]])] as [string, string][]) },
   ] as SettingDef[],
 
   init(settings, ctx, seed) { return begin({ game: 'kong', s: fixSet(settings ?? {}), round: 0, phase: 'wait', phaseAt: ctx.now, goAt: 0, endAt: 0, participants: [], seed: 1, gear: {}, spare: 0, beans: 0, lv: 0, deal: 1, took: {}, done: 0, t: 0, w: '', snap: 0, keys: {}, len: 0, fix: '', box: {}, past: [], did: {}, proxy: {}, rng: seed >>> 0, log: [] }, ctx); },
@@ -157,6 +158,7 @@ export const kong: GameRules<KongState, KongAction, Partial<KongSettings>> = {
   // 들판은 통째로 적을 차례일 때만 보인다 (폰마다 스스로 굴리니 늘 받을 까닭이 없다)
   publicView(st) { const { rng: _r, ...v } = st; return st.phase === 'play' && st.snap !== st.t ? { ...v, w: '' } : v; },
   privateView: () => null,
+  seen: (st): Seen => (st.round ? { kong: dealNos(st.seed) } : {}),
   normalize(raw) {
     const r = (raw ?? {}) as Partial<KongState>; const gear = Object.fromEntries(Object.entries(r.gear ?? {}).map(([k, g]) => [k, typeof g === 'string' && g.length === CARDS.length ? g : NEW_GEAR]));
     return { game: 'kong', s: fixSet(r.s ?? {}), round: r.round ?? 0, phase: r.phase ?? 'wait', phaseAt: r.phaseAt ?? 0, goAt: r.goAt ?? 0, endAt: r.endAt ?? 0, participants: Object.values(r.participants ?? {}), seed: r.seed ?? 1, gear, spare: r.spare ?? 0, beans: r.beans ?? 0, lv: r.lv ?? 0, deal: r.deal ?? 1, took: r.took ?? {}, done: r.done ?? 0, t: r.t ?? 0, w: r.w ?? '', snap: r.snap ?? 0, keys: r.keys ?? {}, len: r.len ?? 0, fix: r.fix ?? '', box: r.box ?? {}, past: Object.values(r.past ?? {}), did: Object.fromEntries(Object.entries(r.did ?? {}).map(([k, v]) => [k, Object.values(v ?? {})])), proxy: r.proxy ?? {}, rng: r.rng ?? 1, log: r.log ?? [] };
