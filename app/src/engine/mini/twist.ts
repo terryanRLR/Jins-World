@@ -8,7 +8,7 @@ import { type MiniKind, type MiniLevel, KINDS } from '../miniMath';
 import type { Pick } from './pick';
 
 export type TwistId = 'double' | 'fast' | 'mirror' | 'dark' | 'flip' | 'gray' | 'blind' | 'fever' | 'swap' | 'trick' | 'hop' | 'minor' | 'wide' | 'nine'
-  | 'crack' | 'ammo' | 'heart' | 'storm' | 'iron' | 'mono' | 'moon' | 'balls' | 'rainbow';
+  | 'crack' | 'ammo' | 'heart' | 'storm' | 'iron' | 'mono' | 'moon' | 'balls' | 'rainbow' | 'twin';
 
 interface Twist {
   emoji: string;
@@ -22,11 +22,11 @@ interface Twist {
 
 export const TWISTS: Record<TwistId, Twist> = {
   double: { emoji: '🎁', title: '점수 두 배', text: '이번 판은 받는 점수가 모두 두 배예요!', kinds: KINDS },
-  fast: { emoji: '⚡', title: '1.5배 빠르게', text: { all: '모든 것이 1.5배 빨라요! 정신 바짝 차려요.', flags: '명령이 1.5배 빨라요! 정신 바짝 차려요.', stack: '떡이 1.5배 빨리 왔다 갔다 해요!' }, kinds: ['meteor', 'sky', 'stack', 'bricks', 'flags'] },
+  fast: { emoji: '⚡', title: '1.5배 빠르게', text: { all: '모든 것이 1.5배 빨라요! 정신 바짝 차려요.', flags: '명령이 1.5배 빨라요! 정신 바짝 차려요.', stack: '떡이 1.5배 빨리 왔다 갔다 해요!', firework: '불꽃이 1.5배 빨리 올라가요! 눈을 떼지 마요.' }, kinds: ['meteor', 'sky', 'stack', 'bricks', 'flags', 'firework'], ok: (k, lv) => k !== 'firework' || lv !== 'hard' },
   mirror: {
     emoji: '🪞', title: '좌우 반대',
-    text: { all: '왼쪽으로 움직이면 오른쪽으로 가요!', pinball: '왼쪽을 누르면 오른쪽 방망이가 움직여요!', rhythm: '빨강 「쿵」은 오른쪽, 파랑 「덕」은 왼쪽을 쳐요!', duel: '◀ 를 누르면 오른쪽, ▶ 를 누르면 왼쪽으로 가요!', golf: '당긴 쪽의 왼쪽과 오른쪽이 바뀌어서 날아가요!' },
-    kinds: ['meteor', 'sky', 'bricks', 'war', 'pinball', 'rhythm', 'duel', 'golf'], ok: (k, lv) => k !== 'rhythm' || lv !== 'easy',
+    text: { all: '왼쪽으로 움직이면 오른쪽으로 가요!', pinball: '왼쪽을 누르면 오른쪽 방망이가 움직여요!', rhythm: '빨강 「쿵」은 오른쪽, 파랑 「덕」은 왼쪽을 쳐요!', duel: '◀ 를 누르면 오른쪽, ▶ 를 누르면 왼쪽으로 가요!', golf: '당긴 쪽의 왼쪽과 오른쪽이 바뀌어서 날아가요!', firework: '왼쪽 대포를 누르면 오른쪽 대포가 나가요!' },
+    kinds: ['meteor', 'sky', 'bricks', 'war', 'pinball', 'rhythm', 'duel', 'golf', 'firework'], ok: (k, lv) => k !== 'rhythm' || lv !== 'easy',
   },
   dark: { emoji: '🔦', title: '깜깜한 밤', text: '불이 꺼졌어요! 손전등이 비추는 곳만 환하게 보여요.', kinds: ['touch', 'pairs', 'sachun', 'golf', 'stack', 'sling', 'patch', 'zoo', 'tangram', 'dishes'] },
   flip: {
@@ -34,7 +34,7 @@ export const TWISTS: Record<TwistId, Twist> = {
     text: { all: '판이 거꾸로 뒤집혔어요!', stack: '떡이 아래로 아래로 쌓여요!', mathrace: '문제가 거꾸로 나와요! 6과 9를 조심해요.', bomb: '문제가 거꾸로 나와요! 6과 9를 조심해요.', touch: '숫자판이 거꾸로예요! 6과 9를 조심해요.', sudoku: '숫자판이 거꾸로예요!', flags: '도우미가 물구나무를 섰어요! 올리고 내리는 건 도우미 기준이에요.', colors: '글자가 거꾸로 나와요!' },
     kinds: ['touch', 'colors', 'mathrace', 'sudoku', 'stack', 'flags', 'bomb'],
   },
-  gray: { emoji: '🎞️', title: '흑백 영화', text: { all: '색이 모두 사라졌어요! 그림만 보고 찾아요.', oddcolor: '색이 모두 사라졌어요! 밝기만 보고 찾아요.' }, kinds: ['oddcolor', 'pairs', 'sachun', 'dishes'], ok: (k, lv) => k !== 'pairs' || lv !== 'hard' },
+  gray: { emoji: '🎞️', title: '흑백 영화', text: { all: '색이 모두 사라졌어요! 그림만 보고 찾아요.', oddcolor: '색이 모두 사라졌어요! 밝기만 보고 찾아요.', firework: '색이 모두 사라졌어요! 불꽃에 그려진 무늬를 보고 이어요.' }, kinds: ['oddcolor', 'pairs', 'sachun', 'dishes', 'firework'], ok: (k, lv) => k !== 'pairs' || lv !== 'hard' },
   blind: { emoji: '🙈', title: '안 보여 줘요', text: { all: '처음부터 안 보여 줘요!', stopwatch: '처음부터 숫자가 가려져 있어요. 마음속으로 세어요!', pairs: '이번에는 미리 안 보여 줘요. 뒤집어 가며 외워요!' }, kinds: ['stopwatch', 'pairs'] },
   fever: { emoji: '🔥', title: '끝까지 피버', text: { all: '처음부터 끝까지 피버! 한 번이 두 번이에요.' }, kinds: ['mash', 'shake'] },
   swap: { emoji: '👐', title: '왼손 오른손', text: '왼쪽과 오른쪽을 번갈아 눌러야 올라가요!', kinds: ['mash'], ok: (_k, lv) => lv !== 'hard' },
@@ -52,6 +52,7 @@ export const TWISTS: Record<TwistId, Twist> = {
   moon: { emoji: '🌙', title: '달나라에서', text: '여기는 달나라! 감자가 둥실둥실 멀리 날아가요.', kinds: ['sling'] },
   balls: { emoji: '🎱', title: '공이 우르르', text: { all: '공이 셋씩 나와요!', bricks: '공이 셋씩 나와요! 하나라도 살리면 돼요.', pinball: '공이 둘씩 떨어져요! 바쁘게 쳐요.' }, kinds: ['bricks', 'pinball'] },
   rainbow: { emoji: '🌈', title: '무지개 방울', text: '세 번째 방울마다 무지개 방울이에요! 아무 색에나 붙어요.', kinds: ['bubble'] },
+  twin: { emoji: '👯', title: '쌍둥이 불꽃', text: '한 번 쏘면 불꽃이 둘씩 올라가요! 하나씩 톡, 톡 터뜨려요.', kinds: ['firework'] },
 };
 export const TWIST_IDS = Object.keys(TWISTS) as TwistId[];
 export const isTwist = (v: unknown): v is TwistId => typeof v === 'string' && v in TWISTS;
@@ -105,7 +106,7 @@ export const goalOf = (tw: string): number => (tw === 'nine' ? 9 : 10);
  */
 const HARDER: Partial<Record<TwistId, number | ({ all: number } & Partial<Record<MiniKind, number>>)>> = {
   fast: { all: 0.85, bricks: 0.88, stack: 0.7 }, balls: { all: 1.7, pinball: 1.6 }, rainbow: 1.35, moon: 0.9,
-  mirror: { all: 0.8, golf: 0.9, rhythm: 0.85 }, dark: { all: 0.85, golf: 0.95, stack: 0.8 }, flip: { all: 0.85, mathrace: 0.8, stack: 0.9, sudoku: 0.8 }, gray: { all: 0.85, sachun: 0.95 },
+  mirror: { all: 0.8, golf: 0.9, rhythm: 0.85, firework: 0.92 }, dark: { all: 0.85, golf: 0.95, stack: 0.8 }, flip: { all: 0.85, mathrace: 0.8, stack: 0.9, sudoku: 0.8 }, gray: { all: 0.85, sachun: 0.95, firework: 0.9 },
   blind: { all: 0.75, pairs: 1 }, swap: 0.85, trick: 0.8,
 };
 export function skillOf(tw: string, kind: MiniKind | ''): number {

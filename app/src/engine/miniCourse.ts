@@ -13,6 +13,7 @@ import { SC_MS, sachunMax, sachunNpc, sachunPack, sachunSet, type ScBoard } from
 import { SL_MS, slingMax, slingNpc, slingSet, type Tower } from './mini/sling';
 import { SKY_MS, skyCourse, skyMax } from './mini/sky';
 import { makeRhythm, rhNotes, rhythmMax, rhythmNpc, type Rhythm } from './mini/rhythm';
+import { FW_MS, fwMax, fwNpc, fwOpen, makeFirework, type FwCourse } from './mini/firework';
 import { meteorCourse, meteorMax, meteorPlan, meteorRich } from './mini/meteor';
 import {
   type MiniKind, type MiniLevel, type Quiz, CAUGHT, FEVER_MS, LOOK_GRACE_MS, MASH_MAX, REACTION_MISS_MS, REACTION_MIN_MS, REACTION_TRIES, SHAKE_MAX, countShakes, countTaps, hasFever, makeQuiz, normal, withFever,
@@ -297,6 +298,8 @@ export const slingOf: (seed: number, lv: MiniLevel) => Tower[] = memo(slingSet);
 // ── 🥁 리듬 장단 ──
 export const rhythmOf: (seed: number, lv: MiniLevel) => Rhythm = memo(makeRhythm);
 const rhythmTop = memo((s, lv) => rhythmMax(rhythmOf(s, lv), lv));
+// ── 🎆 새해 불꽃놀이 ──
+export const fireworkOf: (seed: number, lv: MiniLevel) => FwCourse = memo(makeFirework);
 export const pairsOf: (seed: number, lv: MiniLevel) => PairBoard[] = memo(pairSet);
 
 // ═══ 게임마다: 길이 · 받는 범위 · 순위 · NPC · 결과 한 줄 ═══
@@ -307,6 +310,8 @@ interface Def {
   end: boolean;
   /** 받은 숫자를 받을 수 있는 범위로. passed = 시작하고 지난 ms */
   clamp(v: number, seed: number, lv: MiniLevel, passed: number): number;
+  /** 순위를 매길 값 (없으면 결과 숫자 그대로): 순위와 상관없는 것이 같이 든 게임 */
+  value?(v: number): number;
   /** 작을수록 좋은 게임 */
   low?: boolean;
   npc(n: NpcLevel, lv: MiniLevel, p: Pick, seed: number): number;
@@ -449,6 +454,13 @@ export const COURSE: Record<CourseKind, Def> = {
     npc: (n, lv, p, s) => rhythmNpc(rhythmOf(s, lv), n, lv, p),
     detail: (v, s, lv) => `${Math.floor(v / 1000).toLocaleString()}점 · 딱 ${v % 1000}/${rhNotes(rhythmOf(s, lv))}`,
   },
+  firework: {
+    // 결과 숫자 = 점수 × 1000 + 가장 길게 이은 수 × 10 + 그때의 색 (fwPack). 색은 합동 불꽃에만 쓰고 순위에는 안 넣는다
+    ms: () => FW_MS, end: true, value: (v) => Math.floor(v / 10),
+    clamp: (v, s, lv, passed) => (v <= 0 ? 0 : clamp(Math.floor(v / 1000), 0, fwMax(fireworkOf(s, lv), Math.min(FW_MS, passed + 1_500))) * 1000 + (v % 1000)),
+    npc: (n, lv, p, s) => fwNpc(fireworkOf(s, lv), n, lv, p),
+    detail: (v) => { const r = fwOpen(v); return `${r.score.toLocaleString()}점${r.best > 1 ? ` · 최고 ${r.best}번 이음` : ''}`; },
+  },
   sky: {
     // 결과 숫자 = 점수 × 2 + 대장을 이겼나 (skyPack)
     ms: () => SKY_MS, end: true, clamp: (v, s, lv, passed) => clamp(v, 0, skyMax(skyCourse(s, lv), lv, Math.min(SKY_MS, passed + 1_500))),
@@ -474,7 +486,7 @@ export function clampResult(kind: CourseKind, v: number, seed: number, lv: MiniL
 /** 순위 값 (클수록 위). 안 낸 사람은 꼴찌 */
 export function courseValue(kind: CourseKind, v: number | undefined): number {
   if (v === undefined) return -1e9;
-  return COURSE[kind].low ? -v : v;
+  return COURSE[kind].low ? -v : COURSE[kind].value?.(v) ?? v;
 }
 
 /** NPC 의 결과를 솜씨 k 배로 (돌발 규칙이 힘들면 1 보다 작다). 결과 숫자에 여러 가지를 담은 게임은 점수 쪽만 */
@@ -492,7 +504,7 @@ export function easeResult(kind: CourseKind, v: number, k: number, seed: number,
     case 'flags': { const right = Math.min(flagsOf(seed, lv).length, Math.round((v % 100) * k)); return flagPack(Math.min(right * 15, Math.round(Math.floor(v / 100) * k)), right); }
     case 'meteor': return meteorPack(Math.round(Math.floor(v / 100) * k), Math.min(1, k) * (v % 100) * 1000);
     case 'sky': return Math.round(Math.floor(v / 2) * k) * 2 + (v % 2);
-    case 'pairs': case 'sachun': case 'patch': case 'rhythm': return head(1000);
+    case 'pairs': case 'sachun': case 'patch': case 'rhythm': case 'firework': return head(1000);
     case 'dishes': case 'sudoku': return Math.round((v * k) / 5) * 5;
     case 'sling': return Math.round((v * k) / 10) * 10;
     default: return Math.round(v * k);
@@ -504,7 +516,7 @@ export function npcCourse(kind: CourseKind, level: NpcLevel, rng0: number, seed:
   const p = picker(rng0);
   const d = COURSE[kind];
   // 🙈 같은 그림 찾기는 NPC 도 정말 안 보고 한다
-  const raw = kind === 'pairs' && tw === 'blind' ? (() => { const r = pairsNpc(pairsOf(seed, lv), level, p, undefined, true); return pairPack(r.score, r.last); })() : d.npc(level, lv, p, seed);
+  const raw = kind === 'pairs' && tw === 'blind' ? (() => { const r = pairsNpc(pairsOf(seed, lv), level, p, undefined, true); return pairPack(r.score, r.last); })() : kind === 'firework' && tw === 'twin' ? fwNpc(fireworkOf(seed, lv), level, lv, p, true) : d.npc(level, lv, p, seed);
   const fever = tw === 'fever' ? (hasFever(lv) ? 2 / 1.3 : 2) : 1;
   const v = tw ? clampResult(kind, easeResult(kind, raw, skillOf(tw, kind) * fever, seed, lv), seed, lv, Infinity, tw) : raw;
   return { v, at: Math.round((d.npcAt ? d.npcAt(v, seed, lv) : d.ms(seed, lv) + 300) / paceOf(tw)), rng: p.state() };

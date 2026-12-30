@@ -5,7 +5,7 @@ import { iga, roOf } from '../engine/josa';
 import { GameLabel, GameMark, MiniIcon } from './GameIcon';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentType } from 'preact';
-import { INTRO_MS, QUESTION_MAX, TWIST_MS, WORD_MAX, introMs } from '../engine/minigames';
+import { INTRO_MS, QUESTION_MAX, TWIST_MS, WORD_MAX, introMs, showOf } from '../engine/minigames';
 import { TWISTS, isTwist, sameMs } from '../engine/mini/twist';
 import { HUMAN_ONLY, KIND_INFO, howOf, judgeNunchi, quizAnswer, quizText, type MiniKind } from '../engine/miniMath';
 import { boardInfo } from '../engine/mini/boards';
@@ -28,6 +28,8 @@ import { BellGame } from './mini/Bell';
 import { Bricks } from './mini/Bricks';
 import { DrawAlbum, DrawGame, type PicPriv } from './mini/Draw';
 import { Dishes } from './mini/Dishes';
+import { FireShow } from './mini/FireShow';
+import { FireworkGame } from './mini/Firework';
 import { Flags } from './mini/Flags';
 import { FlickGame } from './mini/Flick';
 import { GolfGame } from './mini/Golf';
@@ -59,7 +61,7 @@ export { askSensor };
 const COURSE_VIEW: Record<CourseKind, ComponentType<GameProps & { color?: string }>> = {
   reaction: Reaction, mash: (p) => <Rush {...p} kind="mash" />, shake: (p) => <Rush {...p} kind="shake" />, stopwatch: Stopwatch, touch: Touch,
   flags: Flags, colors: Colors, oddcolor: OddColor, mathrace: MathRace, meteor: MeteorRun, stack: Stack,
-  bricks: Bricks, dishes: Dishes, sudoku: SudokuGame, sky: SkyGame, patch: PatchGame, golf: GolfGame, pairs: PairsGame, sachun: SachunGame, sling: SlingGame, rhythm: RhythmGame,
+  bricks: Bricks, dishes: Dishes, sudoku: SudokuGame, sky: SkyGame, patch: PatchGame, golf: GolfGame, pairs: PairsGame, sachun: SachunGame, sling: SlingGame, rhythm: RhythmGame, firework: FireworkGame,
 };
 const LEVEL_NAME = { easy: '🌱 쉬움', normal: '🙂 보통', hard: '🔥 어려움' } as const;
 
@@ -315,7 +317,9 @@ export function MiniGame(props: {
     if (!st) return;
     if (st.phase === 'result' && (st.kind === 'bomb' || st.kind === 'wordbomb')) play('boom');
   }, [key]);
-  useTick(250, !!st && st.phase === 'intro');
+  /** 🎆 합동 불꽃이 터지는 중: 결과와 점수는 아직 안 보인다 */
+  const showing = !!st && showOf(st) > 0 && clockNow() < st.phaseAt + showOf(st);
+  useTick(250, !!st && (st.phase === 'intro' || showing));
   const sec = st?.phase === 'intro' ? Math.ceil((st.phaseAt + introMs(st) - clockNow()) / 1000) : 0;
   useTwist(st?.tw, st?.phase === 'go');
   useEffect(() => { if (sec > 0 && sec <= 3) S.count(sec); }, [sec]);
@@ -379,6 +383,8 @@ export function MiniGame(props: {
         : kind === 'nunchi' ? <Nunchi st={st} me={mySeat} names={names} onAction={props.onAction} />
           : kind === 'bomb' ? <Bomb st={st} me={mySeat} names={names} onAction={props.onAction} />
             : <Vote key={st.round} st={st} me={mySeat} names={names} myVote={pv} onAction={props.onAction} />;
+  } else if (showing) {
+    body = <FireShow key={`show${st.round}`} st={st} names={names} colors={Object.fromEntries(st.participants.map((x) => [x, players[x]?.color]))} />;
   } else if (st.phase === 'result') {
     const rows = [...st.participants].sort((a, b) => (st.rank[a] ?? 9) - (st.rank[b] ?? 9));
     body = (
@@ -422,7 +428,7 @@ export function MiniGame(props: {
     return (
       <Seat key={seat} id={seat} player={p} name={names[seat]} me={seat === mySeat} host={props.hostSeat === seat} variant={variant}
         away={props.away[seat]} bubble={props.bubbles[seat]} active={(kind === 'bomb' || kind === 'wordbomb' || kind === 'draw') && st.phase === 'go' && st.holder === seat}>
-        <div class="score">⭐ {st.total[seat] ?? 0}{st.phase === 'result' && st.pts[seat] ? <b class="plus"> +{st.pts[seat]}</b> : ''}{mark && <b class="mini-mark"> {mark}</b>}</div>
+        <div class="score">⭐ {(st.total[seat] ?? 0) - (showing ? st.pts[seat] ?? 0 : 0)}{st.phase === 'result' && !showing && st.pts[seat] ? <b class="plus"> +{st.pts[seat]}</b> : ''}{mark && <b class="mini-mark"> {mark}</b>}</div>
         {kind === 'duel' && st.phase === 'go' && inRound && variant === 'pod' && <Sky sky={st.bt.sky[seat]} out={isOut(st.bt, seat)} />}
         {kind === 'zoo' && !(st.s.hinder === 'off' && st.s.zoo !== 'last') && st.phase === 'go' && inRound && variant === 'pod' && <Load n={st.bt.load[seat]} cap={zooPlan(st.s.level).cap} out={isOut(st.bt, seat)} />}
         {(!inRound || st.proxy[seat]) && (
@@ -431,7 +437,7 @@ export function MiniGame(props: {
             {st.proxy[seat] && <span class="proxy" title="자리를 비워서 NPC가 대신 했어요">대리</span>}
           </div>
         )}
-        {st.phase === 'result' && st.rank[seat] === 1 && <div class="crown">🏆</div>}
+        {st.phase === 'result' && !showing && st.rank[seat] === 1 && <div class="crown">🏆</div>}
       </Seat>
     );
   };

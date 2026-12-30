@@ -25,8 +25,8 @@ const act = (st: MiniState, who: string, a: MiniAction, now: number, seats = fam
 function toEnd(st0: MiniState, now0: number, seats: SeatInfo[], most = 400_000): { st: MiniState; now: number } { let st = st0; let now = now0; while (st.phase !== 'result' && now < now0 + most) { now += 250; const r = minigames.tick(st, ctx(now, seats)); if (r) st = wash(r); } return { st, now }; }
 
 describe('🎪 돌발 규칙: 무엇이 얼마나', () => {
-  it('서른여덟 게임 모두에 어울리는 것이 있고, 글이 빠짐없다', () => {
-    expect(KINDS.length).toBe(38);
+  it('서른아홉 게임 모두에 어울리는 것이 있고, 글이 빠짐없다', () => {
+    expect(KINDS.length).toBe(39);
     for (const k of KINDS) for (const lv of MINI_LEVELS) { const list = twistsFor(k, lv, 4); expect(list, k).toContain('double'); expect(list.length, `${k} ${lv}`).toBeGreaterThan(k === 'rhythm' && lv === 'easy' ? 0 : 1); for (const id of list) expect(twistText(id, k).length).toBeGreaterThan(8); }
     for (const id of TWIST_IDS) { expect(TWISTS[id].title.length).toBeLessThanOrEqual(12); expect(TWISTS[id].kinds.length).toBeGreaterThan(0); }
     expect(twistsFor('bomb', 'normal', 2)).not.toContain('hop'); expect(twistsFor('vote', 'normal', 2)).not.toContain('minor'); expect(twistsFor('mash', 'hard', 4)).not.toContain('swap'); expect(isTwist('')).toBe(false);

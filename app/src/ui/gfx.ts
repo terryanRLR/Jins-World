@@ -58,6 +58,9 @@ export class Gauge {
   private from: { ms: number; lv: Lv } | null = null; private done = false;
   constructor(readonly look: Look = lookOf(), private save: (lv: Lv) => void = saveLv) { this.lv = startLv(look); }
   get spec(): Spec { return SPECS[this.lv]; }
+  private at = 0;
+  /** 장면마다 부르면 진짜 시계로 앞 장면부터의 시간을 스스로 잰다 (놀이 시계는 돌발 규칙에 빨라지고 쉬는 시간에 선다) */
+  beat(rest = false): boolean { const t = performance.now(); const ms = t - this.at; const first = !this.at; this.at = t; return first || rest ? false : this.frame(ms); }
   /** 한 장면 (ms = 앞 장면부터 지난 시간). 단계가 바뀌었으면 true */
   frame(ms: number): boolean {
     if (this.look !== 'auto' || this.done || ms <= 0 || ms > 400) return false;

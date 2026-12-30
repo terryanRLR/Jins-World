@@ -82,6 +82,9 @@ export const ASK_MS = 12_000;
 export const VOTE_MS = 20_000;
 export const PICK_MS = 15_000;
 export const RESULT_MS = 6_000;
+/** 🎆 새해 불꽃놀이가 끝나면 결과 앞에 이만큼, 모두의 불꽃이 한 하늘에 터진다. 그동안은 누가 이겼는지 아껴 둔다 */
+export const SHOW_MS = 9_500;
+export const showOf = (st: { phase?: string; kind?: string }) => (st.phase === 'result' && st.kind === 'firework' ? SHOW_MS : 0);
 export const BOMB_MIN_MS = 20_000;
 export const BOMB_MAX_MS = 40_000;
 export const QUESTION_MAX = 40;
@@ -1023,7 +1026,7 @@ export const minigames: GameRules<MiniState, MiniAction, Partial<MiniSettings>> 
       case 'intro':
         return now >= st.phaseAt + introMs(st) ? startGo(st, ctx) : null;
       case 'result':
-        return now >= st.phaseAt + RESULT_MS ? startRound(st, ctx) : null;
+        return now >= st.phaseAt + showOf(st) + RESULT_MS ? startRound(st, ctx) : null;
       case 'ask':
         return now >= st.deadline ? { ...st, phase: 'go', phaseAt: now, deadline: now + VOTE_MS } : null;
       default:

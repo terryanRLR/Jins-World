@@ -11,7 +11,7 @@ import { RESULT_MS as IN_MS } from './indian';
 import { RESULT_MS as LC_MS } from './liar';
 import { RESULT_MS as MF_MS } from './mafia';
 import { CITIZEN_WIN, LIAR_WIN, RESULT_MS as LF_MS } from './liarfind';
-import { RESULT_MS as MG_MS } from './minigames';
+import { RESULT_MS as MG_MS, showOf } from './minigames';
 import { holdMs } from './moments';
 import { RESULT_MS as OC_MS } from './onecard';
 import { RESULT_MS as PR_MS } from './practice';
@@ -337,13 +337,15 @@ function roundOf(st: Raw, now: number): Part | null {
       return { kind: 'win', stars: w, winners: w, delta: r.got, unit: 'point', why: bad ? '🕶️ 마피아가 이겼다!' : '🎉 마피아를 다 찾았다!', level: PLAIN_LEVEL };
     }
     case 'minigames': {
+      // 합동 불꽃이 터지는 동안은 누가 이겼는지 아껴 둔다
+      const at = st.phaseAt + showOf(st as { phase?: string; kind?: string }); if (now < at) return null;
       const rank = obj<number>(st.rank);
       const pts = obj<number>(st.pts);
       const w = P.filter((x) => rank[x] === 1);
       const boom = st.kind === 'bomb' || st.kind === 'wordbomb';
-      if (w.length === 0 || (w.length === P.length && P.length > 1)) return { ...nobody('모두 똑같아요 🤝', pts), unit: 'point' };
+      if (w.length === 0 || (w.length === P.length && P.length > 1)) return { ...nobody('모두 똑같아요 🤝', pts), unit: 'point', at };
       return {
-        kind: 'win', stars: w, winners: w, delta: Object.fromEntries(P.map((x) => [x, pts[x] ?? 0])), unit: 'point', level: PLAIN_LEVEL,
+        kind: 'win', stars: w, winners: w, delta: Object.fromEntries(P.map((x) => [x, pts[x] ?? 0])), unit: 'point', level: PLAIN_LEVEL, at,
         ...(boom && st.loser ? { whoWhy: String(st.loser), why: '펑! 💥' } : { why: '이번 판 1등' }),
       };
     }
