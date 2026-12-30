@@ -2,8 +2,8 @@
 // 사람이 하는 것과 똑같이 「어디를 눌렀다」만 한다. 남이 이미 하러 가는 일은 하지 않는다.
 import { rngNext } from '../rng';
 import type { NpcLevel } from '../types';
-import { DISH, KITCHENS, canReach, isDish, isFood, missing, standAt, type Dish } from './kitchen';
-import { CAT_WALK, dishAt, fuseNeed, heatOf, owed, placeOf, planFor, type Env, type World } from './world';
+import { DISH, byHand, canReach, isDish, isFood, missing, standAt, type Dish } from './kitchen';
+import { CAT_WALK, STAR_MS, dishAt, fuseNeed, heatOf, owed, placeOf, planFor, type Env, type World } from './world';
 
 /** 한 가지 일을 마치고 다음을 고르기까지 · 고양이를 알아채기까지 */
 export const THINK: Record<NpcLevel, { rest: number; cat: number }> = { easy: { rest: 2_100, cat: 9_000 }, normal: { rest: 900, cat: 4_000 }, hard: { rest: 250, cat: 2_400 } };
@@ -11,12 +11,14 @@ export const THINK: Record<NpcLevel, { rest: number; cat: number }> = { easy: { 
 interface Job { score: number; go: string[] }
 /** 다음에 누를 곳들. 할 일이 없으면 빈 목록. w 는 지금까지 굴린 부엌이고, 남이 누른 것은 그 사람의 q 에 들어 있다 */
 export function decide(e: Env, w: World, i: number, level: NpcLevel): string[] {
-  const p = planFor(e); const me = w.cooks[i]; const t = w.t; const menu = KITCHENS[e.k].menu; const can = (id: string) => canReach(p, i, id); const here = placeOf(p, w, i, t);
+  const p = planFor(e); const me = w.cooks[i]; const t = w.t; const can = (id: string) => canReach(p, i, id); const here = placeOf(p, w, i, t);
   const far = (id: string) => { const [x, y] = standAt(p, i, id, here.y); return Math.hypot(x - here.x, y - here.y); }; const others = w.cooks.map((c, k) => ({ c, k })).filter((x) => x.k !== i); const going = (id: string) => others.filter((x) => x.c.q.includes(id)).length;
   const orders = w.win.map((o, k) => ({ o, id: `w${k}` })).filter((x) => x.o).sort((a, b) => a.o!.by - b.o!.by); const wants = orders.flatMap((x) => [...owed(x.o!)].map((d) => ({ d: d as Dish, by: x.o!.by, id: x.id })));
   const near = (l: string[]) => l.filter(can).sort((a, b) => far(a) - far(b)); const spare = near(p.shelves.filter((s) => !w.bench[s].c && !going(s)));
   // 정전이면 두꺼비집부터
-  if (w.dark) { const n = going('z0'); if (n < fuseNeed(e) && can('z0')) { const closer = others.filter((x) => !x.c.q.length && Math.hypot(x.c.x - 8.4, x.c.y - 9) < Math.hypot(here.x - 8.4, here.y - 9)).length; if (closer < fuseNeed(e) - n || n > 0) return ['z0']; } }
+  const z = p.at.z0; if (w.dark && z) { const n = going('z0'); if (n < fuseNeed(e) && can('z0')) { const closer = others.filter((x) => !x.c.q.length && Math.hypot(x.c.x - z.sx, x.c.y - z.sy) < Math.hypot(here.x - z.sx, here.y - z.sy)).length; if (closer < fuseNeed(e) - n || n > 0) return ['z0']; } }
+  // 별똥별: 사람이 먼저 갈 틈을 조금 주고, 가까운 하나만 간다
+  if (w.star && t > w.star.at + (level === 'hard' ? 900 : level === 'normal' ? 2_000 : 3_600) && t < w.star.at + STAR_MS - 1_500) { const s = w.star; const spot = `@${Math.round(s.x * 10)}_${Math.round(s.y * 10)}`; const mine = Math.hypot(here.x - s.x, here.y - s.y); if (!others.some((x) => x.c.q[0] === spot || (!x.c.q.length && Math.hypot(x.c.x - s.x, x.c.y - s.y) < mine))) return [spot]; }
   // ── 손에 음식 ──
   if (isDish(me.h)) {
     const w0 = wants.find((x) => x.d === me.h); if (w0 && can(w0.id)) return [w0.id]; if (spare.length) return [spare[0]]; if (!w0) { const bin = near(['x0'].filter((x) => p.at[x])); if (bin.length) return [bin[0]]; } return [];
@@ -42,7 +44,7 @@ export function decide(e: Env, w: World, i: number, level: NpcLevel): string[] {
   for (const id of p.tools) {
     if (!can(id)) continue; const b = w.bench[id]; const h = heatOf(id, b, t); const n = going(id); const by = uses.get(id); const goal = by === undefined ? '' : orders.find((x) => owed(x.o!).includes(dishAt(e, id, b)) && can(x.id))?.id ?? '';
     if (h === 'burnt') { if (n < 1) add(plan.length || free.length < 2 ? 46 : 30, id); continue; }
-    if (id[0] === 'c' && h === 'cooking') { const crew = others.filter((x) => x.c.job === 'work' && x.c.q[0] === id).length; if (n < 1) add(62 + rush(by ?? NEVER), id, ...(goal ? [goal] : [])); else if (crew && level !== 'easy') add(16, id); continue; }
+    if (byHand(id) && h === 'cooking') { const crew = others.filter((x) => x.c.job === 'work' && x.c.q[0] === id).length; if (n < 1) add(62 + rush(by ?? NEVER), id, ...(goal ? [goal] : [])); else if (crew && level !== 'easy') add(16, id); continue; }
     if ((h === 'ready' || h === 'smoke' || (h === 'cooking' && b.d - t < 1_200 + far(id) * 220)) && n < 1 && w.clean > 0 && !plan.some((x) => x.id === id)) { if (by !== undefined) add(74 + rush(by) + (h === 'smoke' ? 14 : 0), id, ...(goal ? [goal] : [])); else if (h !== 'cooking' && spare.length) add(h === 'smoke' ? 52 : 22, id, spare[0]); }
   }
   // 선반에 있는 다 된 음식을 손님에게

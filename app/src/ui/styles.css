@@ -2805,7 +2805,8 @@ html:not(.wide) .rd-word { display: none; }
 
 /* ═══ 🍢 우당탕 분식집 ═══ 부엌은 그림판(.mst.bunsik) 하나, 위에 시간과 별, 아래에 「지금 할 일」. 큰 글자 · 알림 · 결과는 카트(.kt-*)와 같이 쓴다 */
 .fit-game.bs { position: relative; display: block; border-radius: 18px; overflow: hidden; background: linear-gradient(#7a4526, #4a2816); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
-.fit-game.bs.school { background: linear-gradient(#2f6b4d, #1c4532); } .fit-game.bs.market { background: linear-gradient(#5b3b78, #35214b); }
+.fit-game.bs.school { background: linear-gradient(#2f6b4d, #1c4532); } .fit-game.bs.market { background: linear-gradient(#5b3b78, #35214b); } .fit-game.bs.beach { background: linear-gradient(#1f7f9f, #0e4a62); } .fit-game.bs.train { background: linear-gradient(#7d2733, #45131b); } .fit-game.bs.moon { background: linear-gradient(#2a2d66, #12143a); }
+.bs-best { display: block; width: fit-content; margin-top: 1px; padding: 0 7px; border-radius: 999px; background: #e8455f; color: #fff; font-style: normal; font-size: 12px; line-height: 17px; font-weight: 800; }
 .bs-root { position: absolute; inset: 0; } .bs-root > .mst.bunsik { position: absolute; inset: 0; min-height: 0; border-radius: 0; background: transparent; }
 .bs-top { position: absolute; left: 8px; right: 8px; top: 7px; height: 36px; display: flex; align-items: center; gap: 8px; pointer-events: none; }
 .bs-time { flex: 0 0 auto; min-width: 58px; height: 34px; padding: 0 9px; border-radius: 999px; background: rgba(35,18,10,.72); font-weight: 900; font-size: 18px; line-height: 34px; text-align: center; font-variant-numeric: tabular-nums; } .bs-time.hot { background: #e03131; }
