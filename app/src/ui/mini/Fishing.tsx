@@ -149,7 +149,7 @@ export function FishingGame(p: GameProps & { color?: string }) {
   const r = q.run;
   return (
     <div class="mini-box full fi">
-      <Hud c={c} total={FI_MS}>🎣 {r.score.toLocaleString()}점 <small>{r.n}마리{r.chain >= 2 ? ` · ${r.chain}번 이어서` : ''}{r.best ? ` · 가장 큰 놈 ${r.best}cm` : ''}</small></Hud>
+      <Hud c={c} total={FI_MS}>🎣 {r.score.toLocaleString()}점 <small>{r.n}마리{r.best ? ` · ${r.best}cm` : ''}</small></Hud>
       <Stage label={`얼음낚시. 찌가 쑥 들어가면 누르고, 꾹 눌러서 감아요. ${r.n}마리 낚음`} class="fishing" step={step} draw={paint} onPointer={point}>
         {c.running() && r.mode === 'wait' && q.hooked === 0 && <span class="mst-tip gf-tip">👆 찌가 물속으로 쑥! 들어가면 톡 눌러요</span>}
         {c.running() && r.mode === 'fight' && q.hooked === 1 && <span class="mst-tip gf-tip">꾹 누르면 감고, 힘쓸 때는 손을 떼요</span>}
