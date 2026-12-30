@@ -150,7 +150,7 @@ function lose(r: FiRun, why: Lost): FiEvent {
   const gain = r.mode === 'fight' && isGiant(r.b.id) ? Math.round(60 * (1 - r.far)) : 0;
   r.score += gain; r.mode = 'lost'; r.ms = 0; r.why = why; r.chain = 0; r.pull = 0; return { type: 'lost', why, gain };
 }
-export const inRun = (r: FiRun): boolean => r.mode === 'fight' && r.b.runs.some(([a, b]) => r.ms >= a && r.ms < b);
+export function inRun(r: FiRun): boolean { if (r.mode !== 'fight') return false; const q = r.b.runs; for (let i = 0; i < q.length; i++) if (r.ms >= q[i][0] && r.ms < q[i][1]) return true; return false; }
 export const inWarn = (r: FiRun): boolean => r.mode === 'fight' && r.b.runs.some(([a]) => r.ms >= a - WARN_MS && r.ms < a);
 /** 찌가 물속에 있나 */
 export const isUnder = (r: FiRun): boolean => r.mode === 'wait' && r.ms >= r.b.at && r.ms < r.b.at + r.b.win;
@@ -172,14 +172,14 @@ export function stepFishing(lake: Lake, r: FiRun, held: boolean, lv: MiniLevel, 
   const out: FiEvent[] = []; if (r.mode === 'end') return out; r.t += dt; r.ms += dt; const b = r.b; const L = PLAN[lv]; const F = FISH[b.id];
   if (r.t >= FI_MS) { r.score = fishEnd(r); r.mode = 'end'; out.push({ type: 'end' }); return out; }
   if (r.mode === 'wait') {
-    if (passed(r, dt, b.come)) out.push({ type: 'come' }); for (const x of b.fakes) if (passed(r, dt, x)) out.push({ type: 'fake' }); if (passed(r, dt, b.at)) out.push({ type: 'dive' });
+    if (passed(r, dt, b.come)) out.push({ type: 'come' }); for (let i = 0; i < b.fakes.length; i++) if (passed(r, dt, b.fakes[i])) out.push({ type: 'fake' }); if (passed(r, dt, b.at)) out.push({ type: 'dive' });
     if (r.ms >= b.at + b.win) out.push(lose(r, 'late')); return out;
   }
   if (r.mode === 'land') { if (r.ms >= (F.giant ? GIANT_MS : LAND_MS)) cast(lake, r, out); return out; }
   if (r.mode === 'lost') { if (r.ms >= LOST_MS) cast(lake, r, out); return out; }
   // ── 밀당 ──
   const s = dt / 1000; const wild = inRun(r);
-  for (const [a, e] of b.runs) { if (passed(r, dt, a - WARN_MS)) out.push({ type: 'warn' }); if (passed(r, dt, a)) out.push({ type: 'burst' }); if (passed(r, dt, e)) out.push({ type: 'calm' }); }
+  for (let i = 0; i < b.runs.length; i++) { const a = b.runs[i][0], e = b.runs[i][1]; if (passed(r, dt, a - WARN_MS)) out.push({ type: 'warn' }); if (passed(r, dt, a)) out.push({ type: 'burst' }); if (passed(r, dt, e)) out.push({ type: 'calm' }); }
   // 팽팽할수록 빨리 감긴다: 아슬아슬하게 버티는 사람이 빠르다
   if (held) { r.pull += L.rise * F.pow * (wild ? 2.5 : 1) * s; r.far -= ((0.5 + 0.9 * r.pull) / F.heft) * (wild ? 0.12 : 1) * s; } else if (wild) { r.pull += Math.sign(0.42 - r.pull) * Math.min(0.9 * s, Math.abs(0.42 - r.pull)); r.far += 0.035 * F.pow * s; } else { r.pull -= L.fall * s; r.far += 0.02 * s; }
   r.pull = Math.max(0, Math.min(1, r.pull)); r.far = Math.min(1, r.far);
@@ -215,8 +215,16 @@ export function playFishing(lake: Lake, lv: MiniLevel, h: Hand, p: Pick): FiRun 
   const r = startFishing(lake); let held = false; let tapAt = Infinity; let from = Infinity; let till = 0; let blind = false; let hi = h.hi;
   const wob = (v: number, sd: number) => v + (p.num(-1, 1) + p.num(-1, 1)) * sd;
   while (r.mode !== 'end') {
+    // 아무 일도 없는 기다림은 시계만 돌린다 (stepFishing 이 하는 일과 똑같다. 600번씩 돌리는 시험이 빨라진다)
+    if (r.mode !== 'fight') {
+      const b = r.b; let next = r.mode === 'land' ? (FISH[b.id].giant ? GIANT_MS : LAND_MS) : LOST_MS;
+      if (r.mode === 'wait') { next = Math.min(tapAt, b.at + b.win); for (const x of [b.come, b.at, ...b.fakes]) if (x > r.ms && x < next) next = x; }
+      while (r.ms + FI_DT * 2 < next && r.t + FI_DT * 2 < FI_MS) { r.t += FI_DT; r.ms += FI_DT; }
+    }
     let hit: FiEvent | null = null; if (r.mode === 'wait' && r.ms >= tapAt) { tapAt = Infinity; hit = tapFishing(r, lv); if (hit?.type === 'strike') { held = true; from = Infinity; till = 0; hi = wob(h.hi, 0.05); } }
-    for (const e of [...(hit ? [hit] : []), ...stepFishing(lake, r, held && r.mode === 'fight', lv)]) {
+    const evs = stepFishing(lake, r, held && r.mode === 'fight', lv); if (hit) evs.unshift(hit);
+    for (let i = 0; i < evs.length; i++) {
+      const e = evs[i];
       if (e.type === 'cast' || e.type === 'omen') { held = false; tapAt = Infinity; } else if (e.type === 'fake' && p.chance(h.fool)) tapAt = r.ms + Math.max(150, wob(h.react, h.sd)); else if (e.type === 'dive') tapAt = r.ms + Math.max(150, wob(h.react, h.sd));
       else if (e.type === 'warn') { blind = p.chance(h.miss); if (isGiant(r.b.id) && p.chance(h.greed ?? 0)) { blind = true; hi = 2; } from = r.ms + Math.max(120, wob(h.see, 90)); } else if (e.type === 'calm') { till = r.ms + Math.max(100, wob(h.see, 90)); from = Infinity; }
     }
