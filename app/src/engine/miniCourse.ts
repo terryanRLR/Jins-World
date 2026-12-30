@@ -11,6 +11,7 @@ import { SHOT_MAX, golfNpc, golfPack, golfPlan, golfSet, golfShots, type Hole } 
 import { PR_MS, pairMax, pairPack, pairSet, pairsNpc, type PairBoard } from './mini/pairs';
 import { SC_MS, sachunMax, sachunNpc, sachunPack, sachunSet, type ScBoard } from './mini/sachun';
 import { SL_MS, slingMax, slingNpc, slingSet, type Tower } from './mini/sling';
+import { FI_MS, fishMax, fishNpc, makeLake, type Lake } from './mini/fishing';
 import { SKY_MS, skyCourse, skyMax } from './mini/sky';
 import { makeRhythm, rhNotes, rhythmMax, rhythmNpc, type Rhythm } from './mini/rhythm';
 import { meteorCourse, meteorMax, meteorPlan, meteorRich } from './mini/meteor';
@@ -294,6 +295,8 @@ export const patchOf: (seed: number, lv: MiniLevel) => Puzzle[] = memo(patchSet)
 export const golfOf: (seed: number, lv: MiniLevel) => Hole[] = memo(golfSet);
 export const sachunOf: (seed: number, lv: MiniLevel) => ScBoard[] = memo(sachunSet);
 export const slingOf: (seed: number, lv: MiniLevel) => Tower[] = memo(slingSet);
+// ── 🎣 얼음낚시 ──
+export const lakeOf: (seed: number, lv: MiniLevel) => Lake = memo((s, lv) => makeLake(s, lv));
 // ── 🥁 리듬 장단 ──
 export const rhythmOf: (seed: number, lv: MiniLevel) => Rhythm = memo(makeRhythm);
 const rhythmTop = memo((s, lv) => rhythmMax(rhythmOf(s, lv), lv));
@@ -449,6 +452,12 @@ export const COURSE: Record<CourseKind, Def> = {
     npc: (n, lv, p, s) => rhythmNpc(rhythmOf(s, lv), n, lv, p),
     detail: (v, s, lv) => `${Math.floor(v / 1000).toLocaleString()}점 · 딱 ${v % 1000}/${rhNotes(rhythmOf(s, lv))}`,
   },
+  fishing: {
+    // 결과 숫자 = 점수 × 1000 + 가장 큰 놈 cm (fishPack)
+    ms: () => FI_MS, end: true, clamp: (v, _s, _lv, passed) => clamp(v, 0, fishMax(passed + 1_500)),
+    npc: (n, lv, p, s) => fishNpc(lakeOf(s, lv), n, lv, p),
+    detail: (v) => `${Math.floor(v / 1000).toLocaleString()}점${v % 1000 ? ` · ${v % 1000 >= 100 ? '👑' : '🐟'} ${v % 1000}cm` : ''}`,
+  },
   sky: {
     // 결과 숫자 = 점수 × 2 + 대장을 이겼나 (skyPack)
     ms: () => SKY_MS, end: true, clamp: (v, s, lv, passed) => clamp(v, 0, skyMax(skyCourse(s, lv), lv, Math.min(SKY_MS, passed + 1_500))),
@@ -492,7 +501,7 @@ export function easeResult(kind: CourseKind, v: number, k: number, seed: number,
     case 'flags': { const right = Math.min(flagsOf(seed, lv).length, Math.round((v % 100) * k)); return flagPack(Math.min(right * 15, Math.round(Math.floor(v / 100) * k)), right); }
     case 'meteor': return meteorPack(Math.round(Math.floor(v / 100) * k), Math.min(1, k) * (v % 100) * 1000);
     case 'sky': return Math.round(Math.floor(v / 2) * k) * 2 + (v % 2);
-    case 'pairs': case 'sachun': case 'patch': case 'rhythm': return head(1000);
+    case 'pairs': case 'sachun': case 'patch': case 'rhythm': case 'fishing': return head(1000);
     case 'dishes': case 'sudoku': return Math.round((v * k) / 5) * 5;
     case 'sling': return Math.round((v * k) / 10) * 10;
     default: return Math.round(v * k);

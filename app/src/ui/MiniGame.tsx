@@ -28,6 +28,7 @@ import { BellGame } from './mini/Bell';
 import { Bricks } from './mini/Bricks';
 import { DrawAlbum, DrawGame, type PicPriv } from './mini/Draw';
 import { Dishes } from './mini/Dishes';
+import { FishingGame } from './mini/Fishing';
 import { Flags } from './mini/Flags';
 import { FlickGame } from './mini/Flick';
 import { GolfGame } from './mini/Golf';
@@ -59,7 +60,7 @@ export { askSensor };
 const COURSE_VIEW: Record<CourseKind, ComponentType<GameProps & { color?: string }>> = {
   reaction: Reaction, mash: (p) => <Rush {...p} kind="mash" />, shake: (p) => <Rush {...p} kind="shake" />, stopwatch: Stopwatch, touch: Touch,
   flags: Flags, colors: Colors, oddcolor: OddColor, mathrace: MathRace, meteor: MeteorRun, stack: Stack,
-  bricks: Bricks, dishes: Dishes, sudoku: SudokuGame, sky: SkyGame, patch: PatchGame, golf: GolfGame, pairs: PairsGame, sachun: SachunGame, sling: SlingGame, rhythm: RhythmGame,
+  bricks: Bricks, dishes: Dishes, sudoku: SudokuGame, sky: SkyGame, patch: PatchGame, golf: GolfGame, pairs: PairsGame, sachun: SachunGame, sling: SlingGame, rhythm: RhythmGame, fishing: FishingGame,
 };
 const LEVEL_NAME = { easy: '🌱 쉬움', normal: '🙂 보통', hard: '🔥 어려움' } as const;
 
