@@ -176,7 +176,7 @@ export function Lobby(props: {
         <div class="actions">
           {me?.role === 'spectator' ? (
             <button class="btn big" disabled={props.requested} onClick={props.onRequestSit}>
-              {props.requested ? '방장 승인 기다리는 중…' : '🙋 자리에 앉기 요청'}
+              {props.requested ? '방장 승인 기다리는 중…' : isHost ? '🙋 자리에 앉기' : '🙋 자리에 앉기 요청'}
             </button>
           ) : isHost ? (
             <button class="btn primary huge" disabled={!canStart} onClick={() => { play('tap'); start(); }}>

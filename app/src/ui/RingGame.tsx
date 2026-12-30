@@ -78,7 +78,7 @@ function Result(p: P) {
   return (
     <div class="kt-result tk-result" role="status">
       <h2>{team ? (draw ? '비겼어요!' : `🏆 ${sideName(st.s, won)}이 이겼어요!`) : `🥊 ${st.s.rounds > 1 ? `${st.round}/${st.s.rounds}판 ` : ''}끝!`}</h2>
-      <ol>{st.order.map((x) => <li key={x} class={x === mySeat ? 'mine' : ''}><b>{['🥇', '🥈', '🥉'][st.place[x]] ?? st.place[x] + 1}</b>{players[x] && <Avatar avatar={players[x].avatar} size={30} ring={colorOf(st, players, x)} />}<span>{names[x] ?? '?'}</span><small>{ARMS[st.arm[x]]?.emoji} 🪂{st.ko[x] ?? 0}</small><i>{st.s.mode === 'last' ? (st.left[x] ? `♥${st.left[x]}` : '끝') : `${st.sc[x] ?? 0}점`}</i></li>)}</ol>
+      <ol>{st.order.map((x) => <li key={x} class={x === mySeat ? 'mine' : ''}><b>{['🥇', '🥈', '🥉'][st.place[x]] ?? st.place[x] + 1}</b>{players[x] && <Avatar avatar={players[x].avatar} size={30} ring={colorOf(st, players, x)} />}<span>{names[x] ?? '나간 사람'}</span><small>{ARMS[st.arm[x]]?.emoji} 🪂{st.ko[x] ?? 0}</small><i>{st.s.mode === 'last' ? (st.left[x] ? `♥${st.left[x]}` : '끝') : `${st.sc[x] ?? 0}점`}</i></li>)}</ol>
       <WinPlate />
     </div>
   );

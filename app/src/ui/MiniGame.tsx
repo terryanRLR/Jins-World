@@ -5,7 +5,8 @@ import { iga, roOf } from '../engine/josa';
 import { GameLabel, GameMark, MiniIcon } from './GameIcon';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentType } from 'preact';
-import { INTRO_MS, QUESTION_MAX, WORD_MAX } from '../engine/minigames';
+import { INTRO_MS, QUESTION_MAX, TWIST_MS, WORD_MAX, introMs } from '../engine/minigames';
+import { TWISTS, isTwist, sameMs } from '../engine/mini/twist';
 import { HUMAN_ONLY, KIND_INFO, howOf, judgeNunchi, quizAnswer, quizText, type MiniKind } from '../engine/miniMath';
 import { boardInfo } from '../engine/mini/boards';
 import { courseDetail, isCourse, type CourseKind } from '../engine/miniCourse';
@@ -49,6 +50,7 @@ import { Load, ZooGame } from './mini/Zoo';
 import { PinballGame } from './mini/Pinball';
 import { BubbleGame } from './mini/Bubble';
 import { TangramGame } from './mini/Tangram';
+import { Night, TwistBar, TwistReveal, useTwist } from './mini/twist';
 import { zooPlan } from '../engine/mini/zoo';
 
 export { askSensor };
@@ -69,6 +71,7 @@ export function rulesText(s: Partial<View['s']> = {}): string[] {
     `지금 난이도: ${LEVEL_NAME[lv]}. 대기실 규칙에서 바꿔요.`,
     ...(Object.keys(KIND_INFO) as MiniKind[]).map((k) => `${KIND_INFO[k].emoji} ${KIND_INFO[k].title}: ${howOf(k, lv, s)}`),
     ...(s.hinder === 'off' ? ['지금은 상대 방해를 꺼 뒀어요: 밤송이 · 반품 · 운석을 안 보내고, 먼저 떨어진 사람은 구경만 해요.'] : []),
+    s.twist === 'off' ? '지금은 돌발 규칙을 꺼 뒀어요.' : '🎪 가끔 판이 시작될 때 돌발 규칙이 튀어나와요: 점수 두 배, 좌우 반대, 깜깜한 밤 … 그 판에만, 모두에게 똑같아요. 대기실 규칙에서 끌 수 있어요.',
     '투표 · 밸런스 · 폭탄 낱말 돌리기에는 NPC 가 끼지 않아요.',
   ];
 }
@@ -135,7 +138,7 @@ function WordBomb(props: { st: View; me: string; names: Record<string, string>; 
 function Nunchi(props: { st: View; me: string; names: Record<string, string>; onAction: Act }) {
   const { st, me } = props;
   const pressed = st.presses.some((p) => p.seat === me);
-  const groups = judgeNunchi(st.presses);
+  const groups = judgeNunchi(st.presses, sameMs(st.tw));
   const next = groups.filter((g) => !g.clash).length + 1;
   const last = groups[groups.length - 1];
   const fx = useFx();
@@ -250,6 +253,7 @@ function Vote(props: { st: View; me: string; names: Record<string, string>; myVo
           ))}
         </div>
       ) : <div class="hint">사람들끼리 고르는 중이에요 (NPC 는 쉬어요)</div>}
+      {st.tw === 'minor' && <div class="hint strong">🐜 {st.kind === 'vote' ? '가장 적게 뽑힌 사람을 골라야 이겨요' : '적게 고른 쪽이 이겨요'}</div>}
       <div class="hint">{count}/{st.participants.length}명 골랐어요 · 아무도 누가 뭘 골랐는지 몰라요</div>
     </div>
   );
@@ -262,7 +266,7 @@ function detail(st: View, x: string): string {
   if (isBattle(st.kind)) return !isOut(st.bt, x) ? `살아남음 ${'❤️'.repeat(Math.max(1, st.bt.hp[x] ?? 1))}` : st.kind === 'war' || st.kind === 'duel' || st.kind === 'zoo' ? `${(st.bt.out[x] / 1000).toFixed(1)}초 버팀` : `${st.bt.out[x]}번째에 ${st.kind === 'ice' ? '풍덩' : st.kind === 'siege' ? '먹구름' : '눈사람'}`;
   switch (st.kind) {
     case 'nunchi': {
-      const g = judgeNunchi(st.presses).find((y) => y.seats.includes(x));
+      const g = judgeNunchi(st.presses, sameMs(st.tw)).find((y) => y.seats.includes(x));
       return !g ? '못 누름' : g.clash ? `${g.n} 💥` : `${g.n}`;
     }
     case 'bomb':
@@ -312,7 +316,8 @@ export function MiniGame(props: {
     if (st.phase === 'result' && (st.kind === 'bomb' || st.kind === 'wordbomb')) play('boom');
   }, [key]);
   useTick(250, !!st && st.phase === 'intro');
-  const sec = st?.phase === 'intro' ? Math.ceil((st.phaseAt + INTRO_MS - clockNow()) / 1000) : 0;
+  const sec = st?.phase === 'intro' ? Math.ceil((st.phaseAt + introMs(st) - clockNow()) / 1000) : 0;
+  useTwist(st?.tw, st?.phase === 'go');
   useEffect(() => { if (sec > 0 && sec <= 3) S.count(sec); }, [sec]);
 
   if (!st || st.game !== 'minigames') return <div class="center hint">게임을 준비하고 있어요…</div>;
@@ -342,8 +347,11 @@ export function MiniGame(props: {
   let body = null;
   if (st.phase === 'wait') {
     body = <div class="target-box"><div class="cup">⚡</div><div>두 명 이상 모이면 시작해요 (투표 · 밸런스는 사람 둘 이상)</div></div>;
+  } else if (st.phase === 'intro' && info && st.tw && clockNow() < st.phaseAt + TWIST_MS) {
+    // 돌발 규칙이 나온 판: 무엇인지 먼저 크게 알려 준다
+    body = <TwistReveal key={`tw${st.round}`} tw={st.tw} kind={kind} at={st.phaseAt} />;
   } else if (st.phase === 'intro' && info) {
-    const left = Math.max(1, Math.ceil((st.phaseAt + INTRO_MS - clockNow()) / 1000));
+    const left = Math.min(Math.ceil(INTRO_MS / 1000), Math.max(1, Math.ceil((st.phaseAt + introMs(st) - clockNow()) / 1000)));
     body = (
       <div class="mini-intro" key={st.round}>
         <div class="mini-emoji"><MiniIcon id={kind} emoji={info.emoji} /></div>
@@ -351,6 +359,7 @@ export function MiniGame(props: {
         <span class={`mini-lv ${st.s.level}`}>{LEVEL_NAME[st.s.level]}</span>
         <p>{howOf(kind, st.s.level, st.s)}</p>
         <BoardTag kind={kind} bd={st.bd} />
+        <TwistBar tw={st.tw} kind={kind} full />
         <div class="mini-count" key={left}>{left}</div>
         {kind === 'shake' && iPlay && sensorNow() === 'wait' && <SensorButton onDone={() => buzz(20)} />}
       </div>
@@ -375,6 +384,7 @@ export function MiniGame(props: {
     body = (
       <div class="mini-box">
         <WinPlate small />
+        {isTwist(st.tw) && <div class="tw-tag"><b>{TWISTS[st.tw].emoji} {TWISTS[st.tw].title}</b>{st.tw === 'double' ? ' 받은 점수가 모두 ×2!' : ' 판이었어요'}</div>}
         {kind === 'draw' && <DrawAlbum st={st} names={names} me={mySeat} />}
         {kind === 'balance' && <div class="mini-question">{st.optA} {st.tally.a ?? 0} : {st.tally.b ?? 0} {st.optB}</div>}
         {kind === 'vote' && <div class="mini-question">「{st.question}」</div>}
@@ -425,6 +435,7 @@ export function MiniGame(props: {
       </Seat>
     );
   };
+  const live = st.phase === 'go' || st.phase === 'ask'; const tw = live && iPlay ? st.tw : '';
   const opps = seated.filter(([seat]) => seat !== mySeat);
   const meSeated = seated.find(([seat]) => seat === mySeat);
 
@@ -443,7 +454,7 @@ export function MiniGame(props: {
       <OppRow n={opps.length} focus={(kind === 'bomb' || kind === 'wordbomb' || kind === 'draw') && st.phase === 'go' ? st.holder : undefined} says={{ seats: opps.map(([seat]) => seat), bubbles: props.bubbles, names, players }}>
         {opps.map(([seat, p]) => seatView(seat, p, 'pod'))}
       </OppRow>
-      <div class="mg-body">{body}</div>
+      <div class={`mg-body${tw ? ` tw-${tw}` : ''}`}>{live && <TwistBar tw={st.tw} kind={kind} />}{body}{tw === 'dark' && st.phase === 'go' && <Night />}</div>
       <div class="g-me">{meSeated && seatView(meSeated[0], meSeated[1], 'bar')}</div>
       {help && <HelpSheet title="⚡ 미니게임 마당" lines={rulesText(st.s)} onClose={() => setHelp(false)} />}
     </div>

@@ -107,12 +107,12 @@ export function Rush(p: GameProps & { kind: 'mash' | 'shake' }) {
   const [sensor, setSensor] = useState<'wait' | 'on' | 'off'>(mash ? 'off' : shakeSensor);
   const bd = boardOf(p.kind, p.st.seed); const tag = bd === 1; const mine = mash && bd === 2; const looks = tag ? looksOf(p.st.seed, lv) : []; const ores = mine ? oresOf(p.st.seed, lv) : [];
   const ore = useRef({ i: 0, left: ores[0]?.hp ?? 0 }); const caught = useRef(0);
-  const two = mash && lv === 'hard' && !mine;
+  const two = mash && (lv === 'hard' || p.st.tw === 'swap') && !mine; const hot = p.st.tw === 'fever'; // 돌발 규칙 「끝까지 피버」
   const fx = useFx();
   const art = useRef<HTMLDivElement>(null);
   const lastN = useRef(0);
   const calc = () => {
-    const r = !mash && sensor === 'on' ? shakeScore(samples.current, lv, looks) : tapScore(two ? alternate(taps.current) : taps.current.map((x) => x.t), lv, looks);
+    const r = !mash && sensor === 'on' ? shakeScore(samples.current, lv, looks, hot) : tapScore(two ? alternate(taps.current) : taps.current.map((x) => x.t), lv, looks, hot);
     if (r.caught > caught.current) { caught.current = r.caught; S.bad(); fx.bad(art.current); fx.say(art.current, `들켰다! −${mash ? CAUGHT.mash : CAUGHT.shake}`, '#ff8787', 34); buzz(90); }
     return mash || sensor === 'on' ? r.v : Math.floor(r.v / 2);
   };
@@ -120,7 +120,7 @@ export function Rush(p: GameProps & { kind: 'mash' | 'shake' }) {
   useTick(tag ? 60 : 120, !c.done);
   const t = c.t();
   const run = c.running();
-  const fever = hasFever(lv) && run && t >= RUSH_MS - FEVER_MS;
+  const fever = run && (hot || (hasFever(lv) && t >= RUSH_MS - FEVER_MS));
   // 술래: 노래가 끝나면 돌아본다
   const look = tag && run && isLooking(looks, t); const nextLook = looks.find(([a]) => a > t); const from = looks.filter(([, e]) => e <= t).pop()?.[1] ?? 0; const last = tag && run && !look && !nextLook;
   const song = nextLook && t >= 0 ? SONG.slice(0, Math.ceil(((t - from) / (nextLook[0] - from)) * SONG.length)) : '';
@@ -166,9 +166,9 @@ export function Rush(p: GameProps & { kind: 'mash' | 'shake' }) {
     <div class={`mini-box full ru${fever ? ' fever' : ''}`}>
       <Hud c={c} total={RUSH_MS}>{icon} {shown}{fever ? <small> ×2 피버!</small> : null}</Hud>
       <div class={`ru-stage${mine ? ' cave' : ''}`} ref={art}>
-        {tag ? <Tagger p={shown / (full * 0.8)} look={look} song={song} last={last} /> : mine ? (
+        {tag ? <Tagger p={shown / (full * 0.8) / (hot ? 1.8 : 1)} look={look} song={song} last={last} /> : mine ? (
           <div class="ru-cave">{Array.from({ length: 9 }, (_, k) => (rock && k === rock.at && !c.done ? <button key={`${k}:${ore.current.i}`} class="ru-ore" onPointerDown={dig} disabled={!run} aria-label={`바위, ${ore.current.left}번 더`}><Ore left={ore.current.left} hp={rock.hp} c={rock.c} /></button> : <i key={k} />))}</div>
-        ) : <Art p={shown / full} fever={fever} gone={c.done} />}
+        ) : <Art p={shown / full / (hot ? 1.8 : 1)} fever={fever} gone={c.done} />}
       </div>
       {mine ? <div class="hint strong">{c.done ? `보석 ${ore.current.i}개를 캤어요!` : `💎 ${ore.current.i}개 · 바위를 톡톡 두드려요`}</div> : sensor === 'off' || mash ? (
         <div class={`ru-keys${two ? ' two' : ''}`}>

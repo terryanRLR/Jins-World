@@ -13,7 +13,7 @@ import { untilServer, useTick, type GameProps } from './common';
 import { drawMeteor, type MeteorFx } from './meteorArt';
 import { paintMeteor } from './MeteorRun';
 import { Particles } from './particles';
-import { Stage, useFx, type Pointer } from './Stage';
+import { Stage, keyOf, useFx, type Pointer } from './Stage';
 import { playLater, playNow, stopLater } from './playClock';
 
 export interface BattleProps extends GameProps { players: Record<string, Player>; names: Record<string, string>; myVote?: string }
@@ -71,7 +71,7 @@ export function IceGame(p: BattleProps) {
     : wave ? '🌊 물결이 이는 줄에는 파도가 와요. 피해서 골라요!' : whale ? '🐋 그림자 위로 고래가 올라와요. 피해서 골라요!' : bt.map === ICE.isles ? '🏝️ 덜 붐빌 것 같은 섬을 골라요. 몰리면 기우뚱!' : bt.map === ICE.frost && bt.turn > 1 ? '❄️ 깨진 자리가 얇게 다시 얼었어요. 어디에 설까요?' : '설 얼음을 몰래 골라요. 둘이 겹치면 꼭 깨져요!';
   return (
     <div class="mini-box full ic">
-      <TurnHud st={st} total={pickMs(lv)}>🧊 {bt.turn}번째 <Hearts n={hpNow} max={maxHp('ice', lv)} /></TurnHud>
+      <TurnHud st={st} total={pickMs(lv)}>🧊 {bt.turn}번째 <Hearts n={hpNow} max={st.tw === 'heart' ? 0 : maxHp('ice', lv)} /></TurnHud>
       <div class="ic-sea"><div ref={grid} class={`ic-grid m${bt.map}${show ? ' show' : ''}`} style={{ gridTemplateColumns: `repeat(${bt.w}, 1fr)`, '--w': bt.w, '--h': bt.tiles.length / Math.max(1, bt.w) }} key={st.round}>
         {[...bt.tiles].map((c, i) => {
           const here = show ? live.filter((x) => bt.on[x] === i) : []; const knock = show ? st.participants.filter((x) => isOut(bt, x) && !live.includes(x) && bt.moves[x] === String(i)) : [];
@@ -101,7 +101,7 @@ export function IceGame(p: BattleProps) {
 const MOVE: Record<string, { e: string; t: string }> = { make: { e: '⚪', t: '뭉치기' }, block: { e: '🛡️', t: '막기' }, hit: { e: '🎯', t: '던지기' }, melt: { e: '🔥', t: '녹이기' }, none: { e: '💤', t: '멍하니' } };
 export function SnowGame(p: BattleProps) {
   const { st, me, players, names } = p; const { bt } = st; const lv = st.s.level; const pick = useMyPick(p); const fx = useFx(); const box = useRef<HTMLDivElement>(null);
-  const show = bt.step === 'show'; const dead = isOut(bt, me); const wasDead = dead && !(show && bt.out[me] === bt.turn); const P = st.participants; const max = maxHp('snow', lv);
+  const show = bt.step === 'show'; const dead = isOut(bt, me); const wasDead = dead && !(show && bt.out[me] === bt.turn); const P = st.participants; const max = st.tw === 'heart' ? 1 : maxHp('snow', lv); const storm = bt.turn >= BLIZZARD || st.tw === 'ammo';
   const card = (x: string) => box.current?.querySelector(`[data-seat="${CSS.escape(x)}"]`); const ammo = bt.ammo[me] ?? 0; const watch = wasDead && st.s.hinder === 'off';
   const fly = (a: string, b: string, melt: boolean) => {
     const A = card(a)?.getBoundingClientRect(); const B = card(b)?.getBoundingClientRect(); const O = box.current?.getBoundingClientRect(); if (!A || !B || !O) return;
@@ -137,8 +137,8 @@ export function SnowGame(p: BattleProps) {
     );
   };
   return (
-    <div class={`mini-box full sn${bt.turn >= BLIZZARD ? ' storm' : ''}`} ref={box}>
-      <TurnHud st={st} total={pickMs(lv)}>⛄ {bt.turn}번째{bt.turn >= BLIZZARD && <small> 눈보라! 눈뭉치 +1</small>}</TurnHud>
+    <div class={`mini-box full sn${storm ? ' storm' : ''}`} ref={box}>
+      <TurnHud st={st} total={pickMs(lv)}>⛄ {bt.turn}번째{storm && <small> {st.tw === 'ammo' ? '눈이 펑펑!' : '눈보라!'} 눈뭉치 +1</small>}</TurnHud>
       <div class={`sn-foes n${foes.length}`}>{foes.map((x) => cardOf(x))}</div>
       <div class="hint strong bt-line">{line}</div>
       <div class="sn-me">
@@ -171,7 +171,7 @@ export function WarGame(p: BattleProps) {
     got.current = bt.shots.length;
   }, [bt.shots.length]);
   useEffect(() => { if (isOut(bt, me) && run.over === null) { run.over = bt.out[me]; setGhost(true); } }, [bt.out[me]]);
-  useEffect(() => { play('beep'); const down = (e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) { keys.add(e.key); e.preventDefault(); } }; const up = (e: KeyboardEvent) => { if (keys.delete(e.key) && keys.size === 0) { goal.x = run.x; goal.y = run.y; } }; window.addEventListener('keydown', down); window.addEventListener('keyup', up); return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); }; }, []);
+  useEffect(() => { play('beep'); const down = (e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) { keys.add(keyOf(e.key)); e.preventDefault(); } }; const up = (e: KeyboardEvent) => { if (keys.delete(keyOf(e.key)) && keys.size === 0) { goal.x = run.x; goal.y = run.y; } }; window.addEventListener('keydown', down); window.addEventListener('keyup', up); return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); }; }, []);
   useTick(200, ghost);
   const step = (dt: number) => {
     const f = fx.current!; f.ps.step(dt); f.flash = Math.max(0, f.flash - dt / 500); const now = t(); if (now < 0) return;
@@ -206,7 +206,7 @@ export function WarGame(p: BattleProps) {
   );
   return (
     <div class="mini-box full wr">
-      <div class="mh"><div class="mh-row"><b class="mh-main"><span class="wr-stars" aria-label={`별 ${hud.stars}`}>{Array.from({ length: WAR_STARS }, (_, i) => <i key={i} class={i < hud.stars ? 'on' : ''}>⭐</i>)}</span> <small>{line}</small></b><span class="mh-right"><Hearts n={hud.hp} max={maxHp('war', lv)} />{hud.shield ? '🛡️' : ''}</span></div><i class="mh-bar" style={{ transform: `scaleX(${Math.max(0, Math.min(1, (hud.sec * 1000) / WAR_MS))})` }} /></div>
+      <div class="mh"><div class="mh-row"><b class="mh-main"><span class="wr-stars" aria-label={`별 ${hud.stars}`}>{Array.from({ length: WAR_STARS }, (_, i) => <i key={i} class={i < hud.stars ? 'on' : ''}>⭐</i>)}</span> <small>{line}</small></b><span class="mh-right"><Hearts n={hud.hp} max={st.tw === 'heart' ? 1 : maxHp('war', lv)} />{hud.shield ? '🛡️' : ''}</span></div><i class="mh-bar" style={{ transform: `scaleX(${Math.max(0, Math.min(1, (hud.sec * 1000) / WAR_MS))})` }} /></div>
       <Stage label="운석을 피해 살아남기" class="space" step={step} draw={(g, w, h) => drawMeteor(g, w, h, course, run, Math.max(0, run.over ?? t()), fx.current!, mk)} onPointer={point} />
     </div>
   );

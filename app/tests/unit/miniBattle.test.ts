@@ -13,7 +13,7 @@ const P = ['a', 'b', 'c'];
 const seat = (id: string, o: Partial<SeatInfo> = {}): SeatInfo => ({ id, isNpc: false, role: 'player', awayMs: 0, brb: false, ...o });
 const people = P.map((x) => seat(x));
 const wash = (s: MiniState) => minigames.normalize(JSON.parse(JSON.stringify(s)));
-const start = (kind: MiniKind, seats = people, level: MiniState['s']['level'] = 'normal', seed = 5) => minigames.tick(minigames.init({ pick: kind, rounds: 1, level }, { now: 0, seats }, seed), { now: INTRO_MS, seats })!;
+const start = (kind: MiniKind, seats = people, level: MiniState['s']['level'] = 'normal', seed = 5) => minigames.tick(minigames.init({ twist: 'off', pick: kind, rounds: 1, level }, { now: 0, seats }, seed), { now: INTRO_MS, seats })!;
 const act = (st: MiniState, who: string, a: MiniAction, now: number, seats = people) => { const r = minigames.apply(st, who, a, { now, seats }); if (isError(r)) throw new Error(r.error); return wash(r); };
 
 describe('🧊 살얼음판', () => {

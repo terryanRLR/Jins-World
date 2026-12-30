@@ -10,7 +10,7 @@ import { outline } from '../../src/ui/mini/tangramArt';
 
 const seat = (id: string, npcLevel?: NpcLevel): SeatInfo => ({ id, name: id, isNpc: !!npcLevel, role: 'player', awayMs: 0, brb: false, ...(npcLevel ? { npcLevel } : {}) } as unknown as SeatInfo);
 const wash = (s: unknown) => minigames.normalize(JSON.parse(JSON.stringify(s))) as MiniState;
-const start = (seats: SeatInfo[], seed = 5, o: Partial<MiniState['s']> = {}) => wash(minigames.tick(minigames.init({ pick: 'tangram', rounds: 1, ...o }, { now: 0, seats }, seed), { now: INTRO_MS, seats })!);
+const start = (seats: SeatInfo[], seed = 5, o: Partial<MiniState['s']> = {}) => wash(minigames.tick(minigames.init({ twist: 'off', pick: 'tangram', rounds: 1, ...o }, { now: 0, seats }, seed), { now: INTRO_MS, seats })!);
 const run = (st: MiniState, from: number, to: number, seats: SeatInfo[], until?: (s: MiniState) => boolean) => { let now = from; for (; now <= to && !until?.(st); now += 500) { const n = minigames.tick(st, { now, seats }); if (n) st = wash(n); } return { st, now }; };
 const tan = (st: MiniState, who: string, a: { n: number; k: number; at?: number; h?: number }, now: number, seats: SeatInfo[]) => { const r = minigames.apply(st, who, { type: 'tan', ...a } as MiniAction, { now, seats }); if (isError(r)) throw new Error(r.error); return wash(r); };
 const people = [seat('a'), seat('b'), seat('c')];

@@ -118,9 +118,9 @@ export const warned = (b: Battle) => new Set(b.warn ? b.warn.split(' ').map(Numb
 /** 두 섬: 이 칸은 왼쪽(0) 섬인가 오른쪽(1) 섬인가 */
 export const isleOf = (b: Battle, i: number) => (i % b.w < b.w / 2 ? 0 : 1);
 
-export function iceStart(P: string[], lv: MiniLevel, p: Pick, map = 0): Battle {
+export function iceStart(P: string[], lv: MiniLevel, p: Pick, map = 0, tw = ''): Battle {
   const { w, tiles } = iceShape(map, P.length); const hp = maxHp('ice', lv); const spots = p.shuffle([...tiles].flatMap((c, i) => (c === '.' ? [i] : [])));
-  return iceTurn({ ...EMPTY_BATTLE, w, map, tiles, hp: Object.fromEntries(P.map((x) => [x, hp])), on: Object.fromEntries(P.map((x, i) => [x, spots[i]])) }, lv, p);
+  return iceTurn({ ...EMPTY_BATTLE, w, map, tiles, hp: Object.fromEntries(P.map((x) => [x, hp])), on: Object.fromEntries(P.map((x, i) => [x, spots[i]])) }, lv, p, tw);
 }
 /** 이번 차례에 위험한 칸: 파도는 한 줄, 고래는 네 칸 (한 차례 걸러). 설 곳은 늘 넷 넘게 남긴다 */
 function danger(b: Battle, tiles: string, turn: number, p: Pick): number[] {
@@ -130,12 +130,12 @@ function danger(b: Battle, tiles: string, turn: number, p: Pick): number[] {
   const good = list.filter((q) => q.length >= 2 && rest.length - q.length >= 4); return good.length ? p.of(good) : [];
 }
 /** 새 턴: 금이 더 가고, 가끔 물고기가 올라온다 (금 간 칸 위로) */
-export function iceTurn(b: Battle, lv: MiniLevel, p: Pick): Battle {
+export function iceTurn(b: Battle, lv: MiniLevel, p: Pick, tw = ''): Battle {
   let tiles = b.tiles; const turn = b.turn + 1;
   // 다시 어는 호수: 깨진 자리가 얇게 언다. 9번째부터는 봄이 와서 안 언다 (그래야 끝난다)
   if (b.map === ICE.frost && turn > 1 && turn < 9) for (const i of p.shuffle([...tiles].flatMap((c, i) => (c === 'x' ? [i] : []))).slice(0, lv === 'easy' ? 1 : 2)) tiles = mark(tiles, i, '#');
   const ok = p.shuffle([...tiles].flatMap((c, i) => (c === '.' ? [i] : [])));
-  const want = by(lv, 3, 4, 5) + Math.floor(turn / 3);
+  const want = by(lv, 3, 4, 5) + Math.floor(turn / 3) + (tw === 'crack' ? 5 : 0); // 🧊 돌발 규칙 「금이 쩍쩍」
   // 멀쩡한 칸을 늘 둘은 남긴다
   while ([...tiles].filter((c) => c === '#').length < want && ok.length > 2) tiles = mark(tiles, ok.pop()!, '#');
   const bad = danger(b, tiles, turn, p);
@@ -204,10 +204,10 @@ export function snowOk(b: Battle, P: string[], seat: string, v: string): string 
   if (k === 'hit') return !target ? '던질 사람을 골라요' : (b.ammo[seat] ?? 0) < 1 ? '눈뭉치가 없어요' : null;
   return '모르는 행동이에요';
 }
-export const snowStart = (P: string[], lv: MiniLevel): Battle => snowTurn({ ...EMPTY_BATTLE, hp: Object.fromEntries(P.map((x) => [x, maxHp('snow', lv)])), ammo: Object.fromEntries(P.map((x) => [x, 1])) }, P);
-export function snowTurn(b: Battle, P: string[]): Battle {
+export const snowStart = (P: string[], lv: MiniLevel, tw = ''): Battle => snowTurn({ ...EMPTY_BATTLE, hp: Object.fromEntries(P.map((x) => [x, maxHp('snow', lv)])), ammo: Object.fromEntries(P.map((x) => [x, tw === 'ammo' ? AMMO_MAX : 1])) }, P, tw);
+export function snowTurn(b: Battle, P: string[], tw = ''): Battle {
   const turn = b.turn + 1; const ammo = { ...b.ammo };
-  if (turn >= BLIZZARD) for (const x of alive(b, P)) ammo[x] = Math.min(AMMO_MAX, (ammo[x] ?? 0) + 1);
+  if (turn >= BLIZZARD || tw === 'ammo') for (const x of alive(b, P)) ammo[x] = Math.min(AMMO_MAX, (ammo[x] ?? 0) + 1);
   return { ...b, turn, step: 'pick', ammo, moves: {}, fx: {} };
 }
 export function snowShow(b: Battle, P: string[], votes: Record<string, string>): Battle {
@@ -241,14 +241,15 @@ export function snowNpc(b: Battle, P: string[], seat: string, n: NpcLevel, p: Pi
 
 // ═══ 🎈 물풍선 포격 대결 ═══ 셈은 siege.ts
 export { siegeNpc, siegeOk } from './siege';
-export const siegeStart = (P: string[], lv: MiniLevel, p: Pick): Battle => nextSiege({ ...EMPTY_BATTLE, ...newSiege(P, lv, p) }, P, lv, p);
-export const siegeTurn = (b: Battle, P: string[], lv: MiniLevel, p: Pick): Battle => ({ ...nextSiege(b, P, lv, p), step: 'pick' });
+export const siegeStart = (P: string[], lv: MiniLevel, p: Pick, tw = ''): Battle => nextSiege({ ...EMPTY_BATTLE, ...newSiege(P, lv, p) }, P, lv, p, tw === 'storm');
+export const siegeTurn = (b: Battle, P: string[], lv: MiniLevel, p: Pick, tw = ''): Battle => ({ ...nextSiege(b, P, lv, p, tw === 'storm'), step: 'pick' });
 export const siegeShow = (b: Battle, P: string[], votes: Record<string, string>, lv: MiniLevel, p: Pick): Battle => shootAll(b, P, votes, lv, p, (hp, out) => together(b, P, hp, out));
 
 // ═══ ⚫ 알까기 ═══ 셈은 flick.ts. 하트 대신 남은 알 수를 hp 에 적는다
 export { flickNpc, flickOk } from './flick';
 export const flickStart = (P: string[], lv: MiniLevel, p: Pick, map = 0): Battle => nextFlick({ ...EMPTY_BATTLE, map, ...newFlick(P, lv, p, map) }, lv);
-export const flickTurn = (b: Battle, lv: MiniLevel): Battle => ({ ...nextFlick(b, lv), step: 'pick' });
+/** ⚙️ 돌발 규칙 「모두 무쇠알」: 쓴 것을 차례마다 도로 준다 */
+export const flickTurn = (b: Battle, lv: MiniLevel, tw = ''): Battle => ({ ...nextFlick(b, lv), step: 'pick', ...(tw === 'iron' ? { iron: {} } : {}) });
 export const flickShow = (b: Battle, P: string[], votes: Record<string, string>, p: Pick): Battle => rollAll(b, P, votes, p, (hp, out) => together(b, P, hp, out));
 
 // ═══ 🌠 운석 전쟁 ═══

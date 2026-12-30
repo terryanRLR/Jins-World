@@ -419,6 +419,13 @@ export function Room(props: {
   if (!d.loaded || !d.meta) return <div class="screen center"><div class="spinner" />방에 들어가는 중…</div>;
   if (!mySeat || !me) return <div class="screen center"><div class="spinner" />자리를 확인하는 중…</div>;
 
+  /** 관전하다 자리에 앉기. 방장은 자기가 승인하는 사람이라 묻지 않고 바로 앉는다 */
+  const sit = () => {
+    play('tap');
+    if (isHost) return void R.answerSit(code, uid, mySeat, true);
+    void R.requestSit(code, uid, mySeat, names[mySeat]);
+    flash('방장에게 요청했어요');
+  };
   const share = async () => {
     play('tap');
     const url = new URL(location.href);
@@ -474,8 +481,8 @@ export function Room(props: {
           ? <button class="chip on" onClick={brb} aria-label="다시 참가">🚽</button>
           : <button class={`chip rest-chip${askKey ? ' on' : ' ghost'}`} onClick={() => { play('tap'); setRestOpen(true); }} aria-label={askKey ? '곧 쉬어요' : '쉬는 시간'}>{askKey ? '⏸ 곧' : '⏸'}</button>)}
         {fit && me.role === 'spectator' && (
-          <button class="chip" disabled={myRequest} aria-label="자리에 앉기 요청"
-            onClick={() => { void R.requestSit(code, uid, mySeat, names[mySeat]); flash('방장에게 요청했어요'); }}>{myRequest ? '⏳' : '🙋 앉기'}</button>
+          <button class="chip" disabled={myRequest} aria-label={isHost ? '자리에 앉기' : '자리에 앉기 요청'}
+            onClick={sit}>{myRequest ? '⏳' : '🙋 앉기'}</button>
         )}
         {fit && (
           <button class={`chip${reactOpen ? ' on' : ' ghost'} react-toggle${unread ? ' unread' : ''}`} aria-label="리액션 · 채팅"
@@ -513,7 +520,7 @@ export function Room(props: {
             chips={d.chips} card={lobbyCard}
             onCard={(id) => { void R.sendAction(code, mySeat, uid, { type: 'card', id }); }}
             onGameSetting={(key, value) => R.setGameSetting(code, d.meta!.game, key, value)}
-            onRequestSit={() => { void R.requestSit(code, uid, mySeat, names[mySeat]); flash('방장에게 요청했어요'); }}
+            onRequestSit={sit}
           />
         ) : (
           <>
@@ -680,8 +687,8 @@ export function Room(props: {
                 </button>
               )}
               {me.role === 'spectator' && (
-                <button class="chip" disabled={myRequest} onClick={() => { void R.requestSit(code, uid, mySeat, names[mySeat]); flash('방장에게 요청했어요'); }}>
-                  {myRequest ? '승인 기다리는 중…' : '자리에 앉기 요청'}
+                <button class="chip" disabled={myRequest} onClick={sit}>
+                  {myRequest ? '승인 기다리는 중…' : isHost ? '자리에 앉기' : '자리에 앉기 요청'}
                 </button>
               )}
               {isHost && <button class="chip ghost" onClick={stopAll}>대기실로</button>}

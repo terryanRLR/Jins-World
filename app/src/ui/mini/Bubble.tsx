@@ -22,7 +22,7 @@ const BEAT_MS = 2_000;
 export function BubbleGame(p: BattleProps) {
   const { st, me, players, names } = p; const { bt, seed } = st; const lv = st.s.level; const P = st.participants; const calm = st.s.hinder === 'off'; const now = useRef(p); now.current = p;
   const t0 = useRef(playNow() + untilServer(st.goAt)).current; const t = () => playNow() - t0;
-  const run = useRef<BuRun>(null as never); run.current ??= startBubble(seed, lv, bt.score[me] ?? 0, Math.max(0, t())); const R = run.current;
+  const run = useRef<BuRun>(null as never); run.current ??= startBubble(seed, lv, bt.score[me] ?? 0, Math.max(0, t()), st.tw === 'rainbow'); const R = run.current;
   const ps = useRef<Particles>(null as never); ps.current ??= new Particles(fullFx());
   const V = useRef({ slide: 0, aim: 0, clock: 0, aiming: false, loose: [], shotAt: -9e9, diveAt: -9e9, popAt: -9e9, f: null as Frame | null, got: 0, sent: { at: 0, score: 0 }, last: false, shown: 0, banner: null as { text: string; at: number; bad: boolean } | null, queue: null as number | null, turn: 0, down: false, shots: 0 } as BuView & { f: Frame | null; got: number; sent: { at: number; score: number }; last: boolean; shown: number; banner: { text: string; at: number; bad: boolean } | null; queue: number | null; turn: number; down: boolean; shots: number }).current;
   const [hud, setHud] = useState({ score: R.score, mult: 1, sec: Math.ceil(BU_MS / 1000), jam: 0, sun: false, combo: 0 }); const done = bt.step === 'show'; const resting = !!players[me]?.brb; const away = useRef(false); if (resting) away.current = true;
@@ -66,7 +66,7 @@ export function BubbleGame(p: BattleProps) {
     for (const b of V.loose) { b.age += dt; if (b.age < 0) continue; b.vy += 210 * s; b.x += b.vx * s; b.y += b.vy * s; } if (V.loose.length) V.loose = V.loose.filter((b) => b.y < LINE_Y + 40);
     const T = Math.min(BU_MS, t()); if (T < 0) return; const q = now.current; const rest = !!q.players[me]?.brb;
     if (!rest && q.st.bt.step !== 'show') {
-      if (away.current || T - R.t > LOST_MS) { const was = away.current; away.current = false; Object.assign(R, startBubble(seed + Math.round(T), lv, Math.max(R.score, q.st.bt.score[me] ?? 0), T)); if (was) say('다시 이어서 해요'); }
+      if (away.current || T - R.t > LOST_MS) { const was = away.current; away.current = false; Object.assign(R, startBubble(seed + Math.round(T), lv, Math.max(R.score, q.st.bt.score[me] ?? 0), T, R.often)); if (was) say('다시 이어서 해요'); }
       else if (R.t < BU_MS) { if (V.turn) V.aim = fixAim(V.aim + V.turn * s * 1.5); if (V.queue !== null && canShoot(R)) { const a = V.aim; V.aim = V.queue; fire(); V.aim = a; } show(stepBubble(R, lv, T, calm)); }
       if (T - V.sent.at > BEAT_MS && R.score !== V.sent.score) tell();
     }

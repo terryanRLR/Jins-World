@@ -1278,6 +1278,25 @@ p.fb-act { text-align: center; font-size: 17px; padding: 8px 0; }
 .mst.cake { background: #d8a878; }
 .mst canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .mst-tip { position: absolute; left: 50%; top: 42%; transform: translateX(-50%); width: max-content; max-width: 90%; padding: 9px 15px; border-radius: 14px; background: rgba(0,0,0,.62); font-size: 17px; font-weight: 700; pointer-events: none; }
+.tw-bar { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 6px; padding: 5px 12px; border-radius: 12px; background: linear-gradient(90deg, #7048e8, #c2255c); color: #fff; font-size: 15px; font-weight: 600; min-width: 0; }
+.tw-bar b { flex: none; font-size: 17px; font-weight: 900; } .tw-bar span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tw-bar.full { flex-direction: column; gap: 2px; margin: 6px 0 0; padding: 9px 18px; border-radius: 16px; max-width: 360px; } .tw-bar.full b { font-size: 21px; } .tw-bar.full span { white-space: normal; font-size: 16px; line-height: 1.4; word-break: keep-all; }
+.tw-tag { align-self: center; padding: 6px 16px; border-radius: 999px; background: linear-gradient(90deg, #7048e8, #c2255c); color: #fff; font-size: 16px; font-weight: 600; } .tw-tag b { font-weight: 900; }
+.tw-show { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; border-radius: 24px; overflow: hidden; background: radial-gradient(circle at 50% 38%, #7048e8, #3b1a78 62%, #1c0c40); padding: 12px; }
+.tw-head { position: relative; font-size: 24px; font-weight: 900; color: #ffe066; letter-spacing: 1px; }
+.tw-face { position: relative; width: 150px; height: 150px; display: flex; align-items: center; justify-content: center; font-size: 96px; line-height: 1; } .tw-face > span { position: relative; animation: tw-tick .09s linear; }
+.tw-show.done .tw-face > span { animation: tw-land .55s cubic-bezier(.2, 1.6, .4, 1) both; }
+.tw-rays { position: absolute; inset: -140px; border-radius: 50%; background: repeating-conic-gradient(rgba(255,224,102,.42) 0 9deg, transparent 9deg 22.5deg); -webkit-mask: radial-gradient(circle, #000 20%, transparent 70%); mask: radial-gradient(circle, #000 20%, transparent 70%); animation: tw-turn 9s linear infinite; }
+.tw-show h2 { position: relative; margin: 0; font-size: clamp(34px, 11vw, 52px); font-weight: 900; color: #fff; text-shadow: 0 4px 0 rgba(0,0,0,.3); word-break: keep-all; } .tw-show.done h2 { animation: tw-land .5s .08s cubic-bezier(.2, 1.6, .4, 1) both; }
+.tw-show p { position: relative; margin: 0; max-width: 340px; font-size: 21px; font-weight: 700; line-height: 1.45; color: #fff; word-break: keep-all; } .tw-show small { position: relative; font-size: 15px; color: #d0bfff; }
+@keyframes tw-tick { from { transform: translateY(-46%); opacity: .3; } } @keyframes tw-land { from { transform: scale(2.6); opacity: 0; } } @keyframes tw-turn { to { transform: rotate(360deg); } }
+.short .tw-face { width: 84px; height: 84px; font-size: 56px; } .short .tw-show { gap: 3px; } .short .tw-show h2 { font-size: 30px; } .short .tw-show p { font-size: 17px; max-width: none; } .short .tw-head { font-size: 17px; } .short .tw-bar { margin-bottom: 3px; padding: 2px 10px; font-size: 13px; } .short .tw-bar b { font-size: 14px; }
+.tw-night { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 4; border-radius: 18px; } .tw-night > div { position: absolute; left: -200vmax; top: -200vmax; width: 400vmax; height: 400vmax; will-change: transform; background: radial-gradient(circle at 50% 50%, transparent 0, transparent min(20vw, 17vh), rgba(6,8,24,.9) min(34vw, 29vh)); }
+.mg-body.tw-dark { position: relative; } .mg-body.tw-dark .mh, .mg-body.tw-dark > .tw-bar { position: relative; z-index: 6; }
+/* 거꾸로 세상 · 흑백 영화: 판만 바꾸고 손가락이 누르는 자리는 그대로 맞는다 */
+.tw-flip :is(.mini-grid5, .mini-color-word, .mt-board, .sk-board, .mst.cake canvas, .fl-man) { rotate: 180deg; }
+@supports not (rotate: 180deg) { .tw-flip :is(.mini-grid5, .mini-color-word, .mt-board, .sk-board, .mst.cake canvas, .fl-man) { transform: rotate(180deg); } }
+.tw-gray :is(.mini-odd, .pr-grid, .sc-area, .mst.dish canvas) { filter: grayscale(1); }
 .mini-lv { padding: 4px 13px; border-radius: 999px; background: rgba(0,0,0,.28); font-weight: 800; font-size: 16px; }
 .mini-lv.hard { background: #c92a2a; }
 .mini-lv.easy { background: #2b8a3e; }

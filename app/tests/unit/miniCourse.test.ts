@@ -16,7 +16,7 @@ const ok = (r: ReturnType<typeof minigames.apply>): MiniState => {
   return r;
 };
 function go(kind: CourseKind, seats = four, seed = 7, s: Partial<MiniSettings> = {}): MiniState {
-  const st = minigames.init({ pick: kind, ...s }, ctx(0, seats), seed);
+  const st = minigames.init({ twist: 'off', pick: kind, ...s }, ctx(0, seats), seed);
   return minigames.tick(st, ctx(INTRO_MS, seats))!;
 }
 const act = (st: MiniState, who: string, v: number, now: number, seats = four) => minigames.apply(st, who, { type: 'result', v }, ctx(now, seats));

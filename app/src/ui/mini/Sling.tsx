@@ -1,7 +1,7 @@
 // 🥔 새총 와르르 화면. 셈은 engine/mini/sling.ts · phys.ts, 그림은 slingArt.ts. 아무 데나 누르고 뒤로 당겼다 놓으면 날아간다.
 // 셈은 1/120초씩 끊어서 돌린다. 느린 폰에서도 같은 만큼 무너진다.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { AMMO, BANG_R, SL_MS, SX, SY, impsLeft, poppable, pop, shoot, slingEnd, slingPeek, startSling, stepSling, type SlEvent, type SlRun } from '../../engine/mini/sling';
+import { AMMO, BANG_R, MOON_G, SL_MS, SX, SY, impsLeft, poppable, pop, shoot, slingEnd, slingPeek, startSling, stepSling, type SlEvent, type SlRun } from '../../engine/mini/sling';
 import { DT } from '../../engine/mini/phys';
 import { slingOf } from '../../engine/miniCourse';
 import { buzz } from '../../sound/sfx';
@@ -18,7 +18,7 @@ const DUST: Record<string, string[]> = { w: ['#e0a458', '#b9742f', '#7b4517'], t
 interface Fx { run: SlRun; clock: number; owe: number; sound: number; bangs: { x: number; y: number; at: number }[]; note: { text: string; c: string; at: number } | null; snap: number; from: [number, number]; f: Frame | null; chain: number; chainAt: number }
 
 export function SlingGame(p: GameProps & { color?: string }) {
-  const lv = p.st.s.level; const set = slingOf(p.st.seed, lv); const R = useRef<Fx>(null as never); R.current ??= { run: startSling(set, lv), clock: 0, owe: 0, sound: 0, bangs: [], note: null, snap: -9e9, from: [SX, SY], f: null, chain: 0, chainAt: -9e9 };
+  const lv = p.st.s.level; const set = slingOf(p.st.seed, lv); const R = useRef<Fx>(null as never); R.current ??= { run: startSling(set, lv, p.st.tw === 'moon' ? MOON_G : undefined), clock: 0, owe: 0, sound: 0, bangs: [], note: null, snap: -9e9, from: [SX, SY], f: null, chain: 0, chainAt: -9e9 };
   const q = R.current; const ps = useRef<Particles>(null as never); ps.current ??= new Particles(fullFx()); const [, draw] = useState(0); const redraw = () => draw((x) => x + 1);
   const c = useCourse(p, () => q.run.score);
   const pull = useRef<{ x0: number; y0: number; x: number; y: number; tick: number } | null>(null); const aim = useRef<{ x: number; y: number; pow: number } | null>(null); const hand = useRef({ a: 28, pow: 80, on: false });
@@ -48,7 +48,7 @@ export function SlingGame(p: GameProps & { color?: string }) {
     drawSling(g, f, bx, by, col, 'front');
     // 기다리는 것들: 새총 밑에 줄을 선다
     r.ammo.slice(r.ready ? 1 : 0).slice(0, 6).forEach((m, i) => { const z = 0.62; drawAmmo(g, X(f, 5 + i * 5.4), f.oy + f.k * 4.6, f.k * z, m, 0); });
-    if (on) { slingPeek(lv, a.x, a.y, a.pow).forEach(([x, y], i, l) => { const m = 1 - (i / l.length) * 0.6; g.globalAlpha = m; g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.arc(X(f, x), Y(f, y), f.k * 0.95 * m + 1, 0, Math.PI * 2); g.fill(); g.fillStyle = a.pow > 0.85 ? '#ff8787' : '#fff3bf'; g.beginPath(); g.arc(X(f, x), Y(f, y), f.k * 0.95 * m, 0, Math.PI * 2); g.fill(); }); g.globalAlpha = 1; label(g, X(f, SX), Y(f, SY + 11), `${Math.round(a.pow * 100)}`, Math.max(15, f.k * 5), '#ffe066'); }
+    if (on) { slingPeek(lv, a.x, a.y, a.pow, r.g).forEach(([x, y], i, l) => { const m = 1 - (i / l.length) * 0.6; g.globalAlpha = m; g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.arc(X(f, x), Y(f, y), f.k * 0.95 * m + 1, 0, Math.PI * 2); g.fill(); g.fillStyle = a.pow > 0.85 ? '#ff8787' : '#fff3bf'; g.beginPath(); g.arc(X(f, x), Y(f, y), f.k * 0.95 * m, 0, Math.PI * 2); g.fill(); }); g.globalAlpha = 1; label(g, X(f, SX), Y(f, SY + 11), `${Math.round(a.pow * 100)}`, Math.max(15, f.k * 5), '#ffe066'); }
     for (const b of q.bangs) drawBang(g, f, b.x, b.y, BANG_R, (q.clock - b.at) / 380); ps.current.draw(g); g.restore();
     const u = pull.current; if (u && aim.current && u.x0 > X(f, SX + 9)) { g.strokeStyle = 'rgba(255,224,102,.75)'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(u.x0, u.y0); g.lineTo(u.x, u.y); g.stroke(); g.fillStyle = 'rgba(255,224,102,.8)'; g.beginPath(); g.arc(u.x, u.y, 12, 0, Math.PI * 2); g.fill(); }
     if (r.mode === 'end' || (c.done && c.left() > 0)) { g.fillStyle = 'rgba(12,16,40,.68)'; g.fillRect(0, 0, w, h); label(g, w / 2, h / 2 - 20, '탑을 모두 무너뜨렸다!', Math.min(30, w * 0.075), '#ffe066'); label(g, w / 2, h / 2 + 22, `${q.run.score.toLocaleString()}점`, Math.min(38, w * 0.1), '#fff'); } else if (q.note && q.clock - q.note.at < 1_400) { const m = (q.clock - q.note.at) / 1_400; g.globalAlpha = Math.min(1, m / 0.08) * Math.min(1, (1 - m) / 0.25); let z = Math.max(20, Math.min(36, w * 0.08)); g.font = `900 ${z}px system-ui, sans-serif`; z *= Math.min(1, (w - 20) / g.measureText(q.note.text).width); label(g, w / 2, Math.max(z, f.oy - f.k * 58), q.note.text, z, q.note.c); g.globalAlpha = 1; }

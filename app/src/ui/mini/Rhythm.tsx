@@ -10,7 +10,7 @@ import { Hud, useCourse, type GameProps } from './common';
 import { Particles } from './particles';
 import { isStopped, sinceTouch } from './playClock';
 import { BLUE, GOLD, RED, drawBear, drawNote, drawPads, drawRoll, drawTail, drawWheel, drawYard, frameRhythm, label, seen, spot, type Frame } from './rhythmArt';
-import { Stage, type Pointer } from './Stage';
+import { Stage, mirrored, type Pointer } from './Stage';
 
 const COUNT = ['하나', '둘', '셋', '넷'];
 const CHEER = ['얼쑤!', '좋다!', '잘한다!', '지화자!', '얼씨구!'];
@@ -67,7 +67,7 @@ export function RhythmGame(p: GameProps) {
   const point = (e: Pointer, w: number) => { if (e.type === 'down') hit(e.x < w / 2 ? 'L' : 'R', e.at); };
   // 키보드: ← F 는 쿵, → J 는 덕, 스페이스는 덩(둘 다)
   const keys = useRef<(e: KeyboardEvent) => void>(() => {}); keys.current = (e) => {
-    if (e.repeat || isStopped() || !c.running()) return; const L = ['ArrowLeft', 'KeyF', 'KeyD'].includes(e.code); const Rr = ['ArrowRight', 'KeyJ', 'KeyK'].includes(e.code); const both = e.code === 'Space' || e.code === 'ArrowDown'; if (!L && !Rr && !both) return; e.preventDefault(); if (L || both) hit('L', e.timeStamp); if (Rr || (both && !one)) hit('R', e.timeStamp);
+    if (e.repeat || isStopped() || !c.running()) return; const L = ['ArrowLeft', 'KeyF', 'KeyD'].includes(e.code); const Rr = ['ArrowRight', 'KeyJ', 'KeyK'].includes(e.code); const both = e.code === 'Space' || e.code === 'ArrowDown'; if (!L && !Rr && !both) return; e.preventDefault(); const turn = mirrored(); if ((turn ? Rr : L) || both) hit('L', e.timeStamp); if ((turn ? L : Rr) || (both && !one)) hit('R', e.timeStamp);
   };
   useEffect(() => { const f = (e: KeyboardEvent) => keys.current(e); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
 
@@ -76,7 +76,7 @@ export function RhythmGame(p: GameProps) {
     <div class="mini-box full rh">
       <Hud c={c} total={courseMs('rhythm', p.st.seed, lv)} calm>🥁 {r.score.toLocaleString()}점 <small>딱 {r.just}{r.combo > 1 ? ` · ${r.combo}연속` : ''}</small></Hud>
       <Stage label={`${one ? '꼬리 끝이 점에 닿는 순간 아무 데나 누르기' : '꼬리 끝이 점에 닿는 순간 누르기. 쿵은 왼쪽, 덕은 오른쪽, 덩은 둘 다'}. 지금 ${r.score}점`} class="rhythm" step={step} draw={paint} onPointer={point}>
-        {!run && !c.done && <span class="mst-tip rh-tip">{one ? '꼬리 끝이 닿는 순간 톡!' : '쿵은 왼쪽 · 덕은 오른쪽 · 덩은 둘 다'}</span>}
+        {!run && !c.done && <span class="mst-tip rh-tip">{one ? '꼬리 끝이 닿는 순간 톡!' : p.st.tw === 'mirror' ? '거꾸로! 쿵은 오른쪽 · 덕은 왼쪽 · 덩은 둘 다' : '쿵은 왼쪽 · 덕은 오른쪽 · 덩은 둘 다'}</span>}
       </Stage>
     </div>
   );

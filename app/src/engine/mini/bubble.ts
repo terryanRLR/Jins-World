@@ -71,6 +71,8 @@ export interface BuRun {
   calm: number;
   sentAt: number;
   sent: number;
+  /** 돌발 규칙 「무지개 방울」: 세 번째 방울마다 무지개 */
+  often: boolean;
   rng: number;
 }
 export type BuCell = { row: number; col: number; x: number; y: number; c: number };
@@ -105,8 +107,8 @@ const trim = (r: BuRun) => { while (r.rows.length && r.rows[r.rows.length - 1].e
 /** 판에 남은 색 가운데 하나 (없는 색은 안 준다) */
 function deal(r: BuRun, lv: MiniLevel): number { const have = [...new Set(r.rows.flat().filter((v) => v >= 1 && v <= 6))].sort(); return have.length ? have[int(r, have.length)] : 1 + int(r, buPlan(lv).colors); }
 
-export function startBubble(seed: number, lv: MiniLevel, score = 0, t = 0): BuRun {
-  const r: BuRun = { t, score, rows: [], short: 0, now: 0, next: 0, fly: null, ready: t, combo: 0, dropAt: t + buPlan(lv).every + 2_000, dives: 0, shots: 0, jam: null, wait: [], calm: 0, sentAt: -99_999, sent: 0, rng: (seed >>> 0) || 1 };
+export function startBubble(seed: number, lv: MiniLevel, score = 0, t = 0, often = false): BuRun {
+  const r: BuRun = { often, t, score, rows: [], short: 0, now: 0, next: 0, fly: null, ready: t, combo: 0, dropAt: t + buPlan(lv).every + 2_000, dives: 0, shots: 0, jam: null, wait: [], calm: 0, sentAt: -99_999, sent: 0, rng: (seed >>> 0) || 1 };
   for (let i = 0; i < 5; i++) rnd(r); for (let i = 0; i < buPlan(lv).rows; i++) pushRow(r, lv); r.now = deal(r, lv); r.next = deal(r, lv); return r;
 }
 export const multOf = (r: BuRun) => (1 + 0.25 * Math.min(COMBO_MAX - 1, Math.max(0, r.combo - 1))) * (r.t >= BU_MS - SUN_MS ? 2 : 1) * (r.jam ? 1.5 : 1);
@@ -132,7 +134,7 @@ export function trace(r: BuRun, aim: number): Omit<Fly, 'at' | 'c'> {
 }
 export const canShoot = (r: BuRun) => !r.fly && r.t >= r.ready && r.t >= 0 && r.t < BU_MS;
 export function shoot(r: BuRun, lv: MiniLevel, aim: number): boolean {
-  if (!canShoot(r)) return false; const p = trace(r, aim); r.fly = { ...p, at: r.t, c: r.now }; r.now = r.next; r.next = deal(r, lv); r.shots += 1; return true;
+  if (!canShoot(r)) return false; const p = trace(r, aim); r.fly = { ...p, at: r.t, c: r.now }; r.now = r.next; r.shots += 1; r.next = r.often && r.shots % 3 === 1 ? RAINBOW : deal(r, lv); return true;
 }
 /** 지금 방울과 다음 방울을 바꾼다 */
 export function swap(r: BuRun): boolean { if (r.now === r.next || r.now === RAINBOW) return false; [r.now, r.next] = [r.next, r.now]; return true; }

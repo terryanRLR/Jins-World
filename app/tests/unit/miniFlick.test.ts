@@ -13,7 +13,7 @@ const seat = (id: string, o: Partial<SeatInfo> = {}): SeatInfo => ({ id, isNpc: 
 const npc = (id: string, n: NpcLevel) => seat(id, { isNpc: true, npcLevel: n });
 const people = P.map((x) => seat(x));
 const wash = (s: MiniState) => minigames.normalize(JSON.parse(JSON.stringify(s)));
-const start = (seats = people, level: MiniState['s']['level'] = 'normal', seed = 5) => wash(minigames.tick(minigames.init({ pick: 'flick', rounds: 1, level }, { now: 0, seats }, seed), { now: INTRO_MS, seats })!);
+const start = (seats = people, level: MiniState['s']['level'] = 'normal', seed = 5) => wash(minigames.tick(minigames.init({ twist: 'off', pick: 'flick', rounds: 1, level }, { now: 0, seats }, seed), { now: INTRO_MS, seats })!);
 const act = (st: MiniState, who: string, a: MiniAction, now: number, seats = people) => { const r = minigames.apply(st, who, a, { now, seats }); if (isError(r)) throw new Error(r.error); return wash(r); };
 /** 손으로 놓은 판: a 왼쪽 · b 오른쪽 · c 위 */
 const table = (stones: string[], o: Partial<Battle> = {}): Battle => ({ ...EMPTY_BATTLE, turn: 1, rad: RAD, cut: RAD, stones, hp: Object.fromEntries(P.map((x, i) => [x, stones.filter((s) => s.startsWith(`${i}:`)).length])), ...o });

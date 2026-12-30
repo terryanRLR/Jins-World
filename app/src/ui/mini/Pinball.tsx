@@ -13,7 +13,7 @@ import { Particles } from './particles';
 import { isStopped, playNow } from './playClock';
 import { X, Y, drawJam, drawTable, framePin, newGlow, type Frame } from './pinballArt';
 import { label } from './siegeArt';
-import { Stage, type Pointer } from './Stage';
+import { Stage, mirrored, type Pointer } from './Stage';
 
 /** 이만큼 넘게 멈췄던 폰은 그동안의 공을 굴리지 않고 새로 시작한다 */
 const LOST_MS = 1_800;
@@ -23,7 +23,7 @@ const RICE = [['#fff6e6', '#f0cfa0'], ['#ffd9e8', '#f08fb8'], ['#d8f3c4', '#86c5
 export function PinballGame(p: BattleProps) {
   const { st, me, players, names } = p; const { bt, seed } = st; const lv = st.s.level; const P = st.participants; const calm = st.s.hinder === 'off'; const now = useRef(p); now.current = p;
   const t0 = useRef(playNow() + untilServer(st.goAt)).current; const t = () => playNow() - t0;
-  const run = useRef<PbRun>(null as never); run.current ??= startPinball(seed, bt.score[me] ?? 0, Math.max(0, t())); const R = run.current; const B = BOARDS[R.board];
+  const run = useRef<PbRun>(null as never); run.current ??= startPinball(seed, bt.score[me] ?? 0, Math.max(0, t()), undefined, st.tw === 'balls'); const R = run.current; const B = BOARDS[R.board];
   const ps = useRef<Particles>(null as never); ps.current ??= new Particles(fullFx()); const V = useRef({ clock: 0, glow: newGlow(), f: null as Frame | null, got: 0, sent: { at: 0, score: 0 }, last: false, met: false, shown: 0, snd: 0, chain: 0, chainAt: 0, banner: null as { text: string; at: number; bad: boolean } | null, hands: new Map<number, 0 | 1>(), keys: [false, false], flips: 0 }).current;
   const [hud, setHud] = useState({ score: R.score, mult: 1, sec: Math.ceil(PB_MS / 1000), hold: true, jam: 0, moon: false }); const done = bt.step === 'show'; const resting = !!players[me]?.brb; const away = useRef(false); if (resting) away.current = true;
   const act: BattleProps['onAction'] = (a) => now.current.onAction(a); const say = (text: string, bad = false) => { V.banner = { text, at: V.clock, bad }; };
@@ -73,7 +73,7 @@ export function PinballGame(p: BattleProps) {
   const step = (dt: number) => {
     V.clock += dt; ps.current.step(dt); const T = Math.min(PB_MS, t()); if (T < 0) return; if (!V.met) { V.met = true; say(`${B.emoji} ${B.name}`); } const q = now.current; const rest = !!q.players[me]?.brb;
     if (!rest && q.st.bt.step !== 'show') {
-      if (away.current || T - R.t > LOST_MS) { const was = away.current; away.current = false; const score = Math.max(R.score, q.st.bt.score[me] ?? 0); Object.assign(R, startPinball(seed + Math.round(T), score, T, R.board), { stars: R.stars, lanes: R.lanes, mult: R.mult }); if (was) say('다시 이어서 해요'); } else if (R.t < PB_MS) show(stepPinball(R, lv, T, calm));
+      if (away.current || T - R.t > LOST_MS) { const was = away.current; away.current = false; const score = Math.max(R.score, q.st.bt.score[me] ?? 0); Object.assign(R, startPinball(seed + Math.round(T), score, T, R.board, R.many), { stars: R.stars, lanes: R.lanes, mult: R.mult }); if (was) say('다시 이어서 해요'); } else if (R.t < PB_MS) show(stepPinball(R, lv, T, calm));
       if (T - V.sent.at > BEAT_MS && R.score !== V.sent.score) tell();
     }
     if (T >= PB_MS && !V.last && !rest) { V.last = true; tell(); S.whistle(); }
@@ -87,7 +87,7 @@ export function PinballGame(p: BattleProps) {
   };
   const point = (e: Pointer, w: number) => { const id = e.id ?? 0; if (e.type === 'down') { if (canDrop(R)) drop(); V.hands.set(id, e.x < w / 2 ? 0 : 1); } else if (e.type === 'up') V.hands.delete(id); else return; hands(); };
   const keys = useRef<(e: KeyboardEvent, on: boolean) => void>(() => {}); keys.current = (e, on) => {
-    const i = ['ArrowLeft', 'z', 'Z', 'ㅋ'].includes(e.key) ? 0 : ['ArrowRight', '/', '?'].includes(e.key) ? 1 : -1; if (i >= 0) { e.preventDefault(); if (e.repeat) return; V.keys[i] = on; hands(); } else if (on && !e.repeat && [' ', 'ArrowDown', 'Enter'].includes(e.key) && !(e.target as HTMLElement | null)?.closest?.('input,textarea,button')) { e.preventDefault(); drop(); }
+    const i = ['ArrowLeft', 'z', 'Z', 'ㅋ'].includes(e.key) ? 0 : ['ArrowRight', '/', '?'].includes(e.key) ? 1 : -1; if (i >= 0) { e.preventDefault(); if (e.repeat) return; V.keys[mirrored() ? 1 - i : i] = on; hands(); } else if (on && !e.repeat && [' ', 'ArrowDown', 'Enter'].includes(e.key) && !(e.target as HTMLElement | null)?.closest?.('input,textarea,button')) { e.preventDefault(); drop(); }
   };
   useEffect(() => { const a = (e: KeyboardEvent) => keys.current(e, true); const b = (e: KeyboardEvent) => keys.current(e, false); const off = () => { V.hands.clear(); V.keys = [false, false]; hands(); }; window.addEventListener('keydown', a); window.addEventListener('keyup', b); window.addEventListener('blur', off); return () => { window.removeEventListener('keydown', a); window.removeEventListener('keyup', b); window.removeEventListener('blur', off); }; }, []);
 

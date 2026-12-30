@@ -48,8 +48,8 @@ export function FireOutLayer(props: { fire: FireOut | null; names: Record<string
       setShow({ x: b.left + b.width / 2, y: b.top + b.height / 2, id: f.at });
       setTimeout(() => setShow((s) => (s?.id === f.at ? null : s)), 2200);
     }
-    const who = f.by.map((s) => props.names[s] ?? '?').join(', ');
-    const out = props.names[f.out] ?? '?';
+    const who = f.by.map((s) => props.names[s] ?? '나간 사람').join(', ');
+    const out = props.names[f.out] ?? '나간 사람';
     props.onText(who ? `🧯 ${iga(who)} ${out}의 ${f.n}연승 불을 껐어요!` : `🧯 ${out}의 ${f.n}연승이 끝났어요`);
     play('splash');
   }, [props.fire?.at]);

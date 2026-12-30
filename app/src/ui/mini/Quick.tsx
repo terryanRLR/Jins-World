@@ -32,7 +32,7 @@ function Dial(props: { ms: number; hide: boolean; target: number; stopped: boole
   );
 }
 export function Stopwatch(p: GameProps) {
-  const target = targetOf(p.st.seed, p.st.s.level); const show = stopShow(p.st.s.level);
+  const target = targetOf(p.st.seed, p.st.s.level); const show = p.st.tw === 'blind' ? 0 : stopShow(p.st.s.level);
   const c = useCourse(p, () => STOP_NONE);
   const [at, setAt] = useState<number | null>(null);
   const fx = useFx(); const face = useRef<HTMLDivElement>(null);

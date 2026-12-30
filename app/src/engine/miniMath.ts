@@ -297,13 +297,13 @@ export interface NunchiGroup {
  * 누른 시각 순서로 줄 세워 판정한다. 받은 순서와 상관없이 같은 결과가 나온다.
  * 앞 사람과 0.3초 안에 누르면 같은 무리 → 둘 다(모두) 탈락, 그 숫자는 다음 사람이 다시 누른다.
  */
-export function judgeNunchi(presses: Press[]): NunchiGroup[] {
+export function judgeNunchi(presses: Press[], same = NUNCHI_SAME_MS): NunchiGroup[] {
   const sorted = [...presses].sort((a, b) => a.at - b.at || (a.seat < b.seat ? -1 : 1));
   const groups: NunchiGroup[] = [];
   let lastAt = -Infinity;
   for (const p of sorted) {
     const g = groups[groups.length - 1];
-    if (g && p.at - lastAt < NUNCHI_SAME_MS) {
+    if (g && p.at - lastAt < same) {
       g.seats.push(p.seat);
       g.clash = true;
     } else {
