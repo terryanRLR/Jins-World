@@ -62,7 +62,7 @@ export function spanTag(kind: MiniKind | '', lv: MiniLevel, s: { life?: unknown;
   if (!kind) return null; const sp = spanOf(kind, s);
   if (sp.life) return kind === 'zoo' ? { emoji: '❤️', title: '목숨제', text: `${LIFE_LOSS.zoo} 하트를 잃어요. 끝까지 버틴 사람이 이겨요.` } : { emoji: '❤️', title: `목숨제 · 하트 ${heartsOf(lv)}개`, text: `${LIFE_LOSS[kind]} 하트를 잃어요. 길어도 ${spanText(sp.ms)}!` };
   const no = fixLife(s.life) === 'life' ? '이 게임은 목숨제가 없어서 시간제로 해요.' : '';
-  if (sp.ms) return { emoji: '⏱', title: `이번 판은 ${spanText(sp.ms)}`, text: [no, LONG_NOTE[kind]].filter(Boolean).join(' ') || '뒤로 갈수록 새 판이 나와요.' };
+  if (sp.ms) return { emoji: '⏱', title: `이번 판은 ${spanText(sp.ms)}`, text: [no, LONG_NOTE[kind]].filter(Boolean).join(' ') || (sp.ms > 90_000 ? '뒤로 갈수록 새 판이 나와요.' : '짧고 빠르게!') };
   return no || fixTime(s.time) ? { emoji: '⏱', title: '원래 시간대로', text: no || '이 게임은 시간을 못 바꿔요.' } : null;
 }
 /** 고르는 화면의 「이기는 법」 뒤에 붙는 말 */
