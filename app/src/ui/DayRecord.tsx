@@ -8,7 +8,7 @@ import { serverNow } from '../net/time';
 import { GameLabel } from './GameIcon';
 import { gameTitleOf as gameTitle } from '../engine/registry';
 import {
-  type DayRecord, funStats, mvp, normalizeRecord, standings, topHighlights,
+  type DayRecord, funStats, mvpText, mvps, normalizeRecord, resultText, standingText, standings, topHighlights,
 } from '../engine/record';
 
 const clock = (at: number) => {
@@ -42,18 +42,18 @@ export function DayRecordSheet(props: { code: string; names: Record<string, stri
   } else if (!rec || (Object.keys(rec.games).length === 0 && rec.hl.length === 0 && Object.keys(rec.c).length === 0)) {
     body = <p class="hint">아직 기록이 없어요. 게임을 한 판 끝내면 여기에 쌓여요.</p>;
   } else {
-    const best = mvp(rec);
+    const best = mvps(rec);
     const table = standings(rec);
     const fun = funStats(rec);
     const hl = topHighlights(rec);
     const games = Object.values(rec.games).sort((a, b) => a.at - b.at);
     body = (
       <>
-        {best && (
+        {best.length > 0 && (
           <div class="rec-mvp">
             <div class="rec-mvp-crown">👑 오늘의 MVP</div>
-            <div class="rec-mvp-name">{nameOf(best.seat)}</div>
-            <div class="hint">{best.wins}번 1등 · 배틀칩 {signed(best.net)} 🪙</div>
+            <div class="rec-mvp-name">{best.map((s) => nameOf(s.seat)).join(' · ')}</div>
+            <div class="hint">{best.length > 1 ? '나란히 ' : ''}{mvpText(best[0])}</div>
           </div>
         )}
 
@@ -75,11 +75,11 @@ export function DayRecordSheet(props: { code: string; names: Record<string, stri
 
         {table.length > 0 && (
           <section>
-            <h3>🪙 오늘 배틀칩</h3>
+            <h3>🏅 오늘 성적</h3>
             <ul class="rec-list">
               {table.map((s) => (
                 <li key={s.seat} class={`rec-row${s.seat === props.mySeat ? ' me' : ''}`}>
-                  <b>{nameOf(s.seat)}</b> <span class="hint">{s.games}판 중 {s.wins}번 1등</span> <b class="rec-net">{signed(s.net)} 🪙</b>
+                  <b>{nameOf(s.seat)}</b> <span class="hint">{standingText(s)}</span> {s.chips > 0 && <b class="rec-net">{signed(s.net)} 🪙</b>}
                 </li>
               ))}
             </ul>
@@ -93,7 +93,7 @@ export function DayRecordSheet(props: { code: string; names: Record<string, stri
               {games.map((g) => (
                 <li key={g.at}>
                   <span class="rec-time">{clock(g.at)}</span> <GameLabel text={gameTitle(g.game)} />
-                  {' · '}{g.win.length > 0 ? `🏆 ${g.win.map(nameOf).join(', ')}` : '아무도 못 벌었어요'}
+                  {' · '}{resultText(g, nameOf)}
                 </li>
               ))}
             </ul>

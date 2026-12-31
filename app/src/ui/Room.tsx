@@ -97,7 +97,7 @@ import { SharePhoto } from './SharePhoto';
 import { LateModal, RestScreen, RestSheet, askText, useRestTick } from './Rest';
 import { stopPlay } from './mini/playClock';
 import { NO_PAUSE, aloneIn, fixPause, gameClock, gameTimeOf, isHidden, isResting } from '../engine/pause';
-import { gameEntry } from '../engine/record';
+import { endedAt, gameEntry } from '../engine/record';
 import { fileName, resultCard } from '../engine/shareCard';
 import { RULE_CARDS } from '../engine/ruleCards';
 import { BLOCK_TEXT, THROW_COOLDOWN_MS, npcReaction, throwBlock, type Throwable } from '../engine/throwing';
@@ -393,7 +393,7 @@ export function Room(props: {
   // 연승 불꽃 (설계안 7-5)
   const fireState = useStreak(code, !!mySeat);
   // 끝난 게임의 결과 (사진으로 저장용, 설계안 7-3)
-  const resultEntry = st && st.phase === 'final' ? gameEntry(st as unknown as Parameters<typeof gameEntry>[0], (st.log?.[st.log.length - 1]?.at ?? serverNow() - pz.shift) + pz.shift) : null;
+  const resultEntry = st && st.phase === 'final' ? gameEntry(st as unknown as Parameters<typeof gameEntry>[0], endedAt(st as unknown as Parameters<typeof endedAt>[0], serverNow())) : null;
   const [settings, setSettings] = useState(loadSettings());
   // 대기실로 돌아온 뒤에도 룰 카드를 바꿀 수 있게: 방금 끝난 판의 것만
   const lobbyCard = useMemo(() => {

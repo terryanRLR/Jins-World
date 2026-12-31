@@ -17,7 +17,7 @@ import { loadSeen, saveSeen } from '../profile/store';
 import { cardFits, pickedCard } from '../engine/ruleCards';
 import { isHidden, pauseOf } from '../engine/pause';
 import {
-  type DayRecord, addGame, gameEntry, newLines, normalizeRecord, tally, tallyThrow,
+  type DayRecord, addGame, endedAt, gameEntry, newLines, normalizeRecord, tally, tallyThrow,
 } from '../engine/record';
 import { awayMs, type Presence } from './takeover';
 import type { Meta, Player } from './room';
@@ -116,6 +116,8 @@ export class Referee {
     }
     const rec = await get(ref(db, `${this.base}/record`)).catch(() => null);
     this.rec = normalizeRecord(rec?.val(), serverNow());
+    // 앞 심판이 끝난 게임을 적기 전에 나갔을 수 있다. 같은 판이면 번호가 같아서 두 번 안 적힌다
+    if (this.full && this.noteEnd(this.full)) this.flushRecord();
     this.offs.push(
       // 던지기를 센다 (오늘의 기록: 토마토를 가장 많이 맞은 사람)
       onChildAdded(query(ref(db, `${this.base}/fx`), orderByChild('at'), startAt(serverNow() - 1500)), (c) => {
@@ -251,11 +253,15 @@ export class Referee {
     const lines = newLines(prev?.game === next.game ? prev.log : [], next.log).map((e) => ({ ...e, at: e.at + pauseOf(next).shift }));
     // 연승 불꽃 · 명장면은 바로 보이게 곧장 쓴다 (설계안 7-5)
     if (tally(this.rec, lines, next as BaseState & Record<string, unknown>, names)) this.flushRecord();
-    const phase = (next as { phase?: string }).phase;
-    if (phase === 'final' && (prev as { phase?: string } | null)?.phase !== 'final') {
-      const g = gameEntry(next as BaseState & { bank?: Record<string, Chips> }, serverNow());
-      if (g && addGame(this.rec, `s${this.session}`, g)) this.recDirty = true;
-    }
+    // 끝난 게임도 바로 쓴다: 결과 화면을 보고 바로 나가는 심판이 많다
+    if ((prev as { phase?: string } | null)?.phase !== 'final' && this.noteEnd(next)) this.flushRecord();
+  }
+
+  /** 끝난 게임이면 한 판을 적는다. 새로 적었으면 true */
+  private noteEnd(st: BaseState): boolean {
+    if (!this.rec || (st as { phase?: string }).phase !== 'final') return false;
+    const g = gameEntry(st as BaseState & { bank?: Record<string, Chips> }, endedAt(st, serverNow()));
+    return !!g && addGame(this.rec, `s${this.session}`, g);
   }
 
   private flushRecord() {
