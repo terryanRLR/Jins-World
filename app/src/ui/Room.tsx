@@ -65,6 +65,7 @@ import { BloomGame } from './BloomGame';
 import { BunsikGame } from './BunsikGame';
 import { KimjangGame } from './KimjangGame';
 import { KongGame } from './KongGame';
+import { CockpitGame } from './CockpitGame';
 import { RingGame } from './RingGame';
 import { TankGame } from './TankGame';
 import { openLive } from '../net/live';
@@ -75,6 +76,7 @@ import type { TankView } from '../engine/tank/run';
 import type { BunsikView } from '../engine/bunsik';
 import type { KimjangView } from '../engine/kimjang';
 import type { KongView } from '../engine/kong';
+import type { CockpitView } from '../engine/cockpit';
 import { GostopGame } from './GostopGame';
 import type { YachtState } from '../engine/yacht';
 import { YachtGame } from './YachtGame';
@@ -103,7 +105,7 @@ import { RULE_CARDS } from '../engine/ruleCards';
 import { BLOCK_TEXT, THROW_COOLDOWN_MS, npcReaction, throwBlock, type Throwable } from '../engine/throwing';
 
 /** 소리 · 요약에 쓰는 게임 상태의 공통 부분 */
-type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | ThiefView | LiarView | HulaView | SevenView | HoldemView | IndianView | LiarFindView | TycoonView | SevensView | YachtView | YutView | ChosungView | BingoView | SeotdaView | RelayView | MyWordsView | MafiaView | DotsView | KartView | BloomView | BunsikView | KimjangView | KongView | TankView | RingView | GostopView | MiniView) & { session?: number };
+type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | ThiefView | LiarView | HulaView | SevenView | HoldemView | IndianView | LiarFindView | TycoonView | SevensView | YachtView | YutView | ChosungView | BingoView | SeotdaView | RelayView | MyWordsView | MafiaView | DotsView | KartView | BloomView | BunsikView | KimjangView | KongView | CockpitView | TankView | RingView | GostopView | MiniView) & { session?: number };
 type MiniView = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue' | 'bots' | 'bellX' | 'picX'> & MiniMarks;
 type OnecardView = Omit<OnecardState, 'rng' | 'deck' | 'hands' | 'callNpc'>;
 type ThiefView = Omit<ThiefState, 'rng' | 'hands' | 'tag'>;
@@ -637,6 +639,13 @@ export function Room(props: {
                 state={st as KimjangView | null} {...table}
                 clock={() => gameClock(pzRef.current, serverNow())}
                 live={(on) => openLive(code, mySeat, on)}
+                onAction={(a) => { void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
+              />
+            ) : d.meta.game === 'cockpit' ? (
+              // 빠른 길(net/live.ts)은 안 쓴다: 다 누른 것만 보내서 심판의 답으로 넉넉하다
+              <CockpitGame
+                state={st as CockpitView | null} {...table}
+                clock={() => gameClock(pzRef.current, serverNow())}
                 onAction={(a) => { void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
               />
             ) : d.meta.game === 'kong' ? (
