@@ -76,8 +76,8 @@ export const GAMES: Record<string, AnyRules> = {
   practice: withPause(practice) as unknown as AnyRules,
 };
 
-/** 룰 카드 · 쉬는 시간(2)처럼 모든 게임에 걸친 규칙이 바뀌면 올린다 */
-const SHARED_RULES_VERSION = 2;
+/** 룰 카드 · 쉬는 시간(2) · 온 가족 운동회(3)처럼 모든 게임에 걸친 규칙이 바뀌면 올린다 */
+const SHARED_RULES_VERSION = 3;
 
 /** 대기실 게임 묶음 (확장안 3-1 · 5-1): 게임이 늘어도 어르신이 찾기 쉽게 탭으로 나눈다. 게임이 없는 묶음은 안 보인다 */
 export type GameCat = 'dice' | 'card' | 'mini' | 'party' | 'board';

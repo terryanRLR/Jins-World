@@ -116,8 +116,8 @@ export function dayCard(
 }
 
 /** 파일 이름 (카톡에서 보기 좋게) */
-export function fileName(kind: 'result' | 'day', at: number): string {
+export function fileName(kind: 'result' | 'day' | 'fest', at: number): string {
   const d = new Date(at);
   const p = (n: number) => String(n).padStart(2, '0');
-  return `jins-world-${kind === 'day' ? '오늘의기록' : '결과'}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.png`;
+  return `jins-world-${kind === 'day' ? '오늘의기록' : kind === 'fest' ? '운동회' : '결과'}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.png`;
 }

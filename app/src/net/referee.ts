@@ -20,6 +20,7 @@ import {
   type DayRecord, addGame, endedAt, gameEntry, newLines, normalizeRecord, tally, tallyThrow,
 } from '../engine/record';
 import { awayMs, type Presence } from './takeover';
+import { type Fest, type FestAct, type FestCtx, type FestMove, actFest, board, festSettings, normalizeFest, tickFest } from '../engine/fest';
 import type { Meta, Player } from './room';
 
 export interface RoomView {
@@ -69,6 +70,8 @@ export class Referee {
   private held: string[] = [];
   /** 마지막으로 쓴 상태 (오늘의 기록은 쓴 것끼리 견준다) */
   private saved: BaseState | null = null;
+  /** 운동회: 방금 쓴 것. 화면이 방의 값을 아직 옛것으로 들고 있을 때 이것을 쓴다 */
+  private fest: Fest | null = null;
 
   constructor(
     private code: string,
@@ -185,6 +188,9 @@ export class Referee {
       update(ref(getDb(), this.base), { ...drop, [`errors/${a.seat}`]: { msg, at: serverTimestamp() } });
 
     // 실시간 게임의 자리 소식은 늦게 와도 알림 없이 버린다 (대기실로 돌아간 다음에 몇 개가 더 온다)
+    if (a.type === 'fest') return this.festAction(a, player, drop);
+    // 운동회의 사이 화면에서는 끝난 게임의 늦은 소식을 조용히 버린다
+    if (meta?.status === 'playing' && (this.festNow()?.step ?? 'play') !== 'play') return void (await update(ref(getDb(), this.base), drop));
     if (a.type === 'at' && (meta?.status !== 'playing' || !this.full || this.session !== meta.session)) return void (await update(ref(getDb(), this.base), drop));
     if (!player || player.uid !== a.uid) return fail('이 자리의 주인이 아니에요');
     if (a.type === 'card' && meta?.status === 'lobby' && this.full && this.session === meta.session) return this.lateCard(a, drop, fail);
@@ -224,6 +230,13 @@ export class Referee {
       if (this.held.length) { const drop = Object.fromEntries(this.held.map((k) => [`actions/${k}`, null])); this.held = []; await update(ref(getDb(), this.base), drop); }
       return;
     }
+    const fest = this.festNow();
+    if (fest) {
+      const move = tickFest(fest, this.festCtx());
+      if (move) return this.festCommit(move);
+      // 사이 화면이거나, 방금 연 종목이 아직 내 화면에 안 왔으면 게임을 돌리지 않는다
+      if (fest.step !== 'play' || meta.session !== fest.s) return;
+    }
     const rules = this.rules();
     if (!rules) return;
     const ctx = this.ctx();
@@ -233,8 +246,9 @@ export class Referee {
       this.session = meta.session;
       const settings = {
         ...(rules.defaultSettings as object),
-        ...(this.view().settings?.[meta.game] ?? {}),
-        ...(card && cardFits(card, meta.game) ? { _card: card } : {}),
+        ...(fest ? {} : this.view().settings?.[meta.game] ?? {}),
+        // 운동회는 종목마다 정해 둔 짧은 규칙으로 한다. 룰 카드는 안 붙인다
+        ...(fest ? festSettings(fest, this.view().settings?.[meta.game], ctx.seats, newSeed()) : card && cardFits(card, meta.game) ? { _card: card } : {}),
       };
       await this.commit(rules.init(settings, ctx, newSeed()));
       return;
@@ -242,6 +256,42 @@ export class Referee {
     const next = rules.tick(this.full, ctx);
     if (next) await this.commit(next);
     else if (this.held.length) await this.commit(this.full);
+  }
+
+  // ── 🏅 온 가족 운동회 (engine/fest.ts) ──
+  private festNow(): Fest | null {
+    const meta = this.view().meta; const f = meta?.status === 'playing' ? normalizeFest(meta.fest) : null;
+    return f && this.fest && this.fest.id === f.id && this.fest.rev > f.rev ? this.fest : f;
+  }
+  private festCtx(): FestCtx {
+    const v = this.view(); const now = serverNow();
+    return { now, seats: seatInfos(v, now), players: v.players, approval: v.meta?.approvalInLobby, full: this.full, session: this.session, room: Math.max(v.meta?.session ?? 0, this.festNow()?.s ?? 0), seen: this.seen.fest ?? [], seed: newSeed() };
+  }
+  private async festAction(a: { seat: string; uid: string } & Record<string, unknown>, player: Player | undefined, drop: Record<string, unknown>) {
+    const f = this.festNow(); const host = this.view().meta?.host?.uid === a.uid; const act = a.do as FestAct;
+    // 구경하는 사람은 못 누른다. 방장은 구경하면서도 진행할 수 있다
+    const can = !!player && player.uid === a.uid && (player.role === 'player' || (host && act !== 'ok' && act !== 'no'));
+    const move = f && can ? actFest(f, a.seat, act, host, this.festCtx()) : null;
+    if (move) return this.festCommit(move, drop);
+    await update(ref(getDb(), this.base), drop);
+  }
+  /** 운동회의 걸음 하나를 방에 쓴다. 게임을 여는 것까지 한 번에 써서 심판이 그사이 바뀌어도 어긋나지 않는다 */
+  private async festCommit(m: FestMove, extra: Record<string, unknown> = {}) {
+    const up: Record<string, unknown> = { ...extra, 'meta/fest': clean(m.f) };
+    if (m.open) { up['meta/game'] = m.open.game; up['meta/session'] = m.open.session; }
+    if (m.close) up['meta/session'] = m.close;
+    for (const s of m.sit ?? []) up[`players/${s}/role`] = 'player';
+    // 모아 둔 게임 소식은 게임이 끝났으니 지운다
+    if (m.f.step !== 'play' && this.held.length) { for (const k of this.held) up[`actions/${k}`] = null; this.held = []; }
+    if (m.used) { this.seen = mergeSeen(this.seen, { fest: m.used }); up['secret/seen'] = clean(this.seen); saveSeen(this.seen); }
+    this.fest = m.f;
+    await update(ref(getDb(), this.base), up);
+    if (m.f.step === 'end' && m.close && this.rec) this.festRecord(m.f);
+  }
+  /** 우승은 오늘의 기록에 명장면 한 줄로. 종목 하나하나는 이미 한 판씩 적혀 있어서 따로 세지 않는다 */
+  private festRecord(f: Fest) {
+    const top = board(f).filter((x) => x.place === 1 && x.total > 0); if (!this.rec || !top.length || !f.log.some((l) => !l.skip)) return;
+    this.rec.hl = [{ at: serverNow(), t: `🏅 운동회 우승: ${top.map((x) => f.who[x.seat].n).join(', ')} (${top[0].total}점)`, s: 5 }, ...this.rec.hl].slice(0, 6); this.flushRecord();
   }
 
   /** 새 기록 줄 · 끝난 게임을 오늘의 기록에 더한다 */
