@@ -11,8 +11,8 @@ export const ZOO_MS = 110_000;
 /** 점수 내기는 조금 짧게 */
 export const ZOO_SCORE_MS = 90_000;
 /** 심판이 받아 주는 가장 큰 점수 */
-export const ZOO_SCORE_MAX = 99_999;
-export const zooMs = (sc: boolean) => (sc ? ZOO_SCORE_MS : ZOO_MS);
+export const ZOO_SCORE_MAX = 299_999;
+export const zooMs = (sc: boolean, ms = 0) => (sc ? ms || ZOO_SCORE_MS : ZOO_MS);
 /** 바꾸는 시간 · 한 번 터지고 내려오는 시간. 화면도 이 빠르기로 보여 주고, 그동안은 아무도 못 바꾼다 */
 export const ZOO_SWAP_MS = 130;
 export const ZOO_STEP_MS = 390;

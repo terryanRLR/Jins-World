@@ -13,7 +13,7 @@ const seat = (id: string, o: Partial<SeatInfo> = {}): SeatInfo => ({ id, isNpc: 
 const npc = (id: string, npcLevel: NpcLevel) => seat(id, { isNpc: true, npcLevel });
 const P = ['a', 'b', 'c']; const people = P.map((x) => seat(x));
 const wash = (s: MiniState) => minigames.normalize(JSON.parse(JSON.stringify(s)));
-const start = (seats = people, level: MiniState['s']['level'] = 'normal', seed = 5, o: Partial<MiniState['s']> = { zoo: 'last' }) => wash(minigames.tick(minigames.init({ twist: 'off', pick: 'zoo', rounds: 1, level, ...o }, { now: 0, seats }, seed), { now: INTRO_MS, seats })!);
+const start = (seats = people, level: MiniState['s']['level'] = 'normal', seed = 5, o: Partial<MiniState['s']> = { life: 'life' }) => wash(minigames.tick(minigames.init({ twist: 'off', pick: 'zoo', rounds: 1, level, ...o }, { now: 0, seats }, seed), { now: INTRO_MS, seats })!);
 const act = (st: MiniState, who: string, a: MiniAction, now: number, seats = people) => { const r = minigames.apply(st, who, a, { now, seats }); if (isError(r)) throw new Error(r.error); return wash(r); };
 /** 쉬움(6×6) 판을 그려서 만든다 */
 const board = (...rows: string[]): ZooRun => ({ ...startZoo(3, 'easy'), cells: rows.join('') });
@@ -98,8 +98,8 @@ describe('🐾 막판에도 손쓸 수 있다 (가족 피드백 2026-12-25)', ()
 });
 
 describe('🐾 점수 내기', () => {
-  const S = { zoo: 'score' } as const;
-  it('기본은 점수 내기이고 90초다. 옛 방의 모르는 값도 점수 내기로', () => { const st = start(people, 'normal', 5, {}); expect(st.s).toMatchObject({ zoo: 'score', hinder: 'on' }); expect(st.endAt - st.goAt).toBe(ZOO_SCORE_MS); expect(st.bt.score).toEqual({ a: 0, b: 0, c: 0 }); expect(start().bt.score).toEqual({}); });
+  const S = { life: 'time' } as const;
+  it('기본은 점수 내기이고 90초다. 옛 방의 모르는 값도 점수 내기로', () => { const st = start(people, 'normal', 5, {}); expect(st.s).toMatchObject({ life: 'time', hinder: 'on' }); expect(st.endAt - st.goAt).toBe(ZOO_SCORE_MS); expect(st.bt.score).toEqual({ a: 0, b: 0, c: 0 }); expect(start().bt.score).toEqual({}); });
   it('크게 · 이어서 · 연속으로 터뜨릴수록 점수가 크다', () => {
     const e = (n: number) => Array(n).fill(0); expect(stepScore({ chain: 1, eat: e(3), burrs: [] })).toBe(30); expect(stepScore({ chain: 1, eat: e(4), burrs: [] })).toBe(45); expect(stepScore({ chain: 2, eat: e(3), burrs: e(2) })).toBe(80); expect(stepScore({ chain: 9, eat: e(3), burrs: [] })).toBe(150); expect([1, 2, 7, 50].map(comboScore)).toEqual([0, 5, 30, 30]);
     const run = { ...board('aacdde', 'bdadee', ...CALM.slice(2)), sc: true }; const m = playZoo(run, 3, 'easy', 2, 8, 0)!; expect(m.gain).toBe(m.steps.reduce((s, x) => s + stepScore(x), 0)); expect(run.score).toBe(m.gain);
@@ -110,7 +110,7 @@ describe('🐾 점수 내기', () => {
   });
   it('점수가 높은 사람이 이긴다. 끝난 뒤에 닿은 마지막 점수도 받고, 점수는 줄지 않는다', () => {
     let st = start(people, 'normal', 5, S); const t0 = st.goAt; st = act(st, 'a', { type: 'send', n: 2, load: 1, score: 400 }, t0 + 9_000); st = act(st, 'a', { type: 'beat', load: 1, score: 100 }, t0 + 9_500); expect(st.bt.score.a).toBe(400); st = act(st, 'b', { type: 'beat', load: 9, score: 300 }, t0 + 10_000);
-    for (const score of [NaN, undefined, -5]) expect(act(st, 'a', { type: 'beat', load: 1, score }, t0 + 11_000).bt.score.a).toBe(400); expect(act(st, 'c', { type: 'beat', load: 0, score: 1e9 }, t0 + 11_000).bt.score.c).toBeLessThan(1e5);
+    for (const score of [NaN, undefined, -5]) expect(act(st, 'a', { type: 'beat', load: 1, score }, t0 + 11_000).bt.score.a).toBe(400); expect(act(st, 'c', { type: 'beat', load: 0, score: 1e9 }, t0 + 11_000).bt.score.c).toBeLessThan(3e5);
     expect(act(st, 'a', { type: 'out', v: 9_000 }, t0 + 12_000)).toEqual(st); expect(act(st, 'a', { type: 'hurt', v: 1 }, t0 + 12_000)).toEqual(st);
     st = wash(minigames.tick(st, { now: st.endAt, seats: people })!); expect(st.bt.step).toBe('show'); st = act(st, 'b', { type: 'send', n: 3, load: 0, score: 900 }, st.endAt + 700); st = wash(minigames.tick(st, { now: st.endAt + SCORE_LAST_MS, seats: people })!); expect(st.phase).toBe('result'); expect(st.rank).toEqual({ b: 1, a: 2, c: 3 });
   });
@@ -158,9 +158,9 @@ describe('🐾 NPC 끼리', () => {
     expect(mean(by.easy)).toBeGreaterThan(mean(by.normal)); expect(mean(by.normal)).toBeGreaterThan(mean(by.hard)); for (const n of [2, 5, 8]) { const g = play(Array.from({ length: n }, (_, i) => (['normal', 'hard', 'easy'] as const)[i % 3]), level, n); expect(g.rank).toContain(1); expect(g.size).toBeLessThan(3_500); }
   }, 60_000);
   it.each(MINI_LEVELS)('%s 점수 내기: 아무도 안 떨어지고 제시간에 끝나고, 잘하는 순서로 점수가 높다. 방해를 꺼도 같다', (level) => {
-    for (const hinder of ['on', 'off'] as const) { const by: Record<string, number[]> = { easy: [], normal: [], hard: [] }; for (let s = 0; s < 10; s++) { const g = play(['easy', 'normal', 'hard'], level, s * 31 + 1, { zoo: 'score', hinder }); expect(g.st.bt.out).toEqual({}); expect(g.sec).toBeLessThan((ZOO_SCORE_MS + SCORE_LAST_MS) / 1000 + 1.1); (['easy', 'normal', 'hard'] as const).forEach((n, i) => by[n].push(g.st.bt.score[`s${i}`])); }
+    for (const hinder of ['on', 'off'] as const) { const by: Record<string, number[]> = { easy: [], normal: [], hard: [] }; for (let s = 0; s < 10; s++) { const g = play(['easy', 'normal', 'hard'], level, s * 31 + 1, { life: 'time', hinder }); expect(g.st.bt.out).toEqual({}); expect(g.sec).toBeLessThan((ZOO_SCORE_MS + SCORE_LAST_MS) / 1000 + 1.1); (['easy', 'normal', 'hard'] as const).forEach((n, i) => by[n].push(g.st.bt.score[`s${i}`])); }
       expect(mean(by.hard)).toBeGreaterThan(mean(by.normal)); expect(mean(by.normal)).toBeGreaterThan(mean(by.easy)); expect(mean(by.easy)).toBeGreaterThan(300); }
-    expect(play(Array(8).fill('hard'), level, 3, { zoo: 'score' }).size).toBeLessThan(3_700);
+    expect(play(Array(8).fill('hard'), level, 3, { life: 'time' }).size).toBeLessThan(3_700);
   }, 60_000);
   it('같은 실력이면 앉은 자리는 상관없다', () => { const w = [0, 0, 0, 0]; for (let s = 0; s < 60; s++) play(['normal', 'normal', 'normal', 'normal'], 'normal', s * 17 + 3).rank.forEach((r, i) => { if (r === 1) w[i]++; }); for (const x of w) expect(x).toBeGreaterThan(5); }, 60_000);
 });

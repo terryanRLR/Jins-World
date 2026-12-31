@@ -1,6 +1,6 @@
 // 🍱 반찬 맞추기 화면. 셈은 engine/mini/sidedish.ts. 옆으로 밀거나, 하나를 누르고 이웃을 눌러서 바꾼다.
 import { useRef, useState } from 'preact/hooks';
-import { SD_MS, adjacent, hintOf, playSide, sidePlan, startSide, unstick, type Dish, type SideRun, type SideStep } from '../../engine/mini/sidedish';
+import { adjacent, hintOf, playSide, sidePlan, startSide, unstick, type Dish, type SideRun, type SideStep } from '../../engine/mini/sidedish';
 import { buzz } from '../../sound/sfx';
 import * as S from '../../sound/miniSound';
 import { fullFx } from '../Moments';
@@ -113,7 +113,7 @@ export function Dishes(p: GameProps) {
   };
   return (
     <div class="mini-box full">
-      <Hud c={c} total={SD_MS}>🍱 {c.done ? R.score : hud}점</Hud>
+      <Hud c={c} total={c.ms}>🍱 {c.done ? R.score : hud}점</Hud>
       <Stage label="같은 반찬 셋을 나란히 놓기" class="dish" step={step} draw={draw} onPointer={point}>
         {c.t() < 0 && <span class="mst-tip">👆 반찬을 옆으로 밀어요. 같은 것 셋이면 냠냠!</span>}
       </Stage>

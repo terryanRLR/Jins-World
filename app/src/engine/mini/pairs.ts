@@ -4,6 +4,7 @@
 import type { MiniLevel } from '../miniMath';
 import type { NpcLevel } from '../types';
 import { picker, type Pick } from './pick';
+import { PLAIN, manyFor, tailOf, type Span } from './span';
 
 export const PR_MS = 75_000;
 /** 짝 하나 · 이어서 맞힐 때마다 더 · 많아야 · 한 판을 다 찾으면 */
@@ -31,9 +32,11 @@ const PLAN: Record<MiniLevel, { size: [number, number][]; show: number[]; twin: 
 export const pairPlan = (lv: MiniLevel) => PLAN[lv];
 export const samePic = (a: Card, b: Card) => a.pic === b.pic && a.hue === b.hue;
 
-export function pairSet(seed: number, lv: MiniLevel): PairBoard[] {
+export function pairSet(seed: number, lv: MiniLevel, sp: Span = PLAIN): PairBoard[] {
   const p = picker(seed); const plan = PLAN[lv]; let bag: string[] = [];
-  return plan.size.map(([w, h], k) => {
+  // 긴 판: 큰 판 사이에 가끔 작은 판이 끼어서 숨을 돌린다
+  const n = manyFor(plan.size.length, PR_MS, sp); const size = Array.from({ length: n }, (_, k) => plan.size[k] ?? plan.size[k % 3 === 0 ? 1 : plan.size.length - 1 - (k % 2)]);
+  return size.map(([w, h], k) => {
     const n = (w * h) / 2; const faces: Card[] = []; const used = new Set<string>();
     while (faces.length < n) {
       if (!bag.length) bag = p.shuffle(PICS); const pic = bag.pop()!; if (used.has(pic)) continue; used.add(pic); faces.push({ pic, hue: 0 });
@@ -70,10 +73,10 @@ export function nextBoard(set: PairBoard[], r: PairRun): boolean {
 }
 
 /** 결과 숫자: 점수 × 1000 + 마지막 짝을 찾고 남은 시간(0.1초) */
-export const pairPack = (score: number, last: number) => score * 1000 + (score > 0 ? Math.max(0, Math.min(999, Math.floor((PR_MS - last) / 100))) : 0);
+export const pairPack = (score: number, last: number, ms = PR_MS) => score * 1000 + (score > 0 ? tailOf(last, ms) : 0);
 /** 지난 시간 안에 나올 수 있는 가장 큰 점수: 짝 하나에 적어도 0.35초 */
 export function pairMax(set: PairBoard[], passed = PR_MS): number {
-  let left = Math.min(PR_MS, passed) / 350; let sum = 0; for (const b of set) { const n = Math.min(b.cards.length / 2, Math.floor(left)); left -= n; sum += n * (PR_POINT + PR_COMBO_MAX) + (n === b.cards.length / 2 ? PR_CLEAR : 0); if (left < 1) break; } return sum;
+  let left = passed / 350; let sum = 0; for (const b of set) { const n = Math.min(b.cards.length / 2, Math.floor(left)); left -= n; sum += n * (PR_POINT + PR_COMBO_MAX) + (n === b.cards.length / 2 ? PR_CLEAR : 0); if (left < 1) break; } return sum;
 }
 
 /** NPC: 카드 하나를 뒤집는 데 걸리는 ms · 본 카드를 다음 손까지 기억할 확률 · 처음에 보여 줄 때 외우는 비율 */

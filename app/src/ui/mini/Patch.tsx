@@ -1,7 +1,7 @@
 // 🧵 조각보 맞추기 화면. 셈은 engine/mini/patch.ts, 그림은 patchArt.ts.
 // 끌어서 놓으면 가까운 자리에 착 붙고, 톡 누르면 돌아간다. 판에 놓인 조각을 톡 누르면 바구니로 돌아온다.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { PT_MS, PT_POINT, bitsOf, doneScore, helpOne, isDone, partScore, patchPack, patchPlan, sizeOf, snapTo, startPieces, type Piece } from '../../engine/mini/patch';
+import { PT_POINT, bitsOf, doneScore, helpOne, isDone, partScore, patchPack, patchPlan, sizeOf, snapTo, startPieces, type Piece } from '../../engine/mini/patch';
 import { patchOf } from '../../engine/miniCourse';
 import { buzz } from '../../sound/sfx';
 import * as S from '../../sound/miniSound';
@@ -20,13 +20,13 @@ const NEXT_MS = 900;
 const MOVE = 9;
 
 export function PatchGame(p: GameProps) {
-  const lv = p.st.s.level; const plan = patchPlan(lv); const list = patchOf(p.st.seed, lv);
+  const lv = p.st.s.level; const plan = patchPlan(lv); const list = patchOf(p.st.seed, lv, p.st.span);
   const score = useRef(0); const last = useRef(0); const at = useRef(0); const [, draw] = useState(0); const redraw = () => draw((x) => x + 1);
   const ps = useRef<Particles | null>(null); ps.current ??= new Particles(fullFx());
   const v = useRef<PatchView | null>(null);
   const open = (i: number, hung: PatchView['hung']): PatchView => ({ q: list[i], ps: startPieces(list[i]), sel: -1, drag: null, pop: list[i].cuts.map(() => -999), spin: list[i].cuts.map(() => -999), doneAt: 0, newAt: playNow(), hung, now: playNow() });
   v.current ??= open(0, []); const V = v.current;
-  const c = useCourse(p, () => patchPack(score.current + (V.doneAt ? 0 : partScore(V.ps)), last.current));
+  const c = useCourse(p, () => patchPack(score.current + (V.doneAt ? 0 : partScore(V.ps)), last.current, c.ms));
   const box = useRef({ w: 0, h: 0 }); const hold = useRef<{ i: number; x: number; y: number; moved: boolean; touch: boolean } | null>(null); const timer = useRef<Later | null>(null);
   useEffect(() => () => stopLater(timer.current), []);
   const live = () => c.running() && !V.doneAt;
@@ -38,7 +38,7 @@ export function PatchGame(p: GameProps) {
     S.quiltDone(); buzz([40, 30, 80]); const l = layPatch(box.current.w, box.current.h, V.q); const cx = l.bx + (V.q.w * l.u) / 2; const cy = l.by + (V.q.h * l.u) / 2;
     for (let i = 0; i < 4; i++) ps.current!.burst(cx + (i - 1.5) * l.u, cy, [...PETAL, ...V.q.cloth.map((k) => CLOTH[k][0])], 13, 250, { size: 7, ms: 1_200, gravity: 170, shard: i % 2 === 0 }); ps.current!.ring(cx, cy, '#ffe066', l.u * 2.6, 480); ps.current!.text(cx, cy, gain ? `한 장 완성! +${gain}` : '한 장 완성!', '#ffe066', 30, 1_100);
     redraw();
-    timer.current = playLater(() => { const hung = [...V.hung, { q: V.q, ps: V.ps, at: playNow() }]; at.current++; if (at.current < list.length) { v.current = open(at.current, hung); S.unfold(); } else { V.hung = hung; V.ps = []; if (!c.sent.current) c.send(patchPack(score.current, last.current)); } redraw(); }, NEXT_MS);
+    timer.current = playLater(() => { const hung = [...V.hung, { q: V.q, ps: V.ps, at: playNow() }]; at.current++; if (at.current < list.length) { v.current = open(at.current, hung); S.unfold(); } else { V.hung = hung; V.ps = []; if (!c.sent.current) c.send(patchPack(score.current, last.current, c.ms)); } redraw(); }, NEXT_MS);
   };
   const turn = (i: number) => { if (!live() || i < 0 || !plan.turn || V.ps[i].lock || (V.ps[i].at && V.drag?.i !== i)) return; change(i, { rot: (V.ps[i].rot + 1) % 4 }); V.spin[i] = playNow(); S.flick(); buzz(10); aim(); redraw(); };
   const flip = (i: number) => { if (!live() || i < 0 || !plan.flip || V.ps[i].lock || (V.ps[i].at && V.drag?.i !== i)) return; const s = V.ps[i]; /* 보이는 모양을 그대로 좌우로 뒤집는다 */ change(i, { flip: !s.flip, rot: (4 - s.rot) % 4 }); S.flick(); buzz(10); aim(); redraw(); };
@@ -77,7 +77,7 @@ export function PatchGame(p: GameProps) {
   const tap = (f: () => void) => (e: Event) => { e.preventDefault(); f(); };
   return (
     <div class={`mini-box full pt${plan.flip ? ' flip' : ''}${plan.turn ? '' : ' plain'}`}>
-      <Hud c={c} total={PT_MS}>🧵 {score.current}점 <small>{V.hung.length}장</small></Hud>
+      <Hud c={c} total={c.ms}>🧵 {score.current}점 <small>{V.hung.length}장</small></Hud>
       <Stage label="천 조각을 옮겨 빈 모양 덮기" class="patch" step={(dt) => { V.now = playNow(); ps.current!.step(dt); }} draw={(g, w, h) => { box.current = { w, h }; if (V.ps.length) drawPatch(g, w, h, V, ps.current!, mk); }} onPointer={point} />
       <div class="pt-row">
         {plan.turn && <button class="btn" disabled={!can} onPointerDown={tap(() => turn(V.sel))}>↻ 돌리기</button>}

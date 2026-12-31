@@ -1,5 +1,6 @@
 // 미니게임 마당 셈 (설계안 1-5, 6): 순위 · 점수 · 눈치게임 판정 · 폭탄 문제 · NPC
 // 순수 함수만. 규칙 코드(minigames.ts) · NPC · 시험 · 화면이 같이 쓴다.
+import { retime, spanOf } from './mini/span';
 import { rngInt, rngNext } from './rng';
 import type { NpcLevel } from './types';
 
@@ -187,11 +188,11 @@ const CALM_HOW: Partial<Record<MiniKind, How>> = {
   war: '운석을 피해 끝까지 살아남아요! 별 셋을 먹으면 보호막이 생겨요. 서로 운석을 던지지는 않아요.',
 };
 const ZOO_CALM_SCORE = '이웃한 동물 둘을 바꿔서 같은 동물 셋을 나란히! 90초 동안 점수를 많이 모아요. 이어서 터뜨릴수록 커져요. 밤송이는 안 와요.';
-/** 하는 법 한 줄. o 는 대기실 스위치 (동물 톡톡 대결의 이기는 법 · 상대 방해) */
-export function howOf(k: MiniKind, lv: MiniLevel, o: { zoo?: string; hinder?: string } = {}): string {
-  const calm = o.hinder === 'off'; const sc = k === 'zoo' && o.zoo !== 'last';
+/** 하는 법 한 줄. o 는 대기실 스위치 (이기는 법 · 한 판 시간 · 상대 방해) */
+export function howOf(k: MiniKind, lv: MiniLevel, o: { life?: unknown; time?: unknown; hinder?: string } = {}): string {
+  const calm = o.hinder === 'off'; const sp = spanOf(k, o); const sc = k === 'zoo' && !sp.life;
   const h = sc ? (calm ? ZOO_CALM_SCORE : ZOO_SCORE_HOW) : (calm && CALM_HOW[k]) || KIND_INFO[k].how;
-  return `${typeof h === 'string' ? h : h[lv]}${calm && ['ice', 'snow', 'siege', 'flick'].includes(k) ? ' 먼저 떨어진 사람은 구경만 해요.' : ''}`;
+  return `${retime(typeof h === 'string' ? h : h[lv], sp)}${calm && ['ice', 'snow', 'siege', 'flick'].includes(k) ? ' 먼저 떨어진 사람은 구경만 해요.' : ''}`;
 }
 
 // ── 순위와 점수 ──

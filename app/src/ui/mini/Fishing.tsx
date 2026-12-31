@@ -1,7 +1,7 @@
 // 🎣 얼음낚시 화면. 셈은 engine/mini/fishing.ts, 그림은 fishingArt.ts, 소리는 sound/fishingSound.ts.
 // 손가락 하나: 톡 = 채기, 꾹 = 감기, 떼기 = 풀기 (키보드는 스페이스). 줄 막대는 손가락에 안 가리게 위에 둔다.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { FAKE_MS, FISH, FI_DT, FI_MS, GIANT_MS, LAND_MS, LOST_MS, fishEnd, fishPack, inRun, inWarn, isGiant, isUnder, makeLake, startFishing, stepFishing, tapFishing, type Bite, type FiEvent, type FiRun, type FishId, type Lake, type Lost } from '../../engine/mini/fishing';
+import { FAKE_MS, FISH, FI_DT, GIANT_MS, LAND_MS, LOST_MS, fishEnd, fishPack, inRun, inWarn, isGiant, isUnder, makeLake, startFishing, stepFishing, tapFishing, type Bite, type FiEvent, type FiRun, type FishId, type Lake, type Lost } from '../../engine/mini/fishing';
 import { lakeOf } from '../../engine/miniCourse';
 import * as F from '../../sound/fishingSound';
 import * as S from '../../sound/miniSound';
@@ -28,7 +28,7 @@ interface View {
 
 export function FishingGame(p: GameProps & { color?: string }) {
   const lv = p.st.s.level; const seed = p.st.seed; const R = useRef<View>(null as never);
-  if (!R.current) { const lake = p.st.tw === 'huge' ? makeLake(seed, lv, true) : lakeOf(seed, lv); R.current = { lake, run: startFishing(lake), on: false, clock: 0, owe: 0, held: false, finger: null, f: null, swim: 0, dip: 0, lean: 0, back: null, key: '', earlyAt: -9e9, reelAt: 0, creakAt: 0, partyAt: 0, cracks: 0, note: null, got: null, hooked: 0 }; }
+  if (!R.current) { const lake = p.st.tw === 'huge' ? makeLake(seed, lv, true, p.st.span) : lakeOf(seed, lv, p.st.span); R.current = { lake, run: startFishing(lake), on: false, clock: 0, owe: 0, held: false, finger: null, f: null, swim: 0, dip: 0, lean: 0, back: null, key: '', earlyAt: -9e9, reelAt: 0, creakAt: 0, partyAt: 0, cracks: 0, note: null, got: null, hooked: 0 }; }
   const q = R.current; const ps = useRef<Particles>(null as never); ps.current ??= new Particles(fullFx()); const [, draw] = useState(0); const redraw = () => draw((x) => x + 1);
   const c = useCourse(p, () => fishPack(fishEnd(q.run), q.run.best)); const bd = q.lake.bd;
   const say = (text: string, col = '#ffe066') => { q.note = { text, c: col, at: q.clock }; };
@@ -149,7 +149,7 @@ export function FishingGame(p: GameProps & { color?: string }) {
   const r = q.run;
   return (
     <div class="mini-box full fi">
-      <Hud c={c} total={FI_MS}>🎣 {r.score.toLocaleString()}점 <small>{r.n}마리{r.best ? ` · ${r.best}cm` : ''}</small></Hud>
+      <Hud c={c} total={c.ms}>🎣 {r.score.toLocaleString()}점 <small>{r.n}마리{r.best ? ` · ${r.best}cm` : ''}</small></Hud>
       <Stage label={`얼음낚시. 찌가 쑥 들어가면 누르고, 꾹 눌러서 감아요. ${r.n}마리 낚음`} class="fishing" step={step} draw={paint} onPointer={point}>
         {c.running() && r.mode === 'wait' && q.hooked === 0 && <span class="mst-tip gf-tip">👆 찌가 물속으로 쑥! 들어가면 톡 눌러요</span>}
         {c.running() && r.mode === 'fight' && q.hooked === 1 && <span class="mst-tip gf-tip">꾹 누르면 감고, 힘쓸 때는 손을 떼요</span>}

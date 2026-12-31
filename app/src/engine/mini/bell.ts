@@ -12,6 +12,9 @@ export const TEN = 10;
 /** 한 판 길이 · 맞는 종이 이만큼 울리면 일찍 끝난다 */
 export const BELL_MS = 90_000;
 export const BELLS = 10;
+/** 긴 판이면 종도 그만큼 더 */
+export const bellMs = (ms = 0) => ms || BELL_MS;
+export const bellsFor = (ms = 0) => (ms ? Math.max(5, Math.round((BELLS * ms) / BELL_MS)) : BELLS);
 /** 카드를 뒤집히기 이만큼 전부터 보낸다 (심판은 0.5초마다 도니 거의 늘 0.9초 넘게 앞선다) */
 export const AHEAD_MS = 1_400;
 /** 종이 울린 뒤 대답을 기다리는 가장 긴 시간. 모두 대답하면 바로 판정한다 */

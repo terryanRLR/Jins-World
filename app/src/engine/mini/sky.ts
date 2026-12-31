@@ -5,6 +5,7 @@
 import type { MiniLevel } from '../miniMath';
 import { iga } from '../josa';
 import { picker, r2 } from './pick';
+import { PLAIN, type Span } from './span';
 
 export const SKY_W = 100;
 export const SKY_H = 130;
@@ -69,7 +70,10 @@ export interface Foe {
   b?: BossId;
 }
 export interface SkyWave { t: number; name: string }
-export interface SkyCourse { foes: Foe[]; waves: SkyWave[] }
+export interface SkyCourse { foes: Foe[]; waves: SkyWave[]; /** 이번 판의 길이 */ ms: number; /** 목숨제: 하트를 다 잃으면 끝난다 */ life: boolean }
+/** 긴 판은 1분짜리 하늘을 이어 붙인다. 하늘마다 대장이 바뀌고, 친구들이 늘고, 먹물이 빨라진다 */
+const stageOf = (t: number) => Math.floor(Math.max(0, t) / SKY_MS);
+const inkOf = (lv: MiniLevel, c: SkyCourse, t: number) => PLAN[lv].ink * (1 + Math.min(4, stageOf(t)) * (c.life ? 0.12 : 0.05));
 
 const PLAN: Record<MiniLevel, { hearts: number; many: number; ink: number; rate: number; boss: number; bombs: number }> = {
   easy: { hearts: 4, many: 0.75, ink: 27, rate: 1.75, boss: 230, bombs: 2 },
@@ -80,14 +84,24 @@ export const skyPlan = (lv: MiniLevel) => PLAN[lv];
 export const foeHp = (f: Foe, lv: MiniLevel) => (f.k === 'boss' ? PLAN[lv].boss : FOE[f.k].hp);
 
 const memo = new Map<string, SkyCourse>();
-export function skyCourse(seed: number, lv: MiniLevel): SkyCourse {
-  const key = `${seed}:${lv}`; let c = memo.get(key);
-  if (!c) { if (memo.size > 8) memo.clear(); c = makeSky(seed, lv); memo.set(key, c); }
+export function skyCourse(seed: number, lv: MiniLevel, sp: Span = PLAIN): SkyCourse {
+  const key = `${seed}:${lv}:${sp.ms}:${sp.life}`; let c = memo.get(key);
+  if (!c) { if (memo.size > 8) memo.clear(); c = makeSky(seed, lv, sp); memo.set(key, c); }
   return c;
 }
 
-export function makeSky(seed: number, lv: MiniLevel): SkyCourse {
-  const p = picker(seed); const { many } = PLAN[lv]; const foes: Foe[] = [];
+export function makeSky(seed: number, lv: MiniLevel, sp: Span = PLAIN): SkyCourse {
+  const ms = sp.ms || SKY_MS; const n = Math.max(1, Math.ceil(ms / SKY_MS)); const foes: Foe[] = []; const waves: SkyWave[] = [];
+  for (let i = 0; i < n; i++) {
+    const s = oneSky(seed + i * 7_919 * (i ? 3 : 1), lv, 1 + i * (sp.life ? 0.28 : 0.08), bossOf(seed + i), i === n - 1); const from = i * SKY_MS;
+    if (i) waves.push({ t: from + 150, name: `${i + 1}번째 하늘! 더 거세져요` });
+    for (const f of s.foes) if (from + f.t < ms) foes.push({ ...f, t: from + f.t }); for (const w of s.waves) if (from + w.t < ms) waves.push({ ...w, t: from + w.t });
+  }
+  foes.sort((a, b) => a.t - b.t); foes.forEach((f, i) => { f.id = i; }); return { foes, waves, ms, life: sp.life };
+}
+/** 1분짜리 하늘 하나 */
+function oneSky(seed: number, lv: MiniLevel, more: number, boss: BossId, last: boolean): { foes: Foe[]; waves: SkyWave[] } {
+  const p = picker(seed); const many = PLAN[lv].many * more; const foes: Foe[] = [];
   const add = (k: FoeKind, t: number, x: number, y: number, o: Partial<Foe> = {}) => {
     foes.push({ id: 0, k, t: Math.round(t), x: r2(x), y: r2(y), m: 'wave', vx: 0, vy: 26, amp: 0, w: 0, ph: 0, stay: 0, c: p.int(0, 5), ...o });
   };
@@ -108,11 +122,10 @@ export function makeSky(seed: number, lv: MiniLevel): SkyCourse {
   const bag = p.shuffle<SkyItem>(['power', 'power', 'bomb', 'shield']);
   const lamp = (t: number, item: SkyItem) => add('lamp', t, p.num(20, 80), -7, { vy: 21, amp: 9, w: 1.2, ph: p.num(0, 6), item });
   lamp(3_800, 'power'); [10_800, 17_600, 24_600, 32_500].forEach((t, i) => lamp(t, bag[i])); lamp(38_600, 'power'); lamp(47_500, p.of(['bomb', 'shield'])); lamp(54_000, 'power');
-  add('boss', BOSS_AT, 50, -18, { m: 'hold', vy: 32, amp: 25, w: 0.62, stay: 99, c: p.int(0, 2), b: bossOf(seed) });
+  add('boss', BOSS_AT, 50, -18, { m: 'hold', vy: 32, amp: 25, w: 0.62, stay: last ? 99 : (SKY_MS - BOSS_AT) / 1000 - 2.4, c: p.int(0, 2), b: boss }); // 뒤에 하늘이 더 있으면 못 이긴 대장은 날아간다
   // 대장이 진 뒤의 축하 행렬
   for (let t = BOSS_AT + 3_000, i = 0; t < SKY_MS - 1_800; t += 620, i++) add(i % 5 === 4 ? 'crane' : 'moth', t, 50 + 34 * Math.sin(i * 0.9), -5, { vy: 38, amp: 7, w: 2, c: i % 6, party: true });
-  foes.sort((a, b) => a.t - b.t); foes.forEach((f, i) => { f.id = i; });
-  return { foes, waves: [{ t: 12_300, name: '옆에서도 와요!' }, { t: 25_100, name: '한꺼번에 몰려와요!' }, { t: BOSS_AT - 900, name: `대장 ${iga(BOSSES[bossOf(seed)].name)} 나타났다!` }] };
+  return { foes, waves: [{ t: 12_300, name: '옆에서도 와요!' }, { t: 25_100, name: '한꺼번에 몰려와요!' }, { t: BOSS_AT - 900, name: `대장 ${iga(BOSSES[boss].name)} 나타났다!` }] };
 }
 
 const HOLD_IN = 1.1;
@@ -166,6 +179,8 @@ export interface SkyRun {
   graze: number;
   crashes: number;
   boss: 'no' | 'here' | 'down';
+  /** 물리친 대장 */
+  wins: number;
   live: Live[];
   ink: Ink[];
   shots: Shot[];
@@ -178,11 +193,11 @@ export type SkyEvent = { type: 'shot' | 'tick' | 'kill' | 'star' | 'item' | 'gra
 
 export const startSky = (lv: MiniLevel): SkyRun => ({
   t: 0, ...PLANE_START, hp: PLAN[lv].hearts, safe: 0, down: 0, shield: false, power: 1, bombs: PLAN[lv].bombs, boom: -9_999, score: 0, chain: 0, chainAt: 0, best: 0, kills: 0, graze: 0, crashes: 0,
-  boss: 'no', live: [], ink: [], shots: [], drops: [], next: 0, fireAt: 0, over: false,
+  boss: 'no', wins: 0, live: [], ink: [], shots: [], drops: [], next: 0, fireAt: 0, over: false,
 });
 export const chainMult = (chain: number) => 1 + Math.min(4, Math.floor(chain / CHAIN_STEP));
 /** 결과 숫자: 점수 × 2 + 대장을 이겼나 (순위는 점수로, 같으면 대장을 이긴 쪽) */
-export const skyPack = (r: Pick<SkyRun, 'score' | 'boss'>) => r.score * 2 + (r.boss === 'down' ? 1 : 0);
+export const skyPack = (r: Pick<SkyRun, 'score' | 'boss'> & { wins?: number }) => r.score * 2 + (r.boss === 'down' || r.wins ? 1 : 0);
 
 /** 하다가 다시 들어온 폰: 지난 친구들은 건너뛰고 지금부터 */
 export function skipSky(r: SkyRun, c: SkyCourse, t: number): void {
@@ -193,6 +208,8 @@ const INK_MAX = 170;
 /** 친구들이 먹물을 뿌리는 법: 첫 발까지 ms · 다음 발까지 ms */
 const FIRE: Partial<Record<FoeKind, [number, number]>> = { crane: [1_300, 2_600], frog: [900, 1_900], boat: [700, 850], wheel: [1_300, 260] };
 
+/** 먹물을 쏘는 사이. 목숨제는 늦게 나온 친구일수록 자주 쏜다 */
+const rateOf = (lv: MiniLevel, c: SkyCourse, f: Foe) => PLAN[lv].rate * (c.life ? Math.max(0.5, 1 - (f.t / 60_000) * 0.22) : 1);
 export function stepSky(r: SkyRun, c: SkyCourse, lv: MiniLevel, goal: { x: number; y: number }, to: number, wantBoom = false): SkyEvent[] {
   const out: SkyEvent[] = []; const plan = PLAN[lv]; const S = DT / 1000; let press = wantBoom;
   const ink = (x: number, y: number, a: number, v: number, rad: number, col: number, pop?: number) => { if (r.ink.length < INK_MAX) r.ink.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: rad, c: col, ...(pop ? { pop } : {}) }); };
@@ -202,7 +219,7 @@ export function stepSky(r: SkyRun, c: SkyCourse, lv: MiniLevel, goal: { x: numbe
     const { f } = q; const info = FOE[f.k]; r.kills++; r.chain++; r.chainAt = r.t; r.best = Math.max(r.best, r.chain); const m = chainMult(r.chain); const gain = info.pts * m; r.score += gain;
     if (r.chain % CHAIN_STEP === 0 && r.chain <= CHAIN_STEP * 4) out.push({ type: 'up', x: r.x, y: r.y, n: m });
     stars(q.x, q.y, info.stars); if (f.item) r.drops.push({ k: f.item, x: q.x, y: q.y, vx: 0, vy: -14 });
-    if (f.k === 'boss') { r.boss = 'down'; r.ink = []; for (const l of r.live) if (l !== q) l.hp = Math.min(l.hp, 0.5); out.push({ type: 'bossDown', x: q.x, y: q.y, n: gain, k: f.k, c: f.c }); } else out.push({ type: 'kill', x: q.x, y: q.y, k: f.k, n: gain, c: f.c });
+    if (f.k === 'boss') { r.boss = 'down'; r.wins++; r.ink = []; for (const l of r.live) if (l !== q) l.hp = Math.min(l.hp, 0.5); out.push({ type: 'bossDown', x: q.x, y: q.y, n: gain, k: f.k, c: f.c }); } else out.push({ type: 'kill', x: q.x, y: q.y, k: f.k, n: gain, c: f.c });
   };
   const hurtFoe = (q: Live, d: number) => { if (q.hp <= 0) return; const was = q.hp; q.hp -= d; q.hit = r.t; if (q.f.k === 'boss') { r.score += Math.max(0, Math.ceil(was) - Math.max(0, Math.ceil(q.hp))); const M = plan.boss; for (const e of [0.66, 0.33]) if (was > M * e && q.hp <= M * e && q.hp > 0) out.push({ type: 'rage', x: q.x, y: q.y }); } if (q.hp <= 0) kill(q); };
   type Every = (ms: number, key: 'n' | 'm', fn: (i: number) => void) => void; const three = (a: number, b: number, d: number) => (lv === 'easy' ? a : lv === 'normal' ? b : d);
@@ -230,7 +247,7 @@ export function stepSky(r: SkyRun, c: SkyCourse, lv: MiniLevel, goal: { x: numbe
     if (lv === 'easy' && r.bombs > 0) { boom(); return; }
     r.hp--; r.chain = 0; r.power = Math.max(1, r.power - 1); r.safe = r.t + SAFE_MS; r.ink = r.ink.filter((b) => Math.hypot(b.x - r.x, b.y - r.y) > 26);
     if (r.hp > 0) { out.push({ type: 'hurt', x: r.x, y: r.y, n: r.hp }); return; }
-    r.crashes++; r.down = r.t + DOWN_MS; out.push({ type: 'crash', x: r.x, y: r.y });
+    r.crashes++; out.push({ type: 'crash', x: r.x, y: r.y }); if (c.life) { r.over = true; return; } r.down = r.t + DOWN_MS;
   };
 
   while (!r.over && r.t + DT <= to) {
@@ -257,7 +274,7 @@ export function stepSky(r: SkyRun, c: SkyCourse, lv: MiniLevel, goal: { x: numbe
       const at = foeAt(q.f, t); if (!at) { q.hp = 0; continue; } q.x = at.x; q.y = at.y; const age = t - q.f.t; const col = q.f.c;
       if (q.f.party || r.down) continue;
       if (q.f.k === 'boss') {
-        if (age < 1_500) continue; const left = q.hp / plan.boss; const v = plan.ink; const every = (ms: number, key: 'n' | 'm', fn: (i: number) => void) => { const due = Math.floor((age - 1_500) / (ms * Math.sqrt(plan.rate))); const was = q[key]; q[key] = due; if (due > was) fn(due); }; // 화가 나서 뿌리는 사이가 길어지면 세던 수가 줄어든다: 거기서부터 다시 센다
+        if (age < 1_500) continue; const left = q.hp / plan.boss; const v = inkOf(lv, c, r.t); const every = (ms: number, key: 'n' | 'm', fn: (i: number) => void) => { const due = Math.floor((age - 1_500) / (ms * Math.sqrt(rateOf(lv, c, q.f)))); const was = q[key]; q[key] = due; if (due > was) fn(due); }; // 화가 나서 뿌리는 사이가 길어지면 세던 수가 줄어든다: 거기서부터 다시 센다
         if (q.f.b === 1) octopus(q, left, v, col, every); else if (q.f.b === 2) tiger(q, left, v, col, every);
         else if (left > 0.66) { every(1_050, 'n', () => { const a = aim(q.x, q.y); for (let i = -2; i <= 2; i++) ink(q.x, q.y + 8, a + i * 0.26, v * 1.1, 1.9, col); }); every(430, 'm', (i) => ink(q.x + (i % 2 ? 13 : -13), q.y + 2, Math.PI / 2, v * 0.9, 1.6, col + 1)); }
         else if (left > 0.33) { every(150, 'n', (i) => { const a = i * 0.41; ink(q.x, q.y + 3, a, v * 0.85, 1.7, col); if (lv !== 'easy') ink(q.x, q.y + 3, a + Math.PI, v * 0.85, 1.7, col + 1); }); }
@@ -265,7 +282,7 @@ export function stepSky(r: SkyRun, c: SkyCourse, lv: MiniLevel, goal: { x: numbe
         continue;
       }
       const fire = FIRE[q.f.k]; if (!fire || q.y < 2 || q.y > 84) continue;
-      const due = Math.floor((age - fire[0] - (q.f.id % 5) * 130) / (fire[1] * plan.rate)) + 1; if (due <= q.n) continue; q.n = due; const v = plan.ink;
+      const due = Math.floor((age - fire[0] - (q.f.id % 5) * 130) / (fire[1] * rateOf(lv, c, q.f))) + 1; if (due <= q.n) continue; q.n = due; const v = inkOf(lv, c, r.t);
       if (q.f.k === 'crane') { if (q.f.id % 2 === 0 || lv === 'hard') ink(q.x, q.y + 3, aim(q.x, q.y), v, 1.6, col); }
       else if (q.f.k === 'frog') { const a = aim(q.x, q.y); for (const s of lv === 'easy' ? [0] : [-0.24, 0, 0.24]) ink(q.x, q.y + 3, a + s, v, 1.7, col); }
       else if (q.f.k === 'boat') ink(q.x, q.y + 4, Math.PI / 2, v * 1.05, 1.8, col);
@@ -276,8 +293,8 @@ export function stepSky(r: SkyRun, c: SkyCourse, lv: MiniLevel, goal: { x: numbe
     r.shots = r.shots.filter((s) => s.y > -4 && s.x > -3 && s.x < SKY_W + 3);
     // ── 먹물과 부딪힘 ──
     const can = !r.down && t >= r.safe; let hit = false;
-    for (const b of r.ink.filter((o) => o.pop && t >= o.pop)) { const k = three(6, 8, 10); out.push({ type: 'split', x: b.x, y: b.y }); r.ink = r.ink.filter((o) => o !== b); for (let i = 0; i < k; i++) ink(b.x, b.y, (i / k) * Math.PI * 2, plan.ink * 0.8, 1.5, b.c); }
-    for (const b of r.ink) { b.x += b.vx * S; b.y += b.vy * S; if (!can || hit) continue; const d = Math.hypot(b.x - r.x, b.y - r.y) - b.r - PLANE_R; if (d < 0) { hit = true; b.y = 999; } else if (d < GRAZE && !b.g) { b.g = true; if (r.graze < SKY_POINT.grazeMax) { r.graze++; r.score += SKY_POINT.graze; out.push({ type: 'graze', x: r.x, y: r.y }); } } }
+    for (const b of r.ink.filter((o) => o.pop && t >= o.pop)) { const k = three(6, 8, 10); out.push({ type: 'split', x: b.x, y: b.y }); r.ink = r.ink.filter((o) => o !== b); for (let i = 0; i < k; i++) ink(b.x, b.y, (i / k) * Math.PI * 2, inkOf(lv, c, r.t) * 0.8, 1.5, b.c); }
+    for (const b of r.ink) { b.x += b.vx * S; b.y += b.vy * S; if (!can || hit) continue; const d = Math.hypot(b.x - r.x, b.y - r.y) - b.r - PLANE_R; if (d < 0) { hit = true; b.y = 999; } else if (d < GRAZE && !b.g) { b.g = true; if (r.graze < SKY_POINT.grazeMax * (1 + stageOf(t))) { r.graze++; r.score += SKY_POINT.graze; out.push({ type: 'graze', x: r.x, y: r.y }); } } }
     if (can && !hit) for (const q of r.live) if (q.hp > 0 && !q.f.party && Math.hypot(q.x - r.x, q.y - r.y) < FOE[q.f.k].r * 0.75 + PLANE_R) { hit = true; hurtFoe(q, 8); break; }
     if (hit && !r.over) hurt();
     r.ink = r.ink.filter((b) => b.y < SKY_H + 4 && b.y > -8 && b.x > -5 && b.x < SKY_W + 5);
@@ -293,14 +310,14 @@ export function stepSky(r: SkyRun, c: SkyCourse, lv: MiniLevel, goal: { x: numbe
       out.push({ type: 'item', x: r.x, y: r.y, item: d.k, n: full ? SKY_POINT.item : 0 });
     }
     r.drops = r.drops.filter((d) => d.y < SKY_H + 6);
-    if (t + DT > SKY_MS) { r.over = true; out.push({ type: 'over', x: r.x, y: r.y }); }
+    if (!r.over && t + DT > c.ms) { r.over = true; out.push({ type: 'over', x: r.x, y: r.y }); }
   }
   return out;
 }
 
 /** 지난 시간 안에 낼 수 있는 가장 큰 결과 숫자 (말이 안 되는 결과를 자른다) */
 export function skyMax(c: SkyCourse, lv: MiniLevel, t: number): number {
-  let v = SKY_POINT.graze * SKY_POINT.grazeMax; let boss = 0;
+  let v = SKY_POINT.graze * SKY_POINT.grazeMax * (1 + stageOf(Math.min(t, c.ms - 1))); let boss = 0;
   for (const f of c.foes) { if (f.t > t) break; v += FOE[f.k].pts * 5 + FOE[f.k].stars * SKY_POINT.star + (f.item ? SKY_POINT.item : 0); if (f.k === 'boss') { v += PLAN[lv].boss; boss = 1; } }
   return v * 2 + boss;
 }

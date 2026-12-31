@@ -5,6 +5,7 @@
 import type { MiniLevel } from '../miniMath';
 import type { NpcLevel } from '../types';
 import type { Pick } from './pick';
+import { PLAIN, type Span } from './span';
 
 export const PB_MS = 90_000;
 export const PB_DT = 1 / 480;
@@ -104,7 +105,7 @@ export const flipTip = (side: 0 | 1, a: number, len: number): [number, number] =
 export const moonX = (t: number) => 50 + 25 * Math.sin(t / 620);
 export const MOON_Y = 13;
 
-export interface Ball { x: number; y: number; vx: number; vy: number; /** 토끼굴 안이면 나오는 때 (−1 밖) */ hole: number; /** 어느 굴에 빠졌나 */ by?: number; slow: number }
+export interface Ball { x: number; y: number; vx: number; vy: number; /** 토끼굴 안이면 나오는 때 (−1 밖) */ hole: number; /** 어느 굴에 빠졌나 */ by?: number; /** 양옆 튕김판 사이에서 몇 번 이어서 튕겼나: 많이 튕길수록 약해진다 (끝없이 오가지 않게) */ kk?: number; slow: number }
 export interface PbRun {
   board: BoardId;
   /** 셈한 때 (go 부터 ms) */
@@ -136,6 +137,8 @@ export interface PbRun {
   /** 돌발 규칙 「공이 우르르」: 달이 공을 둘씩 떨어뜨린다 */
   many: boolean;
   rng: number;
+  /** 이번 판의 길이 */
+  end: number;
 }
 export type PbEvent =
   | { type: 'bump' | 'kick' | 'star' | 'lane'; i: number; x: number; y: number; n: number }
@@ -143,10 +146,12 @@ export type PbEvent =
   | { type: 'drain' | 'save' | 'drop' | 'moon'; x: number; y: number; n: number }
   | { type: 'jam' | 'free' | 'send'; k: Jam };
 
-export const startPinball = (seed: number, score = 0, t = 0, board: BoardId = boardOf(seed), many = false): PbRun => ({ many, board, t, score, mult: 1, balls: [], hold: t + HOLD_MS, dropAt: 0, lost: 0, flip: [REST, REST], press: [false, false], heat: [0, 0], stars: BOARDS[board].stars.map(() => false), lanes: BOARDS[board].lanes.map(() => false), holes: 0, spin: 0, spun: 0, jam: null, wait: [], calm: 0, sentAt: -99_999, sent: 0, rng: (seed >>> 0) || 1 });
+export const startPinball = (seed: number, score = 0, t = 0, board: BoardId = boardOf(seed), many = false, sp: Span = PLAIN): PbRun => ({ end: sp.ms || PB_MS, many, board, t, score, mult: 1, balls: [], hold: t + HOLD_MS, dropAt: 0, lost: 0, flip: [REST, REST], press: [false, false], heat: [0, 0], stars: BOARDS[board].stars.map(() => false), lanes: BOARDS[board].lanes.map(() => false), holes: 0, spin: 0, spun: 0, jam: null, wait: [], calm: 0, sentAt: -99_999, sent: 0, rng: (seed >>> 0) || 1 });
 const rnd = (r: PbRun) => { r.rng = (Math.imul(r.rng, 1664525) + 1013904223) >>> 0; return r.rng / 4294967296; };
+/** 보름달이 떴나: 끝나기 15초 전부터. 긴 판에서는 1분마다 10초씩 더 뜬다 */
+export const isFull = (t: number, end = PB_MS) => t >= end - FULL_MS || (end > PB_MS && t % 60_000 >= 50_000);
 /** 지금 점수에 곱하는 것 */
-export const multOf = (r: PbRun) => r.mult * (r.t >= PB_MS - FULL_MS ? 2 : 1) * (r.jam ? 1.5 : 1);
+export const multOf = (r: PbRun) => r.mult * (isFull(r.t, r.end) ? 2 : 1) * (r.jam ? 1.5 : 1);
 const add = (r: PbRun, n: number) => { const v = Math.round((n * multOf(r)) / 10) * 10; r.score = Math.min(PB_SCORE_MAX, r.score + v); return v; };
 
 /** 달이 들고 있는 공을 떨어뜨린다 */
@@ -156,7 +161,7 @@ export function dropBall(r: PbRun): PbEvent[] {
 /** 방망이를 누르고 뗀다. 막 두드리면 지친다 */
 export function press(r: PbRun, i: 0 | 1, on: boolean): boolean { if (r.press[i] === on) return false; r.press[i] = on; if (on) r.heat[i] = Math.min(TIRED + 1.6, r.heat[i] + 1); return on; }
 /** 방해가 왔다. 하나 걸리고 하나까지만 줄을 선다 */
-export function catchJam(r: PbRun, k: number): boolean { if (r.t > PB_MS - JAM_LAST_MS || r.wait.length >= 1) return false; r.wait.push(((Math.max(1, Math.round(k)) - 1) % 3 + 1) as Jam); return true; }
+export function catchJam(r: PbRun, k: number): boolean { if (r.t > r.end - JAM_LAST_MS || r.wait.length >= 1) return false; r.wait.push(((Math.max(1, Math.round(k)) - 1) % 3 + 1) as Jam); return true; }
 
 /** 줄 하나와 부딪히기. 움직이는 방망이면 turn 은 도는 빠르기(라디안/초)와 축 */
 function hit(b: Ball, s: Seg, turn?: { w: number; x: number; y: number }): { v: number; nx: number; ny: number } | null {
@@ -170,11 +175,11 @@ const TOP = 250;
 /** 한 박자 */
 function beat(r: PbRun, lv: MiniLevel, out: PbEvent[], calm: boolean): void {
   const plan = pbPlan(lv); const B = BOARDS[r.board]; const before = r.t; r.t += PB_DT * 1000; const { t } = r;
-  if (before < PB_MS - FULL_MS && t >= PB_MS - FULL_MS) out.push({ type: 'moon', x: 50, y: 40, n: 2 });
+  if (!isFull(before, r.end) && isFull(t, r.end)) out.push({ type: 'moon', x: 50, y: 40, n: t >= r.end - FULL_MS ? 2 : 1 });
   if (r.jam && t >= r.jam.to) { out.push({ type: 'free', k: r.jam.k }); r.jam = null; r.calm = t + JAM_REST_MS; }
-  if (!r.jam && r.wait.length && t >= r.calm) { const k = r.wait.shift()!; r.jam = { k, from: t, to: Math.min(PB_MS, t + JAM_MS) }; out.push({ type: 'jam', k }); }
+  if (!r.jam && r.wait.length && t >= r.calm) { const k = r.wait.shift()!; r.jam = { k, from: t, to: Math.min(r.end, t + JAM_MS) }; out.push({ type: 'jam', k }); }
   if (r.hold >= 0 && t >= r.hold) out.push(...dropBall(r));
-  const ship = () => { if (calm || t - r.sentAt < SEND_REST_MS || t >= PB_MS - JAM_LAST_MS) return; r.sentAt = t; r.sent += 1; out.push({ type: 'send', k: (Math.floor(rnd(r) * 3) + 1) as Jam }); };
+  const ship = () => { if (calm || t - r.sentAt < SEND_REST_MS || t >= r.end - JAM_LAST_MS) return; r.sentAt = t; r.sent += 1; out.push({ type: 'send', k: (Math.floor(rnd(r) * 3) + 1) as Jam }); };
   // 방망이
   const len = flipLen(r, lv); const w: [number, number] = [0, 0];
   for (const i of [0, 1] as const) { const a = r.flip[i]; r.heat[i] = Math.max(0, r.heat[i] - 1.5 * PB_DT); const to = r.press[i] ? Math.max(UP, a - TURN * (r.heat[i] > TIRED ? 0.42 : 1) * PB_DT) : Math.min(REST, a + BACK * PB_DT); r.flip[i] = to; w[i] = ((to - a) / PB_DT) * (i ? -1 : 1); }
@@ -187,7 +192,8 @@ function beat(r: PbRun, lv: MiniLevel, out: PbEvent[], calm: boolean): void {
     for (const s of B.segs) { const h = hit(b, s); if (h && h.v > 26) out.push({ type: 'wall', x: b.x, y: b.y, n: h.v }); }
     if (mill && B.mill) { const h = hit(b, mill, { w: B.mill.w, x: B.mill.x, y: B.mill.y }); if (h && h.v > 14) out.push({ type: 'mill', x: b.x, y: b.y, n: add(r, POINT.mill) }); }
     B.bumps.forEach((o, i) => { const x = bumpX(o, t); const { y, r: q } = o; const h = hit(b, [x, y, x, y, q, 0.5]); if (h) { kick(b, h, 92); b.vx += (rnd(r) - 0.5) * 6; out.push({ type: 'bump', i, x: x + h.nx * q, y: y + h.ny * q, n: add(r, POINT.bump) }); } });
-    KICKS.forEach((s, i) => { const h = hit(b, s); if (h && h.ny < 0 && h.v > 9) { kick(b, h, 88); out.push({ type: 'kick', i, x: b.x, y: b.y, n: add(r, POINT.sling) }); } });
+    if (b.y < 88) b.kk = 0;
+    KICKS.forEach((s, i) => { const h = hit(b, s); if (h && h.ny < 0 && h.v > 9) { b.kk = (b.kk ?? 0) + 1; kick(b, h, 88 * Math.max(0.4, 1 - Math.max(0, b.kk - 5) * 0.09)); out.push({ type: 'kick', i, x: b.x, y: b.y, n: add(r, POINT.sling) }); } });
     B.stars.forEach((s, i) => { const h = hit(b, s); if (!h || h.v < 5) return; const lit = r.stars[i]; r.stars[i] = true; out.push({ type: 'star', i, x: b.x, y: b.y, n: add(r, lit ? 50 : POINT.star) }); if (!r.stars.every(Boolean)) return;
       r.stars = r.stars.map(() => false); out.push({ type: 'stars', x: 50, y: 80, n: add(r, POINT.stars) }); ship(); });
     B.lanes.forEach(([x, y], i) => { if (r.lanes[i] || Math.abs(b.x - x) > 5 || (y0 - y) * (b.y - y) > 0 || y0 === b.y) return; r.lanes[i] = true; out.push({ type: 'lane', i, x, y, n: add(r, POINT.lane) }); if (r.lanes.every(Boolean)) { r.lanes = r.lanes.map(() => false); out.push({ type: 'dal', x: 50, y: 36, n: add(r, POINT.dal) }); r.mult = Math.min(MULT_MAX, r.mult + 1); ship(); } });
@@ -210,9 +216,9 @@ function beat(r: PbRun, lv: MiniLevel, out: PbEvent[], calm: boolean): void {
   }
 }
 /** to(ms)까지 돌린다. calm 이면 방해를 안 보낸다 */
-export function stepPinball(r: PbRun, lv: MiniLevel, to: number, calm = false): PbEvent[] { const out: PbEvent[] = []; const end = Math.min(PB_MS, to); while (r.t + PB_DT * 1000 <= end) beat(r, lv, out, calm); return out; }
+export function stepPinball(r: PbRun, lv: MiniLevel, to: number, calm = false): PbEvent[] { const out: PbEvent[] = []; const end = Math.min(r.end, to); while (r.t + PB_DT * 1000 <= end) beat(r, lv, out, calm); return out; }
 /** 달이 떠서 떨어뜨릴 수 있나 (놓친 뒤에는 조금 쉰다) */
-export const canDrop = (r: PbRun) => r.hold >= 0 && r.t >= r.hold - HOLD_MS && r.t < PB_MS;
+export const canDrop = (r: PbRun) => r.hold >= 0 && r.t >= r.hold - HOLD_MS && r.t < r.end;
 
 /** 쳐 보는 로봇: 시험과 NPC 점수를 맞출 때 쓴다. 공이 방망이에 닿을 듯하면 친다. slip = 헛손질 (0 ~ 1) */
 export function botPress(r: PbRun, lv: MiniLevel, slip: number, mem: { until: [number, number]; miss: [number, number] }, rand: () => number): void {
@@ -228,10 +234,10 @@ export function botPress(r: PbRun, lv: MiniLevel, slip: number, mem: { until: [n
 export const pbNpcTotal = (lv: MiniLevel, n: NpcLevel): number => ({ easy: { easy: 14_000, normal: 21_000, hard: 29_000 }, normal: { easy: 12_000, normal: 18_000, hard: 25_000 }, hard: { easy: 9_000, normal: 14_000, hard: 20_000 } }[lv][n]);
 export const PB_NPC_MS = 1_700;
 /** 한 걸음에 얻는 점수. 놓쳐서 0 일 때도 있고 크게 터질 때도 있다. 보름달에는 두 배 */
-export function pbNpcGain(lv: MiniLevel, n: NpcLevel, at: number, jam: number, p: Pick, seed = 0): number {
+export function pbNpcGain(lv: MiniLevel, n: NpcLevel, at: number, jam: number, p: Pick, seed = 0, end = PB_MS): number {
   const steps = PB_MS / PB_NPC_MS; const base = (pbNpcTotal(lv, n) * BOARDS[boardOf(seed)].npc) / steps / 1.17; const luck = p.chance(0.2) ? 0 : p.chance(0.1) ? p.num(2.6, 4.2) : p.num(0.35, 1.45);
   // 방해를 받으면 손은 느려지지만 점수가 1.5배라 조금만 준다
-  return Math.round((base * luck * (at >= PB_MS - FULL_MS ? 2 : 1) * (jam ? 0.8 : 1)) / 10) * 10;
+  return Math.round((base * (1 + Math.min(0.35, Math.max(0, at - 90_000) / 400_000)) * luck * (isFull(at, end) ? 2 : 1) * (jam ? 0.8 : 1)) / 10) * 10;
 }
 /** 별을 다 켜서 방해를 보내는 사이 */
 export const pbNpcSend = (n: NpcLevel, p: Pick) => p.int(...({ easy: [22_000, 38_000], normal: [16_000, 30_000], hard: [12_000, 24_000] }[n] as [number, number]));
