@@ -71,11 +71,19 @@ export function flowTo(w: Land, c: number): Int16Array {
   for (let h = 0; h < q.length; h++) { const i = q[h]; const x = i % n; const y = (i - x) / n; for (const [p, r] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + p; const Y = y + r; if (X < 1 || Y < 1 || X > n - 2 || Y > n - 2) continue; const j = Y * n + X; if (d[j] < 0 && w.b[j] === 0 && w.g[j] > WET && w.g[i] - w.g[j] <= CLIMB) { d[j] = d[i] + 1; q.push(j); } } }
   return d;
 }
+/** 대장과 싸우는 마당 (raid.ts): 같은 전장의 가운데를 둥글게 비우고, 그 둘레에 숨을 벽을 놓는다. 가운데는 안 파인다 */
+export const YARD_R = 8;
+function yard(v: Base, seed: number): Base {
+  const n = v.n; const c = n / 2; const d = dice(seed ^ 0x5a17); const w: Base = { n, g: v.g.slice(), b: v.b.slice(), m: v.m.slice(), spots: v.spots }; const near = (x: number, y: number, r: number) => v.spots.some((s) => (s.x - x) ** 2 + (s.y - y) ** 2 < r * r);
+  for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) { const q = Math.sqrt((x + 0.5 - c) ** 2 + (y + 0.5 - c) ** 2); const i = y * n + x; if (q < YARD_R) { w.g[i] = FLAT; w.b[i] = 0; w.m[i] = ROCK; } else if (q < YARD_R + 1.5 && w.g[i] <= WET) { w.g[i] = FLAT; w.m[i] = SOIL; } }
+  // 숨을 벽: 둘레에 일곱 도막. 저마다 세 칸, 어른 탱크보다 높다
+  const k = 7; const turn = d.num() * Math.PI * 2; for (let i = 0; i < k; i++) { const a = turn + ((i + (d.num() - 0.5) * 0.4) / k) * Math.PI * 2; const r = YARD_R + 1.6 + d.num() * 1.8; for (const o of [-1, 0, 1]) { const x = Math.floor(c + Math.cos(a) * r - Math.sin(a) * o); const y = Math.floor(c + Math.sin(a) * r + Math.cos(a) * o); if (x < 2 || y < 2 || x > n - 3 || y > n - 3 || near(x + 0.5, y + 0.5, 2.2)) continue; const j = y * n + x; w.g[j] = FLAT; w.b[j] = 5; w.m[j] = i % 2 ? BRICK : STONE; } } return w;
+}
 const made = new Map<string, Base>();
 /** 이 판의 처음 땅. 모든 출발 자리가 서로 이어질 때까지 다시 그린다 */
-export function baseOf(way: string, n: number, seed: number): Base {
-  const key = `${way}:${n}:${seed}`; let v = made.get(key); if (v) return v; const w = wayOf(way).id;
-  for (let k = 0; k < 40; k++) { v = draw(w, n, (seed + k * 7919) >>> 0); const f = flowTo(v, cellOf(v, v.spots[0].x, v.spots[0].y)); const all = v.spots.every((s) => f[cellOf(v!, s.x, s.y)] >= 0); if (all) break; }
+export function baseOf(way: string, n: number, seed: number, open = false): Base {
+  const key = `${way}:${n}:${seed}:${open ? 1 : 0}`; let v = made.get(key); if (v) return v; const w = wayOf(way).id;
+  for (let k = 0; k < 40; k++) { v = draw(w, n, (seed + k * 7919) >>> 0); if (open) v = yard(v, seed + k); const f = flowTo(v, cellOf(v, v.spots[0].x, v.spots[0].y)); const all = v.spots.every((s) => f[cellOf(v!, s.x, s.y)] >= 0); if (all) break; }
   if (made.size > 6) made.clear(); made.set(key, v!); return v!;
 }
 
