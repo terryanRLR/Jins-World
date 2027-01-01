@@ -127,7 +127,7 @@ function Muster(p: P & { pics: Partial<Record<ArmId, string>>; boss: string; arm
   const { st, players } = p; const b = BOSSES[bossOf(st)]; const t = traitOf(dealFor(st).trait); const w = wayOf(st.way); const x = ARMS[p.arm]; const others = st.participants.filter((y) => y !== p.mySeat);
   return (
     <div class="tk-pick rd-pick">
-      <header class="rd-foe">{p.boss ? <img src={p.boss} alt="" /> : <i>{b.emoji}</i>}<div><small>오늘의 대장 · {w.emoji} {w.name}</small><h2>{b.name}</h2><p>{b.line}</p><p class="rd-trait">{t.emoji} <b>{t.name}</b> {t.text}</p></div><span class="tk-left" role="timer">{p.left}</span></header>
+      <header class="rd-foe">{p.boss ? <img src={p.boss} alt="" /> : <i>{b.emoji}</i>}<div><small>{w.emoji} {w.name}에 나타난</small><h2>{b.name}</h2><p>{b.line}</p><p class="rd-trait">{t.emoji} <b>{t.name}</b> {t.text}</p></div><span class="tk-left" role="timer">{p.left}</span></header>
       <div class="tk-cards" role="radiogroup" aria-label="탱크">{ARM_IDS.map((a) => <button key={a} role="radio" aria-checked={a === p.arm} class={a === p.arm ? 'on' : ''} onClick={() => p.onArm(a)}>{p.pics[a] ? <img src={p.pics[a]} alt="" /> : <i>{ARMS[a].emoji}</i>}<b>{ARMS[a].name}</b><span class="tk-who">{others.filter((y) => st.arm[y] === a).map((y) => players[y] && <Face key={y} face={players[y].avatar.face} />)}</span></button>)}</div>
       <div class="tk-info"><p><b>{x.name}</b> {x.text}</p><p class="sp"><i>{x.special.emoji}</i><span><b>{x.special.name}</b> {x.special.text}</span></p></div>
       <button class="btn primary tk-go" disabled={p.ready} onClick={p.onGo}>{p.ready ? '곧 시작해요…' : `${x.name}${roOf(x.name)} 출동!`}</button>

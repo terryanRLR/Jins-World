@@ -1,7 +1,7 @@
 // 거대 대장 넷의 모양 (고철 대왕 · 활활 용왕 · 먹물 대왕 · 성벽 거북)과 갑옷 조각, 태엽, 로망 상자. 모두 코드로 빚은 우리 장난감이다.
 // 뼈(engine/raid/boss.ts)마다 덩어리 하나. 뼈의 자리가 (0,0,0), 앞이 +x · 왼쪽이 +y · 위가 +z.
 import { mat, type BossId } from '../../engine/raid/boss';
-import { Shape, hex, mixC, model, mul, type Model, type V3 } from '../tank/gl';
+import { Shape, fineNow, hex, mixC, model, mul, type Model, type V3 } from '../tank/gl';
 import { cone } from '../tank/models';
 
 const TAU = Math.PI * 2; const INKY = hex('#3a3346'); const WHITE = hex('#fffaf0'); const GOLD = hex('#ffc93c'); const GOLD2 = hex('#e39a1c'); const STEEL = hex('#c7ccd8'); const CREAM = hex('#fff0c2');
@@ -67,7 +67,7 @@ const oHead = model((s) => {
   for (const y of [-1, 1]) { eye(s, 1.66, y * 0.82, 2.05, 0.6, INKY); put(s, (q) => q.box(0, 0, 0, 0.3, 1.1, 0.24, OCT2, { bev: 0.09 }), 1.98, y * 0.86, 2.86, y * 0.25, 0, y * 0.38); s.ball(1.72, y * 1.42, 1.2, 0.2, 0.34, 0.22, hex('#ff9fd0'), { n: 9, m: 5 }); }
   s.tube('x', 1.85, 0, 0.98, 0.5, 0.42, 0.36, OCT2, 13); s.tube('x', 2.3, 0, 0.98, 0.14, 0.44, 0.44, mul(OCT2, 1.15), 13); s.tube('x', 2.42, 0, 0.98, 0.03, 0.27, 0.27, INKY, 12);
 });
-const arm8 = (len: number, r0: number, r1: number, tip: boolean) => model((s) => { s.ball(0, 0, 0, r0, r0, r0, OCT, { n: 11, m: 7 }); s.tube('x', 0, 0, 0, len, r0, r1, OCT, 12, false); for (let i = 0; i < 3; i++) { const k = (i + 0.6) / 3; const r = r0 + (r1 - r0) * k; for (const y of [-0.42, 0.42]) s.ball(len * k, y * r, -r * 0.84, r * 0.27, r * 0.27, r * 0.17, SUCK, { n: 8, m: 4 }); s.tube('x', len * k - 0.12, 0, 0.02, 0.24, r * 1.03, r * 1.03, OCT2, 12, false); } if (tip) { s.ball(len, 0, 0, r1, r1, r1, OCT, { n: 9, m: 6 }); cone(s, [len, 0, 0], [0.8, 0, 0.9], 0.55, r1 * 0.95, OCT); } });
+const arm8 = (len: number, r0: number, r1: number, tip: boolean) => model((s) => { s.ball(0, 0, 0, r0, r0, r0, OCT, { n: 11, m: 7 }); s.tube('x', 0, 0, 0, len, r0, r1, OCT, 12, false); for (let i = 0; i < 3; i++) { const k = (i + 0.6) / 3; const r = r0 + (r1 - r0) * k; const few = fineNow() < 0.5; if (few && i !== 1) continue; for (const y of few ? [0] : [-0.42, 0.42]) s.ball(len * k, y * r, -r * 0.84, r * 0.27, r * 0.27, r * 0.17, SUCK, { n: 8, m: 4 }); s.tube('x', len * k - 0.12, 0, 0.02, 0.24, r * 1.03, r * 1.03, OCT2, 12, false); } if (tip) { s.ball(len, 0, 0, r1, r1, r1, OCT, { n: 9, m: 6 }); cone(s, [len, 0, 0], [0.8, 0, 0.9], 0.55, r1 * 0.95, OCT); } });
 const A8 = arm8(1.9, 0.82, 0.68, false); const B8 = arm8(1.8, 0.68, 0.5, false); const C8 = arm8(1.35, 0.5, 0.2, true);
 const oHip = model((s) => { s.ball(0, 0, 0, 1.95, 1.95, 1, OCT2, { n: 18, m: 9 }); });
 const SHELLC = hex('#ffd9b0'); const POT = hex('#c9703f'); const POT2 = hex('#a4552c');
