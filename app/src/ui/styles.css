@@ -2862,6 +2862,15 @@ html:not(.wide) .rd-word { display: none; }
 .wide .fit:has(.bs) > .room-head .chip { background: rgba(35,18,10,.55); } .wide .fit:has(.bs) > .room-head :is(.room-code, b) { text-shadow: 0 1px 3px rgba(35,18,10,.9); }
 @media (prefers-reduced-motion: reduce) { .bs-card, .bs-count, .bs-goal > span.on, .bs-stars.big i.on { animation: none; } }
 
+/* ═══ 🚢 시끌벅적 조종실 ═══ 배 · 쪽지 · 단추는 그림판(.mst.cockpit) 하나. 위의 시간과 길 · 큰 글자 · 알림 · 카드 · 결과는 분식집 것(.bs-*)을 같이 쓴다. 눕힌 화면의 왼쪽 줄 폭(--ck-side)은 화면 코드가 알려 준다 (fitDeck) */
+.fit-game.ck { position: relative; display: block; border-radius: 18px; overflow: hidden; background: linear-gradient(#8a5a3c, #4b2c1b); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+.fit-game.ck.soup { background: linear-gradient(#7d5a34, #45300f); } .fit-game.ck.fair { background: linear-gradient(#5b3b78, #35214b); } .fit-game.ck.storm { background: linear-gradient(#46566f, #232e42); } .fit-game.ck.dragon { background: linear-gradient(#3f6b4c, #1f3a27); } .fit-game.ck.whale { background: linear-gradient(#2f3a78, #151a40); }
+.ck-root > .mst.cockpit { position: absolute; inset: 0; min-height: 0; border-radius: 0; background: transparent; } .ck-root > .mst.cockpit canvas { touch-action: none; }
+.ck-root > .bs-big { top: 15%; font-size: clamp(34px, 10.5vw, 64px); } .ck-root > .bs-note { top: 27%; font-size: 15px; } .ck-root > .bs-talk { top: 96px; }
+.ck-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ck-card li { text-align: left; } .ck-card li i { flex: 0 0 auto; width: 34px; font-style: normal; font-size: 26px; text-align: center; } .ck-card li span { font-size: 15.5px; line-height: 1.35; word-break: keep-all; } .bs-card.ck-card li b { font-size: 16.5px; color: #c92a2a; } .ck-card h2 { word-break: keep-all; }
+.wide .ck-root > .bs-top { width: calc(var(--ck-side, 43%) - 16px); flex-wrap: nowrap; } .wide .ck-root .bs-goal { flex: 1; order: 0; margin: 0 8px 0 0; } .wide .ck-root > .bs-big { left: calc(var(--ck-side, 43%) / 2); top: 24%; font-size: clamp(28px, 5.4vw, 56px); } .wide .ck-root > .bs-note { left: calc(var(--ck-side, 43%) / 2); top: 50px; max-width: calc(var(--ck-side, 43%) - 12px); font-size: 14px; overflow: hidden; text-overflow: ellipsis; } .wide .bs-card.ck-card ul { grid-template-columns: 1fr; }
+
 /* ═══ 🏺 김장독을 지켜라 ═══ 마당은 그림판(.mst.kimjang) 하나, 위에 독 · 떼 · 배춧잎, 아래에 무기 고르기와 솜씨 단추. 큰 글자 · 알림 · 카드 · 결과는 분식집(.bs-*) · 카트(.kt-*)와 같이 쓴다 */
 .fit-game.kj { position: relative; display: block; border-radius: 18px; overflow: hidden; background: linear-gradient(#4f7f3a, #2c4a26); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
 .fit-game.kj.garden { background: linear-gradient(#8a7a2c, #4d4420); } .fit-game.kj.hill { background: linear-gradient(#3d4a86, #222a52); } .fit-game.kj.snow { background: linear-gradient(#6d92b8, #3a5676); } .fit-game.kj.shore { background: linear-gradient(#2b8aa8, #175066); } .fit-game.kj.bamboo { background: linear-gradient(#1c4038, #0e2320); }
@@ -3275,6 +3284,17 @@ html:not(.wide) .gp:not(.open) .gp-long { display: none; }
 
 /* ── 🗺️ 판이 여러 가지인 미니게임 (0.93.0): 소개의 판 이름 · 숫자 터치 · 다른 하나 찾기 · 폭탄 문제 · 연타왕 ── */
 .mini-bd { display: flex; flex-direction: column; gap: 1px; max-width: 350px; padding: 8px 16px; border-radius: 16px; background: #ffe066; color: #3b2a00; box-shadow: 0 4px 0 #c99a00; animation: pop-in .3s .15s ease-out both; }
+.mini-intro:has(.mini-span) { gap: 5px; } .mini-intro:has(.mini-span) .mini-emoji { font-size: 44px; } .mini-intro:has(.mini-bd + .mini-span) .mini-emoji { font-size: 28px; } .short .mini-intro:has(.mini-bd + .mini-span) .mini-emoji { display: none; } .mini-intro:has(.mini-bd + .mini-span) .mini-count { font-size: 34px; line-height: 1; } .mini-intro:has(.mini-span) h2 { margin: 0; } .mini-intro:has(.mini-span) p { margin: 2px 0; } .mini-intro:has(.mini-span) .mini-bd { padding: 6px 14px; } .mini-intro:has(.mini-span) .mini-bd b { font-size: 18px; } .mini-intro:has(.mini-span) .mini-bd span { font-size: 15px; }
+.mini-span { background: #ffd8e4; color: #5c0f2b; box-shadow: 0 4px 0 #d6336c; }
+/* ❤️ 목숨제 (0.98): 점수줄 하트 옆 작은 시간 · 문제마다 줄어드는 띠 · 하트를 다 쓴 사람의 화면 */
+.mh-time { font-size: 15px; opacity: .8; }
+.ask-bar { flex: none; height: 9px; border-radius: 9px; background: rgba(0,0,0,.35); overflow: hidden; } .ask-bar i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, #ff6b6b, #ffe066); transform-origin: left; animation: ask-run linear both; }
+@keyframes ask-run { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.mg-body > .life-out { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; overflow-y: auto; }
+.life-head { font-size: 26px; } .life-score { margin: 0; font-size: 24px; font-weight: 900; color: var(--gold); } .life-sub { margin: 4px 0 0; font-size: 17px; opacity: .85; }
+.life-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; width: min(100%, 340px); } .life-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 14px; border-radius: 12px; background: rgba(0,0,0,.28); font-size: 18px; font-weight: 700; }
+.mg-body > .life-drill { flex: 1; display: flex; flex-direction: column; gap: 4px; min-height: 0; width: 100%; } .life-drill > .mg-body { flex: 1; padding: 0; } .life-note { flex: none; margin: 0; display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; } .life-note .btn { min-height: 34px; padding: 3px 12px; font-size: 14px; } .life-drill .mini-box.full { gap: 7px; } .short .life-drill > .mg-body .hint { display: none; } .short .life-note { font-size: 13px; } .short .life-note .btn { min-height: 26px; padding: 1px 10px; font-size: 13px; } .short .life-drill .mini-box.full { gap: 4px; }
+.short .life-out { gap: 5px; } .short .life-head { font-size: 20px; } .short .life-score { font-size: 18px; } .short .life-list { flex-direction: row; flex-wrap: wrap; width: 100%; justify-content: center; }
 .mini-bd b { font-size: 21px; font-weight: 900; } .mini-bd span { font-size: 16px; font-weight: 700; line-height: 1.35; word-break: keep-all; }
 .head-bd { font-weight: 700; opacity: .85; font-size: .86em; }
 .short .mini-bd { padding: 5px 12px; max-width: 520px; } .short .mini-bd b { font-size: 17px; } .short .mini-bd span { font-size: 14px; }

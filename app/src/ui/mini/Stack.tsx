@@ -1,7 +1,7 @@
 // 🍰 시루떡 쌓기 화면: 떡이 한 층씩 올라가고, 잘린 조각은 떨어진다. 세 번 이어서 딱 맞추면 떡이 커진다.
 import { useRef, useState } from 'preact/hooks';
 import { boardInfo, boardOf } from '../../engine/mini/boards';
-import { STACK_COMBO, STACK_MS, STACK_N, cakeSeen, cakeSway, cakeX, cakesOf, stackDrop, stackGrow, stackL0, stackSnap, stackW0 } from '../../engine/miniCourse';
+import { STACK_COMBO, STACK_REST_MS, cakeSeen, cakeSway, cakeX, cakesOf, stackDrop, stackGrow, stackL0, stackSnap, stackW0 } from '../../engine/miniCourse';
 import { buzz } from '../../sound/sfx';
 import * as S from '../../sound/miniSound';
 import { fullFx } from '../Moments';
@@ -37,7 +37,7 @@ export function drawCake(g: G, L: number, y: number, w: number, c: number, glow 
 
 export function Stack(p: GameProps) {
   const lv = p.st.s.level; const cakes = cakesOf(p.st.seed, lv); const bd = boardOf('stack', p.st.seed); const icon = boardInfo('stack', bd)?.emoji ?? '🍰';
-  const s = useRef<{ tower: Cake[]; from: number; cam: number; combo: number; fell: { L: number; w: number; c: number; y: number; vy: number; vx: number; a: number }[]; over: boolean; glow: number }>({ tower: [{ L: stackL0(lv), w: stackW0(lv), c: 0 }], from: -1, cam: 0, combo: 0, fell: [], over: false, glow: 0 }).current;
+  const s = useRef<{ tower: Cake[]; from: number; cam: number; combo: number; fell: { L: number; w: number; c: number; y: number; vy: number; vx: number; a: number }[]; over: boolean; glow: number; /** 새 접시가 나오는 때 */ wait: number }>({ tower: [{ L: stackL0(lv), w: stackW0(lv), c: 0 }], from: -1, cam: 0, combo: 0, fell: [], over: false, glow: 0, wait: 0 }).current;
   const ps = useRef(new Particles(fullFx())).current;
   const [n, setN] = useState(0);
   const c = useCourse(p, () => { S.clear(); return s.tower.length - 1; });
@@ -55,9 +55,13 @@ export function Stack(p: GameProps) {
     s.fell = s.fell.filter((f) => f.y < s.cam + 120);
   };
   const drop = (q: Pointer) => {
-    if (q.type !== 'down' || !c.running() || s.over) return;
+    if (q.type !== 'down' || !c.running() || s.over || c.t() < s.wait) return;
     const top = s.tower[s.tower.length - 1]; const i = count() + 1; const x = slide(); const y = yOf(i);
     const r = stackDrop(top.L, top.w, x, stackSnap(lv));
+    if (!r && p.st.span.ms) { // 목숨제 · 긴 시간제: 하트를 잃거나 잠깐 쉬고, 새 접시에서 이어 쌓는다
+      s.combo = 0; s.fell.push({ L: x, w: top.w, c: i, y, vy: 0, vx: x > top.L ? 14 : -14, a: 0 }); S.fall(); buzz([60, 40, 60]); ps.quake(2); s.tower[s.tower.length - 1] = { ...top, L: stackL0(lv), w: stackW0(lv) };
+      ps.text(50, y - 10, c.life ? '앗! 하트 하나' : '와르르… 잠깐만요', c.life ? '#ff8787' : '#ffffff', 10, 1300); s.from = c.t() + (c.life ? 700 : STACK_REST_MS); s.wait = s.from; c.hurt(); return;
+    }
     if (!r) { s.over = true; s.fell.push({ L: x, w: top.w, c: i, y, vy: 0, vx: x > top.L ? 14 : -14, a: 0 }); S.fall(); buzz([60, 40, 60]); ps.text(50, y - 10, '와르르…', '#ffffff', 12, 1600); c.send(count()); return; }
     let next: Cake = { L: r.L, w: r.w, c: i };
     const cx = r.L + r.w / 2;
@@ -72,7 +76,7 @@ export function Stack(p: GameProps) {
     }
     s.tower.push(next); s.from = c.t(); setN(count());
     if (count() % 10 === 0) { ps.text(50, y - 26, `${count()}층!`, '#ff922b', 15, 1300); ps.quake(1); }
-    if (count() >= STACK_N) c.send(count());
+    if (count() >= cakes.length) c.send(count());
   };
   const draw = (g: G, w: number, h: number) => {
     const k = Math.min(w / 124, h / 96); const bg = g.createLinearGradient(0, 0, 0, h); const up = Math.min(1, count() / 26);
@@ -86,12 +90,12 @@ export function Stack(p: GameProps) {
     const from = Math.max(0, Math.floor(s.cam / LAYER) - 2);
     for (let i = from; i < s.tower.length; i++) { const t = s.tower[i]; drawCake(g, t.L, yOf(i), t.w, t.c, i === s.tower.length - 1 ? s.glow : 0, bd); }
     for (const f of s.fell) { g.save(); g.translate(f.L + f.w / 2, f.y + 5); g.rotate(f.a * Math.sign(f.vx)); drawCake(g, -f.w / 2, -5, f.w, f.c, 0, bd); g.restore(); }
-    if (c.running() && !s.over) { const top = s.tower[s.tower.length - 1]; const x = slide(); const y = yOf(count() + 1); g.globalAlpha = 0.16; g.fillStyle = '#fff'; g.fillRect(top.L, y - 60, top.w, 60 + LAYER); g.globalAlpha = Math.max(0.05, cakeSeen(bd, c.t() - s.from)); drawCake(g, x, y - 1.5, top.w, count() + 1, 0, bd); g.globalAlpha = 1; if (bd === 4 && cakeSeen(bd, c.t() - s.from) < 0.4) { g.fillStyle = '#e5dbff'; g.font = '9px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('👻', 50, y - 14); } }
+    if (c.running() && !s.over && c.t() >= s.wait) { const top = s.tower[s.tower.length - 1]; const x = slide(); const y = yOf(count() + 1); g.globalAlpha = 0.16; g.fillStyle = '#fff'; g.fillRect(top.L, y - 60, top.w, 60 + LAYER); g.globalAlpha = Math.max(0.05, cakeSeen(bd, c.t() - s.from)); drawCake(g, x, y - 1.5, top.w, count() + 1, 0, bd); g.globalAlpha = 1; if (bd === 4 && cakeSeen(bd, c.t() - s.from) < 0.4) { g.fillStyle = '#e5dbff'; g.font = '9px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('👻', 50, y - 14); } }
     ps.draw(g);
   };
   return (
     <div class="mini-box full">
-      <Hud c={c} total={STACK_MS}>{icon} {n}층</Hud>
+      <Hud c={c} total={c.ms}>{icon} {n}층</Hud>
       <Stage label="떡 떨어뜨리기" class="cake" step={step} draw={draw} onPointer={drop}>
         {n === 0 && !c.done && <span class="mst-tip">👆 {bd === 3 ? '케이크와 딱 맞을 때 눌러요' : bd === 4 ? '안 보여도 가고 있어요! 때를 맞춰 눌러요' : '떡이 위에 올 때 눌러요'}</span>}
       </Stage>

@@ -1,6 +1,6 @@
 // 🔲 꼬마 스도쿠 화면: 빈칸을 고르고 아래 숫자를 누른다. 맞히면 다음 빈칸으로 저절로 간다.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { SK_LOCK_MS, SK_MS, SK_POINT } from '../../engine/mini/sudoku';
+import { SK_LOCK_MS, SK_POINT } from '../../engine/mini/sudoku';
 import { sudokuOf } from '../../engine/miniCourse';
 import { buzz } from '../../sound/sfx';
 import * as S from '../../sound/miniSound';
@@ -11,7 +11,7 @@ import { playLater, playNow, stopLater, type Later } from './playClock';
 const NEXT_MS = 700;
 
 export function SudokuGame(p: GameProps) {
-  const lv = p.st.s.level; const list = sudokuOf(p.st.seed, lv);
+  const lv = p.st.s.level; const list = sudokuOf(p.st.seed, lv, p.st.span);
   const score = useRef(0); const lock = useRef(0); const combo = useRef(0);
   const c = useCourse(p, () => score.current);
   const [k, setK] = useState(0); const q = list[k];
@@ -45,12 +45,12 @@ export function SudokuGame(p: GameProps) {
     window.addEventListener('keydown', down); return () => window.removeEventListener('keydown', down);
   }, [q]);
 
-  if (!q) return <div class="mini-box full"><Hud c={c} total={SK_MS[lv]}>🔲 {score.current}점</Hud><div class="mt-board">다 풀었어요! 대단해요</div>{fx.layer}</div>;
+  if (!q) return <div class="mini-box full"><Hud c={c} total={c.ms}>🔲 {score.current}점</Hud><div class="mt-board">다 풀었어요! 대단해요</div>{fx.layer}</div>;
   const { n, bw, bh } = q; const near = (i: number) => sel >= 0 && (Math.floor(i / n) === Math.floor(sel / n) || i % n === sel % n || (Math.floor(i / n / bh) === Math.floor(sel / n / bh) && Math.floor((i % n) / bw) === Math.floor((sel % n) / bw)));
   const same = sel >= 0 ? cells[sel] : 0;
   return (
     <div class="mini-box full sk">
-      <Hud c={c} total={SK_MS[lv]}>🔲 {score.current}점 <small>{k + 1}판째</small></Hud>
+      <Hud c={c} total={c.ms}>🔲 {score.current}점 <small>{k + 1}판째</small></Hud>
       <div class="sk-wrap"><div ref={board} class={`sk-board n${n}${won ? ' won' : ''}`} style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}>
         {q.given.map((g, i) => {
           const v = wrong?.i === i ? wrong.v : cells[i]; const row = Math.floor(i / n); const col = i % n;

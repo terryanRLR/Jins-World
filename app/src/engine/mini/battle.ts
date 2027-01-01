@@ -304,5 +304,5 @@ export function addBox(b: Battle, P: string[], o: Omit<Box, 'id'>): Battle {
 export const closedRest = (b: Battle, P: string[]) => 5_000 + Math.max(0, P.length - alive(b, P).length - 1) * 1_500;
 
 // ═══ 🐾 동물 톡톡 대결 ═══ 판 하나의 셈은 zoo.ts. 보내고 받는 것은 택배와 같은 길(addBox)을 쓴다
-export const pinStart = (P: string[]): Battle => ({ ...EMPTY_BATTLE, turn: 1, hp: Object.fromEntries(P.map((x) => [x, 1])), load: Object.fromEntries(P.map((x) => [x, 0])), score: Object.fromEntries(P.map((x) => [x, 0])) });
+export const pinStart = (P: string[], hearts = 1): Battle => ({ ...EMPTY_BATTLE, turn: 1, hp: Object.fromEntries(P.map((x) => [x, hearts])), load: Object.fromEntries(P.map((x) => [x, 0])), score: Object.fromEntries(P.map((x) => [x, 0])) });
 export const zooStart = (P: string[], lv: MiniLevel, sc = false): Battle => ({ ...EMPTY_BATTLE, turn: 1, hp: Object.fromEntries(P.map((x) => [x, zooPlan(lv).hearts])), load: Object.fromEntries(P.map((x) => [x, 0])), ...(sc ? { score: Object.fromEntries(P.map((x) => [x, 0])) } : {}) });

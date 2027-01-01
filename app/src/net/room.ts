@@ -14,7 +14,8 @@ import { APP_VERSION } from '../version';
 import { RULES_VERSION } from '../engine/registry';
 import type { Presence, Role } from './takeover';
 import type { NpcLevel } from '../engine/types';
-import { pickNpc } from '../data/npcs';
+import { pickNpc, type NpcPick } from '../data/npcs';
+import type { Fest } from '../engine/fest';
 
 export const MAX_PLAYERS = 8;
 const DAY = 86_400_000;
@@ -29,6 +30,8 @@ export interface Meta {
   session: number;
   approvalInLobby?: boolean;
   soundMode?: 'together' | 'apart';
+  /** 온 가족 운동회 (engine/fest.ts). 하는 동안만 있다 */
+  fest?: unknown;
 }
 
 export interface Player {
@@ -244,11 +247,23 @@ export function setGameSetting(code: string, game: string, key: string, value: u
 }
 
 export function startGame(code: string, game: string, session: number) {
-  return setMeta(code, { status: 'playing', game, session: session + 1 });
+  return setMeta(code, { status: 'playing', game, session: session + 1, fest: null });
 }
 
-export function backToLobby(code: string, players: Record<string, Player>) {
-  const flat: Record<string, unknown> = { 'meta/status': 'lobby' };
+/** 🏅 온 가족 운동회를 연다. 혼자면 NPC 셋이 같이 뛴다. 종목의 순서는 심판이 짠다 (engine/fest.ts) */
+export async function startFest(code: string, players: Record<string, Player>, session: number, fest: Fest) {
+  const flat: Record<string, unknown> = { 'meta/status': 'playing', 'meta/session': session + 1, 'meta/fest': fest };
+  const seated = Object.values(players).filter((p) => p.role === 'player');
+  if (seated.length < 2) {
+    const have = seated.map((p) => p.npc);
+    for (const level of ['easy', 'normal', 'hard'] as NpcLevel[]) { const pick = pickNpc(have, level); have.push(pick.npc); flat[`players/${newSeatId(code)}`] = npcRecord(pick); }
+  }
+  return update(r(room(code)), flat);
+}
+
+/** game = 운동회 전에 골라 둔 게임으로 되돌릴 때 */
+export function backToLobby(code: string, players: Record<string, Player>, game?: string) {
+  const flat: Record<string, unknown> = { 'meta/status': 'lobby', 'meta/fest': null, ...(game ? { 'meta/game': game } : {}) };
   for (const [seat, p] of Object.entries(players)) if (!p.isNpc) flat[`players/${seat}/ready`] = false;
   return update(r(room(code)), flat);
 }
@@ -259,15 +274,13 @@ export { NPCS, LEVEL_LABEL } from '../data/npcs';
 /** NPC 넣기. level 을 주면 그 난이도로 (안 주면 성격의 난이도) */
 export function addNpc(code: string, players: Record<string, Player>, level?: NpcLevel) {
   const pick = pickNpc(Object.values(players).map((p) => p.npc), level);
-  const seat = newSeatId(code);
-  return update(r(room(code)), {
-    [`players/${seat}`]: {
-      uid: 'npc', name: pick.name, auto: false, npc: pick.npc, npcLevel: pick.level, isNpc: true, role: 'player',
-      avatar: { face: pick.face, bg: pick.bg, acc: '' }, color: '#adb5bd',
-      joinedAt: serverTimestamp(), ready: true, brb: false,
-    },
-  });
+  return update(r(room(code)), { [`players/${newSeatId(code)}`]: npcRecord(pick) });
 }
+const npcRecord = (pick: NpcPick) => ({
+  uid: 'npc', name: pick.name, auto: false, npc: pick.npc, npcLevel: pick.level, isNpc: true, role: 'player',
+  avatar: { face: pick.face, bg: pick.bg, acc: '' }, color: '#adb5bd',
+  joinedAt: serverTimestamp(), ready: true, brb: false,
+});
 
 /** 대기실에서 NPC 난이도 바꾸기 (방장) */
 export function setNpcLevel(code: string, seat: string, level: NpcLevel) {

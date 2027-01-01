@@ -14,7 +14,7 @@ import { measure } from './fakeAudio';
 
 const SEEDS = Array.from({ length: 24 }, (_, i) => 1 + i * 89_478_485); const IDS = Object.keys(FISH) as FishId[];
 /** 시험용: 한 놈만 있는 호수. 0.8초에 와서 1.5초에 문다 */
-const one = (id: FishId, more: Partial<Bite> = {}): Lake => { const b: Bite = { id, cm: FISH[id].cm[0], pts: FISH[id].pts[0], come: 800, fakes: [], at: 1_500, win: 1_000, runs: [], side: 1, ...more }; return { bd: 0, list: [b], giants: [], huge: false }; };
+const one = (id: FishId, more: Partial<Bite> = {}): Lake => { const b: Bite = { id, cm: FISH[id].cm[0], pts: FISH[id].pts[0], come: 800, fakes: [], at: 1_500, win: 1_000, runs: [], side: 1, ...more }; return { ms: 90_000, bd: 0, list: [b], giants: [], huge: false }; };
 const go = (l: Lake, r: FiRun, ms: number, held: boolean | ((r: FiRun) => boolean), lv: MiniLevel = 'normal') => { const out: FiEvent[] = []; for (let t = 0; t < ms; t += FI_DT) out.push(...stepFishing(l, r, typeof held === 'function' ? held(r) : held, lv)); return out; };
 const hook = (l: Lake, lv: MiniLevel = 'normal') => { const r = startFishing(l); go(l, r, 1_550, false, lv); expect(tapFishing(r, lv)).toEqual({ type: 'strike', just: true }); return r; };
 /** 시킨 대로 하는 손: 쉴 때 감고, 힘쓸 때 놓는다 */

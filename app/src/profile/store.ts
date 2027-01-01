@@ -3,6 +3,7 @@ import type { NameParts } from './name';
 import type { Deco } from './deco';
 import { FACES, BGS, ACCS, COLORS } from '../data/names';
 import { fixSeen, type Seen } from '../engine/fresh';
+import type { FestOpts } from '../engine/fest/events';
 
 export interface Avatar { face: string; bg: string; acc: string }
 
@@ -89,6 +90,9 @@ export const RECENT_MAX = 8;
 export const loadRecent = (): string[] => { const v = read<unknown>('jw.recent'); return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, RECENT_MAX) : []; };
 export const pushRecent = (key: string) => write('jw.recent', [key, ...loadRecent().filter((x) => x !== key)].slice(0, RECENT_MAX));
 
+/** 운동회에서 골라 둔 것 (방해 · 3D · 빼고 싶은 종목). 다음에도 그대로 */
+export const loadFestOpts = (): FestOpts => { const v = read<Partial<FestOpts>>('jw.fest'); return { hinder: v?.hinder === 'off' ? 'off' : 'on', d3: v?.d3 === true, off: Array.isArray(v?.off) ? v.off.filter((x): x is string => typeof x === 'string') : [] }; };
+export const saveFestOpts = (o: FestOpts) => write('jw.fest', o);
 /** 요즘 나온 질문 · 낱말 · 판 (engine/fresh.ts). 이 폰이 심판을 보거나 폰 하나 모드로 놀 때 적는다: 며칠 뒤 새 방에서도 덜 겹친다 */
 export const loadSeen = (): Seen => fixSeen(read<unknown>('jw.seen'));
 export const saveSeen = (s: Seen) => write('jw.seen', s);

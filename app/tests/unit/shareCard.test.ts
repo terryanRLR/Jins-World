@@ -25,6 +25,23 @@ describe('결과 카드', () => {
   });
 });
 
+describe('배틀칩이 없는 게임의 카드', () => {
+  it('승점 순위: 이긴 편은 모두 금메달', () => {
+    const t = text(resultCard(gameTitleOf('tank'), { game: 'tank', at: 0, net: {}, win: ['a', 'c'], pts: { a: 10, b: 3, c: 10 } }, NAMES).lines);
+    expect(t).toContain('🏆 아빠 · 진'); expect(t).toContain('🥇 아빠   승점 10'); expect(t).toContain('🥇 진   승점 10'); expect(t).toContain('🥉 엄마   승점 3'); expect(t).not.toContain('🪙');
+  });
+  it('온 가족이 한편: 별과 같이 한 사람만', () => {
+    const t = text(resultCard(gameTitleOf('kong'), { game: 'kong', at: 0, net: {}, win: [], team: { seats: ['a', 'b'], stars: 2, most: 3 } }, NAMES).lines);
+    expect(t).toContain('🤝 ★ 2/3'); expect(t).toContain('함께 한 가족\n아빠\n엄마'); expect(t).not.toContain('순위'); expect(t).not.toContain('🥇');
+  });
+  it('오늘의 기록: 배틀칩을 안 건 사람은 1등 수만, 나란히 1등이면 이름을 같이', () => {
+    const rec = emptyRecord(0);
+    addGame(rec, 's1', { game: 'ring', at: 1, net: {}, win: ['a', 'c'], pts: { a: 10, b: 3, c: 10 } });
+    const t = text(dayCard(rec, NAMES, gameTitleOf, 0).lines);
+    expect(t).toContain('아빠 · 진'); expect(t).toContain('나란히 1번 1등'); expect(t).toContain('🥇 진   1번 1등'); expect(t).toContain('🥉 엄마   0번 1등'); expect(t).not.toContain('🪙');
+  });
+});
+
 describe('오늘의 기록 카드', () => {
   it('MVP · 웃긴 통계 · 배틀칩 · 게임 수를 담는다', () => {
     const rec = emptyRecord(0);

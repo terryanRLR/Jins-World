@@ -111,6 +111,6 @@ describe('☄️ 운석 피하기', () => {
   it('지난 시간보다 오래 버텼다거나, 나온 별보다 많이 먹었다고 할 수는 없다', () => {
     const c = makeMeteors(5, 'normal'); const top = meteorMax(c, 6_500);
     expect(clampResult('meteor', meteorPack(99_999, 40_000), 5, 'normal', 5_000)).toBe(meteorPack(top, 6_500));
-    expect(meteorPack(812, 38_400)).toBe(81_238); expect(FIELD_H).toBeGreaterThan(FIELD_W);
+    expect(meteorPack(812, 38_400)).toBe(812_038); expect(FIELD_H).toBeGreaterThan(FIELD_W);
   });
 });

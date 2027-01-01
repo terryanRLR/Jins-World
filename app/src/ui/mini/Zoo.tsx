@@ -1,6 +1,7 @@
 // 🐾 동물 톡톡 대결 화면. 판의 셈은 engine/mini/zoo.ts, 그림은 zooArt.ts, 누가 누구에게 보냈나는 심판(minigames.ts).
 // 내 판은 이 폰에서만 돌고, 「보냈다 · 밤송이 수 · 점수 · 하트를 잃었다 · 숲을 떠났다」만 보낸다 (택배 블록 대결과 같은 길).
 // 점수 내기(기본)에는 하트가 없다: 판이 가득 차면 3초 동안 치우고 이어 한다. 끝나는 순간 마지막 점수를 한 번 더 보낸다.
+import { timeText } from './lives';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { alive, boxesOf, isOut, maxHp } from '../../engine/mini/battle';
 import {
@@ -47,7 +48,7 @@ export function Load(props: { n?: number; cap: number; out?: boolean }) {
 
 export function ZooGame(p: BattleProps) {
   const { st, me, players, names } = p; const { bt, seed } = st; const lv = st.s.level; const P = st.participants; const plan = zooPlan(lv); const { n, cap } = plan;
-  const sc = st.s.zoo !== 'last'; const calm = st.s.hinder === 'off'; const MS = zooMs(sc);
+  const sc = !st.span.life; const calm = st.s.hinder === 'off'; const MS = zooMs(sc, st.span.ms);
   const now = useRef(p); now.current = p;
   const t0 = useRef(playNow() + untilServer(st.goAt)).current; const t = () => playNow() - t0;
   const key = `zoo:${st.goAt}:${me}`; const run = useRef<ZooRun>(null as never); const lost = useRef(false);
@@ -185,7 +186,7 @@ export function ZooGame(p: BattleProps) {
   return (
     <div class="mini-box full zo">
       <div class={`mh pk-hud${hud.gust ? ' hurry' : ''}`}><div class="mh-row">{sc
-        ? <><b class="mh-main">⭐ {hud.score.toLocaleString()} <small>{more || `지금 ${rank}등`}</small></b><span class="mh-right">{!calm && <span class={hud.load / cap > 0.7 ? 'zo-hot' : ''}>🌰 {hud.load}/{cap} </span>}{hud.sec}초</span></>
+        ? <><b class="mh-main">⭐ {hud.score.toLocaleString()} <small>{more || `지금 ${rank}등`}</small></b><span class="mh-right">{!calm && <span class={hud.load / cap > 0.7 ? 'zo-hot' : ''}>🌰 {hud.load}/{cap} </span>}{timeText(hud.sec)}</span></>
         : <><b class="mh-main">🌰 {hud.load}<small>/{cap} {more || (hud.gust ? '가시바람!' : `남은 숲 ${live.length}`)}</small></b><span class="mh-right"><Hearts n={hud.hp} max={maxHp('zoo', lv)} /></span></>}</div><i class="mh-bar" style={{ transform: `scaleX(${Math.min(1, (hud.sec * 1000) / MS)})` }} /></div>
       <Stage label="같은 동물 셋을 나란히 놓기" class="zoo" step={step} draw={draw} onPointer={point}>
         {tip && <span class="mst-tip pk-tip">👆 동물을 옆으로 밀어요. 같은 것 셋이면 톡!<br />{sc ? (calm ? '이어서 터뜨리면 점수가 커져요' : '이어서 터뜨리면 점수가 커지고 밤송이도 날아가요') : calm ? '크게 터뜨려서 밤송이를 막아요' : '이어서 터뜨리면 밤송이가 날아가요'}</span>}

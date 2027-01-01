@@ -3,6 +3,7 @@
 // 문제는 시드로 만든다: 조각을 하나씩 맞붙여 가며 모양을 키우니 답이 꼭 있다. 다르게 덮어도 빈틈이 없으면 맞다.
 import type { MiniLevel } from '../miniMath';
 import { picker } from './pick';
+import { PLAIN, manyFor, tailOf, type Span } from './span';
 
 /** 세모 한 칸: 칸 x · 칸 y · 네 방향 중 하나 */
 export type Bit = readonly [number, number, number];
@@ -97,7 +98,8 @@ export function makePuzzle(seed: number, lv: MiniLevel, n: number): Puzzle {
     start: order.map((i) => ({ rot: plan.turn ? p.int(0, 3) : answer[i].rot, flip: plan.flip && mirror(cuts[i]) ? p.chance(0.5) : answer[i].flip })), cloth: order.map((_, i) => (i + shift) % 8),
   };
 }
-export const patchSet = (seed: number, lv: MiniLevel): Puzzle[] => PLAN[lv].counts.map((n, i) => makePuzzle(seed + i * 104_729, lv, n));
+/** 긴 판은 뒤쪽 여섯 가지 크기를 돌아가며 잇는다 (늘 새 모양이다) */
+export const patchSet = (seed: number, lv: MiniLevel, sp: Span = PLAIN): Puzzle[] => { const { counts } = PLAN[lv]; const tail = counts.slice(-7); return Array.from({ length: manyFor(counts.length, PT_MS, sp) }, (_, i) => makePuzzle(seed + i * 104_729, lv, counts[i] ?? tail[(i * 3) % 7])); };
 
 /** 손에 든 조각: at 이 없으면 바구니 안. lock 은 도움으로 놓인 것 (못 움직인다) */
 export interface Piece { rot: number; flip: boolean; at: { x: number; y: number } | null; lock?: boolean }
@@ -126,5 +128,5 @@ export function helpOne(q: Puzzle, ps: readonly Piece[]): { pieces: Piece[]; i: 
 export const doneScore = (q: Puzzle, ps: readonly Piece[]) => ps.filter((s) => !s.lock).length * PT_POINT;
 export const partScore = (ps: readonly Piece[]) => ps.filter((s) => s.at && !s.lock).length * PT_PART;
 /** 결과 숫자: 점수 × 1000 + 마지막 장을 끝냈을 때 남은 시간 (0.1초). 점수가 같으면 먼저 끝낸 사람이 위 */
-export const patchPack = (score: number, lastMs: number) => score * 1000 + (score > 0 ? Math.max(0, Math.min(999, Math.floor((PT_MS - lastMs) / 100))) : 0);
+export const patchPack = (score: number, lastMs: number, ms = PT_MS) => score * 1000 + (score > 0 ? tailOf(lastMs, ms) : 0);
 export const patchMax = (list: readonly Puzzle[]) => list.reduce((s, q) => s + q.cuts.length * PT_POINT, 0) * 1000 + 999;

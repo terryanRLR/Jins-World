@@ -2,7 +2,7 @@
 // 아래 대포를 꾹 눌렀다 떼면 올라가고, 하늘을 톡 누르면 꼭대기에 가장 가까운 것이 터진다. 두 손으로 여럿을 한꺼번에 해도 된다.
 // 누른 때는 손가락이 닿은 시각(e.timeStamp)으로 잰다: 화면이 잠깐 버벅여도 「딱」은 안 밀린다.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { FW_MS, RAINBOW, TUBES, aimed, fwPack, fwPlan, lampAt, lampOn, offOf, powerOf, press, release, rocketAt, skipFirework, startFirework, stepFirework, tap, topOf, windAt, type FwEvent, type FwRun } from '../../engine/mini/firework';
+import { RAINBOW, TUBES, aimed, fwPack, fwPlan, lampAt, lampOn, offOf, powerOf, press, release, rocketAt, skipFirework, startFirework, stepFirework, tap, topOf, windAt, type FwEvent, type FwRun } from '../../engine/mini/firework';
 import { fireworkOf } from '../../engine/miniCourse';
 import * as F from '../../sound/fireSound';
 import { buzz } from '../../sound/sfx';
@@ -25,9 +25,9 @@ interface Fx { run: FwRun; blaze: Blaze; back: Backdrop; f: Frame | null; ps: Pa
 const GRADE = ['', '좋아!', '딱!'];
 
 export function FireworkGame(p: GameProps & { color?: string }) {
-  const lv = p.st.s.level; const plan = fwPlan(lv); const tw = p.st.tw; const course = useMemo(() => fireworkOf(p.st.seed, lv), [p.st.seed, lv]);
+  const lv = p.st.s.level; const plan = fwPlan(lv); const tw = p.st.tw; const course = useMemo(() => fireworkOf(p.st.seed, lv, p.st.span), [p.st.seed, lv, p.st.span.ms]);
   const R = useRef<Fx>(null as never); if (!R.current) { const gauge = fireGauge(); R.current = { run: startFirework(course, tw === 'twin'), blaze: new Blaze(CAPS[gauge.lv], gauge.lv >= 2, tw === 'gray'), back: new Backdrop(), f: null, ps: new Particles(fullFx()), gauge, clock: 0, hop: 0, sky: 0, skyC: 5, lit: course.lamps.map(() => -1), kick: TUBES.map(() => 0), since: TUBES.map(() => 9e9), note: null, ding: TUBES.map(() => 0), loose: 0, last: 0 }; }
-  const q = R.current; const c = useCourse(p, () => { if (c.t() >= 0) stepFirework(course, q.run, Math.min(FW_MS, c.t()), lv); return fwPack(q.run.score, q.run.best, q.run.bestColor); });
+  const q = R.current; const c = useCourse(p, () => { if (c.t() >= 0) stepFirework(course, q.run, Math.min(c.ms, c.t()), lv); return fwPack(q.run.score, q.run.best, q.run.bestColor); });
   const [hud, setHud] = useState({ score: 0, chain: 0 }); const hands = useRef(new Map<number | string, number>()).current;
   const sync = () => setHud((o) => (o.score === q.run.score && o.chain === q.run.chain ? o : { score: q.run.score, chain: q.run.chain }));
 
@@ -51,7 +51,7 @@ export function FireworkGame(p: GameProps & { color?: string }) {
       case 'hot': F.hot(); buzz([60, 40, 60, 40, 120]); q.note = { text: '🎇 마무리 불꽃! 마구 쏴요', c: '#ff8787', at: q.clock }; break;
     }
   };
-  const now = (at?: number) => Math.max(q.run.t, Math.min(FW_MS, c.t() - sinceTouch(at)));
+  const now = (at?: number) => Math.max(q.run.t, Math.min(c.ms, c.t() - sinceTouch(at)));
   const push = (hand: number | string, tube: number, at?: number) => { if (press(q.run, tube, now(at))) { hands.set(hand, tube); q.ding[tube] = 0; buzz(8); } else { F.empty(); } };
   const lift = (hand: number | string, at?: number) => { const tube = hands.get(hand); if (tube === undefined) return; hands.delete(hand); if (!c.running()) { q.run.tubes[tube].held = -1; return; } for (const e of release(course, q.run, tube, Math.max(q.run.tubes[tube].held, now(at)), lv)) show(e); };
   const poke = (at?: number) => { const out = tap(course, q.run, now(at), lv); for (const e of out) show(e); if (!out.length && q.run.rockets.length) F.empty(); };
@@ -60,7 +60,7 @@ export function FireworkGame(p: GameProps & { color?: string }) {
     q.clock += dt; q.blaze.step(dt); q.ps.step(dt); q.hop = Math.max(0, q.hop - dt / 900); q.sky = Math.max(0, q.sky - dt / 380); q.last = dt; q.lit.forEach((v, i) => { if (v >= 0) q.lit[i] = v + dt; }); q.kick.forEach((v, i) => { q.kick[i] = Math.max(0, v - dt / 160); }); q.since.forEach((v, i) => { if (v >= 0) q.since[i] = v + dt; });
     const t = c.t(); if (!c.running() || t < 0) return; const r = q.run;
     if (t - r.t > 1_500) { skipFirework(r, t); hands.clear(); } // 하다가 다시 들어왔거나 화면이 오래 멈췄으면 지금부터
-    for (const e of stepFirework(course, r, Math.min(t, FW_MS), lv)) show(e);
+    for (const e of stepFirework(course, r, Math.min(t, c.ms), lv)) show(e);
     for (const [, tube] of hands) { const held = r.tubes[tube].held; if (held < 0) continue; const pw = powerOf(lv, t - held, t); const n = Math.floor(pw * 6); if (n !== q.ding[tube]) { if (n > q.ding[tube] || plan.swing) { if (n >= 6) { F.full(); buzz(14); } else F.charge(pw); } q.ding[tube] = n; } }
     const f = q.f; if (!f) return; q.loose += dt; if (q.loose > (q.gauge.lv >= 2 ? 26 : 60)) { q.loose = 0; for (const o of r.rockets) { const m = rocketAt(o, t); if (m.u < 1.05) q.blaze.spark(X(f, m.x), Y(f, m.y) + f.k * 3, o.c, f.k); } }
   };
@@ -93,7 +93,7 @@ export function FireworkGame(p: GameProps & { color?: string }) {
   const tip = !run ? (c.done ? '' : '대포를 꾹 눌렀다 떼고, 제일 높을 때 하늘을 톡!') : r.ids === 0 ? '👇 대포를 꾹 눌렀다 떼요' : r.bursts === 0 && r.rockets.length ? '👆 고리가 딱 모이면 하늘을 톡!' : '';
   return (
     <div class="mini-box full fw">
-      <Hud c={c} total={FW_MS}>🎆 {hud.score.toLocaleString()}점{hud.chain > 1 && <small class="fw-chain"> {hud.chain}번 이음</small>}</Hud>
+      <Hud c={c} total={c.ms}>🎆 {hud.score.toLocaleString()}점{hud.chain > 1 && <small class="fw-chain"> {hud.chain}번 이음</small>}</Hud>
       <Stage label={`불꽃놀이. 아래 대포를 꾹 눌렀다 떼서 쏘고, 제일 높을 때 하늘을 눌러 터뜨리기. 지금 ${hud.score}점`} class="fire" step={step} draw={paint} onPointer={point}>
         {tip && <span class="mst-tip fw-tip">{tip}</span>}
       </Stage>

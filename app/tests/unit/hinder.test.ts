@@ -36,16 +36,16 @@ describe('상대 방해 스위치', () => {
   it('미니게임에서는 뜻이 있는 게임을 골랐을 때만 보이고, 폰 하나 모드에는 없다', () => {
     const sees = (pick: string, key: string) => ruleRows('minigames', { pick }).some((r) => r.def.key === key);
     for (const k of [...HINDER_KINDS, 'series', 'battle']) expect(sees(k, 'hinder'), k).toBe(true); for (const k of ['race', 'golf', 'tangram', 'bell', 'draw', 'bomb']) expect(sees(k, 'hinder'), k).toBe(false);
-    for (const k of ['zoo', 'series', 'battle']) expect(sees(k, 'zoo'), k).toBe(true); expect(sees('duel', 'zoo')).toBe(false); expect(localRuleRows('minigames', {}).some((r) => ['zoo', 'hinder'].includes(r.def.key))).toBe(false);
+    for (const k of ['zoo', 'series', 'battle']) expect(sees(k, 'life'), k).toBe(true); expect(sees('duel', 'life')).toBe(false); expect(localRuleRows('minigames', {}).some((r) => ['hinder'].includes(r.def.key))).toBe(false);
   });
   it('하는 법이 스위치를 따라 바뀐다', () => {
-    for (const k of HINDER_KINDS) for (const lv of MINI_LEVELS) { const on = howOf(k, lv); const no = howOf(k, lv, off); expect(no).not.toBe(on); expect(no).not.toMatch(/남의 숲|상대 창고|운석이 날아가요|다른 사람 숲/); } expect(howOf('zoo', 'normal', { zoo: 'last' })).toMatch('하트'); expect(howOf('zoo', 'normal')).toMatch('점수'); expect(howOf('golf', 'easy', off)).toBe(howOf('golf', 'easy'));
+    for (const k of HINDER_KINDS) for (const lv of MINI_LEVELS) { const on = howOf(k, lv); const no = howOf(k, lv, off); expect(no).not.toBe(on); expect(no).not.toMatch(/남의 숲|상대 창고|운석이 날아가요|다른 사람 숲/); } expect(howOf('zoo', 'normal', { life: 'life' })).toMatch('하트'); expect(howOf('zoo', 'normal')).toMatch('점수'); expect(howOf('golf', 'easy', off)).toBe(howOf('golf', 'easy'));
 expect(MINI_DEFAULTS.hinder).toBe('on');
   });
 });
 
 describe('⚔️ 배틀 미니게임', () => {
-  const start = (kind: MiniKind, seats: SeatInfo[], seed: number, o: Partial<MiniState['s']> = off) => wash(minigames, minigames.tick(minigames.init({ twist: 'off', pick: kind, rounds: 1, zoo: 'last', ...o }, { now: 0, seats }, seed), { now: INTRO_MS, seats })!);
+  const start = (kind: MiniKind, seats: SeatInfo[], seed: number, o: Partial<MiniState['s']> = off) => wash(minigames, minigames.tick(minigames.init({ twist: 'off', pick: kind, rounds: 1, life: 'life', ...o }, { now: 0, seats }, seed), { now: INTRO_MS, seats })!);
   const send = (st: MiniState, who: string, a: MiniAction, now: number) => minigames.apply(st, who, a, { now, seats: people });
   it('밤송이 · 반품 · 운석을 아무도 못 보낸다', () => {
     let st = start('zoo', people, 3); const r = send(st, 'a', { type: 'send', n: 5, load: 2 }, st.goAt + 5_000); expect(isError(r)).toBe(false); expect((r as MiniState).bt.box).toEqual([]); expect((r as MiniState).bt.load.a).toBe(2);
