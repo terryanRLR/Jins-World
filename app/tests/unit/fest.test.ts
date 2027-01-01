@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type Fest, type FestCtx, type FestLen, type FestLog, type FestMove, DEFAULT_OPTS, EVENTS, LENS, NEXT_MS, TALLY_MS, actFest, awardsOf, board, counted, eventNo, eventOf, festSettings, newFest, normalizeFest, planFest, planSec, scoreEvent, tickFest, totalOf,
 } from '../../src/engine/fest';
-import { BIG, BIG_OUT, MINI_OUT, fits } from '../../src/engine/fest/events';
+import { BIG, BIG_OUT, MINI_OUT, fits, winText } from '../../src/engine/fest/events';
 import { GAMES } from '../../src/engine/registry';
 import { KINDS } from '../../src/engine/miniMath';
 import { gameEntries } from '../../src/ui/catalog';
@@ -43,6 +43,7 @@ describe('🏅 운동회의 종목', () => {
     const keys = gameEntries({ trial: true }); expect(new Set(EVENTS.map((e) => e.k)).size).toBe(EVENTS.length); expect(new Set(EVENTS.map((e) => eventNo(e.k))).size).toBe(EVENTS.length);
     for (const e of EVENTS) { const x = keys.find((y) => y.key === e.k); expect(x?.about?.play, e.k).toBeTruthy(); expect(x?.game).toBe(e.game); }
   });
+  it('소개 글에는 못 고르는 시간과 목숨제 이야기가 없다', () => { for (const e of EVENTS) { const a = gameEntries().find((x) => x.key === e.k)!.about!; expect(winText(e.k, a.win)).not.toMatch(/고를 수 있어요|목숨제로도/); } });
   it('바꾸는 스위치는 모두 그 게임에 있는 스위치와 값이다', () => {
     for (const e of BIG) for (const n of [2, 3, 5, 8]) for (const i of [0, 3]) for (const [k, v] of Object.entries(e.set?.({ n, humans: n, one: (l) => l[Math.min(i, l.length - 1)] }) ?? {})) {
       const defs = (GAMES[e.game].settingsSchema ?? []).filter((d) => d.key === k); expect(defs.length, `${e.k}.${k}`).toBeGreaterThan(0); expect(defs.some((d) => d.options.some((o) => o.value === v)), `${e.k}.${k}=${v}`).toBe(true);
