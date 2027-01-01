@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { AFTER_MS, AID_MS, ALL_MS, ALONE_MS, DAZE_K, GRAZE_K, LIMIT_MS, RESULT_MS, SHIELD_K, SMASH_MS, STATS, ballsFor, bossOf, dealFor, living, praiseOf, raid, rigFor, ruleOf, sizeFor, starsOf, strike, zonesFor, type RaidAction, type RaidSettings, type RaidState } from '../../src/engine/raid';
 import { MOVES, PLAN, hitTime, standAt, touch, wrap, zonesOf, type Act, type ActKind } from '../../src/engine/raid/acts';
 import { BOSSES, BOSS_IDS, poseAt } from '../../src/engine/raid/boss';
+import { RaidRun } from '../../src/engine/raid/run';
 import { SUPER_HIT, TRAITS, dealOf, powerOf } from '../../src/engine/raid/deal';
 import { READY_MS, baseLand, packMe, raceNo } from '../../src/engine/tank';
 import { ARMS, roundOf } from '../../src/engine/tank/arms';
@@ -90,6 +91,7 @@ describe('마지막 한 방', () => {
   it('쓰러진 식구도 모두 일어나서 함께 쏜다', () => { const g = last(); expect(living(g.st)).toHaveLength(2); });
   it('다 같이 누르면 힘이 모이고, 다 같이 놓으면 날아가서 이긴다', () => { const g = last(); g.wait(1_500).act('a', { type: 'hold', on: true }).wait(1_000); expect(g.st.fin!.full).toBe(0); g.act('b', { type: 'hold', on: true }).wait(1_000); expect(g.st.fin!.full).toBeGreaterThan(0); g.wait(1_500).act('a', { type: 'let' }).act('b', { type: 'let' }).wait(500); expect(g.st.fin!.fire).toBeGreaterThan(0); g.wait(SMASH_MS + AFTER_MS + 1_500); expect(g.st.phase).toBe('result'); expect(g.st.over!.won).toBe(true); expect(starsOf(g.st)).toBe(3); g.wait(RESULT_MS + 500); expect(g.st.phase).toBe('final'); });
   it('눌렀다 떼면 다시 눌러야 한다. 아무도 안 눌러도 기다리다 나간다', () => { const g = last(); g.wait(1_500).act('a', { type: 'hold', on: true }).act('a', { type: 'hold', on: false }); expect(g.st.fin!.on.a).toBeUndefined(); g.wait(40_000); expect(g.st.over?.won).toBe(true); });
+  it('쏘려고 누르고 있던 손은 그대로 마지막 한 방을 모은다', () => { const g = game().start().wait(1_000); const sent: RaidAction[] = []; const view = () => wash(raid.publicView(g.st)); const run = new RaidRun('a', view() as never, { act: (a) => void sent.push(a), send() {}, fast: () => true }, g.T); run.step(g.T); run.press(); g.set({ layer: 2, plates: [1], top: [50] }).strip(); run.sync(view() as never, g.T); expect(run.held).toBe(true); expect(sent).toContainEqual({ type: 'hold', on: true }); run.fire(); expect(sent.at(-1)).toEqual({ type: 'hold', on: false }); });
   it('NPC 와 자리를 비운 사람은 알아서 누르고 놓는다', () => { const g = last([seat('a'), seat('n', { isNpc: true }), seat('b', { awayMs: 99_999, brb: true })]); g.wait(1_500).act('a', { type: 'hold', on: true }).wait(4_000); expect(g.st.fin!.full).toBeGreaterThan(0); });
   it('별: 하트를 반 넘게 남기면 셋, 아니면 둘, 두 겹이면 하나', () => { const s = (o: object) => starsOf({ over: { t: 0, won: true }, spare: 3, spare0: 5, layer: 3, ...o } as never); expect(s({})).toBe(3); expect(s({ spare: 2 })).toBe(2); expect(s({ over: { t: 0, won: false }, layer: 2 })).toBe(1); expect(s({ over: null, layer: 1 })).toBe(0); });
 });
