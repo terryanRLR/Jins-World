@@ -5,6 +5,7 @@ import { monthOf } from '../gostopMath';
 import type { MiniLevel } from '../miniMath';
 import type { NpcLevel } from '../types';
 import { picker, type Pick } from './pick';
+import { PLAIN, manyFor, tailOf, type Span } from './span';
 
 export const SC_MS = 100_000;
 /** 짝 하나 · 이어서 맞힐 때마다 더 · 많아야 · 판을 다 비우면 · 도와줘 */
@@ -72,8 +73,10 @@ export function lay(w: number, h: number, spots: number[], cards: number[], drop
   }
   return out;
 }
-export function sachunSet(seed: number, lv: MiniLevel): ScBoard[] {
-  const p = picker(seed); const { size, drop } = PLAN[lv];
+/** 판들의 크기: 긴 판이면 뒤쪽 셋을 돌아가며 잇는다 */
+const sizesOf = (lv: MiniLevel, sp: Span): [number, number][] => { const { size } = PLAN[lv]; const tail = size.slice(-3); return Array.from({ length: manyFor(size.length, SC_MS, sp) }, (_, i) => size[i] ?? tail[i % 3]); };
+export function sachunSet(seed: number, lv: MiniLevel, sp: Span = PLAIN): ScBoard[] {
+  const p = picker(seed); const { drop } = PLAN[lv]; const size = sizesOf(lv, sp);
   return size.map(([w, h]) => {
     const months = p.shuffle(Array.from({ length: 12 }, (_, i) => i)).slice(0, (w * h) / 4); const cards = months.flatMap((m) => [0, 1, 2, 3].map((i) => m * 4 + i));
     return { w, h, drop, tiles: lay(w, h, Array.from({ length: w * h }, (_, i) => i), cards, drop, p) };
@@ -115,11 +118,11 @@ export function helpSachun(set: ScBoard[], r: ScRun): [number, number] | null {
 export function nextSachun(set: ScBoard[], r: ScRun): boolean { r.k++; r.up = -1; if (r.k >= set.length) return false; r.tiles = [...set[r.k].tiles]; return true; }
 
 /** 결과 숫자: 점수 × 1000 + 마지막 짝을 찾고 남은 시간(0.1초) */
-export const sachunPack = (score: number, last: number) => score * 1000 + (score > 0 ? Math.max(0, Math.min(999, Math.floor((SC_MS - last) / 100))) : 0);
+export const sachunPack = (score: number, last: number, ms = SC_MS) => score * 1000 + (score > 0 ? tailOf(last, ms) : 0);
 /** 지난 시간 안에 나올 수 있는 가장 큰 점수: 짝 하나에 적어도 0.4초 */
-export function sachunMax(lv: MiniLevel, passed = SC_MS): number {
-  let left = Math.min(SC_MS, passed) / 400; let sum = 0;
-  for (const [w, h] of PLAN[lv].size) { const all = (w * h) / 2; const n = Math.min(all, Math.floor(left)); left -= n; sum += n * (SC_POINT + SC_COMBO_MAX) + (n === all ? SC_CLEAR : 0); if (left < 1) break; }
+export function sachunMax(lv: MiniLevel, passed = SC_MS, sp: Span = PLAIN): number {
+  let left = passed / 400; let sum = 0;
+  for (const [w, h] of sizesOf(lv, sp)) { const all = (w * h) / 2; const n = Math.min(all, Math.floor(left)); left -= n; sum += n * (SC_POINT + SC_COMBO_MAX) + (n === all ? SC_CLEAR : 0); if (left < 1) break; }
   return sum;
 }
 

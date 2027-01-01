@@ -6,6 +6,7 @@ import type { MiniLevel } from '../miniMath';
 import type { NpcLevel } from '../types';
 import { boardOf } from './boards';
 import { picker, type Pick } from './pick';
+import { PLAIN, manyFor, type Span } from './span';
 
 export const FW_W = 100;
 export const FW_H = 150;
@@ -62,22 +63,30 @@ export interface FwCourse {
   lamps: Lamp[];
   /** 바닷가: 바람이 [부터, 세기] 로 바뀐다 (다른 판은 비어 있다) */
   winds: [number, number][];
+  /** 이번 판의 길이 */
+  ms: number;
 }
 /** 불꽃 차례: 앞의 색이 또 나오기 쉽다 (이어 갈 수 있게). 「놀이공원」은 같은 색이 줄줄이 */
 const SHELLS = 700;
-export function makeFirework(seed: number, lv: MiniLevel): FwCourse {
-  const p = picker(seed); const board = boardOf('firework', seed); const n = PLAN[lv].colors; const shells: number[] = [];
+/** 이보다 길면 긴 판: 1분마다 하늘이 바뀌고, 1분이 끝날 때마다 잠깐씩 「마무리 불꽃」이 온다 */
+const LONG_MS = 75_000;
+const skyAt = (home: number, t: number) => (t < 60_000 ? home : (home + Math.floor(t / 60_000)) % 4);
+export function makeFirework(seed: number, lv: MiniLevel, sp: Span = PLAIN): FwCourse {
+  const ms = sp.ms || FW_MS; const total = manyFor(SHELLS, FW_MS, sp);
+  const p = picker(seed); const home = boardOf('firework', seed); const board = home; const n = PLAN[lv].colors; const shells: number[] = [];
   let was = -1;
-  while (shells.length < SHELLS) { const c = board !== 3 && was >= 0 && p.chance(0.3) ? was : p.int(0, n - 1); was = c; const row = board === 3 ? p.int(4, 7) : 1; for (let i = 0; i < row; i++) shells.push(p.chance(board === 3 ? 0.06 : 0.1) ? RAINBOW : p.chance(board === 3 ? 0.12 : 0) ? p.int(0, n - 1) : c); }
+  while (shells.length < total) { const c = board !== 3 && was >= 0 && p.chance(0.3) ? was : p.int(0, n - 1); was = c; const row = board === 3 ? p.int(4, 7) : 1; for (let i = 0; i < row; i++) shells.push(p.chance(board === 3 ? 0.06 : 0.1) ? RAINBOW : p.chance(board === 3 ? 0.12 : 0) ? p.int(0, n - 1) : c); }
   const lamps: Lamp[] = []; let t = 1_200;
-  while (t < FW_MS - 2_500) {
+  while (t < ms - 2_500) {
+    // 긴 판: 1분마다 하늘 모양이 바뀐다 (등불이 줄지어 오기도, 하나씩 오기도)
+    const board = skyAt(home, t);
     const y = p.num(HIGH + 4, LOW - 6); const vx = p.num(-1.3, 1.3);
     if (board === 2) { const x = p.num(18, 58); for (let i = 0; i < 4; i++) lamps.push({ at: t + i * 120, x: x + i * 8, y: y + Math.sin(i * 1.4) * 4, vx: vx * 0.6, life: 8_500, gold: i === 3 && p.chance(0.25) }); t += p.int(5_200, 6_400); }
     else { lamps.push({ at: t, x: p.num(12, 88), y, vx, life: p.int(7_500, 10_000), gold: p.chance(0.12) }); t += p.int(1_500, 2_600) * (board === 3 ? 1.5 : 1); }
   }
   const winds: [number, number][] = [];
-  if (board === 1) { let side = p.chance(0.5) ? 1 : -1; for (let at = 0; at < FW_MS; at += p.int(6_000, 8_500)) { winds.push([at, side * p.num(7, 17)]); side = p.chance(0.75) ? -side : side; } }
-  return { board, shells: shells.slice(0, SHELLS), lamps, winds };
+  if (board === 1 || ms > LONG_MS) { let side = p.chance(0.5) ? 1 : -1; for (let at = 0; at < ms; at += p.int(6_000, 8_500)) { winds.push([at, skyAt(board, at) === 1 ? side * p.num(7, 17) : 0]); side = p.chance(0.75) ? -side : side; } }
+  return { board, shells: shells.slice(0, total), lamps, winds, ms };
 }
 export function windAt(c: FwCourse, t: number): number { let v = 0; for (const [at, w] of c.winds) if (at <= t) v = w; return v; }
 export const lampAt = (l: Lamp, t: number) => { const s = (t - l.at) / 1000; return { x: l.x + l.vx * s, y: l.y - 0.7 * s + Math.sin(s * 1.3 + l.x) * 0.8 }; };
@@ -105,10 +114,10 @@ export type FwEvent =
 export function startFirework(c: FwCourse, twin = false): FwRun {
   return { t: 0, score: 0, chain: 0, best: 0, color: -1, bestColor: 0, just: 0, bursts: 0, lit: 0, tubes: TUBES.map((_, i) => ({ c: c.shells[i], at: 0, held: -1 })), next: TUBES.length, rockets: [], ids: 0, lamps: c.lamps.map(() => false), hot: false, twin };
 }
-const isHot = (t: number) => t >= FW_MS - HOT_MS;
+export const isHot = (t: number, ms = FW_MS) => t >= ms - HOT_MS || (ms > LONG_MS && t % 60_000 >= 60_000 - HOT_MS * 0.8);
 /** 이만큼 눌렀을 때의 힘 0 ~ 1 */
-export function powerOf(lv: MiniLevel, ms: number, t: number): number {
-  const { charge, swing } = PLAN[lv]; const u = (Math.max(0, ms) / charge) * (isHot(t) ? HOT_RATE : 1); if (!swing || u <= 1) return Math.min(1, u);
+export function powerOf(lv: MiniLevel, ms: number, t: number, all = FW_MS): number {
+  const { charge, swing } = PLAN[lv]; const u = (Math.max(0, ms) / charge) * (isHot(t, all) ? HOT_RATE : 1); if (!swing || u <= 1) return Math.min(1, u);
   const m = (u - 1) % 2; return m < 1 ? 1 - m * 0.7 : 0.3 + (m - 1) * 0.7;
 }
 export const topOf = (p: number) => LOW + (HIGH - LOW) * p;
@@ -124,9 +133,9 @@ export function press(run: FwRun, tube: number, t: number): boolean { const q = 
 /** 손을 떼면 날아간다 */
 export function release(c: FwCourse, run: FwRun, tube: number, t: number, lv: MiniLevel): FwEvent[] {
   const q = run.tubes[tube]; if (!q || q.held < 0) return [];
-  const p = powerOf(lv, t - q.held, t); const lean = windAt(c, t); const shot = (dx: number, late: number, up: number): Rocket => { const w = Math.min(1, Math.max(0, p + up)); return { id: run.ids++, c: q.c, x0: TUBES[tube], lean: lean * (0.5 + 0.5 * w) + dx, top: topOf(w), t0: t, T: riseOf(lv, w) + late }; };
+  const p = powerOf(lv, t - q.held, t, c.ms); const lean = windAt(c, t); const shot = (dx: number, late: number, up: number): Rocket => { const w = Math.min(1, Math.max(0, p + up)); return { id: run.ids++, c: q.c, x0: TUBES[tube], lean: lean * (0.5 + 0.5 * w) + dx, top: topOf(w), t0: t, T: riseOf(lv, w) + late }; };
   const list = run.twin ? [shot(-8, 0, 0), shot(8, 330, 0.12)] : [shot(0, 0, 0)]; run.rockets.push(...list);
-  q.c = -1; q.held = -1; q.at = t + (isHot(t) ? LOAD_HOT_MS : LOAD_MS);
+  q.c = -1; q.held = -1; q.at = t + (isHot(t, c.ms) ? LOAD_HOT_MS : LOAD_MS);
   return list.map((r) => ({ type: 'launch', r, tube, p }));
 }
 /** 하늘을 누르면 꼭대기에 가장 가까운 것이 터진다. 아직 이르면 null */
@@ -149,7 +158,7 @@ function pop(c: FwCourse, run: FwRun, r: Rocket, t: number, lv: MiniLevel): FwEv
 }
 /** 시각 t 까지: 새 불꽃을 얹고, 안 터뜨린 것은 떨어진다 */
 export function stepFirework(c: FwCourse, run: FwRun, t: number, lv: MiniLevel): FwEvent[] {
-  const out: FwEvent[] = []; run.t = t; if (!run.hot && isHot(t)) { run.hot = true; out.push({ type: 'hot' }); }
+  const out: FwEvent[] = []; run.t = t; if (run.hot !== isHot(t, c.ms)) { run.hot = !run.hot; if (run.hot) out.push({ type: 'hot' }); }
   run.tubes.forEach((q, i) => { if (q.c < 0 && t >= q.at) { q.c = c.shells[run.next++ % c.shells.length]; out.push({ type: 'load', tube: i }); } });
   for (const r of [...run.rockets]) if (offOf(r, t) > PLAN[lv].reach) {
     if (PLAN[lv].kind) { out.push(...pop(c, run, r, r.t0 + r.T + PLAN[lv].reach, lv)); continue; }
@@ -177,7 +186,7 @@ const STEP_MS = 40;
 export function playFirework(c: FwCourse, lv: MiniLevel, hand: FwHand, p: Pick, twin = false): FwRun {
   const run = startFirework(c, twin); const plan = PLAN[lv]; const when = new Map<number, number>(); let free = 350; let hold: { tube: number; until: number } | null = null;
   const shake = () => (p.num(-1, 1) + p.num(-1, 1) + p.num(-1, 1)) * hand.sd;
-  for (let t = 0; t <= FW_MS; t += STEP_MS) {
+  for (let t = 0; t <= c.ms; t += STEP_MS) {
     stepFirework(c, run, t, lv);
     for (const r of run.rockets) if (!when.has(r.id)) when.set(r.id, p.chance(hand.slip) ? 9e9 : r.t0 + r.T + shake());
     if (t < free) { if (hold && t >= hold.until) { release(c, run, hold.tube, t, lv); hold = null; } continue; }
@@ -190,7 +199,7 @@ export function playFirework(c: FwCourse, lv: MiniLevel, hand: FwHand, p: Pick, 
     const ready = run.tubes.map((q, i) => ({ ...q, i })).filter((q) => q.c >= 0); if (!ready.length) continue;
     const good = ready.filter((q) => run.color < 0 || q.c === run.color || q.c === RAINBOW); const from = good.length && p.chance(hand.eye) ? good : ready; let q = p.of(from); let to = p.num(0.55, 1);
     if (p.chance(hand.aim)) { const live = c.lamps.map((l, i) => ({ l, i })).filter(({ l, i }) => !run.lamps[i] && lampOn(l, t + 1_800)).map(({ l }) => lampAt(l, t + 1_800)); let best = 9e9; for (const m of live) for (const k of from) { const d = Math.abs(m.x - TUBES[k.i] - windAt(c, t)); if (d < best) { best = d; q = k; to = Math.max(0.1, Math.min(1, (LOW - m.y) / (LOW - HIGH))); } } }
-    press(run, q.i, t); hold = { tube: q.i, until: t + (Math.min(1, Math.max(0.08, to + p.num(-0.1, 0.1))) * plan.charge) / (isHot(t) ? HOT_RATE : 1) };
+    press(run, q.i, t); hold = { tube: q.i, until: t + (Math.min(1, Math.max(0.08, to + p.num(-0.1, 0.1))) * plan.charge) / (isHot(t, c.ms) ? HOT_RATE : 1) };
   }
   return run;
 }

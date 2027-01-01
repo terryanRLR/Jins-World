@@ -6,6 +6,7 @@ import type { MiniLevel } from '../miniMath';
 import type { NpcLevel } from '../types';
 import { boardOf } from './boards';
 import { picker, type Pick } from './pick';
+import { PLAIN, manyFor, type Span } from './span';
 
 export const FI_MS = 90_000;
 /** 셈은 이만큼씩 끊어서 한다 (ms). 느린 폰에서도 똑같다 */
@@ -85,7 +86,7 @@ export interface Bite {
   /** 오는 쪽 */
   side: 1 | -1;
 }
-export interface Lake { bd: number; list: Bite[]; /** 엄청 큰 놈과 그놈이 오는 때 (시작하고 ms) */ giants: { from: number; b: Bite }[]; huge: boolean }
+export interface Lake { bd: number; list: Bite[]; /** 엄청 큰 놈과 그놈이 오는 때 (시작하고 ms) */ giants: { from: number; b: Bite }[]; huge: boolean; /** 이번 판의 길이 */ ms: number }
 
 type Mix = [FishId, number][];
 /** 앞 · 가운데 · 뒤에 무는 것 (수는 얼마나 자주) */
@@ -111,12 +112,18 @@ function bite(p: Pick, id: FishId, lv: MiniLevel, bd: number): Bite {
 }
 /** 이만큼 넉넉히 만들어 둔다: 90초에 다 못 낚는다 */
 const LIST = 48;
-export function makeLake(seed: number, lv: MiniLevel, huge = false): Lake {
-  const p = picker(seed); const bd = boardOf('fishing', seed); const mix = MIX[bd];
-  const list = Array.from({ length: LIST }, (_, i) => bite(p, huge ? draw(p, BIG) : draw(p, mix[i < 3 ? 0 : i < 7 ? 1 : 2]), lv, bd));
-  const from = huge ? [9_000 + p.int(0, 3_000), 36_000 + p.int(0, 4_000), 59_000 + p.int(0, 3_000)] : [46_000 + p.int(0, 9_000)];
+export function makeLake(seed: number, lv: MiniLevel, huge = false, sp: Span = PLAIN): Lake {
+  const p = picker(seed); const bd = boardOf('fishing', seed); const mix = MIX[bd]; const ms = sp.ms || FI_MS;
+  // 긴 판: 열네 마리 뒤부터는 여덟 마리마다 물때가 바뀌어서 다른 호수의 물고기가 섞여 온다
+  const tide = (i: number) => (ms <= FI_MS || i < 14 ? mix[i < 3 ? 0 : i < 7 ? 1 : 2] : MIX[(bd + 1 + Math.floor((i - 14) / 8)) % MIX.length][i % 8 < 3 ? 1 : 2]);
+  const list = Array.from({ length: manyFor(LIST, FI_MS, sp) }, (_, i) => bite(p, huge ? draw(p, BIG) : draw(p, tide(i)), lv, bd));
+  // 목숨제: 갈수록 찌가 빨리 도로 올라온다
+  if (sp.life) list.forEach((b, i) => { b.win = Math.round(b.win * Math.max(0.6, 1 - i * 0.012)); });
+  const from0 = huge ? [9_000 + p.int(0, 3_000), 36_000 + p.int(0, 4_000), 59_000 + p.int(0, 3_000)] : [46_000 + p.int(0, 9_000)];
+  // 짧은 판이면 큰 놈도 그만큼 일찍, 긴 판이면 1분쯤마다 또 온다
+  const from = from0.map((x) => Math.round(x * Math.min(1, ms / FI_MS))); if (ms > FI_MS) for (let at = from[from.length - 1]; (at += huge ? p.int(24_000, 29_000) : p.int(46_000, 58_000)) < ms - 20_000;) from.push(at);
   let was: FishId | '' = ''; const giants = from.map((at) => { let id = draw(p, GIANTS); while (id === was) id = draw(p, GIANTS); was = id; return { from: at, b: bite(p, id, lv, bd) }; });
-  return { bd, list, giants, huge };
+  return { bd, list, giants, huge, ms };
 }
 
 export type FiEvent =
@@ -139,10 +146,10 @@ export function startFishing(lake: Lake, t = 0): FiRun {
   while (lake.giants[r.g] && lake.giants[r.g].from < t - 12_000) r.g++; return r;
 }
 /** 큰 놈은 끌어올릴 시간이 남았을 때만 온다 */
-const GIANT_LAST = FI_MS - 18_000;
+const GIANT_LAST = 18_000;
 function cast(lake: Lake, r: FiRun, out: FiEvent[]): void {
   const G = lake.giants[r.g]; r.mode = 'wait'; r.ms = 0; r.pull = 0; r.far = 1; r.hot = r.loose = r.split = 0;
-  if (G && r.t >= G.from && r.t < GIANT_LAST) { r.g++; r.b = G.b; out.push({ type: 'omen', b: G.b }); return; }
+  if (G && r.t >= G.from && r.t < lake.ms - GIANT_LAST) { r.g++; r.b = G.b; out.push({ type: 'omen', b: G.b }); return; }
   r.b = lake.list[r.i % lake.list.length]; r.i++; out.push({ type: 'cast' });
 }
 function lose(r: FiRun, why: Lost): FiEvent {
@@ -170,7 +177,7 @@ const passed = (r: FiRun, dt: number, at: number) => r.ms >= at && r.ms - dt < a
 /** 한 걸음 (dt ms). held 는 꾹 누르고 있나 */
 export function stepFishing(lake: Lake, r: FiRun, held: boolean, lv: MiniLevel, dt = FI_DT): FiEvent[] {
   const out: FiEvent[] = []; if (r.mode === 'end') return out; r.t += dt; r.ms += dt; const b = r.b; const L = PLAN[lv]; const F = FISH[b.id];
-  if (r.t >= FI_MS) { r.score = fishEnd(r); r.mode = 'end'; out.push({ type: 'end' }); return out; }
+  if (r.t >= lake.ms) { r.score = fishEnd(r); r.mode = 'end'; out.push({ type: 'end' }); return out; }
   if (r.mode === 'wait') {
     if (passed(r, dt, b.come)) out.push({ type: 'come' }); for (let i = 0; i < b.fakes.length; i++) if (passed(r, dt, b.fakes[i])) out.push({ type: 'fake' }); if (passed(r, dt, b.at)) out.push({ type: 'dive' });
     if (r.ms >= b.at + b.win) out.push(lose(r, 'late')); return out;
@@ -201,7 +208,7 @@ export const fishPack = (score: number, best: number) => Math.round(score) * 100
 export function fishMax(passed: number): number {
   // 가장 빠른 놈: 오는 데 1초 + 감는 데 heft ÷ 1.4 의 0.82 + 올리는 데 0.95초. 점수는 이어 낚기로 1.5배까지
   const rate = Math.max(...(Object.keys(FISH) as FishId[]).map((k) => { const F = FISH[k]; return (F.pts[1] * 1.5) / (F.giant ? 2.5 + (F.heft / 1.4) * 0.82 + 3 : 1.1 + (F.heft / 1.4) * 0.82 + 0.95); }));
-  return fishPack(Math.ceil((Math.max(0, Math.min(FI_MS, passed)) / 1000) * rate), 999);
+  return fishPack(Math.ceil((Math.max(0, passed) / 1000) * rate), 999);
 }
 
 // ── NPC: 사람처럼 늦게 알아채고, 가끔 속고, 가끔 욕심낸다. 셈은 사람과 똑같다 ──
@@ -219,7 +226,7 @@ export function playFishing(lake: Lake, lv: MiniLevel, h: Hand, p: Pick): FiRun 
     if (r.mode !== 'fight') {
       const b = r.b; let next = r.mode === 'land' ? (FISH[b.id].giant ? GIANT_MS : LAND_MS) : LOST_MS;
       if (r.mode === 'wait') { next = Math.min(tapAt, b.at + b.win); for (const x of [b.come, b.at, ...b.fakes]) if (x > r.ms && x < next) next = x; }
-      while (r.ms + FI_DT * 2 < next && r.t + FI_DT * 2 < FI_MS) { r.t += FI_DT; r.ms += FI_DT; }
+      while (r.ms + FI_DT * 2 < next && r.t + FI_DT * 2 < lake.ms) { r.t += FI_DT; r.ms += FI_DT; }
     }
     let hit: FiEvent | null = null; if (r.mode === 'wait' && r.ms >= tapAt) { tapAt = Infinity; hit = tapFishing(r, lv); if (hit?.type === 'strike') { held = true; from = Infinity; till = 0; hi = wob(h.hi, 0.05); } }
     const evs = stepFishing(lake, r, held && r.mode === 'fight', lv); if (hit) evs.unshift(hit);

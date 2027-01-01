@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { DOODLES } from '../../engine/mini/doodles';
 import { COLORS } from '../../engine/mini/ink';
-import { PR_MISS_MS, PR_MS, PR_NEXT_MS, flipCard, nextBoard, pairPack, pairPlan, startPairs, type Card, type PairRun } from '../../engine/mini/pairs';
+import { PR_MISS_MS, PR_NEXT_MS, flipCard, nextBoard, pairPack, pairPlan, startPairs, type Card, type PairRun } from '../../engine/mini/pairs';
 import { pairsOf } from '../../engine/miniCourse';
 import { buzz } from '../../sound/sfx';
 import * as S from '../../sound/miniSound';
@@ -21,11 +21,11 @@ export function PicCard(props: { card: Card }) {
 }
 
 export function PairsGame(p: GameProps) {
-  const lv = p.st.s.level; const set = pairsOf(p.st.seed, lv); const plan = pairPlan(lv); const run = useRef<PairRun>(null as never); run.current ??= startPairs(set); const R = run.current;
+  const lv = p.st.s.level; const set = pairsOf(p.st.seed, lv, p.st.span); const plan = pairPlan(lv); const run = useRef<PairRun>(null as never); run.current ??= startPairs(set); const R = run.current;
   const [, draw] = useState(0); const redraw = () => draw((x) => x + 1); const fx = useFx(); const grid = useRef<HTMLDivElement>(null); const later = useRef<Later[]>([]); const all = useRef(false);
   /** 틀려서 잠깐 보이는 둘 · 판이 바뀌는 중 · 방금 틀렸나 */
   const miss = useRef<[number, number] | null>(null); const busy = useRef(true); const missLater = useRef<Later | null>(null); const [combo, setCombo] = useState(0);
-  const c = useCourse(p, () => pairPack(R.score, R.last)); const after = (ms: number, f: () => void) => { const h = playLater(f, ms); later.current.push(h); return h; };
+  const c = useCourse(p, () => pairPack(R.score, R.last, c.ms)); const after = (ms: number, f: () => void) => { const h = playLater(f, ms); later.current.push(h); return h; };
   const at = (i: number) => grid.current?.children[i];
   /** 새 판: 잠깐 다 보여 주고 덮는다 */
   const open = () => {
@@ -41,7 +41,7 @@ export function PairsGame(p: GameProps) {
       if (e.type === 'match') { const [a, b] = [e.a, e.b]; setCombo(e.combo); after(150, () => { S.good(e.combo); fx.ok(at(a), e.combo); fx.ok(at(b), 0); fx.say(at(b), `+${e.gain}`, '#ffe066', 24); buzz(20); }); }
       else if (e.type === 'miss') { miss.current = [e.a, e.b]; setCombo(0); after(220, () => S.land()); missLater.current = after(PR_MISS_MS, () => { missLater.current = null; miss.current = null; S.flick(); redraw(); }); }
       else if (e.type === 'swap') trade(e.a, e.b);
-      else if (e.type === 'clear') { busy.current = true; after(280, () => { S.quiltDone(); buzz([40, 30, 80]); fx.say(grid.current, '다 찾았다! +20', '#ffe066', 32); }); after(280 + PR_NEXT_MS, () => { if (nextBoard(set, R)) open(); else { if (!c.sent.current) c.send(pairPack(R.score, R.last)); redraw(); } }); }
+      else if (e.type === 'clear') { busy.current = true; after(280, () => { S.quiltDone(); buzz([40, 30, 80]); fx.say(grid.current, '다 찾았다! +20', '#ffe066', 32); }); after(280 + PR_NEXT_MS, () => { if (nextBoard(set, R)) open(); else { if (!c.sent.current) c.send(pairPack(R.score, R.last, c.ms)); redraw(); } }); }
     }
     redraw();
   };
@@ -58,7 +58,7 @@ export function PairsGame(p: GameProps) {
   const line = over ? `${R.found}쌍을 찾았어요` : all.current ? '잘 외워요!' : miss.current ? '앗, 다른 그림이에요' : R.up >= 0 ? '짝은 어디 있을까요?' : combo >= 2 ? `${combo}번 이어서 맞혔어요!` : plan.swap ? '색까지 같아야 짝이에요' : '카드 둘을 뒤집어요';
   return (
     <div class="mini-box full pr">
-      <Hud c={c} total={PR_MS}>🃏 {R.score}점 <small>{R.found}쌍 · {Math.min(R.k + 1, set.length)}번째 판</small></Hud>
+      <Hud c={c} total={c.ms}>🃏 {R.score}점 <small>{R.found}쌍 · {Math.min(R.k + 1, set.length)}번째 판</small></Hud>
       <div class={`pr-grid${over ? ' over' : ''}`} ref={grid} key={R.k} style={{ '--w': b.w, '--h': b.h }}>
         {(R.k < set.length ? R.cards : []).map((card, i) => { const up = faceUp(i); return (
           <button key={i} class={`pr-card${up ? ' up' : ''}${R.gone[i] ? ' gone' : ''}${miss.current?.includes(i) ? ' miss' : ''}`} disabled={R.gone[i] || over} aria-label={up ? `${card.pic}${card.hue ? ' (다른 색)' : ''}` : `${i + 1}번 카드`} onPointerDown={(e) => { e.preventDefault(); press(i); }} onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); press(i); } }}>

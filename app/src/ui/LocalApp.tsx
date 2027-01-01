@@ -1,5 +1,6 @@
 // 폰 하나 돌려 쓰기 화면 (설계안 2-6): 인터넷 없이 폰 한 대를 돌려 가며 논다.
 // 차례가 바뀌면 가림 화면 「아빠 차례예요. 폰을 받고 눌러 주세요」 → 남의 손패를 못 보게.
+import type { Span } from '../engine/mini/span';
 import { MiniIcon } from './GameIcon';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { gameTitleOf } from '../engine/registry';
@@ -44,7 +45,7 @@ import { KongGame } from './KongGame';
 import { RingGame } from './RingGame';
 import { TankGame } from './TankGame';
 import { YachtGame } from './YachtGame';
-import { BoardTag, MiniGame, askSensor } from './MiniGame';
+import { BoardTag, SpanTag, MiniGame, askSensor } from './MiniGame';
 import { courseMs, type CourseKind } from '../engine/miniCourse';
 import { KIND_INFO, howOf, type MiniKind, type MiniLevel } from '../engine/miniMath';
 import { RuleBadge, RuleCardPick } from './RuleCards';
@@ -351,7 +352,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
   const again = () => { setViewer(''); setSess((s) => startLocal(s.game, s.seats, props.saved.settings[s.game] ?? {}, newSeed(), s)); };
 
   // ── 미니게임 한 명씩: 그 사람이 「시작」을 누르면 폰 안 시계로 하고 결과만 낸다 ──
-  const full = sess.full as unknown as { phase?: string; kind?: string; round?: number; seed?: number; bd?: number; s?: { level?: MiniLevel }; tw?: string };
+  const full = sess.full as unknown as { phase?: string; kind?: string; round?: number; seed?: number; bd?: number; s?: { level?: MiniLevel; life?: unknown; time?: unknown }; tw?: string; span?: Span };
   const soloTurn = sess.game === 'minigames' && full.phase === 'go' && !!me && pending.includes(me);
   const turnKey = `${full.round}:${me}`;
   const [turn, setTurn] = useState<{ key: string; goAt: number; endAt: number } | null>(null);
@@ -362,7 +363,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
     if (full.kind === 'shake') await askSensor();
     const t = wall();
     const kind = full.kind as CourseKind;
-    setTurn({ key: turnKey, goAt: t + 3000, endAt: t + 3000 + courseMs(kind, full.seed ?? 0, full.s?.level ?? 'normal', full.tw) });
+    setTurn({ key: turnKey, goAt: t + 3000, endAt: t + 3000 + courseMs(kind, full.seed ?? 0, full.s?.level ?? 'normal', full.tw, full.span) });
   };
   // 같은 그림 찾기와 화투 사천성은 앞사람이 하는 것을 보면 자리를 다 안다: 한 명마다 다른 판을 편다 (점수 규칙은 같다)
   const seedAt = full.kind === 'pairs' || full.kind === 'sachun' ? { seed: (full.seed ?? 0) + humans.findIndex((x) => x.id === me) * 104_729 } : {};
@@ -406,8 +407,9 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
               <div class="mini-intro">
                 <div class="mini-emoji"><MiniIcon id={full.kind as string} emoji={kindInfo.emoji} /></div>
                 <h2>{names[me]} 차례! {kindInfo.title}</h2>
-                <p>{howOf(full.kind as MiniKind, full.s?.level ?? 'normal')}</p>
+                <p>{howOf(full.kind as MiniKind, full.s?.level ?? 'normal', full.s)}</p>
                 <BoardTag kind={full.kind} bd={full.bd} />
+                <SpanTag kind={full.kind} lv={full.s?.level} s={full.s} />
                 <TwistBar tw={full.tw ?? ''} kind={full.kind as MiniKind} full />
                 <button class="btn primary huge" onClick={() => { void startTurn(); }}>준비됐어요, 시작! ▶</button>
               </div>

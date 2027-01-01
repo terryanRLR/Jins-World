@@ -5,6 +5,7 @@ import type { MiniLevel } from '../miniMath';
 import type { NpcLevel } from '../types';
 import { DT, addBall, addBox, addPoly, drop, newWorld, step, wake, type Body, type World } from './phys';
 import { picker, type Pick } from './pick';
+import { PLAIN, manyFor, type Span } from './span';
 
 export const SL_MS = 100_000;
 export const SL_W = 108;
@@ -83,8 +84,10 @@ export interface SlPlan { n: number; tiers: [number, number, number]; more: stri
 const PLAN: Record<MiniLevel, SlPlan> = { easy: { n: 11, tiers: [4, 5, 2], more: 'pp', peek: 0.75, tough: 0.8 }, normal: { n: 12, tiers: [3, 5, 4], more: 'p', peek: 0.42, tough: 1 }, hard: { n: 12, tiers: [2, 5, 5], more: '', peek: 0.22, tough: 1.15 } };
 export const slingPlan = (lv: MiniLevel) => PLAN[lv];
 /** 이번 판의 탑들: 쉬운 것부터 */
-export function slingSet(seed: number, lv: MiniLevel): Tower[] {
-  const p = picker(seed); const { tiers, more } = PLAN[lv]; return tiers.flatMap((n, i) => p.shuffle(T.filter((t) => t.tier === i + 1)).slice(0, n).map((t) => ({ ...t, ammo: t.ammo + more })));
+export function slingSet(seed: number, lv: MiniLevel, sp: Span = PLAIN): Tower[] {
+  // 긴 판이면 탑이 더 많다. 서른 가지를 다 넘긴 아주 빠른 손에게는 어려운 탑이 덤 없이 한 바퀴 더
+  const p = picker(seed); const { tiers, more } = PLAN[lv]; const first = tiers.flatMap((n, i) => p.shuffle(T.filter((t) => t.tier === i + 1)).slice(0, manyFor(n, SL_MS, sp)).map((t) => ({ ...t, ammo: t.ammo + more })));
+  if (sp.ms <= SL_MS) return first; const again = p.shuffle(T.filter((t) => t.tier > 1)); while (again.length > 1 && again[0].name === first[first.length - 1].name) again.push(again.shift()!); return [...first, ...again];
 }
 
 export type Tag = { k: 'ground' } | { k: 'imp'; hp: number } | { k: 'block'; mat: Mat; w: number; h: number; hp: number; x0: number; y0: number; a0: number; down: boolean } | { k: 'shot'; kind: Ammo; at: number; hitAt: number };

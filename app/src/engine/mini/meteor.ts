@@ -3,8 +3,9 @@
 // 한 코스는 물결 여섯: 잔돌로 시작해 폭풍으로 끝나고, 가운데 넷은 판(boards.ts)마다 다르고 순서도 시드마다 바뀐다.
 //   운석 폭풍 = 비스듬히 · 소나기 · 거대 운석 · 혜성 / 용의 행렬 · 소용돌이 은하 · 우주 불꽃놀이 · 운석 동굴 · 별똥별 잔치 = 그 판의 물결 셋 사이에 위의 것 둘
 import type { MiniLevel } from '../miniMath';
-import { boardCount, boardOf, seedFor } from './boards';
+import { boardCount, boardInfo, boardOf, seedFor } from './boards';
 import { picker, r2 } from './pick';
+import { PLAIN, type Span, heartsOf } from './span';
 
 export const FIELD_W = 100;
 export const FIELD_H = 130;
@@ -46,7 +47,10 @@ export interface Rock {
 export interface Wave { t: number; name: string }
 /** 운석을 뿜는 검은 구멍. 닿아도 아무 일 없다 (우주선이 못 가는 위쪽에 있다) */
 export interface Hole { t: number; end: number; x: number; y: number; dir: 1 | -1 }
-export interface MeteorCourse { rocks: Rock[]; waves: Wave[]; ms: number; hearts: number; holes?: Hole[]; board?: number }
+export interface MeteorCourse { rocks: Rock[]; waves: Wave[]; ms: number; hearts: number; holes?: Hole[]; board?: number; /** 시간제로 길게 할 때: 하트를 다 잃어도 잠깐 쉬고 다시 난다 */ again?: boolean }
+/** 다시 날 때까지 · 그때마다 깎는 점수 */
+export const FALL_MS = 3_000;
+export const FALL_POINT = 30;
 
 export const POINT = { second: 10, star: 30, near: 5 } as const;
 const PLAN: Record<MiniLevel, { ms: number; hearts: number; many: number; fast: number; holes: number }> = {
@@ -57,10 +61,10 @@ const PLAN: Record<MiniLevel, { ms: number; hearts: number; many: number; fast: 
 export const meteorPlan = (lv: MiniLevel) => PLAN[lv];
 
 const memo = new Map<string, MeteorCourse>();
-export function meteorCourse(seed: number, lv: MiniLevel): MeteorCourse {
-  const key = `${seed}:${lv}`;
+export function meteorCourse(seed: number, lv: MiniLevel, sp: Span = PLAIN): MeteorCourse {
+  const key = `${seed}:${lv}:${sp.ms}:${sp.life}`;
   let c = memo.get(key);
-  if (!c) { if (memo.size > 8) memo.clear(); c = makeMeteors(seed, lv); memo.set(key, c); }
+  if (!c) { if (memo.size > 8) memo.clear(); c = sp.ms ? longCourse(seed, lv, sp) : makeMeteors(seed, lv); memo.set(key, c); }
   return c;
 }
 
@@ -78,9 +82,9 @@ const THEME: { own: WaveId; mix: WaveId[] }[] = [
   { own: 'works', mix: ['slant', 'comets', 'rain'] }, { own: 'cave', mix: ['comets', 'slant', 'giants'] }, { own: 'feast', mix: ['slant', 'comets', 'rain', 'giants'] },
 ];
 
-export function makeMeteors(seed: number, lv: MiniLevel): MeteorCourse {
+export function makeMeteors(seed: number, lv: MiniLevel, boost = 1): MeteorCourse {
   const p = picker(seed); const board = boardOf('meteor', seed);
-  const { ms, hearts, many, fast, holes } = PLAN[lv];
+  const { ms, hearts, holes } = PLAN[lv]; const fast = PLAN[lv].fast * boost; const many = PLAN[lv].many * Math.sqrt(boost);
   const rocks: Rock[] = []; const portals: Hole[] = [];
   const add = (o: Omit<Rock, 'id'>) => { rocks.push({ ...o, id: 0, t: Math.round(o.t), x: r2(o.x), y: r2(o.y), vx: r2(o.vx), vy: r2(o.vy), r: r2(o.r) }); };
   const at = (k: number) => k * ms;
@@ -202,12 +206,15 @@ export interface MeteorRun {
   seen: Record<number, 1 | 2>;
   /** 이보다 앞 운석은 다 지나갔다 */
   first: number;
+  /** 하트를 다 잃고 다시 난 횟수 · 쉬는 중이면 다시 날 때 (긴 시간제) */
+  falls: number;
+  down: number;
 }
-export type MeteorEvent = { type: 'hit' | 'star' | 'near' | 'shield' | 'block' | 'crack' | 'over'; x: number; y: number; r: number; t: number; /** 불꽃탄의 색 번호 */ c?: number };
+export type MeteorEvent = { type: 'hit' | 'star' | 'near' | 'shield' | 'block' | 'crack' | 'over' | 'down'; x: number; y: number; r: number; t: number; /** 불꽃탄의 색 번호 */ c?: number };
 
-export const startMeteor = (c: MeteorCourse): MeteorRun => ({ t: 0, ...SHIP_START, hp: c.hearts, safe: 0, shield: false, stars: 0, near: 0, hits: 0, over: null, seen: {}, first: 0 });
+export const startMeteor = (c: MeteorCourse): MeteorRun => ({ t: 0, ...SHIP_START, hp: c.hearts, safe: 0, shield: false, stars: 0, near: 0, hits: 0, over: null, seen: {}, first: 0, falls: 0, down: 0 });
 
-export const meteorScore = (run: MeteorRun) => Math.floor(((run.over ?? run.t) / 1000) * POINT.second) + run.stars * POINT.star + run.near * POINT.near;
+export const meteorScore = (run: MeteorRun) => Math.max(0, Math.floor(((run.over ?? run.t) / 1000) * POINT.second) + run.stars * POINT.star + run.near * POINT.near - run.falls * FALL_POINT);
 
 /** 우주선을 목표로 옮기며 시각 t 까지 진행한다 (16ms 씩 잘라서 느린 폰도 뚫고 지나가지 않는다) */
 export function stepMeteor(run: MeteorRun, c: MeteorCourse, goal: { x: number; y: number }, to: number): MeteorEvent[] {
@@ -225,7 +232,7 @@ export function stepMeteor(run: MeteorRun, c: MeteorCourse, goal: { x: number; y
       const m = c.rocks[i];
       if (m.t > run.t) break;
       if (m.end !== undefined && was < m.end && run.t >= m.end) out.push({ type: 'crack', x: rockX(m, m.end), y: rockY(m, m.end), r: m.r, t: run.t, ...(m.c !== undefined ? { c: m.c } : {}) });
-      if (run.seen[m.id] === 2 || !rockAlive(m, run.t)) continue;
+      if (run.t < run.down || run.seen[m.id] === 2 || !rockAlive(m, run.t)) continue;
       const x = rockX(m, run.t); const y = rockY(m, run.t); const gap = Math.hypot(x - run.x, y - run.y);
       if (!isRock(m)) {
         if (gap < m.r + SHIP_R + 2.5) {
@@ -241,6 +248,7 @@ export function stepMeteor(run: MeteorRun, c: MeteorCourse, goal: { x: number; y
         if (run.shield) { run.shield = false; out.push({ type: 'block', x, y, r: m.r, t: run.t }); continue; }
         run.hp--; run.hits++;
         out.push({ type: 'hit', x: run.x, y: run.y, r: m.r, t: run.t });
+        if (run.hp <= 0 && c.again) { run.falls++; run.hp = c.hearts; run.down = run.t + FALL_MS; run.safe = run.down + SAFE_MS; out.push({ type: 'down', x: run.x, y: run.y, r: m.r, t: run.t }); break; }
         if (run.hp <= 0) { run.over = Math.min(run.t, c.ms); out.push({ type: 'over', x: run.x, y: run.y, r: m.r, t: run.t }); break; }
         continue;
       }
@@ -262,6 +270,26 @@ export const meteorRich = (seed: number, lv: MiniLevel) => RICH[lv][boardOf('met
 export function meteorMax(c: MeteorCourse, t: number): number {
   const on = c.rocks.filter((m) => m.t <= t);
   return Math.floor((Math.min(t, c.ms) / 1000) * POINT.second) + on.filter((m) => m.k === 'star').length * POINT.star + on.filter((m) => isRock(m) && m.k !== 'wall').length * POINT.near;
+}
+
+// ═══ ⏱❤️ 긴 판 · 목숨제 ═══
+/** 하늘을 이어 붙인다: 여섯 하늘이 차례로 바뀌고 조금씩 거세진다. 목숨제는 더 가파르게 */
+const NEXT: Record<'time' | 'life', Record<MiniLevel, MiniLevel[]>> = {
+  time: { easy: ['easy', 'easy', 'normal', 'easy'], normal: ['normal', 'normal', 'hard', 'normal', 'hard'], hard: ['hard'] },
+  life: { easy: ['easy', 'normal', 'normal', 'hard'], normal: ['normal', 'hard'], hard: ['hard'] },
+};
+function longCourse(seed: number, lv: MiniLevel, sp: Span): MeteorCourse {
+  const parts = NEXT[sp.life ? 'life' : 'time'][lv]; const home = boardOf('meteor', seed); const rocks: Rock[] = []; const waves: Wave[] = []; const holes: Hole[] = []; const { ms } = sp;
+  for (let i = 0, t0 = 0; t0 < ms; i++) {
+    const q = sp.life ? parts[Math.min(i, parts.length - 1)] : parts[i % parts.length]; const bd = (home + i) % boardCount('meteor'); const more = Math.max(0, i - (sp.life ? 1 : 3));
+    const c = makeMeteors(i ? seedFor('meteor', seed + i * 101, bd) : seed, q, Math.min(1.45, 1 + more * (sp.life ? 0.08 : 0.03)));
+    if (i) waves.push({ t: t0, name: `다음 하늘! ${boardInfo('meteor', bd)?.title ?? ''}` });
+    for (const r of c.rocks) if (t0 + r.t < ms) rocks.push({ ...r, t: t0 + r.t, ...(r.end !== undefined ? { end: t0 + r.end } : {}), id: rocks.length });
+    for (const w of c.waves) if (t0 + w.t < ms) waves.push({ ...w, t: t0 + w.t });
+    for (const o of c.holes ?? []) if (t0 + o.t < ms) holes.push({ ...o, t: t0 + o.t, end: t0 + o.end });
+    t0 += c.ms;
+  }
+  return { rocks, waves, ms, holes, board: home, hearts: sp.life ? heartsOf(lv) : PLAN[lv].hearts, ...(sp.life ? {} : { again: true }) };
 }
 
 // ═══ 🌠 운석 전쟁 (배틀) ═══

@@ -2,6 +2,7 @@
 // 답은 늘 하나뿐이다 (만들 때 풀어 보고 확인한다).
 import type { MiniLevel } from '../miniMath';
 import { picker, type Pick } from './pick';
+import { PLAIN, manyFor, type Span } from './span';
 
 export interface Sudoku {
   /** 4 또는 6 */
@@ -49,10 +50,13 @@ export function makeSudoku(p: Pick, n: 4 | 6, blanks: number): Sudoku {
 }
 
 /** 시간 안에 풀 판들. 갈수록 빈칸이 는다 */
-export function sudokuSet(seed: number, lv: MiniLevel): Sudoku[] {
+/** 긴 판에서 그 뒤로 이어지는 판들 (돌아가며) */
+const MORE: Record<MiniLevel, [4 | 6, number][]> = { easy: [[4, 8], [6, 9], [4, 10], [6, 11]], normal: [[6, 14], [6, 17], [4, 10], [6, 19]], hard: [[6, 20], [6, 22], [6, 18], [6, 23]] };
+export function sudokuSet(seed: number, lv: MiniLevel, sp: Span = PLAIN): Sudoku[] {
   const p = picker(seed);
   const plan: [4 | 6, number][] = lv === 'easy' ? [[4, 5], [4, 6], [4, 7], [4, 8], [4, 8], [4, 9], [4, 9], [4, 10]]
     : lv === 'normal' ? [[4, 8], [6, 11], [6, 13], [6, 15], [6, 16], [6, 18]] : [[6, 16], [6, 19], [6, 21], [6, 22], [6, 22]];
+  const n = manyFor(plan.length, SK_MS[lv], sp); for (let i = plan.length, k = 0; i < n; i++, k++) plan.push(MORE[lv][k % MORE[lv].length]);
   return plan.map(([n, b]) => makeSudoku(p, n, b));
 }
 /** 다 맞혔을 때의 점수 */

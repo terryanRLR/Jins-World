@@ -1,15 +1,15 @@
 // 머리와 손이 빨라야 하는 버튼 게임들: ⏱ 스톱워치 · 🔢 숫자 터치 · 🎨 색깔 함정 · 🔍 다른 하나 찾기 · 🧮 암산 레이스
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
-  COLOR_HEX, COLOR_MS, COLOR_NAME, MATH_MS, ODD_LOCK_MS, ODD_MS, STOP_NONE, TOUCH_UNFINISHED, colorAnswer, colorScore, colorsOf,
+  COLOR_HEX, COLOR_NAME, ODD_LOCK_MS, STOP_NONE, askMs, TOUCH_UNFINISHED, colorAnswer, colorScore, colorsOf,
   layoutOf, oddColor, oddOf, quizzesOf, stopShow, targetOf, touchFaces, touchMs, touchN, touchSide, type OddItem,
 } from '../../engine/miniCourse';
 import { quizAnswer, quizText } from '../../engine/miniMath';
 import { buzz } from '../../sound/sfx';
 import * as S from '../../sound/miniSound';
 import { useFx } from './Stage';
-import { Hud, useCourse, useTick, type GameProps } from './common';
-import { playNow } from './playClock';
+import { Hud, useCourse, useTick, type Course, type GameProps } from './common';
+import { playLater, playNow, stopLater } from './playClock';
 
 const el = (e: Event) => e.currentTarget as HTMLElement;
 const secs = (ms: number, d = 2) => (ms / 1000).toFixed(d);
@@ -90,28 +90,37 @@ export function Touch(p: GameProps) {
   );
 }
 
+/** 목숨제에서는 틀리면 점수 대신 하트를 잃는다 */
+const tally = (l: boolean[], life: boolean) => (life ? l.filter(Boolean).length : colorScore(l));
+/** 목숨제: 문제마다 시간이 있다. 다 지나면 out (문제가 바뀌면 다시 센다). 남은 시간은 줄어드는 띠로 보인다 */
+function AskBar(props: { c: Course; kind: 'mathrace' | 'colors' | 'oddcolor'; i: number; out: () => void }) {
+  const { c, kind, i } = props; const on = c.life && c.running(); const ms = askMs(kind, c.lv, i); const out = useRef(props.out); out.current = props.out;
+  useEffect(() => { if (!on) return; const h = playLater(() => out.current(), ms); return () => stopLater(h); }, [on, i]);
+  return c.life ? <div class="ask-bar"><i key={i} style={on ? { animationDuration: `${ms}ms` } : { animation: 'none' }} /></div> : null;
+}
 /** 맞히면 +1 · 틀리면 −1 게임의 콤보와 점수 */
-function useStreak() {
+function useStreak(life: boolean) {
   const list = useRef<boolean[]>([]); const [i, setI] = useState(0); const [flash, setFlash] = useState<'ok' | 'no' | ''>('');
   const run = useRef(0);
-  return { list, i, flash, run, score: colorScore(list.current), hit(ok: boolean) { list.current.push(ok); run.current = ok ? run.current + 1 : 0; setFlash(ok ? 'ok' : 'no'); setI((x) => x + 1); return run.current; } };
+  return { list, i, flash, run, score: tally(list.current, life), now: () => tally(list.current, life), hit(ok: boolean) { list.current.push(ok); run.current = ok ? run.current + 1 : 0; setFlash(ok ? 'ok' : 'no'); setI((x) => x + 1); return run.current; } };
 }
 const Combo = (props: { n: number }) => (props.n >= 2 ? <small class="mh-combo"> 🔥{props.n}연속</small> : null);
 
 // ── 🎨 색깔 함정 ──
 export function Colors(p: GameProps) {
-  const list = colorsOf(p.st.seed, p.st.s.level); const k = useStreak(); const fx = useFx();
-  const c = useCourse(p, () => colorScore(k.list.current));
+  const list = colorsOf(p.st.seed, p.st.s.level, p.st.span); const k = useStreak(p.st.span.life); const fx = useFx();
+  const c = useCourse(p, () => k.now());
   const run = c.running() && k.i < list.length; const q = list[k.i];
   const pick = (v: number) => (e: Event) => {
     e.preventDefault();
     if (!c.running() || !q) return;
     const ok = v === colorAnswer(q); const n = k.hit(ok);
-    if (ok) { S.good(n - 1); fx.ok(el(e), n, [COLOR_HEX[v], '#ffffff', '#ffe066']); } else { S.bad(); fx.bad(el(e)); buzz(20); }
+    if (ok) { S.good(n - 1); fx.ok(el(e), n, [COLOR_HEX[v], '#ffffff', '#ffe066']); } else { S.bad(); fx.bad(el(e)); buzz(20); c.hurt(); }
   };
   return (
     <div class="mini-box full">
-      <Hud c={c} total={COLOR_MS}>{k.score}점<Combo n={k.run.current} /></Hud>
+      <Hud c={c} total={c.ms}>{k.score}점<Combo n={k.run.current} /></Hud>
+      <AskBar c={c} kind="colors" i={k.i} out={() => { k.hit(false); S.bad(); c.hurt(); }} />
       {p.st.s.level === 'hard' && <div class={`cl-ask ${run && q ? q.ask : ''}`}>{run && q ? (q.ask === 'ink' ? '🎨 색을 눌러요' : '🔤 글자를 눌러요') : ' '}</div>}
       <div class={`mini-color-word ${k.flash}`} key={k.i} style={run && q ? { color: COLOR_HEX[q.ink] } : undefined}>{run && q ? COLOR_NAME[q.word] : '🎨'}</div>
       {p.st.s.level !== 'hard' && <div class="hint">글자 말고 글자 「색」을 눌러요</div>}
@@ -132,18 +141,19 @@ function OddMark(props: { q: OddItem; odd: boolean }) {
   return null;
 }
 export function OddColor(p: GameProps) {
-  const list = oddOf(p.st.seed, p.st.s.level); const found = useRef(0); const combo = useRef(0); const [i, setI] = useState(0); const [lock, setLock] = useState(0);
+  const list = oddOf(p.st.seed, p.st.s.level, p.st.span); const found = useRef(0); const combo = useRef(0); const [i, setI] = useState(0); const [lock, setLock] = useState(0);
   const c = useCourse(p, () => found.current); const fx = useFx();
   const run = c.running() && i < list.length; const locked = playNow() < lock; const q = list[i];
   const tap = (k: number) => (e: Event) => {
     e.preventDefault();
     if (!c.running() || playNow() < lock || !q) return;
-    if (k !== q.at) { setLock(playNow() + ODD_LOCK_MS); combo.current = 0; S.bad(); fx.bad(el(e)); buzz(40); return; }
+    if (k !== q.at) { setLock(playNow() + ODD_LOCK_MS); combo.current = 0; S.bad(); fx.bad(el(e)); buzz(40); c.hurt(); return; }
     found.current++; combo.current++; S.good(combo.current - 1); fx.ok(el(e), combo.current, [oddColor(q, true), '#ffffff', '#ffe066']); setI(i + 1);
   };
   return (
     <div class="mini-box full">
-      <Hud c={c} total={ODD_MS}>🔍 {found.current}개<Combo n={combo.current} /></Hud>
+      <Hud c={c} total={c.ms}>🔍 {found.current}개<Combo n={combo.current} /></Hud>
+      <AskBar c={c} kind="oddcolor" i={i} out={() => { combo.current = 0; S.bad(); setI(i + 1); c.hurt(); }} />
       <div class={`mini-odd n${q?.n ?? 2}${locked ? ' locked' : ''}`} key={i} style={{ gridTemplateColumns: `repeat(${q?.n ?? 2}, 1fr)`, gap: (q?.n ?? 2) > 5 ? 3 : 5 }}>
         {run && q ? Array.from({ length: q.n * q.n }, (_, k) => <button key={k} class={`mini-odd-cell${q.k === 'pic' || q.k === 'glyph' ? ' paper' : ''}`} aria-label={`${k + 1}번 칸`} style={{ background: q.k === 'color' ? oddColor(q, k === q.at) : q.k === 'pic' || q.k === 'glyph' ? undefined : `hsl(${q.h} 55% 42%)` }} onPointerDown={tap(k)}><OddMark q={q} odd={k === q.at} /></button>) : <div class="mini-odd-wait">🔍</div>}
       </div>
@@ -155,18 +165,19 @@ export function OddColor(p: GameProps) {
 
 // ── 🧮 암산 레이스 ──
 export function MathRace(p: GameProps) {
-  const list = quizzesOf(p.st.seed, p.st.s.level); const k = useStreak(); const fx = useFx();
-  const c = useCourse(p, () => colorScore(k.list.current));
+  const list = quizzesOf(p.st.seed, p.st.s.level, p.st.span); const k = useStreak(p.st.span.life); const fx = useFx();
+  const c = useCourse(p, () => k.now());
   const run = c.running() && k.i < list.length; const q = list[k.i];
   const pick = (v: number) => (e: Event) => {
     e.preventDefault();
     if (!c.running() || !q) return;
     const ok = v === quizAnswer(q); const n = k.hit(ok);
-    if (ok) { S.good(n - 1); fx.ok(el(e), n); } else { S.bad(); fx.bad(el(e)); buzz(20); }
+    if (ok) { S.good(n - 1); fx.ok(el(e), n); } else { S.bad(); fx.bad(el(e)); buzz(20); c.hurt(); }
   };
   return (
     <div class="mini-box full">
-      <Hud c={c} total={MATH_MS}>{k.score}점<Combo n={k.run.current} /></Hud>
+      <Hud c={c} total={c.ms}>{k.score}점<Combo n={k.run.current} /></Hud>
+      <AskBar c={c} kind="mathrace" i={k.i} out={() => { k.hit(false); S.bad(); c.hurt(); }} />
       <div class={`mt-board ${k.flash}`} key={k.i}>{run && q ? quizText(q) : c.done || k.i >= list.length ? '수고했어요!' : '🧮'}</div>
       <div class="mini-choices">{run && q ? q.choices.map((v) => <button key={`${k.i}:${v}`} class="btn big" onPointerDown={pick(v)}>{v}</button>) : [0, 1, 2, 3].map((v) => <button key={v} class="btn big" disabled>{' '}</button>)}</div>
       {fx.layer}

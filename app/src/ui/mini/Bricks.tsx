@@ -1,7 +1,7 @@
 // 🧱 벽돌 깨기 화면. 셈은 engine/mini/bricks.ts. 손가락(마우스)의 가로 자리를 막대가 따라간다.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
-  BAR_H, BAR_Y, BRICK_H, BRICK_W, BR_H, BR_MS, BR_TOP, BR_W, ITEM_INFO, STEEL, ballR, barWidth, isOn, startBricks, stepBricks,
+  BAR_H, BAR_Y, BRICK_H, BRICK_W, BR_H, BR_TOP, BR_W, ITEM_INFO, STEEL, ballR, barWidth, isOn, startBricks, stepBricks,
   type BricksEvent, type BricksRun, type Item,
 } from '../../engine/mini/bricks';
 import type { MiniLevel } from '../../engine/miniMath';
@@ -65,7 +65,7 @@ function draw(g: G, w: number, h: number, run: BricksRun, lv: MiniLevel, f: Fx) 
 
 export function Bricks(p: GameProps) {
   const lv = p.st.s.level; const seed = p.st.seed;
-  const run = useRef<BricksRun | null>(null); run.current ??= startBricks(seed, lv, p.st.tw === 'balls'); const R = run.current;
+  const run = useRef<BricksRun | null>(null); run.current ??= startBricks(seed, lv, p.st.tw === 'balls', p.st.span); const R = run.current;
   const c = useCourse(p, () => R.score);
   const goal = useRef(BR_W / 2); const keys = useRef(new Set<string>()).current;
   const fx = useRef<Fx | null>(null); fx.current ??= { ps: new Particles(fullFx()), tail: [], drop: 1, bump: 0, clock: 0 };
@@ -84,7 +84,7 @@ export function Bricks(p: GameProps) {
     else if (e.type === 'steel') { S.steel(); ps.burst(e.x, e.y, ['#fff3bf', '#ffffff'], 4, 34, { size: 0.7, ms: 260 }); }
     else if (e.type === 'bar') { S.paddle((e.x - R.bar) / 14); fx.current!.bump = 1.6; ps.ring(e.x, e.y, '#ffe066', 5, 220); }
     else if (e.type === 'item') { const L = ITEM_LOOK[e.item!]; S.power(); buzz(25); ps.burst(e.x, e.y, [L.bg, '#ffffff'], 16, 50, { size: 1.2 }); ps.ring(R.bar, BAR_Y, L.bg, 20); ps.text(R.bar, BAR_Y - 14, `${ITEM_INFO[e.item!].name}!`, '#ffffff', 7.5, 900); }
-    else if (e.type === 'lost') { S.dropBall(); buzz([40, 30, 40]); ps.text(50, 92, '앗! 새 공이 나와요', '#ffffff', 6.6, 1000); ps.quake(1.4); }
+    else if (e.type === 'lost') { S.dropBall(); buzz([40, 30, 40]); ps.text(50, 92, c.life ? '앗! 하트 하나' : '앗! 새 공이 나와요', c.life ? '#ff8787' : '#ffffff', 6.6, 1000); ps.quake(1.4); c.hurt(); }
     else if (e.type === 'clear') { S.clear(); buzz(60); fx.current!.drop = 1; fx.current!.tail = []; for (let i = 0; i < 5; i++) ps.burst(12 + i * 19, 34 + (i % 2) * 16, ['#ffe066', '#ff8787', '#74c0fc', '#8ce99a'], 14, 44, { size: 1.4, ms: 1000, gravity: 40 }); ps.text(50, 62, '다 깼다! +150', '#ffe066', 10, 1300); }
   };
   const step = (dt: number) => {
@@ -97,14 +97,14 @@ export function Bricks(p: GameProps) {
     if (R.t === 0 && t > 900) { R.t = t; R.serve = t + 700; R.last = R.serve; }
     // 화면이 멈췄다 돌아오면 한꺼번에 몰아서 셈하지 않게
     if (t - R.t > 1_500) { const skip = t - R.t; R.t = t; for (const q of Object.keys(R.until) as Item[]) R.until[q] = R.until[q]! + skip; if (R.serve) R.serve += skip; R.last += skip; }
-    for (const e of stepBricks(R, seed, lv, goal.current, Math.min(t, BR_MS))) paint(e);
+    for (const e of stepBricks(R, seed, lv, goal.current, Math.min(t, c.ms))) paint(e);
     if (R.balls[0]) { f.tail.push({ x: R.balls[0].x, y: R.balls[0].y }); if (f.tail.length > 9) f.tail.shift(); } else f.tail = [];
     if (t - shown.current > 100) { shown.current = t; const on = (Object.keys(R.until) as Item[]).filter((q) => isOn(R, q)).map((q) => ITEM_LOOK[q].tag).join(' · '); setHud((h) => (h.score === R.score && h.on === on ? h : { score: R.score, on })); }
   };
   const point = (q: Pointer, w: number, h: number) => { if (q.type === 'up') return; const k = Math.min(w / BR_W, h / BR_H); goal.current = (q.x - (w - BR_W * k) / 2) / k; };
   return (
     <div class="mini-box full">
-      <Hud c={c} total={BR_MS}>🧱 {hud.score}점{hud.on && <small> {hud.on}</small>}</Hud>
+      <Hud c={c} total={c.ms}>🧱 {hud.score}점{hud.on && <small> {hud.on}</small>}</Hud>
       <Stage label="막대로 공을 튕겨 벽돌 깨기" class="brick" step={step} draw={(g, w, h) => draw(g, w, h, R, lv, fx.current!)} onPointer={point}>
         {c.t() < 0 && <span class="mst-tip">👆 누르고 옆으로 움직여요 (컴퓨터는 마우스나 화살표 키)</span>}
       </Stage>

@@ -26,13 +26,14 @@ export function paintMeteor(e: MeteorEvent, run: MeteorState, f: MeteorFx) {
   else if (e.type === 'crack' && e.c !== undefined) { S.firework(); ps.burst(e.x, e.y, [SPARK[e.c], '#ffffff', '#fff3bf'], 26, 52, { size: 1.3, ms: 800 }); ps.ring(e.x, e.y, SPARK[e.c], 16); }
   else if (e.type === 'crack') { S.crumble(); ps.burst(e.x, e.y, ['#ff922b', '#ffd43b', '#e8590c', '#5c1a1a'], 34, 72, { size: 2.6, shard: true, ms: 800 }); ps.ring(e.x, e.y, '#ffd43b', 24); ps.quake(1.6); }
   else if (e.type === 'hit') { S.blast(e.r); f.flash = 0.6; ps.burst(e.x, e.y, ['#ff6b35', '#ffd43b', '#ffffff', '#adb5bd'], 30, 66, { size: 1.8, ms: 700 }); ps.burst(e.x, e.y, ['#868e96', '#495057'], 10, 44, { size: 2, shard: true }); ps.ring(e.x, e.y, '#ffffff', 18); ps.quake(2.6); buzz([60, 40, 60]); }
+  else if (e.type === 'down') { S.giveUp(); ps.text(50, 60, '3초 쉬고 다시!', '#ffffff', 9, 1800); }
   else if (run.hp > 0) { S.clear(); for (let i = 0; i < 5; i++) ps.burst(15 + i * 17, 40 + (i % 2) * 18, ['#ffe066', '#ff8787', '#74c0fc', '#8ce99a'], 16, 46, { size: 1.4, ms: 1100, gravity: 30 }); ps.text(50, 60, '끝까지 버텼다!', '#ffe066', 10, 2200); }
   else { S.giveUp(); ps.text(50, 60, '쾅! 여기까지', '#ffffff', 9, 2200); }
 }
 
 export function MeteorRun(p: GameProps & { color?: string }) {
   const lv = p.st.s.level; const seed = p.st.seed;
-  const course = useMemo(() => meteorCourse(seed, lv), [seed, lv]);
+  const course = useMemo(() => meteorCourse(seed, lv, p.st.span), [seed, lv, p.st.span.ms, p.st.span.life]);
   const run = useRef(startMeteor(course)).current;
   const c = useCourse(p, () => meteorPack(meteorScore(run), run.over ?? course.ms));
   const goal = useRef({ ...SHIP_START }).current;
@@ -67,7 +68,7 @@ export function MeteorRun(p: GameProps & { color?: string }) {
       if (f.ps.full && run.hp > 0 && Math.random() < 0.5) f.ps.trail(run.x, run.y + 6, '#ff922b', 1.1, 0, 26, 300);
       while (warned.current < course.rocks.length && course.rocks[warned.current].t <= t + 900) { if (course.rocks[warned.current].k === 'comet') { S.siren(); playLater(S.zoom, 850); } warned.current++; }
       while (wave.current < course.waves.length && course.waves[wave.current].t <= t) { f.banner = { text: course.waves[wave.current].name, at: t }; S.wave(); buzz(40); wave.current++; }
-      if (run.over !== null) c.send(meteorPack(meteorScore(run), run.over));
+      c.hold(run.hp); if (run.over !== null) c.send(meteorPack(meteorScore(run), run.over));
     }
     // 점수판은 0.1초에 한 번만 다시 그린다
     if (t - shown.current > 100 || run.over !== null) { shown.current = t; const s = meteorScore(run); setHud((h) => (h.score === s && h.hp === run.hp && h.shield === run.shield ? h : { score: s, hp: run.hp, shield: run.shield })); }
@@ -80,7 +81,7 @@ export function MeteorRun(p: GameProps & { color?: string }) {
   };
   return (
     <div class="mini-box full">
-      <Hud c={c} total={course.ms} right={<span class="mh-hearts" aria-label={`목숨 ${hud.hp}`}>{'❤️'.repeat(Math.max(0, hud.hp))}{'🖤'.repeat(Math.max(0, course.hearts - hud.hp))}{hud.shield ? '🛡️' : ''}</span>}>
+      <Hud c={c} total={course.ms} right={<span class="mh-hearts" aria-label={`하트 ${hud.hp}`}>{'❤️'.repeat(Math.max(0, hud.hp))}{'🖤'.repeat(Math.max(0, course.hearts - hud.hp))}{hud.shield ? '🛡️' : ''}</span>}>
         ⭐ {hud.score}
       </Hud>
       <Stage label="우주선으로 운석 피하기" class="space" step={step} draw={(g, w, h) => drawMeteor(g, w, h, course, run, Math.max(0, run.over ?? c.t()), fx.current!, mk)} onPointer={point}>

@@ -3275,6 +3275,17 @@ html:not(.wide) .gp:not(.open) .gp-long { display: none; }
 
 /* ── 🗺️ 판이 여러 가지인 미니게임 (0.93.0): 소개의 판 이름 · 숫자 터치 · 다른 하나 찾기 · 폭탄 문제 · 연타왕 ── */
 .mini-bd { display: flex; flex-direction: column; gap: 1px; max-width: 350px; padding: 8px 16px; border-radius: 16px; background: #ffe066; color: #3b2a00; box-shadow: 0 4px 0 #c99a00; animation: pop-in .3s .15s ease-out both; }
+.mini-intro:has(.mini-span) { gap: 5px; } .mini-intro:has(.mini-span) .mini-emoji { font-size: 44px; } .mini-intro:has(.mini-bd + .mini-span) .mini-emoji { font-size: 28px; } .short .mini-intro:has(.mini-bd + .mini-span) .mini-emoji { display: none; } .mini-intro:has(.mini-bd + .mini-span) .mini-count { font-size: 34px; line-height: 1; } .mini-intro:has(.mini-span) h2 { margin: 0; } .mini-intro:has(.mini-span) p { margin: 2px 0; } .mini-intro:has(.mini-span) .mini-bd { padding: 6px 14px; } .mini-intro:has(.mini-span) .mini-bd b { font-size: 18px; } .mini-intro:has(.mini-span) .mini-bd span { font-size: 15px; }
+.mini-span { background: #ffd8e4; color: #5c0f2b; box-shadow: 0 4px 0 #d6336c; }
+/* ❤️ 목숨제 (0.98): 점수줄 하트 옆 작은 시간 · 문제마다 줄어드는 띠 · 하트를 다 쓴 사람의 화면 */
+.mh-time { font-size: 15px; opacity: .8; }
+.ask-bar { flex: none; height: 9px; border-radius: 9px; background: rgba(0,0,0,.35); overflow: hidden; } .ask-bar i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, #ff6b6b, #ffe066); transform-origin: left; animation: ask-run linear both; }
+@keyframes ask-run { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.mg-body > .life-out { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; overflow-y: auto; }
+.life-head { font-size: 26px; } .life-score { margin: 0; font-size: 24px; font-weight: 900; color: var(--gold); } .life-sub { margin: 4px 0 0; font-size: 17px; opacity: .85; }
+.life-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; width: min(100%, 340px); } .life-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 14px; border-radius: 12px; background: rgba(0,0,0,.28); font-size: 18px; font-weight: 700; }
+.mg-body > .life-drill { flex: 1; display: flex; flex-direction: column; gap: 4px; min-height: 0; width: 100%; } .life-drill > .mg-body { flex: 1; padding: 0; } .life-note { flex: none; margin: 0; display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; } .life-note .btn { min-height: 34px; padding: 3px 12px; font-size: 14px; } .life-drill .mini-box.full { gap: 7px; } .short .life-drill > .mg-body .hint { display: none; } .short .life-note { font-size: 13px; } .short .life-note .btn { min-height: 26px; padding: 1px 10px; font-size: 13px; } .short .life-drill .mini-box.full { gap: 4px; }
+.short .life-out { gap: 5px; } .short .life-head { font-size: 20px; } .short .life-score { font-size: 18px; } .short .life-list { flex-direction: row; flex-wrap: wrap; width: 100%; justify-content: center; }
 .mini-bd b { font-size: 21px; font-weight: 900; } .mini-bd span { font-size: 16px; font-weight: 700; line-height: 1.35; word-break: keep-all; }
 .head-bd { font-weight: 700; opacity: .85; font-size: .86em; }
 .short .mini-bd { padding: 5px 12px; max-width: 520px; } .short .mini-bd b { font-size: 17px; } .short .mini-bd span { font-size: 14px; }

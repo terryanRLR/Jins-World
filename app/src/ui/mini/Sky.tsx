@@ -1,6 +1,6 @@
 // 🛩️ 종이비행기 대작전 화면. 셈은 engine/mini/sky.ts, 그림은 skyArt.ts. 총알은 저절로 나가고 손가락은 움직이기만 한다.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { BOSSES, PLANE_START, bossOf, SKY_H, SKY_MS, SKY_W, chainMult, skipSky, skyCourse, skyPack, skyPlan, startSky, stepSky, type SkyEvent } from '../../engine/mini/sky';
+import { BOSSES, PLANE_START, bossOf, SKY_H, SKY_W, chainMult, skipSky, skyCourse, skyPack, skyPlan, startSky, stepSky, type SkyEvent } from '../../engine/mini/sky';
 import { eul } from '../../engine/josa';
 import { buzz } from '../../sound/sfx';
 import * as S from '../../sound/miniSound';
@@ -17,7 +17,7 @@ const PARTY = ['#ffe066', '#ff8787', '#74c0fc', '#8ce99a', '#e599f7', '#ffffff']
 
 export function SkyGame(p: GameProps & { color?: string }) {
   const lv = p.st.s.level; const seed = p.st.seed;
-  const course = useMemo(() => skyCourse(seed, lv), [seed, lv]);
+  const course = useMemo(() => skyCourse(seed, lv, p.st.span), [seed, lv, p.st.span.ms, p.st.span.life]);
   const run = useRef(startSky(lv)).current;
   const c = useCourse(p, () => skyPack(run));
   const goal = useRef({ ...PLANE_START }).current; const keys = useRef(new Set<string>()).current; const want = useRef(false);
@@ -43,7 +43,7 @@ export function SkyGame(p: GameProps & { color?: string }) {
       case 'graze': S.near(); ps.text(run.x, run.y - 8, '아슬!', '#8ce99a', 4.6, 420); break;
       case 'block': S.shieldPop(); ps.ring(run.x, run.y, '#63e6be', 22); ps.burst(run.x, run.y, ['#63e6be', '#ffffff'], 18, 60, { size: 1.6, shard: true }); buzz(30); break;
       case 'hurt': S.blast(8); f.flash = 0.6; ps.burst(e.x, e.y, ['#ffffff', '#dee2e6', f.color], 22, 56, { size: 1.8, shard: true, ms: 700, gravity: 40 }); ps.quake(2.2); buzz([50, 30, 50]); break;
-      case 'crash': S.fall(); f.flash = 0.8; ps.burst(e.x, e.y, ['#ffffff', '#dee2e6', f.color], 34, 70, { size: 2.2, shard: true, ms: 900, gravity: 40 }); ps.quake(3); buzz([80, 40, 80]); break;
+      case 'crash': S.fall(); if (c.life) ps.text(50, 60, '여기까지!', '#ffffff', 9, 2_200); f.flash = 0.8; ps.burst(e.x, e.y, ['#ffffff', '#dee2e6', f.color], 34, 70, { size: 2.2, shard: true, ms: 900, gravity: 40 }); ps.quake(3); buzz([80, 40, 80]); break;
       case 'back': S.hurl(); break;
       case 'boom': S.firework(); buzz(70); ps.quake(2); for (let i = 0; i < 6; i++) ps.burst(14 + (i % 3) * 36, 26 + Math.floor(i / 3) * 40, PARTY, 20, 58, { size: 1.6, ms: 900, gravity: 26 }); break;
       case 'boss': S.siren(); buzz([60, 40, 60]); break;
@@ -51,7 +51,7 @@ export function SkyGame(p: GameProps & { color?: string }) {
       case 'growl': S.roar(); buzz(40); if (leaps.current++ === 0) f.banner = { text: '뛰어내린다! 옆으로 피해요', at: run.t, hot: true }; else ps.text(e.x, e.y - 17, '피해요!', '#ffffff', 6, 800); break;
       case 'stomp': S.blast(10); ps.quake(3); ps.ring(e.x, e.y, '#ffffff', 26, 420); ps.burst(e.x, e.y + 6, ['#ffffff', '#ffe8cc', '#ffd8a8'], 18, 60, { size: 1.8, ms: 520 }); buzz(60); break;
       case 'split': S.popAir(); ps.ring(e.x, e.y, '#e599f7', 12, 300); break;
-      case 'bossDown': S.clear(); ps.quake(4); buzz([90, 50, 90, 50, 140]); for (let i = 0; i < 7; i++) ps.burst(e.x + (i - 3) * 9, e.y + (i % 2) * 12, [...col, ...PARTY], 26, 78, { size: 2.4, shard: i % 2 === 0, ms: 1_300, gravity: 26 }); ps.text(50, 58, `${eul(BOSSES[bossOf(seed)].name)} 물리쳤다! +${e.n}`, '#ffe066', 7.6, 2_200); break;
+      case 'bossDown': S.clear(); ps.quake(4); buzz([90, 50, 90, 50, 140]); for (let i = 0; i < 7; i++) ps.burst(e.x + (i - 3) * 9, e.y + (i % 2) * 12, [...col, ...PARTY], 26, 78, { size: 2.4, shard: i % 2 === 0, ms: 1_300, gravity: 26 }); ps.text(50, 58, `${eul(BOSSES[bossOf(seed + Math.floor(run.t / 60_000))].name)} 물리쳤다! +${e.n}`, '#ffe066', 7.6, 2_200); break;
       case 'over': S.clear(); ps.text(50, 60, '착륙!', '#ffffff', 12, 2_200); for (let i = 0; i < 4; i++) ps.burst(18 + i * 21, 44, PARTY, 14, 46, { size: 1.4, ms: 1_000, gravity: 30 }); break;
     }
   };
@@ -63,10 +63,11 @@ export function SkyGame(p: GameProps & { color?: string }) {
     if (run.t === 0) f.clock = t;
     // 하다가 다시 들어왔거나 화면이 오래 멈췄으면 지금부터 (한꺼번에 몰아서 맞지 않게)
     if (t - run.t > 1_500) { skipSky(run, course, t); f.clock = t; }
-    const x0 = run.x; for (const e of stepSky(run, course, lv, goal, Math.min(t, SKY_MS), want.current)) paint(e); want.current = false;
+    const x0 = run.x; for (const e of stepSky(run, course, lv, goal, Math.min(t, c.ms), want.current)) paint(e); want.current = false;
+    c.hold(run.hp); if (c.life && run.over && t < c.ms - 100) c.send(skyPack(run));
     const v = dt > 0 ? (run.x - x0) / dt : 0; f.tilt += (Math.max(-1, Math.min(1, v * 9)) - f.tilt) * Math.min(1, dt / 90);
     if (!run.down && f.ps.full && Math.random() < 0.35) f.ps.trail(run.x, run.y + 6, '#ffffff', 0.9, 0, 30, 260);
-    while (wave.current < course.waves.length && course.waves[wave.current].t <= t) { f.banner = { text: course.waves[wave.current].name, at: t, hot: wave.current === course.waves.length - 1 }; S.wave(); buzz(40); wave.current++; }
+    while (wave.current < course.waves.length && course.waves[wave.current].t <= t) { f.banner = { text: course.waves[wave.current].name, at: t, hot: course.waves[wave.current].name.startsWith('대장') }; S.wave(); buzz(40); wave.current++; }
     // 점수판은 0.1초에 한 번만 다시 그린다
     if (t - shown.current > 100) { shown.current = t; const m = chainMult(run.chain); setHud((o) => (o.score === run.score && o.hp === run.hp && o.bombs === run.bombs && o.mult === m && o.shield === run.shield ? o : { score: run.score, hp: run.hp, bombs: run.bombs, mult: m, shield: run.shield })); }
   };
@@ -77,7 +78,7 @@ export function SkyGame(p: GameProps & { color?: string }) {
   };
   return (
     <div class="mini-box full sy">
-      <Hud c={c} total={SKY_MS} right={<span class="mh-hearts" aria-label={`하트 ${hud.hp}`}>{'❤️'.repeat(Math.max(0, hud.hp))}{'🖤'.repeat(Math.max(0, skyPlan(lv).hearts - hud.hp))}{hud.shield ? '🛡️' : ''}</span>}>
+      <Hud c={c} total={c.ms} right={<span class="mh-hearts" aria-label={`하트 ${hud.hp}`}>{'❤️'.repeat(Math.max(0, hud.hp))}{'🖤'.repeat(Math.max(0, skyPlan(lv).hearts - hud.hp))}{hud.shield ? '🛡️' : ''}</span>}>
         🛩️ {hud.score}{hud.mult > 1 && <small> ×{hud.mult}</small>}
       </Hud>
       <Stage label="종이비행기로 종이접기 친구들 물리치기" class="sky" step={step} draw={(g, w, h) => drawSky(g, w, h, course, run, lv, fx.current!, mk)} onPointer={point}>

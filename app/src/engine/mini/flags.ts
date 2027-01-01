@@ -2,6 +2,7 @@
 // 명령 하나가 끝나면 맞았는지 보여 주는 동안 둘 다 제자리로 돌아온다 (가족 피드백 2026-12-22).
 import type { MiniLevel } from '../miniMath';
 import { picker } from './pick';
+import { PLAIN, type Span } from './span';
 
 /** 깃발 자리: 1 올림 · 0 제자리 · −1 내림 */
 export type FlagPos = -1 | 0 | 1;
@@ -33,16 +34,21 @@ const SHAPES: Record<MiniLevel, Shape[]> = {
 };
 const NAME = ['청기', '백기'];
 
-export function makeFlags(seed: number, lv: MiniLevel): FlagCmd[] {
+const LEVELS: MiniLevel[] = ['easy', 'normal', 'hard'];
+/** 긴 판의 i 번째 명령이 얼마나 빠른가 (0 느림 ~ 1 빠름): 열 개마다 한숨 돌리고 다시 빨라진다. 목숨제는 쉬지 않고 더 빨라진다 */
+const rushOf = (i: number, n: number, life: boolean) => (i < n ? i / (n - 1) : life ? Math.min(2.1, 1 + (i - n) * 0.035) : 0.45 + ((i - n) % 10) * 0.065 + Math.min(0.3, Math.floor((i - n) / 10) * 0.05));
+export function makeFlags(seed: number, lv: MiniLevel, sp: Span = PLAIN): FlagCmd[] {
   const p = picker(seed);
   const { n, slow, fast } = PLAN[lv];
   const out: FlagCmd[] = [];
   let t = FLAG_LEAD_MS;
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; sp.ms ? t + 3_600 + FLAG_REST_MS <= sp.ms : i < n; i++) {
+    // 긴 판: 한참 하면 한 단계 어려운 말도 섞인다
+    const words = SHAPES[i >= n * 2 && i % 3 === 2 ? LEVELS[Math.min(2, LEVELS.indexOf(lv) + 1)] : lv];
     let c: Pick<FlagCmd, 'text' | 'want' | 'trap'>;
     // 첫 명령은 쉬운 것으로, 같은 말이 붙어 나오지 않게
-    do { c = say(i === 0 ? 'one' : p.of(SHAPES[lv]), p.int(0, 1), p.chance(0.5) ? 1 : -1); } while (c.text === out[i - 1]?.text);
-    const ms = Math.round(slow + (fast - slow) * (n > 1 ? i / (n - 1) : 0)) + (c.text.length > 11 ? 250 : 0);
+    do { c = say(i === 0 ? 'one' : p.of(words), p.int(0, 1), p.chance(0.5) ? 1 : -1); } while (c.text === out[i - 1]?.text);
+    const ms = Math.max(650, Math.round(slow + (fast - slow) * rushOf(i, n, sp.life))) + (c.text.length > 11 ? 250 : 0);
     out.push({ ...c, from: t, to: t + ms });
     t += ms + FLAG_REST_MS;
   }

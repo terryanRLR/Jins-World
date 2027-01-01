@@ -9,7 +9,7 @@ import { MINI_LEVELS, type MiniLevel } from '../../src/engine/miniMath';
 
 const seeds = Array.from({ length: 40 }, (_, i) => i * 77 + 1);
 const foe = (o: Partial<Foe>): Foe => ({ id: 0, k: 'moth', t: 0, x: 50, y: 40, m: 'wave', vx: 0, vy: 0, amp: 0, w: 0, ph: 0, stay: 0, c: 0, ...o });
-const course = (...foes: Foe[]): SkyCourse => ({ foes: foes.map((f, id) => ({ ...f, id })), waves: [] });
+const course = (...foes: Foe[]): SkyCourse => ({ foes: foes.map((f, id) => ({ ...f, id })), waves: [], ms: 60_000, life: false });
 /** 가까운 먹물을 피하면서 친구들 밑으로 가는 손 */
 export function fly(seed: number, lv: MiniLevel, lag = 208): SkyRun {
   const c = skyCourse(seed, lv); const r = startSky(lv); let goal = { ...PLANE_START };
