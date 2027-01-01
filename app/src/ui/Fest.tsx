@@ -18,7 +18,6 @@ import { fullFx } from './Moments';
 import { EntryIcon } from './PhonePicker';
 import { shortName } from './SeatStrip';
 import { makeShow } from './winCanvas';
-import './fest.css';
 
 // ── 종목의 이름과 그림: 게임 고르기 목록에서 ──
 let all: Map<string, Entry> | null = null;
