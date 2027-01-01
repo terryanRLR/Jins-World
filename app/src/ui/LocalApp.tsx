@@ -43,6 +43,7 @@ import { BunsikGame } from './BunsikGame';
 import { KimjangGame } from './KimjangGame';
 import { KongGame } from './KongGame';
 import { CockpitGame } from './CockpitGame';
+import { RaidGame } from './RaidGame';
 import { RingGame } from './RingGame';
 import { TankGame } from './TankGame';
 import { YachtGame } from './YachtGame';
@@ -125,7 +126,7 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
   const needHumans = game === 'liarfind' ? 3 : 1;
   // 이어 그리기는 넘길 사람이 있어야 해서 NPC 까지 셋
   // 달밤 마피아는 NPC 까지 넷
-  const needSeats = game === 'bunsik' || game === 'kimjang' || game === 'cockpit' || game === 'kong' ? 1 : game === 'mafia' ? 4 : game === 'relay' ? 3 : 2;
+  const needSeats = game === 'bunsik' || game === 'kimjang' || game === 'cockpit' || game === 'kong' || game === 'raid' ? 1 : game === 'mafia' ? 4 : game === 'relay' ? 3 : 2;
   // 장보기 카트와 펑펑 꽃밭은 저마다 폰으로 한다. 폰 하나로는 한 명과 NPC 만
   const alone = REALTIME_GAMES.includes(game) && humans > 1; const can = seats.length >= needSeats && humans >= needHumans && !alone;
   const full = seats.length >= 8;
@@ -213,6 +214,7 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
               : game === 'cockpit' ? '폰 하나로는 한 명이 NPC와 배를 몰아요. 다 같이 소리치려면 방을 만들어요.'
               : game === 'ring' ? '폰 하나로는 한 명이 NPC와 겨뤄요. 다 같이 하려면 방을 만들어요.'
               : game === 'tank' ? '폰 하나로는 한 명이 NPC와 겨뤄요. 다 같이 하려면 방을 만들어요.'
+              : game === 'raid' ? '폰 하나로는 한 명이 NPC와 대장을 잡아요. 다 같이 하려면 방을 만들어요.'
               : game === 'kong' ? '폰 하나로는 한 명이 NPC와 콩밭을 지켜요. 다 같이 하려면 방을 만들어요.'
               : game === 'dots' ? '폰을 가운데 놓고, 차례인 사람이 선을 그어요.'
               : '차례가 오면 「○○ 차례예요」가 나와요. 그 사람에게 폰을 건네주세요.'}</p>
@@ -399,6 +401,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
           : sess.game === 'kart' ? <KartGame {...common} state={state as never} clock={() => ref.current.clock + (rest ? 0 : Date.now() - beat.current)} />
           : sess.game === 'ring' ? <RingGame {...common} state={state as never} clock={() => ref.current.clock + (rest ? 0 : Date.now() - beat.current)} />
           : sess.game === 'tank' ? <TankGame {...common} state={state as never} clock={() => ref.current.clock + (rest ? 0 : Date.now() - beat.current)} />
+          : sess.game === 'raid' ? <RaidGame {...common} state={state as never} clock={() => ref.current.clock + (rest ? 0 : Date.now() - beat.current)} />
           : sess.game === 'kong' ? <KongGame {...common} state={state as never} clock={() => ref.current.clock + (rest ? 0 : Date.now() - beat.current)} />
           : sess.game === 'cockpit' ? <CockpitGame {...common} state={state as never} clock={() => ref.current.clock + (rest ? 0 : Date.now() - beat.current)} />
           : sess.game === 'bunsik' ? <BunsikGame {...common} state={state as never} clock={() => ref.current.clock + (rest ? 0 : Date.now() - beat.current)} />

@@ -36,7 +36,7 @@ export const playedKey = (game: string) => `p${game}`;
 /** 서로 다른 게임을 몇 가지 끝까지 해 봤나 */
 export const playedKinds = (p: Counted, games: string[]) => games.filter((g) => (p.c[playedKey(g)] ?? 0) > 0).length;
 /** 끝이 있는 게임들 (연습 주사위는 끝이 없어서 뺀다). registry.ts 와 맞는지는 시험이 본다 */
-export const PLAY_GAMES = ['dice', 'yacht', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'indian', 'tycoon', 'sevens', 'seotda', 'gostop', 'yut', 'bingo', 'dots', 'liarfind', 'chosung', 'relay', 'mafia', 'mywords', 'minigames', 'kart', 'bloom', 'bunsik', 'kimjang', 'cockpit', 'kong', 'tank', 'ring'];
+export const PLAY_GAMES = ['dice', 'yacht', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'indian', 'tycoon', 'sevens', 'seotda', 'gostop', 'yut', 'bingo', 'dots', 'liarfind', 'chosung', 'relay', 'mafia', 'mywords', 'minigames', 'kart', 'bloom', 'bunsik', 'kimjang', 'cockpit', 'kong', 'tank', 'ring', 'raid'];
 
 // id 는 서버에 저장된다: 한 번 내보낸 id 는 바꾸거나 다른 뜻으로 쓰지 않는다
 export const ACHIEVEMENTS: AchDef[] = [
@@ -89,6 +89,7 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'flash', title: '번개손', emoji: '⚡', how: '반응속도 평균 230ms 미만', need: 1, tier: 2, shelf: 'mini' },
   { id: 'racer', title: '골목 레이서', emoji: '🏁', how: '장보기 카트에서 1등 3번', need: 3, tier: 2, shelf: 'mini' },
   { id: 'kongking', title: '콩밭 대장군', emoji: '🌱', how: '콩알총 대소동에서 마지막 물결까지 다 막기 2번', need: 2, tier: 2, shelf: 'mini' },
+  { id: 'slayer', title: '대장 잡는 식구', emoji: '🏰', how: '거대 대장 토벌에서 대장 물리치기 3번', need: 3, tier: 2, shelf: 'mini' },
   { id: 'ringking', title: '천하장사', emoji: '🥊', how: '으라차차 링에서 1등 3번', need: 3, tier: 2, shelf: 'mini' },
   { id: 'tanker', title: '탱크 대장', emoji: '💥', how: '쿵쾅 탱크에서 1등 3번', need: 3, tier: 2, shelf: 'mini' },
   { id: 'gardener', title: '꽃밭 대장', emoji: '🌷', how: '펑펑 꽃밭에서 1등 3번', need: 3, tier: 2, shelf: 'mini' },
@@ -166,6 +167,7 @@ function byLine(e: LogEntry, me: string): string | null {
     case 'ckleg': return mine && e.n === 3 ? 'skipper' : null;
     case 'kgend': return mine && e.n === 3 ? 'kongking' : null;
     case 'kghold': return mine ? 'kongking' : null; // 대왕은 놓쳤지만 끝까지 막았다
+    case 'rdend': return mine && (e.n ?? 0) >= 2 ? 'slayer' : null;
     case 'kartwin': return first ? 'racer' : null;
     case 'tkwin': return mine ? 'tanker' : null;
     case 'rgwin': return mine ? 'ringking' : null;

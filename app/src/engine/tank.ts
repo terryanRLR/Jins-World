@@ -73,7 +73,7 @@ export type TankAction =
 const levelOf = (ctx: Ctx, seat: string): NpcLevel => { const i = ctx.seats.find((x) => x.id === seat); return i?.isNpc ? i.npcLevel ?? 'normal' : 'normal'; };
 const isAuto = (ctx: Ctx, seat: string): boolean => { const i = ctx.seats.find((x) => x.id === seat); return !i || i.isNpc || needsProxy(i); };
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-export const baseLand = (st: Pick<TankState, 'way' | 'n' | 'seed'>): Base => baseOf(st.way, st.n, st.seed);
+export const baseLand = (st: Pick<TankState, 'way' | 'n' | 'seed'> & { /** 대장과 싸우는 마당 */ yard?: boolean }): Base => baseOf(st.way, st.n, st.seed, !!st.yard);
 export const airOf = (st: Pick<TankState, 'seed' | 'way' | 's'>, t: number) => airAt(st.seed, t, st.way, st.s.wind === 'on');
 export const raceNo = (st: { seed: number; round: number }): number => (st.seed % 46_655) * 9 + (st.round % 9);
 /** 포탄 번호: 자리 번호 1 + 때로 만든 번호 2 + 몇째 갈래 1 */
@@ -94,7 +94,7 @@ export function unpackMe(v: unknown, race: number): MeLine | null {
 }
 
 /** 심판이 아는 자리 */
-function whereIs(st: TankState, seat: string, T: number): { x: number; y: number; vx: number; vy: number } {
+export function whereIs(st: TankState, seat: string, T: number): { x: number; y: number; vx: number; vy: number } {
   const tr = openTrail(st.bot[seat]); if (tr) { const p = poseAt(tr, T); const q = poseAt(tr, T + 200); return { x: p.x, y: p.y, vx: (q.x - p.x) * 5, vy: (q.y - p.y) * 5 }; }
   const l = unpackMe(st.at[seat], raceNo(st)); const f = st.life[seat]; if (l && (!f || l.life === f.n % 36)) { const s = Math.max(0, Math.min(0.8, (T - l.t) / 1000)); return { x: l.x + l.vx * s, y: l.y + l.vy * s, vx: l.vx, vy: l.vy }; } return { x: f?.x ?? 1, y: f?.y ?? 1, vx: 0, vy: 0 };
 }
@@ -154,12 +154,12 @@ function settle(st0: TankState, S: number, ctx: Ctx): TankState {
   const shots = st.shots.filter((v) => { const o = readShot(st, v); return !!o && (S - o.s.t < 1_600 || list.some((f) => f.i === o.i && f.s.no === o.s.no && S - f.s.t < 8_000)); }); const struck = Object.fromEntries(Object.entries(st.struck).filter(([k]) => !done.has(k)));
   return { ...st, shots, done: [...done].slice(-48).join(''), land: packLand(w, base), struck, seenT: S };
 }
-const addShot = (st: TankState, seat: string, s: Shot): TankState => ({ ...st, shots: [...st.shots, st.participants.indexOf(seat).toString(36) + packShot(s)].slice(-40) });
+export const addShot = (st: TankState, seat: string, s: Shot): TankState => ({ ...st, shots: [...st.shots, st.participants.indexOf(seat).toString(36) + packShot(s)].slice(-40) });
 /** 벽 세우기 */
-function build(st: TankState, cells: number[], T: number): TankState {
+export function build(st: TankState, cells: number[], T: number): TankState {
   const base = baseLand(st); const w = unpackLand(st.land, base); const who = living(st).map((x) => whereIs(st, x, T)); let n = 0; for (const c of cells) { const x = (c % w.n) + 0.5; const y = Math.floor(c / w.n) + 0.5; if (w.b[c] > 0 || w.g[c] <= WET || who.some((p) => Math.abs(p.x - x) < 1.05 && Math.abs(p.y - y) < 1.05)) continue; w.b[c] = 4; n++; } return n ? { ...st, land: packLand(w, base) } : st;
 }
-function grab(st: TankState, seat: string, id: number): TankState { const c = st.crates.find((x) => x.id === id); if (!c) return st; const top = ARMS[st.arm[seat]].hp; return { ...st, crates: st.crates.filter((x) => x.id !== id), ...(c.k === 'heal' && st.dead[seat] === undefined ? { hp: { ...st.hp, [seat]: Math.min(top, (st.hp[seat] ?? 0) + HEAL) } } : {}) }; }
+export function grab(st: TankState, seat: string, id: number): TankState { const c = st.crates.find((x) => x.id === id); if (!c) return st; const top = ARMS[st.arm[seat]].hp; return { ...st, crates: st.crates.filter((x) => x.id !== id), ...(c.k === 'heal' && st.dead[seat] === undefined ? { hp: { ...st.hp, [seat]: Math.min(top, (st.hp[seat] ?? 0) + HEAL) } } : {}) }; }
 
 /** 다시 나올 자리: 살아 있는 상대에게서 가장 먼 곳 */
 function comeBack(st: TankState, seat: string, T: number): TankState {
@@ -168,7 +168,7 @@ function comeBack(st: TankState, seat: string, T: number): TankState {
   const arm = st.want[seat] ?? st.arm[seat]; const { [seat]: _d, ...dead } = st.dead; const { [seat]: _b, ...bot } = st.bot; const { [seat]: _m, ...mind } = st.mind; const { [seat]: _l, ...last } = st.last; const t = Math.ceil((T + 200) / STEP) * STEP;
   return { ...st, dead, bot, mind, last, arm: { ...st.arm, [seat]: arm }, hp: { ...st.hp, [seat]: ARMS[arm].hp }, life: { ...st.life, [seat]: { n: st.life[seat].n + 1, x: best.x, y: best.y, t } } };
 }
-function takeOver(st: TankState, seat: string, T: number): TankState {
+export function takeOver(st: TankState, seat: string, T: number): TankState {
   const l = unpackMe(st.at[seat], raceNo(st)); const f = st.life[seat]; const live = l && l.life === f.n % 36; const p = whereIs(st, seat, T); const t = Math.max(f.t, Math.floor(T / STEP) * STEP); const m = newMind(p.x, p.y, live ? l.a : Math.atan2(st.n / 2 - p.y, st.n / 2 - p.x), t, (st.seed + st.participants.indexOf(seat) * 7_717 + f.n * 131 + st.round) >>> 0); if (live) m.yaw = l.yaw; const t0 = Math.ceil(t / 200) * 200;
   return { ...st, mind: { ...st.mind, [seat]: m }, bot: { ...st.bot, [seat]: packTrail(t0, packPose(m)) } };
 }

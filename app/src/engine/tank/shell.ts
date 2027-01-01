@@ -26,7 +26,7 @@ export function pelletsOf(s: Shot, air: Air): Pellet[] {
 }
 export const at = (p: Pellet, s: number): [number, number, number] => [p.x + p.vx * s + 0.5 * p.ax * s * s, p.y + p.vy * s + 0.5 * p.ay * s * s, p.z + p.vz * s - 0.5 * p.g * s * s];
 
-export interface Body { id: string; x: number; y: number; z: number }
+export interface Body { id: string; x: number; y: number; z: number; /** 탱크보다 큰 것(대장의 몸)의 반지름. 있으면 z 는 가운데 높이다 */ r?: number }
 export interface Hit { /** 쏜 뒤 몇 초 */ s: number; x: number; y: number; z: number; /** 맞은 탱크 · 물 · 땅 */ on: string }
 export const WATER = '~'; export const GROUND = '';
 const DT = 1 / 60; export const LIFE = 7;
@@ -34,7 +34,7 @@ const DT = 1 / 60; export const LIFE = 7;
 export function sweep(w: Land, p: Pellet, from: number, to: number, bodies?: (s: number) => Body[], own = ''): Hit | null {
   let a = at(p, from); for (let s = from; s < to;) {
     const e = Math.min(to, s + DT); const b = at(p, e); const list = bodies?.(e);
-    if (list) for (const t of list) { if (t.id === own && e < 0.3) continue; const dx = b[0] - t.x; const dy = b[1] - t.y; const dz = b[2] - (t.z + BODY_Z); if (dx * dx + dy * dy + dz * dz < BODY_R * BODY_R) return { s: e, x: b[0], y: b[1], z: b[2], on: t.id }; }
+    if (list) for (const t of list) { if (t.id === own && e < 0.3) continue; const dx = b[0] - t.x; const dy = b[1] - t.y; const dz = b[2] - (t.r ? t.z : t.z + BODY_Z); const R = t.r ?? BODY_R; if (dx * dx + dy * dy + dz * dz < R * R) return { s: e, x: b[0], y: b[1], z: b[2], on: t.id }; }
     const top = p.ghost ? groundAt(w, b[0], b[1]) : topAt(w, b[0], b[1]); if (b[2] <= Math.max(SEA, top)) {
       // 닿은 데를 조금 더 잘게
       let lo = s; let hi = e; for (let i = 0; i < 4; i++) { const m = (lo + hi) / 2; const q = at(p, m); if (q[2] <= Math.max(SEA, p.ghost ? groundAt(w, q[0], q[1]) : topAt(w, q[0], q[1]))) hi = m; else lo = m; } a = at(p, hi); return { s: hi, x: a[0], y: a[1], z: Math.max(SEA, a[2]), on: top < SEA ? WATER : GROUND };
