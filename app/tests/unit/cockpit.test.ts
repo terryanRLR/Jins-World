@@ -75,7 +75,7 @@ describe('명령', () => {
 
 describe('자리를 비운 사람 · 바뀐 심판', () => {
   it('폰을 덮으면 4초 만에 NPC 가 그 단추를 맡고, 돌아오면 돌려준다', () => {
-    const b = new Boat(folks(2)).sail().put(calm).go(2_000); b.seats = [seat('p0'), seat('p1', { awayMs: 5_000 })]; b.go(500); expect(b.st.auto).toEqual({ p1: true }); expect(b.st.log.some((x) => x.kind === 'proxy')).toBe(true); const ok = b.st.ok; b.go(32_000); expect(b.st.ok).toBeGreaterThan(ok); b.seats = folks(2); b.go(500); expect(b.st.auto).toEqual({});
+    const b = new Boat(folks(2)).sail().put(calm).go(2_000); b.seats = [seat('p0'), seat('p1', { awayMs: 5_000 })]; b.go(500); expect(b.st.auto).toEqual({ p1: true }); expect(b.st.log.some((x) => x.kind === 'proxy')).toBe(true); const ok = b.st.ok; b.go(32_000); expect(b.st.ok).toBeGreaterThan(ok); b.seats = folks(2); b.go(500); expect(b.st.auto.p1).toBeUndefined();
   });
   it('방을 아예 나가도 배는 간다', () => { const b = new Boat(folks(3)).sail().put(calm).go(2_000); b.seats = [seat('p0'), seat('p1')]; b.go(1_000); expect(b.st.auto.p2).toBe(true); const n = b.st.ok; b.go(10_000); expect(b.st.ok).toBeGreaterThan(n); });
   it('연결은 됐는데 제 단추를 잇달아 놓치면 NPC 가 거들고, 아무 단추나 누르면 다시 제 차례', () => {

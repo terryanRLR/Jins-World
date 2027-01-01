@@ -3,7 +3,7 @@ import { GEAR, type Gear } from '../../engine/cockpit/gear';
 import type { Sea } from '../../engine/cockpit/sea';
 import { paintFace } from '../faces';
 import { text } from '../bunsik/art';
-import type { Rect } from './fit';
+import { padOf, type Rect } from './fit';
 import { TAU, box, dot, oval, round, type G } from '../bunsik/food';
 
 export { text, box, dot, oval, round, TAU, type G, type Rect };
@@ -70,19 +70,17 @@ export function ship(g: G, x: number, y: number, r: number, o: { clock: number; 
 // ═══ 단추 ═══
 /** 단추 빛깔: 갈래마다 */
 const PAINT: Record<Gear['k'], [string, string, string]> = { tap: ['#ff6b6b', '#c92a2a', '#fff'], beat: ['#ffa94d', '#d9480f', '#fff'], flip: ['#4dabf7', '#1864ab', '#fff'], dial: ['#38d9a9', '#087f5b', '#063c2c'], pick: ['#b197fc', '#5f3dc4', '#fff'], hold: ['#f783ac', '#a61e4d', '#fff'] };
-/** 단추 칸 안에서 누르는 곳 (칸마다 아래쪽 절반) */
-export const padOf = (r: Rect): Rect => { const m = Math.min(8, r.w * 0.05); const top = r.h * (r.h < 74 ? 0.42 : 0.4); return { x: r.x + m, y: r.y + top, w: r.w - m * 2, h: r.h - top - m }; };
 export function knob(g: G, r: Rect, c: number, o: { v: number; beat: number; hold: number; pressed: number; right: number; fresh: number; night: boolean }): void {
-  const q = GEAR[c]; if (!q) return; const [hi, lo, ink] = PAINT[q.k]; const s = Math.min(r.h, r.w * 0.8);
+  const q = GEAR[c]; if (!q) return; const [hi, lo, ink] = PAINT[q.k]; const s = Math.min(r.h, r.w * 0.8); /** 태블릿처럼 칸이 넓으면 글자도 크게 */ const z = Math.max(1, r.w / 255);
   box(g, r.x, r.y + 3, r.w, r.h, 14, 'rgba(20,12,24,.38)'); box(g, r.x, r.y, r.w, r.h, 14, o.night ? '#b9bfe0' : '#fff6e3'); g.strokeStyle = o.right > 0 ? `rgba(47,190,90,${o.right})` : o.fresh > 0 ? `rgba(232,69,95,${0.5 + 0.5 * o.fresh})` : lo; g.lineWidth = o.right > 0 || o.fresh > 0 ? 5 : 2.5; round(g, r.x + 1, r.y + 1, r.w - 2, r.h - 2, 13); g.stroke();
-  const p = padOf(r); const hh = p.y - r.y; const ez = Math.min(hh * 0.82, 36); emoji(g, q.e, r.x + 7 + ez / 2, r.y + hh / 2 + 1, ez * 0.9); const nx = r.x + 10 + ez; g.save(); const px = Math.min(23, hh * 0.62); fitText(g, q.name, nx + (r.w - 16 - ez) / 2, r.y + hh / 2 + 1, px, r.w - 20 - ez, '#2b1d33'); g.restore();
+  const p = padOf(r); const hh = p.y - r.y; const ez = Math.min(hh * 0.82, 36 * z); emoji(g, q.e, r.x + 7 + ez / 2, r.y + hh / 2 + 1, ez * 0.9); const nx = r.x + 10 + ez; g.save(); const px = Math.min(23 * z, hh * 0.62); fitText(g, q.name, nx + (r.w - 16 - ez) / 2, r.y + hh / 2 + 1, px, r.w - 20 - ez, '#2b1d33'); g.restore();
   const slab = (x: number, y: number, w: number, h: number, on: boolean, t: string, size: number) => { const d = on ? 1 : 4; box(g, x, y, w, h, 10, on ? lo : 'rgba(43,29,51,.32)'); box(g, x, y + (on ? 2 : 0), w, h - (on ? 2 : d), 10, on ? hi : '#fffdf8'); if (on) { g.strokeStyle = '#fff'; g.lineWidth = 2; round(g, x + 2, y + 4, w - 4, h - 7, 8); g.stroke(); } fitText(g, t, x + w / 2, y + h / 2 + (on ? 1.5 : -0.5), size, w - 7, on ? ink : '#6b5a72', on ? lo : '', on && ink === '#fff' ? 0.2 : 0); };
-  if (q.opts) { const n = q.opts.length; const gap = 4; const w = (p.w - gap * (n - 1)) / n; q.opts.forEach((t, i) => slab(p.x + i * (w + gap), p.y, w, p.h, i === o.v, t, Math.min(q.k === 'dial' ? 26 : 21, p.h * 0.62))); return; }
+  if (q.opts) { const n = q.opts.length; const gap = 4; const w = (p.w - gap * (n - 1)) / n; q.opts.forEach((t, i) => slab(p.x + i * (w + gap), p.y, w, p.h, i === o.v, t, Math.min((q.k === 'dial' ? 26 : 21) * z, p.h * 0.62))); return; }
   // 큰 단추 하나
   const down = o.pressed * 4; box(g, p.x, p.y, p.w, p.h, 12, lo); box(g, p.x, p.y + down, p.w, p.h - 5, 12, hi); box(g, p.x + 5, p.y + down + 3, p.w - 10, (p.h - 5) * 0.3, 8, 'rgba(255,255,255,.28)'); const my = p.y + down + (p.h - 5) / 2;
-  if (q.k === 'hold') { if (o.hold > 0) { g.save(); round(g, p.x, p.y + down, p.w, p.h - 5, 12); g.clip(); g.fillStyle = '#ffe066'; g.fillRect(p.x, p.y, p.w * o.hold, p.h); g.restore(); } fitText(g, '꾹—', p.x + p.w / 2, my + 1, Math.min(24, p.h * 0.6), p.w - 10, '#fff', lo, 0.24); }
+  if (q.k === 'hold') { if (o.hold > 0) { g.save(); round(g, p.x, p.y + down, p.w, p.h - 5, 12); g.clip(); g.fillStyle = '#ffe066'; g.fillRect(p.x, p.y, p.w * o.hold, p.h); g.restore(); } fitText(g, '꾹—', p.x + p.w / 2, my + 1, Math.min(24 * z, p.h * 0.6), p.w - 10, '#fff', lo, 0.24); }
   else if (q.k === 'beat') { const n = 5; const d = Math.min(p.h * 0.2, s * 0.085, p.w * 0.055); for (let i = 0; i < n; i++) { const on = i < o.beat; dot(g, p.x + p.w / 2 + (i - 2) * d * 3.1, my + 1, d * 1.25, lo); dot(g, p.x + p.w / 2 + (i - 2) * d * 3.1, my + 1, d, on ? '#ffe066' : 'rgba(255,255,255,.55)'); } if (o.beat > 5) text(g, `${o.beat}`, p.x + p.w - 14, my, 16, '#fff', lo, 0.24); }
-  else fitText(g, (q.say ?? '').replace(`${q.name} `, ''), p.x + p.w / 2, my + 1, Math.min(22, p.h * 0.56), p.w - 12, '#fff', lo, 0.24);
+  else fitText(g, (q.say ?? '').replace(`${q.name} `, ''), p.x + p.w / 2, my + 1, Math.min(22 * z, p.h * 0.56), p.w - 12, '#fff', lo, 0.24);
 }
 /** 참새 한 마리 */
 export function sparrow(g: G, x: number, y: number, s: number, clock: number, scared = 0): void { g.save(); g.translate(x, y - Math.abs(Math.sin(clock / 150)) * s * 0.08 - scared * s * 3); const f = scared ? Math.sin(clock / 30) * 0.8 : 0; oval(g, 0, 0, s * 0.42, s * 0.36, INK); oval(g, 0, 0, s * 0.37, s * 0.31, '#a9713f'); oval(g, 0, s * 0.1, s * 0.27, s * 0.19, '#fbead2'); g.save(); g.rotate(f); oval(g, -s * 0.12, -s * 0.02, s * 0.2, s * 0.13, '#6e4424', -0.4); g.restore(); dot(g, s * 0.24, -s * 0.24, s * 0.24, INK); dot(g, s * 0.24, -s * 0.24, s * 0.2, '#8a5530'); dot(g, s * 0.29, -s * 0.18, s * 0.11, '#fbead2'); dot(g, s * 0.29, -s * 0.27, s * 0.045, '#1b1020'); path(g, [s * 0.42, -s * 0.28, s * 0.58, -s * 0.21, s * 0.42, -s * 0.16], '#ffb02e'); path(g, [-s * 0.34, -s * 0.03, -s * 0.66, -s * 0.18, -s * 0.36, s * 0.12], '#6e4424'); line(g, [-s * 0.06, s * 0.32, -s * 0.06, s * 0.44], s * 0.045, '#d9780f'); line(g, [s * 0.1, s * 0.32, s * 0.1, s * 0.44], s * 0.045, '#d9780f'); g.restore(); }
@@ -94,7 +92,7 @@ export function paper(g: G, r: Rect, o: { t: string; sub: string; left: number; 
   if (bar) { box(g, r.x + dx + 10, r.y + r.h - bh - 5, r.w - 20, bh, 5, 'rgba(90,50,10,.3)'); box(g, r.x + dx + 10, r.y + r.h - bh - 5, Math.max(6, (r.w - 20) * o.left), bh, 5, o.left > 0.5 ? '#2f9e44' : o.left > 0.25 ? '#f08c00' : '#e03131'); }
 }
 /** 남의 명령 한 줄. 오른쪽 끝을 돌려준다 */
-export function bubble(g: G, x: number, y: number, h: number, most: number, face: string, t: string, hot: number): number { const px = Math.min(19, h * 0.56); g.font = `900 ${px}px system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif`; const w = Math.min(most, g.measureText(t).width + h + 16); box(g, x, y + 2, w, h, h / 2, 'rgba(20,12,24,.35)'); box(g, x, y, w, h, h / 2, hot > 0.7 ? '#ffd8d8' : '#fff'); paintFace(g, face, x + h * 0.52, y + h / 2, h * 0.86); fitText(g, t, x + h + (w - h - 8) / 2, y + h / 2 + 1, px, w - h - 10, hot > 0.7 ? '#c92a2a' : '#2b1d33'); return x + w; }
+export function bubble(g: G, x: number, y: number, h: number, most: number, face: string, t: string, hot: number): number { const px = h * 0.56; g.font = `900 ${px}px system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif`; const w = Math.min(most, g.measureText(t).width + h + 16); box(g, x, y + 2, w, h, h / 2, 'rgba(20,12,24,.35)'); box(g, x, y, w, h, h / 2, hot > 0.7 ? '#ffd8d8' : '#fff'); paintFace(g, face, x + h * 0.52, y + h / 2, h * 0.86); fitText(g, t, x + h + (w - h - 8) / 2, y + h / 2 + 1, px, w - h - 10, hot > 0.7 ? '#c92a2a' : '#2b1d33'); return x + w; }
 /** 모두의 화면에 뜨는 큰 단추 */
 export function heaveButton(g: G, x: number, y: number, r: number, clock: number, down: boolean, ready: boolean): void { const z = ready && !down ? 1 + 0.04 * Math.sin(clock / 110) : 1; g.save(); g.translate(x, y); g.scale(z, z); dot(g, 0, r * 0.09, r, '#7a1020'); dot(g, 0, down ? r * 0.07 : 0, r * 0.97, down ? '#d6336c' : '#ff4d5e'); g.globalAlpha = 0.35; oval(g, -r * 0.2, -r * 0.42, r * 0.5, r * 0.24, '#fff', -0.3); g.globalAlpha = 1; text(g, '영차!', 0, down ? r * 0.08 : 0, r * 0.52, '#fff', '#7a1020', 0.2); g.restore(); }
 /** 물이 솟는 구멍. fill 은 막은 만큼 */

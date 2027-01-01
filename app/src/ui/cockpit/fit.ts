@@ -7,8 +7,10 @@ export function fitDeck(w: number, h: number, n: number, head: { w: number; h: n
   if (wide) { side = Math.round(Math.max(210, Math.min(w * 0.43, 520))); const ch = Math.round(Math.max(70, Math.min(124, h * 0.27))); scene = { x: 0, y: 0, w: side, h: h - ch - pad }; card = { x: pad, y: h - ch - pad, w: side - pad * 2, h: ch }; const top = head.w > 0 ? head.h + 5 : pad; panel = { x: side, y: top, w: w - side - pad, h: h - top - pad }; }
   else { const sh = Math.round(Math.max(96, Math.min(270, h * 0.31))); const ch = Math.round(Math.max(68, Math.min(118, h * 0.145))); scene = { x: 0, y: 0, w, h: sh }; card = { x: pad, y: sh, w: w - pad * 2, h: ch }; panel = { x: pad, y: sh + ch + pad + 3, w: w - pad * 2, h: h - sh - ch - pad * 2 - 3 }; }
   const m = Math.max(1, n); let best = { cols: 1, s: -1 }; for (let cols = 1; cols <= 4; cols++) { const rows = Math.ceil(m / cols); const cw = (panel.w - pad * (cols - 1)) / cols; const ch = (panel.h - pad * (rows - 1)) / rows; const s = Math.min(cw / 150, ch / 92) - (cols * rows - m) * 0.03; if (s > best.s) best = { cols, s }; }
-  const { cols } = best; const rows = Math.ceil(m / cols); const ch = Math.min(170, (panel.h - pad * (rows - 1)) / rows); const y0 = panel.y + Math.max(0, (panel.h - ch * rows - pad * (rows - 1)) / 2);
+  const { cols } = best; const rows = Math.ceil(m / cols); const ch = Math.min(w > 600 && h > 600 ? 230 : 170, (panel.h - pad * (rows - 1)) / rows); const y0 = panel.y + Math.max(0, (panel.h - ch * rows - pad * (rows - 1)) / 2);
   // 마지막 줄이 모자라면 그 줄은 넓게 편다
   const cells = Array.from({ length: n }, (_, i): Rect => { const r = Math.floor(i / cols); const k = r === rows - 1 ? n - r * cols : cols; const cw = (panel.w - pad * (k - 1)) / k; return { x: panel.x + (i - r * cols) * (cw + pad), y: y0 + r * (ch + pad), w: cw, h: ch }; });
   return { wide, scene, card, panel, cells, side };
 }
+/** 단추 칸 안에서 누르는 곳 (칸마다 아래쪽 절반) */
+export const padOf = (r: Rect): Rect => { const m = Math.min(8, r.w * 0.05); const top = r.h * (r.h < 74 ? 0.42 : 0.4); return { x: r.x + m, y: r.y + top, w: r.w - m * 2, h: r.h - top - m }; };

@@ -16,8 +16,8 @@ import { GameLabel } from './GameIcon';
 import { HelpSheet } from './HelpSheet';
 import { fullFx } from './Moments';
 import { WinPlate } from './WinShow';
-import { bubble, dragon, emoji, goblin, heaveButton, knob, leak, padOf, paper, round, sea, ship, sparrow, text, waves, type G, type Mate, type Rect } from './cockpit/art';
-import { fitDeck, type Fit } from './cockpit/fit';
+import { bubble, dragon, emoji, goblin, heaveButton, knob, leak, paper, round, sea, ship, sparrow, text, waves, type G, type Mate, type Rect } from './cockpit/art';
+import { fitDeck, padOf, type Fit } from './cockpit/fit';
 import { setClock, untilServer } from './mini/common';
 import { Particles } from './mini/particles';
 import { isStopped, playNow } from './mini/playClock';
@@ -106,7 +106,7 @@ function Deck(p: P & { onHelp: () => void }) {
   const T0 = useRef({ at: NaN, t: 0 }); if (T0.current.at !== st.goAt) T0.current = { at: st.goAt, t: playNow() + untilServer(st.goAt) }; const clock = () => playNow() - T0.current.t;
   const helm = useRef<Helm>(null as never); helm.current ??= new Helm(me, st, (a) => now.current.onAction(a)); const R = helm.current; const mine = R.mine; const goals = goalsOf(st.round - 1, st.participants.length, st.s, st.bots); const far = st.s.where === 'far'; const quiet = !!p.mute; const snd = (f: () => void) => { if (!quiet) f(); }; const bz = (x: number | number[]) => { if (!quiet) buzz(x); };
   const big = (t: string) => { V.big = t; V.bigAt = V.ms; }; const note = (t: string, bad = false) => { V.note = t; V.noteAt = V.ms; V.bad = bad; }; const nm = (x?: string) => (x && names[x]) || '누군가';
-  const heart = (): [number, number, number] => { const f = V.fit; if (!f) return [0, 0, 40]; const top = f.wide ? 50 : 44; const r = Math.min(f.scene.w * 0.13, (f.scene.h - top) * 0.31); return [f.scene.x + f.scene.w * 0.7, f.scene.h - r * 1.05, r]; };
+  const heart = (): [number, number, number] => { const f = V.fit; if (!f) return [0, 0, 40]; const top = f.wide ? 50 : 44; const r = Math.min(f.scene.w * 0.145, (f.scene.h - top) * 0.34); return [f.scene.x + f.scene.w * 0.7, f.scene.h - r * 1.05, r]; };
 
   useEffect(() => {
     R.sync(st, clock());
@@ -136,7 +136,8 @@ function Deck(p: P & { onHelp: () => void }) {
     if (live.phase === 'ready') { snd(() => knobSound(g.snd)); bz(8); return; }
     hit({ k: 'knob', c: k.c, seg: g.opts ? Math.max(0, Math.min(g.opts.length - 1, Math.floor(((q.x - pad.x) / pad.w) * g.opts.length))) : 0 });
   };
-  const holeAt = (f: Fit, [u, v]: [number, number]): [number, number, number] => { const top = 48; const r = Math.min(32, (f.scene.h - top) * 0.24); return [f.scene.x + r * 1.5 + u * (f.scene.w - r * 3), top + r * 1.4 + v * Math.max(0, f.scene.h - top - r * 2.8), r]; };
+  /** 말풍선(왼쪽)을 안 가리게 배 쪽에 */
+  const holeAt = (f: Fit, [u, v]: [number, number]): [number, number, number] => { const top = 48; const r = Math.min(32, (f.scene.h - top) * 0.24); return [f.scene.x + f.scene.w * (0.6 + 0.3 * u), top + r * 1.4 + v * Math.max(0, f.scene.h - top - r * 2.8), r]; };
   const hear = () => {
     const l = R.events; if (!l.length) return; R.events = []; const f = V.fit; const deck = R.deck(); const mid = (c: number): [number, number] => { const r = f?.cells[deck.findIndex((k) => k.c === c)]; return r ? [r.x + r.w / 2, r.y + r.h / 2] : [0, 0]; };
     for (const e of l) {
@@ -164,7 +165,7 @@ function Deck(p: P & { onHelp: () => void }) {
     g.restore();
     // 남의 명령 가운데 모두에게 보이는 것: NPC · 나팔 · 떨어져서 하기. 내 단추에 있는 것은 꼭 보이게 하되 어느 것인지는 안 알려 준다
     if (live.phase === 'play' && e?.k !== 'heave') {
-      const mineSet = new Set(deck.map((k) => k.c)); const heard = Object.entries(live.ords).filter(([x, o]) => x !== me && (live.auto[x] || o.sh !== undefined || far || mine < 0) && T > o.at + (live.auto[x] ? 500 : 0)); const top = f.wide ? 84 : 47; const bh = Math.max(25, Math.min(34, (scene.h - top) * 0.25)); const most = Math.max(2, Math.min(5, Math.floor((scene.h - top - 4) / (bh + 4)))); const pick = [...heard.filter(([, o]) => mineSet.has(o.c)), ...heard.filter(([, o]) => !mineSet.has(o.c))].slice(0, most).sort((a, b) => a[1].at - b[1].at);
+      const mineSet = new Set(deck.map((k) => k.c)); const heard = Object.entries(live.ords).filter(([x, o]) => x !== me && (live.auto[x] || o.sh !== undefined || far || mine < 0) && T > o.at + (live.auto[x] ? 500 : 0)); const top = f.wide ? 84 : 47; const bh = Math.max(25, Math.min(scene.w > 560 ? 46 : 34, (scene.h - top) * 0.25)); const most = Math.max(2, Math.min(5, Math.floor((scene.h - top - 4) / (bh + 4)))); const pick = [...heard.filter(([, o]) => mineSet.has(o.c)), ...heard.filter(([, o]) => !mineSet.has(o.c))].slice(0, most).sort((a, b) => a[1].at - b[1].at);
       pick.forEach(([x, o], i) => bubble(g, scene.x + 6, top + i * (bh + 4), bh, scene.w * 0.58, players[x]?.avatar.face ?? '🙂', orderText(o.c, o.v), (T - o.at) / Math.max(1, o.by - o.at)));
     }
     // 내 명령 쪽지
@@ -173,7 +174,7 @@ function Deck(p: P & { onHelp: () => void }) {
       if (mine < 0) paper(g, f.card, { t: '구경하는 중', sub: '다음 항해부터 같이 해요', left: -1, c: '#e9ecef', clock: V.ms }); else if (live.phase === 'ready') paper(g, f.card, { t: '내 단추를 외워 둬요!', sub: '눌러 보면 소리가 나요', left: -1, clock: V.ms });
       else if (players[me]?.brb) paper(g, cr, { t: 'NPC가 맡고 있어요', sub: '🚽 잠깐 쉬는 중', left: -1, c: '#e9ecef', clock: V.ms });
       else if (V.ms - V.okAt < REST + 250 && !(o && T - o.at < 5_000 && V.ms - V.okAt > REST)) paper(g, cr, { t: V.okMine ? '내가 해냈다!' : '해냈다!', sub: V.okBy ? `${V.okBy} 덕분이에요` : '잘했어요', left: -1, c: '#b2f2bb', clock: V.ms });
-      else if (o) paper(g, cr, { t: orderText(o.c, o.v), sub: o.sh !== undefined ? '📣 모두의 화면에 떴어요' : hush ? '🤫 쉿! 속삭여서 알려요' : far ? '서로의 말풍선에 보여요' : live.participants.length < 2 ? '얼른 찾아서 눌러요' : '크게 외쳐요!', left: e?.k === 'heave' ? 1 : Math.max(0, Math.min(1, (o.by - T) / (o.by - o.at))), c: hush ? '#c5d0ff' : undefined, shake: o.by - T < 2_500 && e?.k !== 'heave' ? 0.7 : 0, clock: V.ms });
+      else if (o) paper(g, cr, { t: orderText(o.c, o.v), sub: e?.k === 'heave' ? '⏸ 영차부터 하고!' : o.sh !== undefined ? '📣 모두의 화면에 떴어요' : hush ? '🤫 쉿! 속삭여서 알려요' : far ? '서로의 말풍선에 보여요' : live.participants.length < 2 ? '얼른 찾아서 눌러요' : live.participants.every((x) => x === me || live.auto[x]) ? 'NPC가 듣고 눌러 줘요' : '크게 외쳐요!', left: e?.k === 'heave' ? 1 : Math.max(0, Math.min(1, (o.by - T) / (o.by - o.at))), c: hush ? '#c5d0ff' : undefined, shake: o.by - T < 2_500 && e?.k !== 'heave' ? 0.7 : 0, clock: V.ms });
       else paper(g, cr, { t: V.ms - V.missAt < 1_000 ? '앗, 놓쳤다!' : '귀를 쫑긋!', sub: V.ms - V.missAt < 1_000 ? '괜찮아요, 다음 것!' : '다른 사람 말을 들어요', left: -1, c: V.ms - V.missAt < 1_000 ? '#ffc9c9' : '#fff3bf', clock: V.ms });
       if (callable) { const n = live.horns[me] ?? 0; const on = !!o && o.sh === undefined && n > 0; g.globalAlpha = on ? 1 : 0.5; g.fillStyle = 'rgba(20,12,24,.4)'; round(g, horn.x, horn.y + 3, horn.w, horn.h, 14); g.fill(); g.fillStyle = on ? '#ff922b' : '#868e96'; round(g, horn.x, horn.y, horn.w, horn.h, 14); g.fill(); emoji(g, '📣', horn.x + horn.w / 2, horn.y + horn.h * 0.38, Math.min(30, horn.h * 0.46)); for (let i = 0; i < 3; i++) { g.fillStyle = i < n ? '#fff3bf' : 'rgba(0,0,0,.3)'; g.beginPath(); g.arc(horn.x + horn.w / 2 + (i - 1) * 12, horn.y + horn.h * 0.8, 4, 0, Math.PI * 2); g.fill(); } g.globalAlpha = 1; }
     }
