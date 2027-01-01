@@ -2,7 +2,7 @@
 // 패는 저마다 하나뿐이라 번호로 알아본다: 자리가 바뀌면(내려오기 · 섞기) 미끄러져 간다.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { monthOf } from '../../engine/gostopMath';
-import { SC_COMBO_MS, SC_HINT, SC_MS, SC_NEXT_MS, helpSachun, nextSachun, sachunPack, startSachun, tapTile, type ScRun } from '../../engine/mini/sachun';
+import { SC_COMBO_MS, SC_HINT, SC_NEXT_MS, helpSachun, nextSachun, sachunPack, startSachun, tapTile, type ScRun } from '../../engine/mini/sachun';
 import { sachunOf } from '../../engine/miniCourse';
 import { buzz } from '../../sound/sfx';
 import * as S from '../../sound/miniSound';
@@ -32,11 +32,11 @@ function Tile(props: { card: number; ratio: number }) {
 }
 
 export function SachunGame(p: GameProps) {
-  const lv = p.st.s.level; const seed = p.st.seed; const set = sachunOf(seed, lv); const run = useRef<ScRun>(null as never); run.current ??= startSachun(set); const R = run.current;
+  const lv = p.st.s.level; const seed = p.st.seed; const set = sachunOf(seed, lv, p.st.span); const run = useRef<ScRun>(null as never); run.current ??= startSachun(set); const R = run.current;
   const [, draw] = useState(0); const redraw = () => draw((x) => x + 1); const fx = useFx(); const area = useRef<HTMLDivElement>(null); const later = useRef<Later[]>([]); const [size, setSize] = useState({ W: 340, H: 420 });
   /** 사라지는 중인 짝 · 도와줘가 알려 준 짝 · 막힌 짝 · 다 비우고 새 판을 기다리는 중 */
   const ghosts = useRef<{ id: number; a: number; b: number; cards: [number, number]; path: [number, number][] }[]>([]); const ids = useRef(0); const help = useRef<number[]>([]); const [blocked, setBlocked] = useState<number[]>([]); const busy = useRef(false); const [note, setNote] = useState('');
-  const c = useCourse(p, () => sachunPack(R.score, R.last)); const after = (ms: number, f: () => void) => { later.current.push(playLater(f, ms)); };
+  const c = useCourse(p, () => sachunPack(R.score, R.last, c.ms)); const after = (ms: number, f: () => void) => { later.current.push(playLater(f, ms)); };
   useEffect(() => () => { later.current.forEach(stopLater); }, []);
   useLayoutEffect(() => {
     const el = area.current; if (!el) return; const look = () => { const b = el.getBoundingClientRect(); if (b.width > 0 && b.height > 0) setSize((o) => (Math.abs(o.W - b.width) < 1 && Math.abs(o.H - b.height) < 1 ? o : { W: b.width, H: b.height })); };
@@ -58,7 +58,7 @@ export function SachunGame(p: GameProps) {
         const id = ++ids.current; ghosts.current.push({ id, a: e.a, b: e.b, cards: e.cards, path: e.path }); after(GHOST_MS, () => { ghosts.current = ghosts.current.filter((g) => g.id !== id); redraw(); });
         S.good(e.combo); S.clack(50); buzz(18); fx.ok(at(card), e.combo); fx.say(at(card), `+${e.gain}`, '#ffe066', 24); help.current = []; setBlocked([]); setNote(e.combo >= 2 ? `${e.combo}번 연속!` : '');
       } else if (e.type === 'mix') { busy.current = true; after(320, () => { S.toss(); setNote('막혀서 남은 패를 섞었어요!'); busy.current = false; redraw(); }); }
-      else if (e.type === 'clear') { busy.current = true; after(260, () => { S.quiltDone(); buzz([40, 30, 80]); fx.say(area.current, '다 비웠다! +30', '#ffe066', 32); }); after(260 + SC_NEXT_MS, () => { busy.current = false; setNote(''); if (nextSachun(set, R)) S.unfold(); else if (!c.sent.current) c.send(sachunPack(R.score, R.last)); redraw(); }); }
+      else if (e.type === 'clear') { busy.current = true; after(260, () => { S.quiltDone(); buzz([40, 30, 80]); fx.say(area.current, '다 비웠다! +30', '#ffe066', 32); }); after(260 + SC_NEXT_MS, () => { busy.current = false; setNote(''); if (nextSachun(set, R)) S.unfold(); else if (!c.sent.current) c.send(sachunPack(R.score, R.last, c.ms)); redraw(); }); }
     }
     redraw();
   };
@@ -70,7 +70,7 @@ export function SachunGame(p: GameProps) {
   const ratio = th / tw; const box = (i: number) => ({ left: `${left(i)}px`, top: `${top(i)}px`, width: `${tw}px`, height: `${th}px` });
   return (
     <div class="mini-box full sc">
-      <Hud c={c} total={SC_MS}>🎴 {R.score}점 <small>{Math.min(R.k + 1, set.length)}번째 판 · {rest}장</small></Hud>
+      <Hud c={c} total={c.ms}>🎴 {R.score}점 <small>{Math.min(R.k + 1, set.length)}번째 판 · {rest}장</small></Hud>
       <div class={`sc-area${over ? ' over' : ''}`} ref={area}>
         {onBoard.map(({ card, i }) => (
           <button key={`${R.k}:${card}`} data-card={card} class={`sc-tile${R.up === i ? ' up' : ''}${help.current.includes(card) ? ' help' : ''}${blocked.includes(card) ? ' no' : ''}`} style={box(i)} disabled={over} aria-pressed={R.up === i} aria-label={`${monthOf(card)}월 화투`}

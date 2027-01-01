@@ -5,14 +5,24 @@ import { iga } from './josa';
 import type { BaseState, Chips, LogEntry } from './types';
 import { describe } from '../ui/summary';
 import { type FireOut, applyRound, fixFire, roundWinners } from './streak';
+import { daysOf, type BunsikState } from './bunsik';
+import { LEGS, type CockpitState } from './cockpit';
+import { starsOf as raidStars, type RaidState } from './raid';
+import { yardsOf, type KimjangState } from './kimjang';
+import { starsOf, type KongState } from './kong';
+import { pauseOf } from './pause';
 
 export interface GameEntry {
   game: string;
   at: number;
   /** 이 게임에서 배틀칩이 늘거나 준 만큼 */
   net: Record<string, number>;
-  /** 가장 많이 번 사람 (여럿일 수 있다, 아무도 못 벌면 빈 목록) */
+  /** 1등 (여럿일 수 있다. 아무도 못 벌었거나, 비겼거나, 혼자 했거나, 다 같이 한편이면 빈 목록) */
   win: string[];
+  /** 배틀칩이 없는 게임: 판마다 받은 승점을 모두 더한 것 (이때 net 은 비어 있다) */
+  pts?: Record<string, number>;
+  /** 온 가족이 한편인 게임: 같이 한 사람과 모은 별 (이때 net 은 비어 있다) */
+  team?: { seats: string[]; stars: number; most: number };
 }
 
 export interface Highlight {
@@ -56,7 +66,11 @@ export function normalizeRecord(raw: unknown, now: number): DayRecord {
   const games: Record<string, GameEntry> = {};
   for (const [k, g] of Object.entries(r.games ?? {})) {
     if (!g || typeof g.game !== 'string') continue;
-    games[k] = { game: g.game, at: g.at ?? 0, net: g.net ?? {}, win: g.win ?? [] };
+    games[k] = {
+      game: g.game, at: g.at ?? 0, net: g.net ?? {}, win: g.win ?? [],
+      ...(g.pts ? { pts: g.pts } : {}),
+      ...(g.team ? { team: { seats: g.team.seats ?? [], stars: g.team.stars ?? 0, most: g.team.most ?? 0 } } : {}),
+    };
   }
   return {
     v: RECORD_VERSION,
@@ -185,9 +199,36 @@ export function tallyThrow(rec: DayRecord, from: string, to: string, tomato: boo
   if (tomato) bump(rec, to, 'tomato');
 }
 
-/** 끝난 게임 하나를 적는다. 배틀칩이 없는 게임(연습)은 적지 않는다 */
-export function gameEntry(st: BaseState & { bank?: Record<string, Chips>; startNet?: Record<string, number> }, at: number): GameEntry | null {
-  if (!st.bank || !st.startNet) return null;
+/** 온 가족이 한편인 게임이 모은 별과 가장 많이 모을 수 있는 별. 끝 화면에 나오는 별과 같다. 새 협동 게임은 여기에 한 줄 */
+const TEAM_STARS: Record<string, (st: never) => { stars: number; most: number }> = {
+  bunsik: (st: BunsikState) => ({ stars: st.days.reduce((a, d) => a + d.stars, 0), most: daysOf(st).length * 3 }),
+  kimjang: (st: KimjangState) => ({ stars: st.bouts.reduce((a, d) => a + d.stars, 0), most: yardsOf(st).length * 3 }),
+  kong: (st: KongState) => ({ stars: starsOf(st), most: 3 }),
+  raid: (st: RaidState) => ({ stars: raidStars(st), most: 3 }),
+  cockpit: (st: CockpitState) => ({ stars: st.legs.reduce((a, d) => a + d.stars, 0), most: LEGS * 3 }),
+};
+
+/** 끝난 때 (서버 시각). 기록 줄은 게임 시계라서 쉰 시간을 더한다 */
+export function endedAt(st: BaseState, now: number): number {
+  const last = st.log?.[st.log.length - 1]?.at;
+  return last === undefined ? now : last + pauseOf(st).shift;
+}
+
+/**
+ * 끝난 게임 하나를 적는다. 겨루지 않는 것(연습 주사위)은 적지 않는다.
+ * 배틀칩 게임은 가장 많이 번 사람, 배틀칩이 없는 게임은 승점이 가장 높은 사람이 1등이다. 편을 나눴으면 이긴 편이 모두 같은 승점이라 다 1등이 된다.
+ * 온 가족이 한편인 게임은 1등이 없고 모은 별을 적는다.
+ */
+export function gameEntry(st: BaseState & { bank?: Record<string, Chips>; startNet?: Record<string, number>; points?: Record<string, number>; did?: Record<string, unknown> }, at: number): GameEntry | null {
+  const team = TEAM_STARS[st.game];
+  if (team) return { game: st.game, at, net: {}, win: [], team: { seats: Object.keys(st.did ?? {}), ...team(st as never) } };
+  if (!st.bank || !st.startNet) {
+    if (!st.points) return null;
+    const pts = { ...st.points }; const all = Object.keys(pts);
+    const top = Math.max(0, ...Object.values(pts)); const first = top > 0 ? all.filter((x) => pts[x] === top) : [];
+    // 모두 같은 승점이면 비긴 것이고, 혼자 달린 것은 이긴 것이 아니다
+    return { game: st.game, at, net: {}, win: first.length < all.length ? first : [], pts };
+  }
   const net: Record<string, number> = {};
   for (const [seat, start] of Object.entries(st.startNet)) {
     const b = st.bank[seat];
@@ -210,27 +251,67 @@ export function addGame(rec: DayRecord, key: string, g: GameEntry): boolean {
 
 // ── 화면에 보이는 정리 ──
 
-export interface Standing { seat: string; wins: number; net: number; games: number }
+export interface Standing {
+  seat: string;
+  wins: number;
+  net: number;
+  /** 겨룬 게임 수 (혼자 한 게임과 온 가족이 한편인 게임은 빼고) */
+  games: number;
+  /** 그 가운데 배틀칩을 건 게임 수 (0 이면 화면에 배틀칩을 안 보인다) */
+  chips: number;
+  /** 온 가족이 한편인 게임 수 */
+  together: number;
+}
 
-/** 자리별 이긴 게임 수 · 번 배틀칩 */
+/** 자리별 이긴 게임 수 · 번 배틀칩. 많이 이긴 차례, 같으면 배틀칩을 더 번 차례 */
 export function standings(rec: DayRecord): Standing[] {
   const m = new Map<string, Standing>();
+  const of = (seat: string) => {
+    const s = m.get(seat) ?? { seat, wins: 0, net: 0, games: 0, chips: 0, together: 0 };
+    m.set(seat, s);
+    return s;
+  };
   for (const g of Object.values(rec.games)) {
+    for (const seat of g.team?.seats ?? []) of(seat).together += 1;
+    const raced = Object.keys(g.pts ?? {});
+    if (raced.length > 1) for (const seat of raced) { const s = of(seat); s.games += 1; if (g.win.includes(seat)) s.wins += 1; }
     for (const [seat, n] of Object.entries(g.net)) {
-      const s = m.get(seat) ?? { seat, wins: 0, net: 0, games: 0 };
+      const s = of(seat);
       s.net += n;
       s.games += 1;
+      s.chips += 1;
       if (g.win.includes(seat)) s.wins += 1;
-      m.set(seat, s);
     }
   }
   return [...m.values()].sort((a, b) => b.wins - a.wins || b.net - a.net);
 }
 
-/** 오늘의 MVP: 가장 많이 이긴 사람, 같으면 배틀칩을 더 번 사람. 아무도 못 이겼으면 없음 */
-export function mvp(rec: DayRecord): Standing | null {
-  const s = standings(rec)[0];
-  return s && (s.wins > 0 || s.net > 0) ? s : null;
+/** 오늘의 MVP: 가장 많이 이긴 사람, 같으면 배틀칩을 더 번 사람. 그것도 같으면 함께 받는다. 아무도 못 이겼으면 없음 */
+export function mvps(rec: DayRecord): Standing[] {
+  const all = standings(rec); const s = all[0];
+  return s && (s.wins > 0 || s.net > 0) ? all.filter((x) => x.wins === s.wins && x.net === s.net) : [];
+}
+
+const signed = (n: number) => `${n > 0 ? '+' : ''}${n}`;
+
+/** 「3번 1등 · 배틀칩 +120 🪙」 */
+export const mvpText = (s: Standing): string => `${s.wins}번 1등${s.chips > 0 ? ` · 배틀칩 ${signed(s.net)} 🪙` : ''}`;
+
+/** 「5판 중 2번 1등 · 협동 1판」 */
+export const standingText = (s: Standing): string => [
+  ...(s.games > 0 ? [`${s.games}판 중 ${s.wins}번 1등`] : []),
+  ...(s.together > 0 ? [`협동 ${s.together}판`] : []),
+].join(' · ');
+
+/** 「★ 7/9」 */
+export const starText = (t: { stars: number; most: number }): string => `★ ${t.stars}/${t.most}`;
+
+/** 한 판의 결과 한 마디: 1등 이름들, 한편이면 별, 1등이 없으면 그 까닭 */
+export function resultText(g: GameEntry, nameOf: (seat: string) => string): string {
+  if (g.team) return `🤝 다 같이 ${starText(g.team)}`;
+  if (g.win.length > 0) return `🏆 ${g.win.map(nameOf).join(', ')}`;
+  if (!g.pts) return '아무도 못 벌었어요';
+  return Object.keys(g.pts).length < 2 ? '혼자 했어요' : '비겼어요';
 }
 
 export interface FunStat { key: StatKey; emoji: string; label: string; seat: string; n: number }

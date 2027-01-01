@@ -2,7 +2,7 @@
 // 판정은 손가락이 닿은 시각(e.timeStamp)으로 한다: 화면이 잠깐 버벅여도 박자는 안 밀린다.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { rhPack, songOf, startRhythm, stepRhythm, tapRhythm, wheelAt, type RhEvent, type RhRun, type Side } from '../../engine/mini/rhythm';
-import { courseMs, rhythmOf } from '../../engine/miniCourse';
+import { rhythmOf } from '../../engine/miniCourse';
 import { buzz } from '../../sound/sfx';
 import { TOO_LATE, cheer, conduct, rattle, rim, strike, type Conductor } from '../../sound/rhythmSound';
 import { fullFx } from '../Moments';
@@ -19,7 +19,7 @@ let known = 0;
 interface Fx { run: RhRun; con: Conductor; press: Record<Side, number>; say: { text: string; c: string; at: number } | null; sad: number; hot: number; f: Frame | null; t: number }
 
 export function RhythmGame(p: GameProps) {
-  const lv = p.st.s.level; const one = lv === 'easy'; const song = rhythmOf(p.st.seed, lv);
+  const lv = p.st.s.level; const one = lv === 'easy'; const song = rhythmOf(p.st.seed, lv, p.st.span);
   const R = useRef<Fx>(null as never); R.current ??= { run: startRhythm(song, known), con: conduct(songOf(song)), press: { L: 0, R: 0 }, say: null, sad: -9e9, hot: 0, f: null, t: 0 };
   const q = R.current; const ps = useRef<Particles>(null as never); ps.current ??= new Particles(fullFx()); const [, draw] = useState(0); const redraw = () => draw((x) => x + 1);
   const c = useCourse(p, () => { for (const e of stepRhythm(song, q.run, 9e9, lv)) void e; known = q.run.bias; return rhPack(q.run.score, q.run.just); }, true);
@@ -74,7 +74,7 @@ export function RhythmGame(p: GameProps) {
   const r = q.run; const run = c.running();
   return (
     <div class="mini-box full rh">
-      <Hud c={c} total={courseMs('rhythm', p.st.seed, lv)} calm>🥁 {r.score.toLocaleString()}점 <small>딱 {r.just}{r.combo > 1 ? ` · ${r.combo}연속` : ''}</small></Hud>
+      <Hud c={c} total={c.ms} calm>🥁 {r.score.toLocaleString()}점 <small>딱 {r.just}{r.combo > 1 ? ` · ${r.combo}연속` : ''}</small></Hud>
       <Stage label={`${one ? '꼬리 끝이 점에 닿는 순간 아무 데나 누르기' : '꼬리 끝이 점에 닿는 순간 누르기. 쿵은 왼쪽, 덕은 오른쪽, 덩은 둘 다'}. 지금 ${r.score}점`} class="rhythm" step={step} draw={paint} onPointer={point}>
         {!run && !c.done && <span class="mst-tip rh-tip">{one ? '꼬리 끝이 닿는 순간 톡!' : p.st.tw === 'mirror' ? '거꾸로! 쿵은 오른쪽 · 덕은 왼쪽 · 덩은 둘 다' : '쿵은 왼쪽 · 덕은 오른쪽 · 덩은 둘 다'}</span>}
       </Stage>

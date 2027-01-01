@@ -29,6 +29,7 @@ import { bunsik } from './bunsik';
 import { kimjang } from './kimjang';
 import { kong } from './kong';
 import { raid } from './raid';
+import { cockpit } from './cockpit';
 import { ring } from './ring';
 import { tank } from './tank';
 import { GAME_ABOUT, type About } from '../data/gameAbout';
@@ -72,14 +73,15 @@ export const GAMES: Record<string, AnyRules> = {
   bunsik: wrap(bunsik),
   kimjang: wrap(kimjang),
   kong: wrap(kong),
+  cockpit: wrap(cockpit),
   tank: wrap(tank),
   ring: wrap(ring),
   raid: wrap(raid),
   practice: withPause(practice) as unknown as AnyRules,
 };
 
-/** 룰 카드 · 쉬는 시간(2)처럼 모든 게임에 걸친 규칙이 바뀌면 올린다 */
-const SHARED_RULES_VERSION = 2;
+/** 룰 카드 · 쉬는 시간(2) · 온 가족 운동회(3)처럼 모든 게임에 걸친 규칙이 바뀌면 올린다 */
+const SHARED_RULES_VERSION = 3;
 
 /** 대기실 게임 묶음 (확장안 3-1 · 5-1): 게임이 늘어도 어르신이 찾기 쉽게 탭으로 나눈다. 게임이 없는 묶음은 안 보인다 */
 export type GameCat = 'dice' | 'card' | 'mini' | 'party' | 'board';
@@ -119,6 +121,7 @@ export const GAME_LIST: GameTile[] = [
   { id: 'mywords', title: '내 낱말을 그려 줘', emoji: '🤫', ready: true, cat: 'party', blurb: '저마다 몰래 낸 낱말을 섞어 그리고, 빨리 맞히기! (3명부터, 온라인만)' },
   { id: 'bunsik', title: '우당탕 분식집', emoji: '🍢', ready: true, cat: 'party', blurb: '온 가족이 한편! 바닷가부터 달나라까지, 밀려드는 주문을 쳐내요' },
   { id: 'kimjang', title: '김장독을 지켜라', emoji: '🏺', ready: true, cat: 'party', blurb: '온 가족이 한편! 여섯 마당에 무기를 세워서 김치 도둑 떼를 막아요' },
+  { id: 'cockpit', title: '시끌벅적 조종실', emoji: '🚢', ready: true, cat: 'party', blurb: '온 가족이 한편! 내가 받은 명령의 단추는 남의 폰에. 소리쳐서 알려 주며 배를 몰아요' },
   { id: 'dots', title: '땅따먹기', emoji: '🏡', ready: true, cat: 'board', blurb: '선을 하나씩 그어서 네모를 닫으면 내 땅' },
   { id: 'minigames', title: '미니게임 마당', emoji: '⚡', ready: true, cat: 'mini', blurb: '짧은 게임 모음. 섞어서 하거나 하나만 골라요' },
   { id: 'kart', title: '장보기 카트', emoji: '🛒', ready: true, cat: 'mini', blurb: '장바구니 수레로 네 가지 길을 달리기! 사이다 터뜨리고 수박 굴리기' },

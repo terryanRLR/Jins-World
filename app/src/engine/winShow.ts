@@ -31,6 +31,7 @@ import { RESULT_MS as TK_MS } from './tank';
 import { RESULT_MS as RG_MS } from './ring';
 import { RESULT_MS as BS_MS, daysOf } from './bunsik';
 import { RESULT_MS as KJ_MS, yardsOf } from './kimjang';
+import { LEGS, RESULT_MS as CK_MS } from './cockpit';
 import { RESULT_MS as RD_MS, starsOf as raidStars, type RaidState } from './raid';
 import { RESULT_MS as KG_MS, starsOf as kongStars, type KongState } from './kong';
 import { count as flowers } from './bloom/world';
@@ -125,7 +126,7 @@ export function lossText(lost: number): string {
 
 const RESULT: Record<string, number> = {
   dice: DICE_MS, chuiniu: REVEAL_STEP_MS + REVEAL_END_MS + CH_MS, blackjack: BJ_MS, onecard: OC_MS, thief: TH_MS, liar: LC_MS,
-  hula: HL_MS, sevenpoker: SP_MS, holdem: HD_MS, indian: IN_MS, liarfind: LF_MS, mafia: MF_MS, tycoon: DF_MS, sevens: SV_MS, yut: YU_MS, chosung: CQ_MS, bingo: BG_MS, seotda: SD_MS, dots: DT_MS, kart: KT_MS, bloom: BL_MS, bunsik: BS_MS, kimjang: KJ_MS, kong: KG_MS, raid: RD_MS, tank: TK_MS, ring: RG_MS, gostop: GS_MS,
+  hula: HL_MS, sevenpoker: SP_MS, holdem: HD_MS, indian: IN_MS, liarfind: LF_MS, mafia: MF_MS, tycoon: DF_MS, sevens: SV_MS, yut: YU_MS, chosung: CQ_MS, bingo: BG_MS, seotda: SD_MS, dots: DT_MS, kart: KT_MS, bloom: BL_MS, bunsik: BS_MS, kimjang: KJ_MS, cockpit: CK_MS, kong: KG_MS, tank: TK_MS, ring: RG_MS, raid: RD_MS, gostop: GS_MS,
   minigames: MG_MS, practice: PR_MS,
 };
 
@@ -316,6 +317,10 @@ function roundOf(st: Raw, now: number): Part | null {
       const d = arr<{ stars: number }>(st.bouts).slice(-1)[0]; if (!d) return null; if (!d.stars) return { ...nobody('아깝다! 다음에는 꼭 지켜요 💪'), unit: 'none' };
       return { kind: 'win', stars: P, winners: P, delta: {}, unit: 'none', why: `별 ${['하나', '둘', '셋'][d.stars - 1]}!`, level: (d.stars + 1) as WinLevel, team: true };
     }
+    case 'cockpit': {
+      const d = arr<{ stars: number }>(st.legs).slice(-1)[0]; if (!d) return null; if (!d.stars) return { ...nobody('아깝다! 다음에는 더 멀리 가요 💪'), unit: 'none' };
+      return { kind: 'win', stars: P, winners: P, delta: {}, unit: 'none', why: `별 ${['하나', '둘', '셋'][d.stars - 1]}!`, level: (d.stars + 1) as WinLevel, team: true };
+    }
     case 'kong': {
       // 온 가족이 한편: 다 막으면 모두가 이긴 것
       const n = kongStars(st as unknown as KongState); if (!n) return { ...nobody('아깝다! 다음에는 더 버텨요 💪'), unit: 'none' };
@@ -384,6 +389,7 @@ function finalOf(st: Raw): Part | null {
   if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay' || st.game === 'mywords' || st.game === 'mafia' || st.game === 'kart' || st.game === 'bloom' || st.game === 'tank' || st.game === 'ring') return make(top(obj<number>(st.points)), obj<number>(st.points), 'point', FINAL_MIN);
   if (st.game === 'bunsik') { const n = arr<{ stars: number }>(st.days).reduce((x, d) => x + d.stars, 0); const all = Object.keys(obj<number[]>(st.did)); const part = n > 0 ? make(all, {}, 'none', n >= daysOf(st as never).length * 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }
   if (st.game === 'kimjang') { const n = arr<{ stars: number }>(st.bouts).reduce((x, d) => x + d.stars, 0); const all = Object.keys(obj<number[]>(st.did)); const part = n > 0 ? make(all, {}, 'none', n >= yardsOf(st as never).length * 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }
+  if (st.game === 'cockpit') { const n = arr<{ stars: number }>(st.legs).reduce((x, d) => x + d.stars, 0); const all = Object.keys(obj<number[]>(st.did)); const part = n > 0 ? make(all, {}, 'none', n >= LEGS * 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }
   if (st.game === 'raid') { const r = st as unknown as RaidState; const n = r.over?.won ? raidStars(r) : 0; const part = n > 0 ? make(Object.keys(obj<number[]>(st.did)), {}, 'none', n >= 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }
   if (st.game === 'kong') { const n = kongStars(st as unknown as KongState); const part = n > 0 ? make(Object.keys(obj<number[]>(st.did)), {}, 'none', n >= 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }
   if (st.game === 'chuiniu' && st.s?.lose === 'dice') return make(top(obj<number>(st.alive)), {}, 'none', FINAL_MIN);

@@ -6,6 +6,7 @@ import type { MiniLevel } from '../miniMath';
 import type { NpcLevel } from '../types';
 import { normal } from '../miniMath';
 import { type Pick, picker } from './pick';
+import { PLAIN, type Span } from './span';
 
 export type Side = 'L' | 'R';
 /** K 쿵 · T 덕 · D 덩(둘 다) · A 아무 데나(쉬움) */
@@ -99,7 +100,7 @@ export const rhGain = (just: boolean, combo: number) => (just ? P_JUST : P_OK) +
 /** 마구 두드리기는 이보다 빠르면 안 센다 */
 export const ROLL_GAP = 70;
 
-export function makeRhythm(seed: number, lv: MiniLevel): Rhythm {
+export function makeRhythm(seed: number, lv: MiniLevel, sp: Span = PLAIN): Rhythm {
   const p = picker(seed); const i = LV[lv]; const wheels: Wheel[] = []; const notes: RhNote[] = []; const rolls: RhRoll[] = [];
   let t = RH_LEAD;
   const wheel = (jd: JdName, mode: WheelMode, pat: string, unit: number, per: number) => {
@@ -114,8 +115,12 @@ export function makeRhythm(seed: number, lv: MiniLevel): Rhythm {
   const first = p.of(['굿거리', '세마치'] as const);
   wheel(first, 'warm', '----KKKK', WARM_BEAT, 1);
   const songs: JdName[] = [first, '자진모리', '휘모리'];
+  // 긴 판: 1분쯤 뒤부터 장단을 더 잇는다. 한 바퀴 돌 때마다 조금 빨라지고, 가락은 다시 섞는다
+  const paceAt = (s: number) => Math.max(0.86, 1 - 0.04 * Math.floor(s / 3)); const size = (name: JdName, s = 0) => { const J = JANGDAN[name]; return J.pats[lv][0].length * J.unit[i] * paceAt(s) * (J.n + 1); };
+  const room = sp.ms - RH_TAIL - 16 * JANGDAN.휘모리.unit[i]; let long = 2 * RH_LEAD + 8 * WARM_BEAT + songs.reduce((a, x) => a + size(x), 0) - JANGDAN[first].pats[lv][0].length * JANGDAN[first].unit[i];
+  const round: JdName[] = [first === '굿거리' ? '세마치' : '굿거리', '자진모리', '휘모리', first, '자진모리', '휘모리']; for (let k = 0; sp.ms > 0 && long + size(round[k % 6], k + 3) <= room; k++) { songs.push(round[k % 6]); long += size(round[k % 6], k + 3); }
   songs.forEach((name, s) => {
-    const J = JANGDAN[name]; const unit = J.unit[i]; const base = J.pats[lv][0]; const more = p.shuffle(J.pats[lv].slice(1));
+    const J = JANGDAN[name]; const unit = Math.round(J.unit[i] * paceAt(s)); const base = J.pats[lv][0]; const more = p.shuffle(J.pats[lv].slice(1));
     if (s) wheel(name, 'rest', '-'.repeat(base.length), unit, J.per); // 새 장단으로 넘어가며 한 바퀴 숨 고르기
     // 기본 가락을 두 번 익히고 나서 바꾼 가락. 마지막에서 두 번째는 다시 기본으로
     for (let k = 0; k < J.n; k++) wheel(name, 'play', k < 2 || (k === J.n - 2 && J.n > 4) ? base : more[(k - 2) % more.length], unit, J.per);
@@ -251,7 +256,7 @@ export function songOf(c: Rhythm): RhSound[] {
   const phrase = (per: number, beats: number) => { let n = p.int(3, 6); const l: [number, number, number][] = []; for (let b = 0; b < beats; b++) { l.push([b * per, n, per]); n = Math.max(0, Math.min(10, n + p.of([-2, -1, -1, 1, 1, 2]))); if (per > 1 && b % 2 === 1 && p.chance(0.7)) { l.push([b * per + per - 1, n, 1]); n = Math.max(0, Math.min(10, n + p.of([-1, 1]))); } } return l; };
   let song = 0; let was: JdName | '' = '';
   c.wheels.forEach((W) => {
-    const N = W.pat.length; const unit = W.ms / N; const per = N / W.beats; if (W.jd !== was && W.mode !== 'warm') { was = W.jd; song = 0; }
+    const N = W.pat.length; const unit = W.ms / N; const per = N / W.beats; if (W.jd !== was && W.mode !== 'warm') { was = W.jd; song = 0; tunes.delete(W.jd); }
     for (let b = 0; b < W.beats; b++) { const t = W.at + (b * W.ms) / W.beats; if (W.mode === 'warm') { out.push({ t, k: 'tick', g: b % 4 ? 0.8 : 1.1 }); if (b >= 4) out.push({ t, k: 'kung', g: 1 }); } else if (W.mode === 'rest') out.push({ t, k: 'tick', g: b ? 0.8 : 1.1 }); else out.push({ t, k: 'clang', g: b ? 0.5 : 0.85 }); }
     if (W.mode === 'rest') { out.push({ t: W.at, k: 'gong', g: 1 }); return; }
     if (W.mode === 'warm') return;

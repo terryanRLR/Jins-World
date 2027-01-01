@@ -16,7 +16,7 @@ import { picture, planShow, yearOf } from '../../src/engine/mini/fireShow';
 
 const seeds = Array.from({ length: 24 }, (_, i) => i * 4 + 4); // 강마을
 /** 등불도 바람도 없는 조용한 하늘. 색은 주는 대로 */
-const calm = (shells: number[]): FwCourse => ({ board: 0, shells: [...shells, ...Array(60).fill(0)], lamps: [], winds: [] });
+const calm = (shells: number[]): FwCourse => ({ ms: 50_000, board: 0, shells: [...shells, ...Array(60).fill(0)], lamps: [], winds: [] });
 /** 대포 하나를 힘껏 쏘고, 꼭대기에서 off 만큼 어긋나게 누른다 */
 function shoot(c: FwCourse, r: FwRun, tube: number, t: number, lv: MiniLevel, off = 0, hold = fwPlan(lv).charge): { at: number; out: FwEvent[] } {
   stepFirework(c, r, t, lv); expect(press(r, tube, t)).toBe(true); const [e] = release(c, r, tube, t + hold, lv); if (e?.type !== 'launch') throw new Error('안 나갔다'); const at = e.r.t0 + e.r.T + off; return { at, out: [...stepFirework(c, r, at, lv), ...tap(c, r, at, lv)] };

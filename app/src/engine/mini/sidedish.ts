@@ -126,4 +126,4 @@ export function unstick(run: SideRun, seed: number, lv: MiniLevel): boolean {
   run.cells = run.cells.map((_, i) => take(run, seed, lv, i % n));
   return true;
 }
-export const sideMax = (ms: number) => Math.round((Math.min(ms, SD_MS) / 1000) * 700);
+export const sideMax = (ms: number) => Math.round((ms / 1000) * 700);

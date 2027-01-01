@@ -1,6 +1,7 @@
 // 🔔 열 만들기 종 화면. 카드는 모든 폰이 정해진 때(at)에 같이 뒤집고, 종은 이 폰에서 카드를 본 뒤 걸린 시간으로 겨룬다 (engine/mini/bell.ts).
+import { timeText } from './lives';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { BELL_MS, FRUIT_NAME, LATE_MAX_MS, readFlip, seenAt, sums, tenOf, topsAt, type Fruit } from '../../engine/mini/bell';
+import { FRUIT_NAME, bellMs, LATE_MAX_MS, readFlip, seenAt, sums, tenOf, topsAt, type Fruit } from '../../engine/mini/bell';
 import type { Player } from '../../net/room';
 import { buzz } from '../../sound/sfx';
 import * as S from '../../sound/miniSound';
@@ -73,7 +74,7 @@ export function BellGame(p: TableProps) {
   const order = last ? [...last.win, ...last.second, ...Object.keys(last.ms).filter((x) => !last.win.includes(x) && !last.second.includes(x) && !last.wrong.includes(x)).sort((a, b) => last.ms[a] - last.ms[b]), ...last.wrong] : [];
   return (
     <div class={`mini-box full bl k${bell.piles}`}>
-      <div class={`mh bl-hud${run && sec <= 5 ? ' hurry' : ''}`}><div class="mh-row"><b class="mh-main"><em>{bell.score[me] ?? 0}</em>점 <small>종 {bell.bells}번</small></b><span class="mh-right">{sec}초</span></div><i class="mh-bar" style={{ transform: `scaleX(${Math.min(1, left / BELL_MS)})` }} /></div>
+      <div class={`mh bl-hud${run && sec <= 5 ? ' hurry' : ''}`}><div class="mh-row"><b class="mh-main"><em>{bell.score[me] ?? 0}</em>점 <small>종 {bell.bells}번</small></b><span class="mh-right">{timeText(sec)}</span></div><i class="mh-bar" style={{ transform: `scaleX(${Math.min(1, left / bellMs(st.span.ms))})` }} /></div>
       <div class="bl-table" ref={table}>
         {Array.from({ length: bell.piles }, (_, k) => { const f = top[k]; return <div key={k} class="bl-pile">{f ? <div class="bl-flip" key={f.n}><FruitCard pic={f.pic} glow={glow} /></div> : <span class="bl-empty" />}</div>; })}
         {bell.step !== 'flip' && (

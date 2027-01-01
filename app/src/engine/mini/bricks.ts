@@ -3,6 +3,7 @@
 // 공을 다 놓쳐도 끝나지 않는다: 잠깐 쉬고 새 공이 나온다 (아이 · 어르신도 끝까지).
 import type { MiniLevel } from '../miniMath';
 import { picker } from './pick';
+import { PLAIN, type Span } from './span';
 
 export const BR_W = 100;
 export const BR_H = 130;
@@ -113,22 +114,27 @@ export interface BricksRun {
   gifts: number;
   /** 돌발 규칙 「공이 우르르」: 새 공이 셋씩 나온다 */
   many: boolean;
+  /** 끝나는 때 · 목숨제인가 (갈수록 막대가 짧아지고 공이 더 빨라진다) */
+  end: number;
+  life: boolean;
 }
 export type BricksEvent = { type: 'brick' | 'chip' | 'steel' | 'bar' | 'wall' | 'lost' | 'item' | 'clear' | 'serve'; x: number; y: number; k?: number; item?: Item; n?: number };
 
-export const barWidth = (run: BricksRun, lv: MiniLevel) => PLAN[lv].bar * ((run.until.long ?? 0) > run.t ? 1.55 : 1);
+export const barWidth = (run: BricksRun, lv: MiniLevel) => PLAN[lv].bar * (run.life ? Math.max(0.55, 1 - Math.max(run.stage * 0.05, run.t / 400_000)) : 1) * ((run.until.long ?? 0) > run.t ? 1.55 : 1);
 export const ballR = (run: BricksRun) => BALL_R * ((run.until.big ?? 0) > run.t ? 1.75 : 1);
 export const isOn = (run: BricksRun, i: Item) => (run.until[i] ?? 0) > run.t;
-const speedOf = (run: BricksRun, lv: MiniLevel) => Math.min(175, PLAN[lv].speed + run.stage * PLAN[lv].grow + Math.min(16, run.hits * 0.25)) * (isOn(run, 'slow') ? 0.7 : 1);
+/** 긴 판에서는 끝없이 빨라지지 않게: 다섯 판 뒤부터는 빨라졌다가 한숨 돌리기를 되풀이한다. 목숨제는 끝까지 빨라진다 */
+const heat = (run: BricksRun) => (run.life || run.end <= BR_MS || run.stage < 5 ? run.stage : 2 + ((run.stage - 5) % 5) + Math.floor((run.stage - 5) / 5) * 0.5);
+const speedOf = (run: BricksRun, lv: MiniLevel) => Math.min(run.life ? 205 : 175, PLAN[lv].speed + heat(run) * PLAN[lv].grow + Math.min(16, run.hits * 0.25)) * (isOn(run, 'slow') ? 0.7 : 1);
 
-export const startBricks = (seed: number, lv: MiniLevel, many = false): BricksRun => ({
-  t: 0, stage: 0, bricks: bricksStage(seed, lv, 0), balls: [], drops: [], bar: BR_W / 2, until: {}, score: 0, combo: 0, lost: 0, serve: 700, hits: 0, last: 700, gifts: 0, many,
+export const startBricks = (seed: number, lv: MiniLevel, many = false, sp: Span = PLAIN): BricksRun => ({
+  t: 0, stage: 0, bricks: bricksStage(seed, lv, 0), balls: [], drops: [], bar: BR_W / 2, until: {}, score: 0, combo: 0, lost: 0, serve: 700, hits: 0, last: 700, gifts: 0, many, end: sp.ms || BR_MS, life: sp.life,
 });
 
 /** 막대를 goal 로 옮기며 시각 to 까지 진행한다 */
 export function stepBricks(run: BricksRun, seed: number, lv: MiniLevel, goal: number, to: number): BricksEvent[] {
   const out: BricksEvent[] = [];
-  const end = Math.min(to, BR_MS);
+  const end = Math.min(to, run.end);
   while (run.t + DT <= end) {
     run.t += DT;
     const w = barWidth(run, lv); const r = ballR(run); const s = DT / 1000;
@@ -196,4 +202,4 @@ export function stepBricks(run: BricksRun, seed: number, lv: MiniLevel, goal: nu
 }
 
 /** 지난 시간 안에 나올 수 있는 점수 (넉넉히) */
-export const bricksMax = (ms: number) => Math.round((Math.min(ms, BR_MS) / 1000) * 330);
+export const bricksMax = (ms: number) => Math.round((ms / 1000) * 330);

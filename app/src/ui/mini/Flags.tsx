@@ -1,7 +1,7 @@
 // 🚩 청기 백기 화면: 깃발 도우미가 두 깃발을 들고 있다. 명령마다 제자리(가운데)에서 시작하고, 한 번 하면 둘 다 제자리로 돌아온다.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { flagPoints, flagStep, type FlagPos } from '../../engine/mini/flags';
-import { courseMs, flagPack, flagsOf } from '../../engine/miniCourse';
+import { flagPack, flagsOf } from '../../engine/miniCourse';
 import { buzz } from '../../sound/sfx';
 import * as S from '../../sound/miniSound';
 import { useFx } from './Stage';
@@ -44,7 +44,7 @@ function Helper(props: { pos: [FlagPos, FlagPos]; mood: 'calm' | 'ok' | 'no' }) 
 }
 
 export function Flags(p: GameProps) {
-  const cmds = flagsOf(p.st.seed, p.st.s.level);
+  const cmds = flagsOf(p.st.seed, p.st.s.level, p.st.span);
   const got = useRef<number[]>([]);
   const up = useRef<[FlagPos, FlagPos]>([0, 0]);
   const last = useRef<number | null>(null);
@@ -63,7 +63,7 @@ export function Flags(p: GameProps) {
     const pts = flagPoints(cmds[i], up.current, last.current);
     got.current[i] = pts;
     let run = 0; for (let k = i; k >= 0 && got.current[k] > 0; k--) run++;
-    if (pts > 0) { S.good(run - 1); fx.ok(man.current, run); fx.say(man.current, `+${pts}`, '#8ce99a', 34); } else { S.bad(); fx.bad(man.current); buzz(40); }
+    if (pts > 0) { S.good(run - 1); fx.ok(man.current, run); fx.say(man.current, `+${pts}`, '#8ce99a', 34); } else { S.bad(); fx.bad(man.current); buzz(40); c.hurt(); }
     redraw((x) => x + 1);
     const id = playLater(() => { up.current = [0, 0]; last.current = null; S.flagBack(); redraw((x) => x + 1); }, 330);
     return () => stopLater(id);
@@ -83,7 +83,7 @@ export function Flags(p: GameProps) {
   const ask = !c.done && phase === 'ask';
   return (
     <div class="mini-box full fl">
-      <Hud c={c} total={courseMs('flags', p.st.seed, p.st.s.level)} right={`${Math.min(i + (phase === 'ready' ? 0 : 1), cmds.length)}/${cmds.length}`}>🚩 {total()}점</Hud>
+      <Hud c={c} total={c.ms} right={p.st.span.ms ? undefined : `${Math.min(i + (phase === 'ready' ? 0 : 1), cmds.length)}/${cmds.length}`}>🚩 {total()}점</Hud>
       <div class={`fl-say ${mood}`} aria-live="assertive">
         {c.done ? `끝! ${right()}개 맞혔어요` : phase === 'ready' ? '준비…' : phase === 'ask' ? <span key={i}>{cmd.text}</span> : judged ? '⭕ 맞았어요!' : `❌ 「${cmd.text}」`}
         {ask && <i key={`b${i}`} style={{ animationDuration: `${(cmd.to - cmd.from) / c.pace}ms` }} />}

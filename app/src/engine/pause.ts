@@ -163,6 +163,8 @@ export function spotOf(st: Any): Spot {
     case 'bunsik': return at(phase === 'ready');
     // 김장독을 지켜라도 도둑이 오는 가운데는 안 멈춘다: 다음 마당이 열리기 전에
     case 'kimjang': return at(phase === 'ready');
+    // 시끌벅적 조종실은 배가 가는 가운데는 안 멈춘다: 다음 항해를 떠나기 전에
+    case 'cockpit': return at(phase === 'ready');
     // 콩알총 대소동은 싸우는 가운데는 안 멈춘다: 물결 사이에 카드를 고를 때
     case 'kong': return at(phase === 'pick');
     // 쿵쾅 탱크는 쏘는 가운데는 안 멈춘다: 탱크를 고를 때

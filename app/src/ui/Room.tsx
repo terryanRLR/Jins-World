@@ -65,6 +65,7 @@ import { BloomGame } from './BloomGame';
 import { BunsikGame } from './BunsikGame';
 import { KimjangGame } from './KimjangGame';
 import { KongGame } from './KongGame';
+import { CockpitGame } from './CockpitGame';
 import { RaidGame } from './RaidGame';
 import { RingGame } from './RingGame';
 import { TankGame } from './TankGame';
@@ -76,6 +77,7 @@ import type { TankView } from '../engine/tank/run';
 import type { BunsikView } from '../engine/bunsik';
 import type { KimjangView } from '../engine/kimjang';
 import type { KongView } from '../engine/kong';
+import type { CockpitView } from '../engine/cockpit';
 import type { RaidView } from '../engine/raid';
 import { GostopGame } from './GostopGame';
 import type { YachtState } from '../engine/yacht';
@@ -92,6 +94,8 @@ import { ThrowLayer, ThrowMenu, ThrowProvider } from './Throw';
 import { Guard } from './Guard';
 import { EntranceLayer } from './Entrance';
 import { DayRecordSheet } from './DayRecord';
+import { type FestAct, normalizeFest, newFest } from '../engine/fest';
+import { FestMenu, FestScreen, FestTag, festCard, festSeats } from './Fest';
 import { FireOutLayer, StreakCtx, useStreak } from './Streak';
 import { WinCtx, WinLayer, useWinShow } from './WinShow';
 import { MomentLayer, turnLeft, useMoments } from './Moments';
@@ -99,13 +103,13 @@ import { SharePhoto } from './SharePhoto';
 import { LateModal, RestScreen, RestSheet, askText, useRestTick } from './Rest';
 import { stopPlay } from './mini/playClock';
 import { NO_PAUSE, aloneIn, fixPause, gameClock, gameTimeOf, isHidden, isResting } from '../engine/pause';
-import { gameEntry } from '../engine/record';
+import { endedAt, gameEntry } from '../engine/record';
 import { fileName, resultCard } from '../engine/shareCard';
 import { RULE_CARDS } from '../engine/ruleCards';
 import { BLOCK_TEXT, THROW_COOLDOWN_MS, npcReaction, throwBlock, type Throwable } from '../engine/throwing';
 
 /** 소리 · 요약에 쓰는 게임 상태의 공통 부분 */
-type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | ThiefView | LiarView | HulaView | SevenView | HoldemView | IndianView | LiarFindView | TycoonView | SevensView | YachtView | YutView | ChosungView | BingoView | SeotdaView | RelayView | MyWordsView | MafiaView | DotsView | KartView | BloomView | BunsikView | KimjangView | RaidView | KongView | TankView | RingView | GostopView | MiniView) & { session?: number };
+type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | ThiefView | LiarView | HulaView | SevenView | HoldemView | IndianView | LiarFindView | TycoonView | SevensView | YachtView | YutView | ChosungView | BingoView | SeotdaView | RelayView | MyWordsView | MafiaView | DotsView | KartView | BloomView | BunsikView | KimjangView | KongView | CockpitView | RaidView | TankView | RingView | GostopView | MiniView) & { session?: number };
 type MiniView = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue' | 'bots' | 'bellX' | 'picX'> & MiniMarks;
 type OnecardView = Omit<OnecardState, 'rng' | 'deck' | 'hands' | 'callNpc'>;
 type ThiefView = Omit<ThiefState, 'rng' | 'hands' | 'tag'>;
@@ -252,6 +256,13 @@ export function Room(props: {
   const resting = isResting(pz);
   const gnow = gameClock(pz, now);
 
+  // ── 🏅 온 가족 운동회 (engine/fest.ts): 게임 위에 얹혀서, 사이 화면일 때만 게임 대신 보인다 ──
+  const fest = useMemo(() => (d.meta?.status === 'playing' ? normalizeFest(d.meta.fest) : null), [d.meta?.status, d.meta?.fest]);
+  const festGap = !!fest && fest.step !== 'play' && fest.step !== 'over';
+  const [festMenu, setFestMenu] = useState(false);
+  const [festPhoto, setFestPhoto] = useState(false);
+  useEffect(() => { setFestMenu(false); setFestPhoto(false); }, [fest?.step, fest?.i, fest?.id]);
+
   // ── 돌아왔을 때: 다시 연결 중 띠 · 놓친 일 요약 ──
   const [offlineSince, setOfflineSince] = useState<number | null>(null);
   useEffect(() => {
@@ -286,7 +297,7 @@ export function Room(props: {
   // 손패는 지금 판의 것만 (net/privTag.ts)
   const priv = useMemo(() => privOf(d.priv, (d.state as { session?: number } | null)?.session), [d.priv, d.state]);
   const st = useMemo(() => {
-    if (!d.state || !d.meta || isHidden(pz)) return null;
+    if (!d.state || !d.meta || isHidden(pz) || festGap) return null;
     const rules = GAMES[d.meta.game];
     if (!rules || (d.state as { game?: string }).game !== d.meta.game) return null;
     // 새 판을 시작했는데 심판이 아직 새 판을 안 올렸다 → 그만둔 옛 판을 보이지 않는다 (그 틈에 누르면 헛손질이 된다)
@@ -295,7 +306,7 @@ export function Room(props: {
     const view = { ...(d.state as object), ...(rules.normalize(d.state) as GameView), session: (d.state as { session?: number }).session };
     // 모두 동시에 하는 게임은 남의 것이 가려져 온다. 내 것만 도로 합친다
     return mySeat && rules.withMine ? (rules.withMine(view, priv, mySeat) as typeof view) : view;
-  }, [d.state, d.meta?.game, d.meta?.status, d.meta?.session, priv, mySeat, pz]);
+  }, [d.state, d.meta?.game, d.meta?.status, d.meta?.session, priv, mySeat, pz, festGap]);
   // 폰에서 혼자 도는 미니게임도 같이 세운다
   // 하던 중에 멈추면 서기 바로 전 시각에 맞추고, 멈춘 뒤에 들어온 폰은 선 시계에 맞춘다
   const ran = useRef(false);
@@ -395,7 +406,7 @@ export function Room(props: {
   // 연승 불꽃 (설계안 7-5)
   const fireState = useStreak(code, !!mySeat);
   // 끝난 게임의 결과 (사진으로 저장용, 설계안 7-3)
-  const resultEntry = st && st.phase === 'final' ? gameEntry(st as unknown as Parameters<typeof gameEntry>[0], (st.log?.[st.log.length - 1]?.at ?? serverNow() - pz.shift) + pz.shift) : null;
+  const resultEntry = st && st.phase === 'final' ? gameEntry(st as unknown as Parameters<typeof gameEntry>[0], endedAt(st as unknown as Parameters<typeof endedAt>[0], serverNow())) : null;
   const [settings, setSettings] = useState(loadSettings());
   // 대기실로 돌아온 뒤에도 룰 카드를 바꿀 수 있게: 방금 끝난 판의 것만
   const lobbyCard = useMemo(() => {
@@ -447,6 +458,7 @@ export function Room(props: {
   const fit = status === 'playing' && FIT_GAMES.has(d.meta.game) && !!st && st.phase !== 'final';
   // 끝난 화면: 순위 · 룰 카드 · 버튼을 한 화면에 (FinalBoard)
   const ended = status === 'playing' && !!st && st.phase === 'final';
+  const festAct = (a: FestAct) => { void R.sendAction(code, mySeat, uid, { type: 'fest', do: a }).catch(() => {}); };
   const finalExtra = (
     <>
       <RuleCardPick offer={(st as { cardOffer?: CardOffer | null } | null)?.cardOffer} names={names} mySeat={mySeat}
@@ -459,10 +471,10 @@ export function Room(props: {
     players: d.players, names, away, bubbles, mySeat, hostSeat, isHost, now: gnow,
     onAction: (a: unknown) => { buzz(15); void R.sendAction(code, mySeat, uid, a as Record<string, unknown>); },
     onAgain: () => { void R.startGame(code, d.meta!.game, d.meta!.session ?? 0); },
-    onLobby: () => { void R.backToLobby(code, d.players); },
+    onLobby: () => { void R.backToLobby(code, d.players, fest?.was); },
   };
   /** 게임 중에 모두를 대기실로: 잘못 눌러서 판이 날아가지 않게 한 번 묻는다 */
-  const stopAll = () => { if (confirm('게임을 그만두고 모두 대기실로 갈까요?')) void R.backToLobby(code, d.players); };
+  const stopAll = () => { if (fest) { play('tap'); return setFestMenu(true); } if (confirm('게임을 그만두고 모두 대기실로 갈까요?')) void R.backToLobby(code, d.players); };
   const leave = () => { if (confirm('방에서 나갈까요?')) { void R.leaveRoom(code, mySeat, uid); saveLast(null); props.onLeave(); } };
   const brb = () => {
     const v = !me.brb;
@@ -474,10 +486,10 @@ export function Room(props: {
     <StreakCtx.Provider value={fireState.streak}>
     <WinCtx.Provider value={winNow}>
     <ThrowProvider canTarget={(s) => s !== mySeat && !!d.players[s] && !d.players[s].noThrow} open={(s) => setThrowAt(s)}>
-    <div class={`screen room${fit ? ' fit' : ''}${status === 'lobby' ? ' waiting' : ''}${ended ? ' ended' : ''}${resting ? ' resting' : ''}`}>
+    <div class={`screen room${fit ? ' fit' : ''}${status === 'lobby' ? ' waiting' : ''}${ended ? ' ended' : ''}${festGap ? ' festing' : ''}${fest ? ' fest-on' : ''}${resting ? ' resting' : ''}`}>
       <header class="room-head">
         <button class="chip ghost" aria-label="나가기" onClick={leave}>{fit ? '←' : '← 나가기'}</button>
-        <div class="room-code">방 <b>{code}</b></div>
+        <div class="room-code">{fest && fest.plan.length > 0 && !festGap ? <FestTag f={fest} /> : <>방 <b>{code}</b></>}</div>
         {!fit && <button class="chip share" aria-label="카톡 부르기" onClick={share}>📣 <span class="share-long">카톡 </span>부르기</button>}
         {fit && me.role === 'player' && (me.brb
           ? <button class="chip on" onClick={brb} aria-label="다시 참가">🚽</button>
@@ -505,7 +517,7 @@ export function Room(props: {
       )}
 
       <main class="room-main">
-        <Guard name={status === 'lobby' ? '대기실' : d.meta.game} on={`${status}:${d.meta.game}:${d.meta.session}:${st?.round}:${st?.phase}`}>
+        <Guard name={status === 'lobby' ? '대기실' : festGap ? '운동회' : d.meta.game} on={`${status}:${d.meta.game}:${d.meta.session}:${st?.round}:${st?.phase}:${fest?.step}:${fest?.i}`}>
         {status === 'lobby' ? (
           <Lobby
             meta={d.meta} players={d.players} names={names} away={away} bubbles={bubbles}
@@ -517,6 +529,7 @@ export function Room(props: {
             onGiveHost={(seat) => { const to = d.players[seat]; if (to?.uid) void R.giveHost(code, mySeat, seat, to.uid); }}
             onPickGame={(id, set) => { if (set) void R.setGameSetting(code, id, set.key, set.value); void R.setMeta(code, { game: id }); }}
             onStart={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
+            onFest={(len, opts) => { void R.startFest(code, d.players, d.meta!.session ?? 0, newFest(len, opts, d.meta!.game, serverNow())); }}
             onSetting={(patch) => R.setMeta(code, patch)}
             settings={d.settings[d.meta.game] ?? {}}
             chips={d.chips} card={lobbyCard}
@@ -524,10 +537,14 @@ export function Room(props: {
             onGameSetting={(key, value) => R.setGameSetting(code, d.meta!.game, key, value)}
             onRequestSit={sit}
           />
+        ) : fest && festGap ? (
+          <FestScreen fest={fest} now={now} mySeat={mySeat} isHost={isHost} hostSeat={hostSeat} together={together} players={d.players} names={names} seats={seatInfos(viewRef.current, now)}
+            onAct={festAct} onPhoto={() => setFestPhoto(true)} onMenu={() => setFestMenu(true)} onLobby={table.onLobby}
+            onAgain={() => { void R.startFest(code, d.players, d.meta!.session ?? 0, newFest(fest.len, fest.opts, fest.was, serverNow())); }} />
         ) : (
           <>
             {st?.phase !== 'final' && <RuleBadge id={(st as { ruleCard?: string } | null)?.ruleCard} />}
-            <FinalExtra.Provider value={ended ? finalExtra : null}>
+            <FinalExtra.Provider value={ended && !fest ? finalExtra : null}>
             {d.meta.game === 'dice' ? (
               <DiceGame
                 state={st as Omit<DiceState, 'rng'> | null} priv={priv as never} {...table}
@@ -648,6 +665,13 @@ export function Room(props: {
                 live={(on) => openLive(code, mySeat, on)}
                 onAction={(a) => { void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
               />
+            ) : d.meta.game === 'cockpit' ? (
+              // 빠른 길(net/live.ts)은 안 쓴다: 다 누른 것만 보내서 심판의 답으로 넉넉하다
+              <CockpitGame
+                state={st as CockpitView | null} {...table}
+                clock={() => gameClock(pzRef.current, serverNow())}
+                onAction={(a) => { void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
+              />
             ) : d.meta.game === 'kong' ? (
               <KongGame
                 state={st as KongView | null} {...table}
@@ -689,6 +713,7 @@ export function Room(props: {
               />
             )}
             </FinalExtra.Provider>
+            {fest?.step === 'over' && <p class="ft-soon" role="status">🏅 잠시 뒤 점수를 모아요</p>}
             {st?.phase !== 'final' && !fit && !resting && <div class="game-tools">
               {me.role === 'player' && (
                 <button class="chip" onClick={brb}>
@@ -824,6 +849,8 @@ export function Room(props: {
           })}
           fileName={fileName('result', resultEntry.at)} onClose={() => setPhotoOpen(false)} />
       )}
+      {festPhoto && fest && <SharePhoto card={festCard(fest, names, festSeats(fest, d.players))} fileName={fileName('fest', fest.id)} onClose={() => setFestPhoto(false)} />}
+      {festMenu && fest && isHost && <FestMenu f={fest} onAct={festAct} onLobby={table.onLobby} onClose={() => setFestMenu(false)} />}
       {recordOpen && <DayRecordSheet code={code} names={names} mySeat={mySeat} onClose={() => setRecordOpen(false)} />}
       {toast && <div class="toast">{toast}</div>}
     </div>

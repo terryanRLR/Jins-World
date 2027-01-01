@@ -5,6 +5,7 @@
 import type { MiniLevel } from '../miniMath';
 import type { NpcLevel } from '../types';
 import type { Pick } from './pick';
+import { PLAIN, type Span } from './span';
 
 export const BU_MS = 90_000;
 /** 방울 지름 · 줄 높이 · 판 너비 */
@@ -74,6 +75,9 @@ export interface BuRun {
   /** 돌발 규칙 「무지개 방울」: 세 번째 방울마다 무지개 */
   often: boolean;
   rng: number;
+  /** 이번 판의 길이 · 목숨제인가 */
+  end: number;
+  life: boolean;
 }
 export type BuCell = { row: number; col: number; x: number; y: number; c: number };
 export type BuEvent =
@@ -107,11 +111,16 @@ const trim = (r: BuRun) => { while (r.rows.length && r.rows[r.rows.length - 1].e
 /** 판에 남은 색 가운데 하나 (없는 색은 안 준다) */
 function deal(r: BuRun, lv: MiniLevel): number { const have = [...new Set(r.rows.flat().filter((v) => v >= 1 && v <= 6))].sort(); return have.length ? have[int(r, have.length)] : 1 + int(r, buPlan(lv).colors); }
 
-export function startBubble(seed: number, lv: MiniLevel, score = 0, t = 0, often = false): BuRun {
-  const r: BuRun = { often, t, score, rows: [], short: 0, now: 0, next: 0, fly: null, ready: t, combo: 0, dropAt: t + buPlan(lv).every + 2_000, dives: 0, shots: 0, jam: null, wait: [], calm: 0, sentAt: -99_999, sent: 0, rng: (seed >>> 0) || 1 };
+export function startBubble(seed: number, lv: MiniLevel, score = 0, t = 0, often = false, sp: Span = PLAIN): BuRun {
+  const r: BuRun = { end: sp.ms || BU_MS, life: sp.life, often, t, score, rows: [], short: 0, now: 0, next: 0, fly: null, ready: t, combo: 0, dropAt: t + buPlan(lv).every + 2_000, dives: 0, shots: 0, jam: null, wait: [], calm: 0, sentAt: -99_999, sent: 0, rng: (seed >>> 0) || 1 };
   for (let i = 0; i < 5; i++) rnd(r); for (let i = 0; i < buPlan(lv).rows; i++) pushRow(r, lv); r.now = deal(r, lv); r.next = deal(r, lv); return r;
 }
-export const multOf = (r: BuRun) => (1 + 0.25 * Math.min(COMBO_MAX - 1, Math.max(0, r.combo - 1))) * (r.t >= BU_MS - SUN_MS ? 2 : 1) * (r.jam ? 1.5 : 1);
+/** 노을이 졌나: 끝나기 15초 전부터. 긴 판에서는 1분마다 10초씩 더 */
+export const isSun = (t: number, end = BU_MS) => t >= end - SUN_MS || (end > BU_MS && t % 60_000 >= 50_000);
+const nextSun = (t: number, end: number) => { const last = end - SUN_MS; if (end <= BU_MS) return t < last ? last : Infinity; const m = Math.floor(t / 60_000) * 60_000 + 50_000; const next = t < m ? m : m + 60_000; return t < last ? Math.min(next, last) : Infinity; };
+/** 줄이 내려오는 사이: 긴 판은 조금씩, 목숨제는 빠르게 짧아진다 */
+const everyOf = (r: BuRun, lv: MiniLevel) => buPlan(lv).every * (r.life ? Math.max(0.32, 1 - r.t / 150_000) : r.end > BU_MS ? Math.max(0.72, 1 - Math.max(0, r.t - 60_000) / 800_000) : 1);
+export const multOf = (r: BuRun) => (1 + 0.25 * Math.min(COMBO_MAX - 1, Math.max(0, r.combo - 1))) * (isSun(r.t, r.end) ? 2 : 1) * (r.jam ? 1.5 : 1);
 const add = (r: BuRun, n: number) => { const v = Math.round((n * multOf(r)) / 10) * 10; r.score = Math.min(BU_SCORE_MAX, r.score + v); return v; };
 
 /** 겨눌 수 있는 각도 (위가 0, 오른쪽이 +) */
@@ -132,14 +141,14 @@ export function trace(r: BuRun, aim: number): Omit<Fly, 'at' | 'c'> {
   for (let q = Math.max(0, mid - 1); q <= mid + 1; q++) for (let c = 0; c < cellsIn(r, q); c++) { if (at(r, q, c) || (q > 0 && !around(r, q, c).some(([u, v]) => at(r, u, v)))) continue; const d = (cellX(r, q, c) - x) ** 2 + (cellY(q) - y) ** 2; if (d < far) { far = d; best = [q, c]; } }
   path.push([x, y]); return { path, len, row: best[0], col: best[1] };
 }
-export const canShoot = (r: BuRun) => !r.fly && r.t >= r.ready && r.t >= 0 && r.t < BU_MS;
+export const canShoot = (r: BuRun) => !r.fly && r.t >= r.ready && r.t >= 0 && r.t < r.end;
 export function shoot(r: BuRun, lv: MiniLevel, aim: number): boolean {
   if (!canShoot(r)) return false; const p = trace(r, aim); r.fly = { ...p, at: r.t, c: r.now }; r.now = r.next; r.shots += 1; r.next = r.often && r.shots % 3 === 1 ? RAINBOW : deal(r, lv); return true;
 }
 /** 지금 방울과 다음 방울을 바꾼다 */
 export function swap(r: BuRun): boolean { if (r.now === r.next || r.now === RAINBOW) return false; [r.now, r.next] = [r.next, r.now]; return true; }
 /** 방해가 왔다. 하나 걸리고 하나까지만 줄을 선다 */
-export function catchJam(r: BuRun, k: number): boolean { if (r.t > BU_MS - JAM_LAST_MS || r.wait.length >= 1) return false; r.wait.push(((Math.max(1, Math.round(k)) - 1) % 3 + 1) as Jam); return true; }
+export function catchJam(r: BuRun, k: number): boolean { if (r.t > r.end - JAM_LAST_MS || r.wait.length >= 1) return false; r.wait.push(((Math.max(1, Math.round(k)) - 1) % 3 + 1) as Jam); return true; }
 
 /** 이 칸에서 같은 색으로 이어진 덩어리 */
 export function groupAt(r: BuRun, row: number, col: number, c = at(r, row, col)): [number, number][] {
@@ -181,18 +190,18 @@ function stones(r: BuRun): void {
 }
 /** to(ms)까지 돌린다. 일이 생기는 때마다 끊어서 셈하니 박자를 어떻게 나눠도 같다. calm 이면 방해를 안 보낸다 */
 export function stepBubble(r: BuRun, lv: MiniLevel, to: number, calm = false): BuEvent[] {
-  const out: BuEvent[] = []; const end = Math.min(BU_MS, to); const plan = buPlan(lv);
-  const ship = () => { if (calm || r.t - r.sentAt < SEND_REST_MS || r.t >= BU_MS - JAM_LAST_MS) return; r.sentAt = r.t; r.sent += 1; out.push({ type: 'send', k: (int(r, 3) + 1) as Jam }); };
+  const out: BuEvent[] = []; const end = Math.min(r.end, to);
+  const ship = () => { if (calm || r.t - r.sentAt < SEND_REST_MS || r.t >= r.end - JAM_LAST_MS) return; r.sentAt = r.t; r.sent += 1; out.push({ type: 'send', k: (int(r, 3) + 1) as Jam }); };
   for (let guard = 0; guard < 500; guard++) {
     // 다음에 일어날 일
-    const sun = BU_MS - SUN_MS; const fly = r.fly ? r.fly.at + (r.fly.len / SPEED) * 1000 : Infinity; const row = r.fly ? Infinity : Math.max(r.t, r.dropAt); const free = r.jam ? r.jam.to : Infinity; const jam = !r.jam && r.wait.length && !r.fly ? Math.max(r.t, r.calm) : Infinity; const bell = r.t < sun ? sun : Infinity;
+    const fly = r.fly ? r.fly.at + (r.fly.len / SPEED) * 1000 : Infinity; const row = r.fly ? Infinity : Math.max(r.t, r.dropAt); const free = r.jam ? r.jam.to : Infinity; const jam = !r.jam && r.wait.length && !r.fly ? Math.max(r.t, r.calm) : Infinity; const bell = nextSun(r.t, r.end);
     const t = Math.min(fly, row, free, jam, bell); if (t > end) break; r.t = t;
-    if (t === bell) out.push({ type: 'sun', n: 2 });
+    if (t === bell) out.push({ type: 'sun', n: t >= r.end - SUN_MS ? 2 : 1 });
     else if (t === fly) { land(r, lv, out, ship); dive(r, out); }
     else if (t === free) { out.push({ type: 'free', k: r.jam!.k }); r.jam = null; r.calm = t + JAM_REST_MS; }
-    else if (t === jam) { const k = r.wait.shift()!; r.jam = { k, from: t, to: Math.min(BU_MS, t + JAM_MS) }; if (k === 1) stones(r); else if (k === 3) pushRow(r, lv); out.push({ type: 'jam', k }); dive(r, out); }
+    else if (t === jam) { const k = r.wait.shift()!; r.jam = { k, from: t, to: Math.min(r.end, t + JAM_MS) }; if (k === 1) stones(r); else if (k === 3) pushRow(r, lv); out.push({ type: 'jam', k }); dive(r, out); }
     else { // 한 줄 내려온다. 판이 비어 갈수록 빨리 온다
-      pushRow(r, lv); r.dropAt = t + (r.rows.length <= 3 ? 1_200 : r.rows.length <= 5 ? plan.every * 0.7 : plan.every); out.push({ type: 'row', n: 1 }); dive(r, out);
+      pushRow(r, lv); r.dropAt = t + (r.rows.length <= 3 ? 1_200 : r.rows.length <= 5 ? everyOf(r, lv) * 0.7 : everyOf(r, lv)); out.push({ type: 'row', n: 1 }); dive(r, out);
     }
   }
   r.t = Math.max(r.t, end); return out;
@@ -213,9 +222,9 @@ export function botAim(r: BuRun, slip: number, rand: () => number): number {
 /** 90초에 이만큼쯤 (방해 없이) */
 export const buNpcTotal = (lv: MiniLevel, n: NpcLevel): number => ({ easy: { easy: 15_000, normal: 22_000, hard: 31_000 }, normal: { easy: 11_500, normal: 17_500, hard: 26_000 }, hard: { easy: 8_500, normal: 13_500, hard: 22_000 } }[lv][n]);
 export const BU_NPC_MS = 1_900;
-export function buNpcGain(lv: MiniLevel, n: NpcLevel, now: number, jam: number, p: Pick): number {
+export function buNpcGain(lv: MiniLevel, n: NpcLevel, now: number, jam: number, p: Pick, _seed = 0, end = BU_MS): number {
   const base = buNpcTotal(lv, n) / (BU_MS / BU_NPC_MS) / 1.17; const luck = p.chance(0.3) ? 0 : p.chance(0.12) ? p.num(2.4, 4) : p.num(0.5, 1.6);
-  return Math.round((base * luck * (now >= BU_MS - SUN_MS ? 2 : 1) * (jam ? 0.8 : 1)) / 10) * 10;
+  return Math.round((base * (1 + Math.min(0.12, Math.max(0, now - 90_000) / 1_500_000)) * luck * (isSun(now, end) ? 2 : 1) * (jam ? 0.8 : 1)) / 10) * 10;
 }
 /** 방해를 보내는 사이 */
 export const buNpcSend = (n: NpcLevel, p: Pick) => p.int(...({ easy: [22_000, 38_000], normal: [16_000, 30_000], hard: [12_000, 24_000] }[n] as [number, number]));
