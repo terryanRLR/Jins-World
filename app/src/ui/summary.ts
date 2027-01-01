@@ -162,6 +162,16 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return `🌱 콩밭을 지켰다! 대왕을 놓쳐서 별 ${e.n ?? 0}개`;
     case 'kgend':
       return e.n === 3 ? '🌱 콩밭을 지켰다!' : `🌱 콩알총 대소동 끝! 별 ${e.n ?? 0}개`;
+    case 'rddown':
+      return `🆘 ${who} 탱크가 뒤집혔어요`;
+    case 'rdlayer':
+      return `🛡️ 대장 갑옷 ${e.n ?? 0}겹 벗김!${e.seats?.length ? ` 마지막 조각은 ${who}` : ''}`;
+    case 'rdaid':
+      return e.seats?.[1] ? `🤝 ${names[e.seats[0]] ?? '?'} ▶ ${names[e.seats[1]] ?? '?'} 일으킴` : null;
+    case 'rdjoin':
+      return `🚙 ${who} 도착! 같이 싸워요`;
+    case 'rdend':
+      return (e.n ?? 0) >= 2 ? `🏰 대장을 물리쳤다! 별 ${e.n}개` : '🏰 대장이 돌아갔어요. 다음에는 꼭!';
     case 'tkko':
       return e.seats && e.seats.length > 1 ? `💥 ${names[e.seats[1]] ?? '?'} ▶ ${names[e.seats[0]] ?? '?'}` : `🌊 ${who} 퐁당!`;
     case 'rgko':

@@ -31,6 +31,7 @@ import { RESULT_MS as TK_MS } from './tank';
 import { RESULT_MS as RG_MS } from './ring';
 import { RESULT_MS as BS_MS, daysOf } from './bunsik';
 import { RESULT_MS as KJ_MS, yardsOf } from './kimjang';
+import { RESULT_MS as RD_MS, starsOf as raidStars, type RaidState } from './raid';
 import { RESULT_MS as KG_MS, starsOf as kongStars, type KongState } from './kong';
 import { count as flowers } from './bloom/world';
 import { RESULT_MS as GS_MS, type GostopState } from './gostop';
@@ -124,7 +125,7 @@ export function lossText(lost: number): string {
 
 const RESULT: Record<string, number> = {
   dice: DICE_MS, chuiniu: REVEAL_STEP_MS + REVEAL_END_MS + CH_MS, blackjack: BJ_MS, onecard: OC_MS, thief: TH_MS, liar: LC_MS,
-  hula: HL_MS, sevenpoker: SP_MS, holdem: HD_MS, indian: IN_MS, liarfind: LF_MS, mafia: MF_MS, tycoon: DF_MS, sevens: SV_MS, yut: YU_MS, chosung: CQ_MS, bingo: BG_MS, seotda: SD_MS, dots: DT_MS, kart: KT_MS, bloom: BL_MS, bunsik: BS_MS, kimjang: KJ_MS, kong: KG_MS, tank: TK_MS, ring: RG_MS, gostop: GS_MS,
+  hula: HL_MS, sevenpoker: SP_MS, holdem: HD_MS, indian: IN_MS, liarfind: LF_MS, mafia: MF_MS, tycoon: DF_MS, sevens: SV_MS, yut: YU_MS, chosung: CQ_MS, bingo: BG_MS, seotda: SD_MS, dots: DT_MS, kart: KT_MS, bloom: BL_MS, bunsik: BS_MS, kimjang: KJ_MS, kong: KG_MS, raid: RD_MS, tank: TK_MS, ring: RG_MS, gostop: GS_MS,
   minigames: MG_MS, practice: PR_MS,
 };
 
@@ -320,6 +321,11 @@ function roundOf(st: Raw, now: number): Part | null {
       const n = kongStars(st as unknown as KongState); if (!n) return { ...nobody('아깝다! 다음에는 더 버텨요 💪'), unit: 'none' };
       return { kind: 'win', stars: P, winners: P, delta: {}, unit: 'none', why: n >= 3 ? '콩밭을 지켰다!' : `별 ${['하나', '둘'][n - 1]}!`, level: (n + 1) as WinLevel, team: true };
     }
+    case 'raid': {
+      // 온 가족이 한편: 대장을 쓰러뜨리면 모두가 이긴 것
+      const r = st as unknown as RaidState; if (!r.over?.won) return { ...nobody('아깝다! 다음에는 꼭 쓰러뜨려요 💪'), unit: 'none' }; const n = raidStars(r);
+      return { kind: 'win', stars: P, winners: P, delta: {}, unit: 'none', why: n >= 3 ? '완벽한 토벌대!' : '대장을 물리쳤다!', level: (n + 1) as WinLevel, team: true };
+    }
     case 'dots':
       return winners.length ? { kind: winOrSplit(winners, pay), stars: winners, winners, delta: pay, unit: 'chip', why: `땅 ${obj<number>(st.score)[winners[0]] ?? 0}${st.s?.star === 'on' ? '점' : '칸'}!` } : null;
     case 'liarfind': {
@@ -378,6 +384,7 @@ function finalOf(st: Raw): Part | null {
   if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay' || st.game === 'mywords' || st.game === 'mafia' || st.game === 'kart' || st.game === 'bloom' || st.game === 'tank' || st.game === 'ring') return make(top(obj<number>(st.points)), obj<number>(st.points), 'point', FINAL_MIN);
   if (st.game === 'bunsik') { const n = arr<{ stars: number }>(st.days).reduce((x, d) => x + d.stars, 0); const all = Object.keys(obj<number[]>(st.did)); const part = n > 0 ? make(all, {}, 'none', n >= daysOf(st as never).length * 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }
   if (st.game === 'kimjang') { const n = arr<{ stars: number }>(st.bouts).reduce((x, d) => x + d.stars, 0); const all = Object.keys(obj<number[]>(st.did)); const part = n > 0 ? make(all, {}, 'none', n >= yardsOf(st as never).length * 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }
+  if (st.game === 'raid') { const r = st as unknown as RaidState; const n = r.over?.won ? raidStars(r) : 0; const part = n > 0 ? make(Object.keys(obj<number[]>(st.did)), {}, 'none', n >= 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }
   if (st.game === 'kong') { const n = kongStars(st as unknown as KongState); const part = n > 0 ? make(Object.keys(obj<number[]>(st.did)), {}, 'none', n >= 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }
   if (st.game === 'chuiniu' && st.s?.lose === 'dice') return make(top(obj<number>(st.alive)), {}, 'none', FINAL_MIN);
   const bank = obj<Chips>(st.bank);

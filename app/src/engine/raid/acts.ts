@@ -11,11 +11,11 @@ export interface Act {
   /** 세기 (겹이 벗겨질수록 1 → 3) · 제비 · 노리는 자리들 */ l: number; s: number; p: number[];
   /** 갑옷이 벗겨져서 하던 것을 멈췄다 */ cut?: boolean;
 }
-/** 짓마다: 겁주는 동안 · 이름(맞았을 때 보인다) */
-export const MOVES: Record<ActKind, { w: number; name: string }> = {
+/** 짓마다: 겁주는 동안 · 이름 · 어떻게 피하나 (시작할 때 잠깐 보인다) */
+export const MOVES: Record<ActKind, { w: number; name: string; hint?: string }> = {
   enter: { w: 900, name: '' }, walk: { w: 0, name: '' }, roar: { w: 0, name: '' }, daze: { w: 0, name: '' }, froze: { w: 0, name: '' }, kneel: { w: 0, name: '' },
-  slam: { w: 1_350, name: '내려찍기' }, stomp: { w: 1_250, name: '쿵쿵 발구르기' }, beam: { w: 1_500, name: '빙그르르 광선' }, breath: { w: 1_600, name: '불 뿜기' }, bombs: { w: 1_100, name: '폭탄 비' }, rush: { w: 1_350, name: '돌진' },
-  spin: { w: 1_250, name: '휘두르기' }, rain: { w: 1_300, name: '별똥별 비' }, legs: { w: 1_350, name: '다리 내려치기' }, whirl: { w: 1_000, name: '소용돌이' }, quake: { w: 1_350, name: '땅 뒤집기' },
+  slam: { w: 1_350, name: '내려찍기', hint: '빨간 자리에서 나와요' }, stomp: { w: 1_250, name: '쿵쿵 발구르기', hint: '초록 틈에 서요' }, beam: { w: 1_500, name: '빙그르르 광선', hint: '벽 뒤에 숨어요' }, breath: { w: 1_600, name: '불 뿜기', hint: '옆으로 달려요' }, bombs: { w: 1_100, name: '폭탄 비', hint: '빨간 자리에서 나와요' }, rush: { w: 1_350, name: '돌진', hint: '길에서 비켜요' },
+  spin: { w: 1_250, name: '휘두르기', hint: '멀리 떨어져요' }, rain: { w: 1_300, name: '별똥별 비', hint: '빨간 자리에서 나와요' }, legs: { w: 1_350, name: '다리 내려치기', hint: '다리와 다리 사이로' }, whirl: { w: 1_000, name: '소용돌이', hint: '바깥으로 달려요' }, quake: { w: 1_350, name: '땅 뒤집기', hint: '빈 칸으로 옮겨요' },
 };
 /** 대장마다 겹에 따라 하는 짓 (앞의 것이 자주 나온다) */
 export const PLAN: Record<BossId, ActKind[][]> = {
