@@ -137,7 +137,7 @@ function moves(b: BossId, j: Joint): void {
     if (b === 'robo') { for (const [i, m] of [[3, 1], [5, -1]]) { set(i, m * 0.9, -1.15 + 1.5 * q); } set(7, 0, 0.35 * q); set(8, 0, 0.35 * q); } else if (b === 'drake') { set(8, 0.1, 0, 0.75 + 0.9 * q); set(9, -0.1, 0, -0.75 - 0.9 * q); } else if (b === 'octo') { for (let i = 0; i < 6; i++) { set(3 + i * 3, 0, -0.55 + 0.4 * q); set(4 + i * 3, 0, 0.75 - 0.9 * q); } } else for (const [i, m] of [[2, 1], [3, -1], [4, 1], [5, -1]]) set(i, m * 0.35 * q, 0, m * 0.3 * q); return;
   }
   if (k === 'beam' || k === 'breath') {
-    const on = hump(u, 0, w * 0.6, d - 700, d - 100); const o = hit && u < d - 700 ? 1 : 0;
+    const on = hump(u, 0, w * 0.6, d - 700, d - 100); const o = ease((u - w + 90) / 180) * (1 - ease((u - d + 700) / 220));
     if (b === 'robo') { all(1, -0.12 * on); set(2, 0, -0.22 * on + shake, 0); for (const [i, m] of [[3, 1], [5, -1]]) set(i, m * 0.55 * on + m * 0.25, -1.15); }
     else if (b === 'drake') { const back = wind * (1 - o); set(1, 0, 1.05 + 0.25 * back * on - 0.55 * o * on); set(2, 0, 0.12 - 0.1 * o); set(3, 0, -1.1 + 0.25 * back - 0.05 * o + shake); set(4, 0, -0.1 - 0.55 * on * (0.3 + o)); set(8, 0.1, 0, 0.75 + 0.5 * on); set(9, -0.1, 0, -0.75 - 0.5 * on); }
     else if (b === 'octo') { set(1, 0, -0.18 * on + shake); }
@@ -164,7 +164,7 @@ function roar(b: BossId, q: number, t: number, set: Set, all: Joint['all']): voi
 
 export function poseIn(b: BossId, act: Act | undefined, t: number): Pose {
   const n = BOSSES[b].bones.length; const p: Pose = new Array(HEAD + n * 4).fill(0); const set: Set = (i, yaw = 0, up = 0, roll = 0, out = 0) => { const k = HEAD + i * 4; p[k] = yaw; p[k + 1] = up; p[k + 2] = roll; p[k + 3] = out; }; const all = (i: number, v: number) => { p[i] = v; };
-  if (act?.k === 'froze') { idle(b, act.t, set, all); return p; } idle(b, t, set, all); if (act && t >= act.t && t < act.t + act.d) moves(b, { u: t - act.t, d: act.d, t, w: act.w, act, set, all }); return p;
+  if (act?.k === 'froze') { idle(b, act.t, set, all); return p; } idle(b, t, set, all); if (act && t >= act.t && t < act.t + act.d) moves(b, { u: t - act.t, d: act.d0 ?? act.d, t, w: act.w, act, set, all }); return p;
 }
 const MIX = 280;
 /** 때 t 의 자세. 앞의 짓에서 부드럽게 이어진다 */

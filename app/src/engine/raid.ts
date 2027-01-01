@@ -139,7 +139,7 @@ function rise(st: RaidState, seat: string, T: number, part: number): RaidState {
 // ═══ 갑옷 ═══
 /** 하던 짓을 멈추고 다른 짓을 한다 */
 function stopFor(st: RaidState, T: number, k: ActKind, d: number): RaidState {
-  const t = Math.round(T + 350); const acts = st.acts.filter((a) => a.t < t).map((a) => (a.t + a.d > t ? { ...a, d: t - a.t, cut: true } : a)); const p = standAt(acts, t); const at = { x: r2(p.x), y: r2(p.y), a: r2(p.a), X: r2(p.x), Y: r2(p.y), A: r2(p.a) }; return { ...st, acts: [...acts, { n: st.nextAct, k, t, d, w: 0, ...at, l: 1, s: 0, p: [] }].slice(-7), nextAct: st.nextAct + 1, combo: 0 };
+  const t = Math.round(T + 350); const acts = st.acts.filter((a) => a.t < t).map((a) => (a.t + a.d > t ? { ...a, d: t - a.t, d0: a.d0 ?? a.d, cut: true } : a)); const p = standAt(acts, t); const at = { x: r2(p.x), y: r2(p.y), a: r2(p.a), X: r2(p.x), Y: r2(p.y), A: r2(p.a) }; return { ...st, acts: [...acts, { n: st.nextAct, k, t, d, w: 0, ...at, l: 1, s: 0, p: [] }].slice(-7), nextAct: st.nextAct + 1, combo: 0 };
 }
 function crack(st0: RaidState, i: number, n0: number, by: string, t: number, T: number, ctx: Ctx): RaidState {
   let st = st0; const hp = st.plates[i] ?? 0; if (hp <= 0 || st.fin || st.over || n0 <= 0) return st; const n = Math.min(hp, Math.round(n0)); st = add({ ...st, plates: st.plates.map((v, k) => (k === i ? v - n : v)) }, by, 'dmg', n); if (st.plates[i] > 0) return st;
