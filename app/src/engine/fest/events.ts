@@ -55,6 +55,7 @@ export const BIG: FestEvent[] = [
   { k: 'tank', game: 'tank', group: 'big', sec: 150, d3: true, set: () => ({ time: 120, rounds: 1 }), tip: '2분 동안이에요' },
   { k: 'ring', game: 'ring', group: 'big', sec: 130, d3: true, set: () => ({ time: 120, rounds: 1 }), tip: '2분 동안이에요' },
   { k: 'bunsik', game: 'bunsik', group: 'coop', sec: 125, set: (t) => ({ shop: t.one(['alley', 'beach', 'school', 'market', 'train', 'moon']), time: 90 }), tip: '하루만 장사해요. 별을 모은 만큼 모두 점수!' },
+  { k: 'cockpit', game: 'cockpit', group: 'coop', sec: 245, max: 8, humans: 2, from: 'long', set: () => ({ time: 60 }), tip: '내 명령을 큰 소리로 외쳐 주세요. 별을 모은 만큼 모두 점수!' },
   { k: 'kong', game: 'kong', group: 'coop', sec: 370, from: 'long', set: () => ({ len: 'short' }), tip: '별을 모은 만큼 모두 점수!' },
 ];
 export const BIG_OUT: Record<string, string> = {

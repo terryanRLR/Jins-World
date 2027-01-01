@@ -149,6 +149,12 @@ describe('처음부터 시상식까지', () => {
     const f = { ...newFest('short', { ...DEFAULT_OPTS, hinder: 'off' }, 'dice', 1), plan: ['minigames:golf', 'yut'] }; const seats = seatsOf(family);
     expect(festSettings(f, { level: 'easy', rounds: 7, pick: 'zoo', twist: 'off' }, seats, 1)).toEqual({ level: 'easy', twist: 'off', pick: 'golf', rounds: 1, hinder: 'off' }); expect(festSettings({ ...f, i: 1 }, { pieces: 4 }, seats, 1)).toMatchObject({ pieces: 2, mode: 'team', hinder: 'off' });
   });
+  it('방에서 목숨제나 5분을 골라 두었어도 종목은 재어 둔 길이로 한다. 조종실은 모인 곳과 빠르기만 따른다', () => {
+    const f = { ...newFest('long', DEFAULT_OPTS, 'minigames', 1), plan: ['minigames:bricks', 'cockpit'] }; const seats = seatsOf(family);
+    const s = festSettings(f, { level: 'hard', life: 'life', time: 5, rounds: 7, pick: 'series' }, seats, 1); expect(s).toEqual({ level: 'hard', pick: 'bricks', rounds: 1, hinder: 'on' });
+    const g = GAMES.minigames; const st = g.init({ ...(g.defaultSettings as object), ...s }, { now: 0, seats }, 3) as unknown as { s: { life: string; time: number } }; expect([st.s.life, st.s.time]).toEqual(['time', 0]);
+    expect(festSettings({ ...f, i: 1 }, { pace: 'easy', where: 'far', time: 110 }, seats, 1)).toMatchObject({ pace: 'easy', where: 'far', time: 60 });
+  });
   it('시간: 점수판과 소개는 정해 둔 만큼만 머문다', () => { const g = new Sim(family, 'short'); g.tick(); g.act('a', 'go', true); g.final({ a: 1, b: 2, c: 3 }); g.until(() => g.f.step === 'tally', 10_000); const t = g.now; g.until(() => g.f.step === 'play', 60_000); expect(g.now - t).toBeLessThanOrEqual(TALLY_MS + NEXT_MS + 1_000); });
 });
 

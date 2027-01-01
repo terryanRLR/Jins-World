@@ -51,7 +51,7 @@ describe('오늘의 기록', () => {
     const rec = emptyRecord(0);
     // 라이어 찾기는 사람이 셋 있어야 해서 따로 (liarfind.test.ts). 달밤 마피아는 넷부터라 아래에서
     // 배틀칩이 없는 게임은 아래 「배틀칩이 없는 게임도 적는다」에서
-    const games = LOCAL_GAMES.filter((g) => g !== 'liarfind' && g !== 'mafia' && g !== 'kart' && g !== 'bloom' && g !== 'bunsik' && g !== 'kimjang' && g !== 'kong' && g !== 'tank' && g !== 'ring');
+    const games = LOCAL_GAMES.filter((g) => g !== 'liarfind' && g !== 'mafia' && g !== 'kart' && g !== 'bloom' && g !== 'bunsik' && g !== 'kimjang' && g !== 'cockpit' && g !== 'kong' && g !== 'tank' && g !== 'ring');
     games.forEach((g, i) => playAndRecord(g, 7 + i, rec, `s${i}`));
     expect(Object.keys(rec.games)).toHaveLength(games.length);
     for (const g of Object.values(rec.games)) {
@@ -114,7 +114,7 @@ describe('오늘의 기록', () => {
 
 describe('배틀칩이 없는 게임도 적는다', () => {
   const VERSUS = ['kart', 'bloom', 'tank', 'ring'];
-  const TEAM = ['bunsik', 'kimjang', 'kong'];
+  const TEAM = ['bunsik', 'kimjang', 'kong', 'cockpit'];
 
   it.each(VERSUS)('%s: 끝까지 하면 승점이 가장 높은 사람이 1등', (g) => {
     const rec = emptyRecord(0); const st = playAndRecord(g, 11, rec, 's1');

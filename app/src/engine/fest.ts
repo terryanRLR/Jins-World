@@ -310,9 +310,11 @@ export function actFest(f: Fest, seat: string, act: FestAct, host: boolean, c: F
   return null;
 }
 
-/** 이 종목을 열 때 쓸 스위치. room = 방에 저장된 그 게임의 스위치 (가족이 맞춰 둔 난이도와 돌발 규칙은 따른다) */
+/** 방에 맞춰 둔 것 가운데 운동회도 따르는 스위치. 길이를 바꾸는 것(판 수 · 한 판 시간 · 목숨제)은 안 따른다: 재어 둔 시간이 어긋난다 */
+const KEEP: Record<string, string[]> = { minigames: ['level', 'twist'], cockpit: ['pace', 'where'] };
+/** 이 종목을 열 때 쓸 스위치. room = 방에 저장된 그 게임의 스위치 */
 export function festSettings(f: Fest, room: Record<string, unknown> | undefined, seats: SeatInfo[], seed: number): Record<string, unknown> {
-  const e = eventOf(f.plan[f.i]); const p = picker(seed); const keep = Object.fromEntries(['level', 'twist'].filter((k) => e?.game === 'minigames' && room?.[k] !== undefined).map((k) => [k, room![k]]));
+  const e = eventOf(f.plan[f.i]); const p = picker(seed); const keep = Object.fromEntries((KEEP[e?.game ?? ''] ?? []).filter((k) => room?.[k] !== undefined).map((k) => [k, room![k]]));
   return { ...keep, ...(e?.set?.({ ...crowdOf(seats), one: (l) => l[p.int(0, l.length - 1)] }) ?? {}), hinder: f.opts.hinder };
 }
 
