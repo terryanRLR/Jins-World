@@ -58,6 +58,10 @@ describe('종목마다 정말 짧게 끝나나 (NPC 끼리 진짜 규칙으로)'
     let st = g.init({ ...(g.defaultSettings as object), ...festSettings({ ...newFest('long', DEFAULT_OPTS, '', 1), plan: [k] }, {}, seats, 5) }, c(), 77) as BaseState & { phase?: string }; while (st.phase !== 'final' && now < 900_000) { now += 500; const x = g.tick(st, c()); if (x) st = g.normalize(JSON.parse(JSON.stringify(x))); }
     return { sec: now / 1000, l: st.phase === 'final' ? scoreEvent(k, st, ids, false) : null };
   };
+  it('거대 대장 토벌: 켜야 나오고, 길게에서만, 4분 안에 끝나 모두 점수를 받는다', () => {
+    const e = eventOf('raid')!; expect(e.d3).toBe(true); expect(fits(e, { n: 4, humans: 4, len: 'long', opts: DEFAULT_OPTS })).toBe(false); const on = { ...DEFAULT_OPTS, d3: true }; expect(fits(e, { n: 4, humans: 4, len: 'long', opts: on })).toBe(true); expect(fits(e, { n: 4, humans: 4, len: 'short', opts: on })).toBe(false);
+    for (const n of [2, 8]) { const r = run('raid', n); expect(r.l).toBeTruthy(); expect(r.sec, `${n}명`).toBeLessThan(e.sec * 1.9 + 40); expect(Object.keys(r.l!.p)).toHaveLength(n); }
+  });
   it.each(EVENTS.filter((e) => !e.d3).map((e) => [e.k]))('%s', (k) => {
     const e = eventOf(k)!; for (const n of [Math.max(2, e.min ?? 2, e.humans ?? 0), e.max ?? 8]) { const r = run(k, n); expect(r.l, `${n}명 ${r.sec}초`).toBeTruthy(); expect(r.sec, `${n}명`).toBeLessThan(e.sec * 1.9 + 40); expect(Object.keys(r.l!.p).length, `${n}명 점수 ${JSON.stringify(r.l)}`).toBe(n); }
   }, 60_000);

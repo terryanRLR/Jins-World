@@ -46,6 +46,8 @@ export function stepDrive(w: Land, t: Drive, arm: ArmId, go: Push, ms: number, o
   if (fits(w, here, nx, ny)) { t.x = nx; t.y = ny; } else if (fits(w, here, nx, t.y)) { t.x = nx; t.vy *= 0.5; } else if (fits(w, here, t.x, ny)) { t.y = ny; t.vx *= 0.5; } else { t.vx *= 0.3; t.vy *= 0.3; }
   return wet && was === 0;
 }
+/** 남이 밀거나 끄는 만큼 옮긴다 (벽은 안 뚫고, 물에는 안 밀어 넣는다) */
+export function nudge(w: Land, t: { x: number; y: number }, dx: number, dy: number): void { const here = cellOf(w, t.x, t.y); if (fits(w, here, t.x + dx, t.y + dy)) { t.x += dx; t.y += dy; } else if (fits(w, here, t.x + dx, t.y)) t.x += dx; else if (fits(w, here, t.x, t.y + dy)) t.y += dy; }
 /** 설 수 있는 가장 가까운 자리 (칸 가운데) */
 export function nearFree(w: Land, x: number, y: number): Push | null {
   let best: Push | null = null; let near = 1e9; const X = Math.floor(x); const Y = Math.floor(y); for (let q = -4; q <= 4; q++) for (let p = -4; p <= 4; p++) { const cx = X + p; const cy = Y + q; if (cx < 1 || cy < 1 || cx > w.n - 2 || cy > w.n - 2) continue; const i = cy * w.n + cx; if (w.b[i] > 0 || w.g[i] <= WET) continue; const px = cx + 0.5; const py = cy + 0.5; if (!fits(w, i, px, py)) continue; const d = (px - x) ** 2 + (py - y) ** 2; if (d < near) { near = d; best = { x: px, y: py }; } } return best;

@@ -62,7 +62,7 @@ export function FestSheet(props: { can: boolean; waiting: string; alone: boolean
         <div class="ft-opts">
           <label class="row switch"><span><b>상대 방해</b><small>끄면 남에게 방해를 보내는 것이 모든 종목에서 빠져요</small></span>
             <input type="checkbox" checked={opts.hinder === 'on'} onChange={(e) => put({ hinder: (e.target as HTMLInputElement).checked ? 'on' : 'off' })} /></label>
-          <label class="row switch"><span><b>3D 게임도</b><small>쿵쾅 탱크와 으라차차 링. 느린 폰에서는 버벅일 수 있어요</small></span>
+          <label class="row switch"><span><b>3D 게임도</b><small>쿵쾅 탱크 · 으라차차 링 · 거대 대장 토벌. 느린 폰에서는 버벅일 수 있어요</small></span>
             <input type="checkbox" checked={opts.d3} onChange={(e) => put({ d3: (e.target as HTMLInputElement).checked })} /></label>
           <div class="ft-off-head"><b>빼고 싶은 종목</b>{opts.off.length > 0 && <button class="chip ghost" onClick={() => put({ off: [] })}>↺ 모두 넣기</button>}</div>
           <div class="ft-offs">

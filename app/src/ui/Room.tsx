@@ -11,7 +11,7 @@ import * as R from '../net/room';
 import { displayNames } from '../profile/name';
 import { loadLast, loadSettings, saveLast, saveSettings, type Profile } from '../profile/store';
 import { SettingsSheet } from './SettingsSheet';
-import { APP_VERSION, compareVersion } from '../version';
+import { APP_VERSION, compareVersion, versionFix } from '../version';
 import { buzz, play } from '../sound/sfx';
 import { Lobby } from './Lobby';
 import { PracticeGame } from './PracticeGame';
@@ -66,6 +66,7 @@ import { BunsikGame } from './BunsikGame';
 import { KimjangGame } from './KimjangGame';
 import { KongGame } from './KongGame';
 import { CockpitGame } from './CockpitGame';
+import { RaidGame } from './RaidGame';
 import { RingGame } from './RingGame';
 import { TankGame } from './TankGame';
 import { openLive } from '../net/live';
@@ -77,6 +78,7 @@ import type { BunsikView } from '../engine/bunsik';
 import type { KimjangView } from '../engine/kimjang';
 import type { KongView } from '../engine/kong';
 import type { CockpitView } from '../engine/cockpit';
+import type { RaidView } from '../engine/raid';
 import { GostopGame } from './GostopGame';
 import type { YachtState } from '../engine/yacht';
 import { YachtGame } from './YachtGame';
@@ -107,7 +109,7 @@ import { RULE_CARDS } from '../engine/ruleCards';
 import { BLOCK_TEXT, THROW_COOLDOWN_MS, npcReaction, throwBlock, type Throwable } from '../engine/throwing';
 
 /** 소리 · 요약에 쓰는 게임 상태의 공통 부분 */
-type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | ThiefView | LiarView | HulaView | SevenView | HoldemView | IndianView | LiarFindView | TycoonView | SevensView | YachtView | YutView | ChosungView | BingoView | SeotdaView | RelayView | MyWordsView | MafiaView | DotsView | KartView | BloomView | BunsikView | KimjangView | KongView | CockpitView | TankView | RingView | GostopView | MiniView) & { session?: number };
+type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | ThiefView | LiarView | HulaView | SevenView | HoldemView | IndianView | LiarFindView | TycoonView | SevensView | YachtView | YutView | ChosungView | BingoView | SeotdaView | RelayView | MyWordsView | MafiaView | DotsView | KartView | BloomView | BunsikView | KimjangView | KongView | CockpitView | RaidView | TankView | RingView | GostopView | MiniView) & { session?: number };
 type MiniView = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue' | 'bots' | 'bellX' | 'picX'> & MiniMarks;
 type OnecardView = Omit<OnecardState, 'rng' | 'deck' | 'hands' | 'callNpc'>;
 type ThiefView = Omit<ThiefState, 'rng' | 'hands' | 'tag'>;
@@ -129,7 +131,7 @@ type RelayView = Omit<RelayState, 'rng' | 'words' | 'books' | 'npcDue' | 'claps'
 type DotsView = Omit<DotsState, 'rng' | 'npcAt'>;
 type KartView = Omit<KartState, 'rng'>;
 type GostopView = Omit<GostopState, 'rng' | 'npcAt' | 'deck' | 'hands'>;
-import { GAMES, gameTitleOf } from '../engine/registry';
+import { GAMES, RULES_VERSION, gameTitleOf } from '../engine/registry';
 
 function useNow(ms = 500) {
   const [now, setNow] = useState(serverNow());
@@ -185,6 +187,12 @@ export function Room(props: {
     saveLast({ ...(loadLast() ?? {}), code, at: Date.now() });
     return startPresence(code, uid, mySeat);
   }, [code, uid, mySeat]);
+  // 새로고침하고 제자리로 돌아오면 이 폰의 버전을 자리에 다시 적는다. 안 적으면 「앱 버전이 다른 폰이 있어요」가 안 풀려서 그 방은 시작을 못 한다.
+  // 자리를 잡을 때 한 번만: 한 사람이 창을 둘 열어도 서로 고쳐 쓰지 않게
+  useEffect(() => {
+    const fix = me && versionFix(me, RULES_VERSION);
+    if (mySeat && fix) void R.updateMyPlayer(code, mySeat, fix).catch(() => {});
+  }, [code, mySeat]);
   useEffect(() => {
     const t = setInterval(() => {
       const l = loadLast();
@@ -652,6 +660,13 @@ export function Room(props: {
             ) : d.meta.game === 'kimjang' ? (
               <KimjangGame
                 state={st as KimjangView | null} {...table}
+                clock={() => gameClock(pzRef.current, serverNow())}
+                live={(on) => openLive(code, mySeat, on)}
+                onAction={(a) => { void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
+              />
+            ) : d.meta.game === 'raid' ? (
+              <RaidGame
+                state={st as RaidView | null} {...table}
                 clock={() => gameClock(pzRef.current, serverNow())}
                 live={(on) => openLive(code, mySeat, on)}
                 onAction={(a) => { void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}

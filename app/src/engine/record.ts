@@ -7,6 +7,7 @@ import { describe } from '../ui/summary';
 import { type FireOut, applyRound, fixFire, roundWinners } from './streak';
 import { daysOf, type BunsikState } from './bunsik';
 import { LEGS, type CockpitState } from './cockpit';
+import { starsOf as raidStars, type RaidState } from './raid';
 import { yardsOf, type KimjangState } from './kimjang';
 import { starsOf, type KongState } from './kong';
 import { pauseOf } from './pause';
@@ -203,6 +204,7 @@ const TEAM_STARS: Record<string, (st: never) => { stars: number; most: number }>
   bunsik: (st: BunsikState) => ({ stars: st.days.reduce((a, d) => a + d.stars, 0), most: daysOf(st).length * 3 }),
   kimjang: (st: KimjangState) => ({ stars: st.bouts.reduce((a, d) => a + d.stars, 0), most: yardsOf(st).length * 3 }),
   kong: (st: KongState) => ({ stars: starsOf(st), most: 3 }),
+  raid: (st: RaidState) => ({ stars: raidStars(st), most: 3 }),
   cockpit: (st: CockpitState) => ({ stars: st.legs.reduce((a, d) => a + d.stars, 0), most: LEGS * 3 }),
 };
 

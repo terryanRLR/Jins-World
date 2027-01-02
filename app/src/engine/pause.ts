@@ -169,6 +169,7 @@ export function spotOf(st: Any): Spot {
     case 'kong': return at(phase === 'pick');
     // 쿵쾅 탱크는 쏘는 가운데는 안 멈춘다: 탱크를 고를 때
     case 'tank': return at(phase === 'ready');
+    case 'raid': return at(phase === 'ready');
     // 으라차차 링도 싸우는 가운데는 안 멈춘다: 무기를 고를 때
     case 'ring': return at(phase === 'ready');
     // 고스톱은 새 사람 차례가 막 열린 때 (고르거나 고 · 스톱을 정하는 가운데는 안 멈춘다)

@@ -22,8 +22,9 @@ import { setClock, untilServer } from './mini/common';
 import { isStopped, playNow } from './mini/playClock';
 import { Stage } from './mini/Stage';
 import { NPC_COLORS } from './kart/kartArt';
-import { Scene, type Cam, type Mover } from './tank/scene';
+import { Scene, rideOn, type Cam, type Mover } from './tank/scene';
 import { hex, openGL } from './tank/gl';
+import { newHands, useHands } from './tank/hands';
 import * as H from './tank/hud';
 
 const SIDES = ['#339af0', '#ff6b6b']; const TAU = Math.PI * 2; const wrap = (a: number) => a - TAU * Math.round(a / TAU);
@@ -97,7 +98,7 @@ function Result(p: P) {
   );
 }
 
-const Bars = ({ a }: { a: ArmId }) => { const x = ARMS[a]; const l: [string, number][] = [['튼튼', x.hp / 150], ['빠르기', (x.speed - 2.6) / 3.4], ['세기', (x.main.dmg * (x.main.n > 1 ? 2.1 : 1)) / 48], ['연속', 1 - (x.reload - 700) / 2_000]]; return <div class="tk-bars">{l.map(([t, v]) => <span key={t}><small>{t}</small><i><em style={{ width: `${Math.round(Math.max(0.12, Math.min(1, v)) * 100)}%` }} /></i></span>)}</div>; };
+export const Bars = ({ a }: { a: ArmId }) => { const x = ARMS[a]; const l: [string, number][] = [['튼튼', x.hp / 150], ['빠르기', (x.speed - 2.6) / 3.4], ['세기', (x.main.dmg * (x.main.n > 1 ? 2.1 : 1)) / 48], ['연속', 1 - (x.reload - 700) / 2_000]]; return <div class="tk-bars">{l.map(([t, v]) => <span key={t}><small>{t}</small><i><em style={{ width: `${Math.round(Math.max(0.12, Math.min(1, v)) * 100)}%` }} /></i></span>)}</div>; };
 /** 탱크 고르기 */
 function Garage(p: P & { pics: Partial<Record<ArmId, string>>; arm: ArmId; ready: boolean; left: number; onArm: (a: ArmId) => void; onGo: () => void }) {
   const { st, players } = p; const w = wayOf(st.way); const x = ARMS[p.arm]; const others = st.participants.filter((y) => y !== p.mySeat);
@@ -118,10 +119,10 @@ function Battle(p: P & { onHelp: () => void }) {
   const goAt = useRef(st.goAt); if (goAt.current !== st.goAt) { goAt.current = st.goAt; zero.current = T0.current; } const clock = () => playNow() - zero.current;
   const link = useRef<LiveLink | null>(null); const run = useRef<TankRun>(null as never);
   run.current ??= new TankRun(me, st, { act: (a) => now.current.onAction(a), send: (l) => link.current?.send(l), fast: () => link.current?.fast() ?? false }, clock()); const R = run.current;
-  const V = useRef({ ms: 0, shown: -1e9, sc: null as Scene | null, no3d: false, G: null as Gauge | null, big: '', bigAt: -1e9, note: '', noteAt: -1e9, good: false, count: 4, left: 99, scope: false, lens: 0, keys: new Set<string>(), pad: -1, ox: 0, oy: 0, dx: 0, dy: 0, eye: -1, ex: 0, ey: 0, fire: -1, fx: 0, fy: 0, edge: 0, mv: new Map<string, Mover & { v: number; seen: number; shot: number; hp: number }>(), pops: [] as Pop[], hits: [] as { dir: number; at: number }[], hot: 0, shake: 0, zoom: 0, feed: [] as { by: string; to: string; sunk: boolean; at: number }[], deadAt: -1e9, deadYaw: 0, x: 0, y: 0, z: 0, warnAt: -1e9, watch: '', wyaw: 0, faces: null as HTMLCanvasElement | null, faceOk: false, faceAt: -1e9, radar: new H.Radar(), moved: false, w: 390, h: 640, cost: 0, dt: 16, sig: '', killer: '', sunk: false }).current;
+  const V = useRef({ ...newHands(), ms: 0, shown: -1e9, sc: null as Scene | null, no3d: false, G: null as Gauge | null, big: '', bigAt: -1e9, note: '', noteAt: -1e9, good: false, count: 4, left: 99, lens: 0, mv: new Map<string, Mover & { seen: number; shot: number; hp: number }>(), pops: [] as Pop[], hits: [] as { dir: number; at: number }[], hot: 0, shake: 0, zoom: 0, feed: [] as { by: string; to: string; sunk: boolean; at: number }[], deadAt: -1e9, deadYaw: 0, x: 0, y: 0, z: 0, warnAt: -1e9, wyaw: 0, faces: null as HTMLCanvasElement | null, faceOk: false, faceAt: -1e9, radar: new H.Radar(), w: 390, h: 640, cost: 0, dt: 16, sig: '', killer: '', sunk: false }).current;
   /** 얼마나 자세히 그릴지 (설정 「그림」). 게임 도중에 설정을 바꾸면 바로 따라간다 */
   const gauge = (): Gauge => { const look = lookOf(); return V.G?.look === look ? V.G : (V.G = new Gauge(look)); };
-  const [hud, setHud] = useState<Hud>(HUD0); const [pics, setPics] = useState<Partial<Record<ArmId, string>>>({}); const [flat, setFlat] = useState(false); const [arm, setArm] = useState<ArmId>(st.want[me] ?? 'can'); const [ready, setReady] = useState(!!st.set[me]); const [down, setDown] = useState(false); const [touch, setTouch] = useState(true);
+  const [hud, setHud] = useState<Hud>(HUD0); const [pics, setPics] = useState<Partial<Record<ArmId, string>>>({}); const [flat, setFlat] = useState(false); const [arm, setArm] = useState<ArmId>(st.want[me] ?? 'can'); const [ready, setReady] = useState(!!st.set[me]);
   const glRef = useRef<HTMLCanvasElement>(null); const spRef = useRef<HTMLButtonElement>(null); const brb = !!players[me]?.brb; const inIt = st.participants.includes(me);
   const big = (text: string) => { V.big = text; V.bigAt = V.ms; }; const note = (text: string, good = false) => { V.note = text; V.noteAt = V.ms; V.good = good; }; const nm = (x: string) => names[x] ?? '누군가';
 
@@ -138,33 +139,7 @@ function Battle(p: P & { onHelp: () => void }) {
     return () => { c.removeEventListener('webglcontextlost', lost); c.removeEventListener('webglcontextrestored', back); const s = V.sc; V.sc = null; s?.p.free(); };
   }, []);
 
-  // ── 손 ──
-  const hands = () => {
-    const k = V.keys; let f = (k.has('f') ? 1 : 0) - (k.has('b') ? 1 : 0); let r = (k.has('r') ? 1 : 0) - (k.has('l') ? 1 : 0); if (V.pad >= 0) { const L = Math.hypot(V.dx, V.dy); if (L > 9) { const q = Math.min(1, (L - 9) / 34); r = (V.dx / L) * q; f = (-V.dy / L) * q; V.moved = true; } } else if (f || r) { const L = Math.hypot(f, r); f /= L; r /= L; V.moved = true; }
-    const yaw = R.me?.yaw ?? 0; const c = Math.cos(yaw); const s = Math.sin(yaw); R.go = { x: c * f + s * r, y: s * f - c * r };
-  };
-  const turn = (dx: number, dy: number, k = 1) => { const q = 0.0066 * k * (V.scope ? 0.42 : 1) * (R.pow >= 0 ? 0.72 : 1); R.look(-dx * q, -dy * q * 0.8); };
-  const press = () => { if (st.phase === 'play') { R.press(); setDown(true); } }; const release = () => { setDown(false); R.fire(); };
-  const sight = (on = !V.scope) => { if (V.scope === on) return; V.scope = on; S.scope(on); buzz(10); }; const special = () => { if (!R.special()) return; buzz(25); };
-  const grab = (e: PointerEvent) => { try { (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); } catch { /* 없어도 된다 */ } };
-  const pad = (e: PointerEvent, type: 'down' | 'move' | 'up') => {
-    const b = (e.currentTarget as HTMLElement).getBoundingClientRect(); const x = e.clientX - b.left; const y = e.clientY - b.top; const mouse = e.pointerType === 'mouse'; if (type === 'down') { e.preventDefault(); grab(e); } if (mouse === touch) setTouch(!mouse);
-    if (mouse) { if (type === 'down') { if (e.button === 2) sight(); else press(); } else if (type === 'up') { if (e.button !== 2) release(); } else { if (V.eye === 1) turn(x - V.ex, y - V.ey, 0.62); V.eye = 1; V.ex = x; V.ey = y; V.edge = x < b.width * 0.05 ? -1 : x > b.width * 0.95 ? 1 : 0; } return; }
-    if (type === 'down') { if (!R.alive && st.phase === 'play') { V.watch = ''; } if (x < b.width * 0.46 && V.pad < 0) { V.pad = e.pointerId; V.ox = x; V.oy = y; V.dx = V.dy = 0; } else if (V.eye < 0) { V.eye = e.pointerId; V.ex = x; V.ey = y; } }
-    else if (type === 'move') { if (e.pointerId === V.pad) { V.dx = x - V.ox; V.dy = y - V.oy; const L = Math.hypot(V.dx, V.dy); if (L > 62) { V.ox += (V.dx * (L - 62)) / L; V.oy += (V.dy * (L - 62)) / L; } if (L > 52) { V.dx *= 52 / L; V.dy *= 52 / L; } } else if (e.pointerId === V.eye) { turn(x - V.ex, y - V.ey); V.ex = x; V.ey = y; } }
-    else { if (e.pointerId === V.pad) { V.pad = -1; V.dx = V.dy = 0; } if (e.pointerId === V.eye) V.eye = -1; }
-  };
-  // 쏘기 단추: 누른 채 밀면 겨눈다
-  const trig = (e: PointerEvent, type: 'down' | 'move' | 'up' | 'off') => { if (type === 'down') { e.preventDefault(); grab(e); V.fire = e.pointerId; V.fx = e.clientX; V.fy = e.clientY; press(); return; } if (e.pointerId !== V.fire) return; if (type === 'move') { turn(e.clientX - V.fx, e.clientY - V.fy); V.fx = e.clientX; V.fy = e.clientY; return; } V.fire = -1; if (type === 'off') { setDown(false); R.cancel(); } else release(); };
-  const keys = useRef<(e: KeyboardEvent, on: boolean) => void>(() => {});
-  keys.current = (e, on) => {
-    if ((e.target as HTMLElement | null)?.closest?.('input,textarea')) return; const k = e.key.toLowerCase(); const map: Record<string, string> = { w: 'f', 'ㅈ': 'f', arrowup: 'f', s: 'b', 'ㄴ': 'b', arrowdown: 'b', a: 'l', 'ㅁ': 'l', d: 'r', 'ㅇ': 'r', arrowleft: 'tl', arrowright: 'tr', r: 'up', 'ㄱ': 'up', f: 'dn', 'ㄹ': 'dn' }; const m = map[k];
-    if (m) { if (on) V.keys.add(m); else V.keys.delete(m); if (on && m !== 'f') setTouch(false); } else if (k === ' ' || k === 'enter') { if ((e.target as HTMLElement | null)?.closest?.('button') && hud.pick) return; if (on && !e.repeat) press(); else if (!on) release(); } else if (k === 'shift' || k === 'q' || k === 'ㅂ') { if (on && !e.repeat) sight(); } else if (k === 'e' || k === 'ㄷ' || k === 'control') { if (on && !e.repeat) special(); } else return; e.preventDefault();
-  };
-  useEffect(() => {
-    const a = (e: KeyboardEvent) => keys.current(e, true); const b = (e: KeyboardEvent) => keys.current(e, false); const off = () => { V.keys.clear(); V.pad = V.eye = V.fire = -1; V.dx = V.dy = V.edge = 0; R.cancel(); setDown(false); }; window.addEventListener('keydown', a); window.addEventListener('keyup', b); window.addEventListener('blur', off); document.addEventListener('visibilitychange', off);
-    return () => { window.removeEventListener('keydown', a); window.removeEventListener('keyup', b); window.removeEventListener('blur', off); document.removeEventListener('visibilitychange', off); };
-  }, []);
+  const { hands, spin, down, setDown, touch, sight, special, pad, trig } = useHands(R, V, () => st.phase === 'play', () => hud.pick);
 
   // ── 일어난 일 ──
   const near = (x: number, y: number) => 1 / (1 + ((x - V.x) ** 2 + (y - V.y) ** 2) / 110);
@@ -188,10 +163,10 @@ function Battle(p: P & { onHelp: () => void }) {
     if (T < 0 && c <= 3 && c < V.count) { V.count = c; M.count(c); big(String(c)); } else if (T >= 0 && V.count > 0) { V.count = 0; if (T < 1_500) { M.green(); big('발사!'); buzz(60); } }
     const all0 = Math.max(0, (st.endAt - st.goAt - T) / 1000); const sec = Math.ceil(all0); if (st.phase === 'play' && sec <= 5 && sec > 0 && sec < V.left) M.hurry(sec); if (st.phase === 'play' && sec === 30 && V.left > 30 && st.s.mode === 'score') { big('30초!'); M.rushBell(); } V.left = sec;
     if (live) {
-      const k = dt / 1000; const spin = (V.keys.has('tr') ? 1 : 0) - (V.keys.has('tl') ? 1 : 0) + V.edge; if (spin) R.look(-spin * k * (V.scope ? 0.7 : 2.1), 0); const nod = (V.keys.has('up') ? 1 : 0) - (V.keys.has('dn') ? 1 : 0); if (nod) R.look(0, nod * k * 0.8); hands(); R.step(T);
+      spin(dt); hands(); R.step(T);
     }
     const all = R.seen(Math.max(0, T)); const mine = all.find((x) => x.seat === me);
-    for (const x of all) { let m = V.mv.get(x.seat); if (!m) { m = { face: st.participants.indexOf(x.seat), color: hex(colorOf(st, players, x.seat)), kick: 0, flash: 0, bob: 0, pitch: 0, roll: 0, z: x.z, deadAt: -1e9, v: 0, seen: -1e9, shot: -1e9, hp: x.hp }; V.mv.set(x.seat, m); } const q = Math.min(1, dt / 90); m.z = x.air || Math.abs(x.z - m.z) > 1.6 ? x.z : m.z + (x.z - m.z) * q; m.kick = Math.max(0, m.kick - dt / 230); m.flash = Math.max(0, m.flash - dt / 170); m.bob += x.v * dt * 0.011; const a = (x.v - m.v) * 0.045; const cx = Math.cos(x.a) * 0.45; const cy = Math.sin(x.a) * 0.45; const G = (dx: number, dy: number) => (x.air ? 0 : groundAt(R.land, x.x + dx, x.y + dy)); const lean = (d: number) => Math.max(-0.42, Math.min(0.42, d * 0.42)); m.pitch += (Math.max(-0.13, Math.min(0.13, a + (x.air ? 0.12 : 0))) + lean(G(cx, cy) - G(-cx, -cy)) - m.pitch) * q * 0.6; m.roll += (lean(G(-cy, cx) - G(cy, -cx)) - m.roll) * q * 0.6; m.v += (x.v - m.v) * q * 0.5; if (x.dead) { if (m.hp > 0) { m.hp = 0; m.deadAt = V.sc?.t ?? 0; if (T > 0 && near(x.x, x.y) > 0.08) { V.sc?.boom(x.x, x.y, x.z + 0.3, 2.1, false, false); if (x.seat !== me) S.boom(2, near(x.x, x.y) * 0.8, false); } } } else m.hp = Math.max(1, x.hp); }
+    for (const x of all) { let m = V.mv.get(x.seat); if (!m) { m = { face: st.participants.indexOf(x.seat), color: hex(colorOf(st, players, x.seat)), kick: 0, flash: 0, bob: 0, pitch: 0, roll: 0, z: x.z, deadAt: -1e9, v: 0, seen: -1e9, shot: -1e9, hp: x.hp }; V.mv.set(x.seat, m); } rideOn(m, x, R.land, dt); if (x.dead) { if (m.hp > 0) { m.hp = 0; m.deadAt = V.sc?.t ?? 0; if (T > 0 && near(x.x, x.y) > 0.08) { V.sc?.boom(x.x, x.y, x.z + 0.3, 2.1, false, false); if (x.seat !== me) S.boom(2, near(x.x, x.y) * 0.8, false); } } } else m.hp = Math.max(1, x.hp); }
     if (mine) { V.x = mine.x; V.y = mine.y; V.z = V.mv.get(me)!.z; } if (R.events.length) { const l = R.events; R.events = []; say(l, all); }
     V.shake = Math.max(0, V.shake - dt * 0.022); V.lens += ((V.scope ? 1 : 0) - V.lens) * Math.min(1, dt / 70); const dg = live && st.phase === 'play' && T > 0 ? R.danger(T) : null; if (dg && V.ms - V.warnAt > 750) { V.warnAt = V.ms; M.siren(); }
     // 단추 둘레의 남은 때

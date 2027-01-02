@@ -2,6 +2,7 @@
 // 게임 고르기와 규칙 바꾸기는 아래에서 올라오는 큰 판(LobbySheet)에서 한다.
 import type { Meta, Player, ChatMsg } from '../net/room';
 import { GAME_LIST, RULES_VERSION } from '../engine/registry';
+import { oldPhones } from '../version';
 import { hostSeatOf } from '../net/takeover';
 import { Seat } from './Seat';
 import { MAX_PLAYERS } from '../net/room';
@@ -65,6 +66,8 @@ export function Lobby(props: {
   const notReady = humans.filter(([seat, p]) => seat !== mySeat && !p.ready);
   const waiting = humans.filter(([seat, p]) => seat !== crown && !p.ready);
   const rulesMismatch = humans.some(([, p]) => p.rulesVersion !== undefined && p.rulesVersion !== RULES_VERSION);
+  const old = rulesMismatch ? oldPhones(humans) : [];
+  const mismatchText = old.length ? `${old.map((seat) => shortName(names[seat] ?? '')).join(', ')} 폰이 예전 버전이에요. 그 폰을 새로고침하면 시작할 수 있어요.` : '앱 버전이 다른 폰이 있어요. 모두 새로고침한 뒤 시작해요.';
   const game = GAME_LIST.find((g) => g.id === meta.game) ?? GAME_LIST[0];
   const canStart = isHost && seated.length >= 1 && notReady.length === 0 && !rulesMismatch && game.ready;
   // 「＋ NPC」를 누르면 난이도 고르기가 나온다
@@ -177,7 +180,7 @@ export function Lobby(props: {
         {isHost && props.onFest && <FestButton onOpen={() => setSheet('fest')} />}
         <RulesCard rows={phone ? rows.filter((r) => !picksGame(r.def)) : rows} canEdit={isHost} onOpen={() => setSheet('rules')}
           extra={[...cardFacts, ...(isHost && meta.approvalInLobby ? ['들어올 때 승인'] : [])]} />
-        {rulesMismatch && <div class="notice">앱 버전이 다른 폰이 있어요. 모두 새로고침한 뒤 시작해요.</div>}
+        {rulesMismatch && <div class="notice">{mismatchText}</div>}
         <div class="actions">
           {me?.role === 'spectator' ? (
             <button class="btn big" disabled={props.requested} onClick={props.onRequestSit}>
@@ -228,7 +231,7 @@ export function Lobby(props: {
       )}
       {sheet === 'fest' && isHost && props.onFest && (
         <FestSheet can={seated.length >= 1 && notReady.length === 0 && !rulesMismatch} alone={seated.length < 2}
-          waiting={rulesMismatch ? '앱 버전이 다른 폰이 있어요. 모두 새로고침한 뒤 시작해요.' : seated.length ? `${notReady.map(([seat]) => shortName(names[seat] ?? '')).join(', ')} 준비를 기다리고 있어요` : '한 사람은 앉아야 해요'}
+          waiting={rulesMismatch ? mismatchText : seated.length ? `${notReady.map(([seat]) => shortName(names[seat] ?? '')).join(', ')} 준비를 기다리고 있어요` : '한 사람은 앉아야 해요'}
           onStart={(len, opts) => { setSheet(null); props.onFest!(len, opts); }} onClose={() => setSheet(null)} />
       )}
       {sheet === 'rules' && (
