@@ -94,10 +94,10 @@ export interface BodyState extends BaseState {
 export type BodyAction =
   | { type: 'move'; seat: string } | { type: 'mix' } | { type: 'begin' }
   | { type: 'go'; level: Level }
-  /** 맞혔다 · 통과. n 은 몇 번째 낱말인지: 두 사람이 같이 눌러도 한 번만 센다 */
-  | { type: 'hit'; n: number; who?: string } | { type: 'pass'; n: number }
+  /** 맞혔다 · 통과. n 은 몇 번째 낱말인지: 두 사람이 같이 눌러도 한 번만 센다. seat 은 저마다일 때 맞힌 사람 (who 라고 쓰면 안 된다: net/clean.ts) */
+  | { type: 'hit'; n: number; seat?: string } | { type: 'pass'; n: number }
   /** 차례가 끝난 뒤 잘못 누른 것 고치기 */
-  | { type: 'fix'; i: number; ok: boolean; who?: string }
+  | { type: 'fix'; i: number; ok: boolean; seat?: string }
   | { type: 'next' };
 
 // ═══ 도우미 ═══
@@ -249,7 +249,7 @@ export const bodytalk: GameRules<BodyState, BodyAction, Partial<BodySettings>> =
       case 'hit':
       case 'pass': {
         if (!(seat === st.actor || seat === st.judge)) return { error: '몸짓하는 사람과 누르는 사람만 눌러요' };
-        const who = a.type === 'hit' && !isTeam(st) ? String(a.who ?? '') : '';
+        const who = a.type === 'hit' && !isTeam(st) ? String(a.seat ?? '') : '';
         if (a.type === 'hit' && !isTeam(st) && !guessersOf(st).includes(who)) return { error: '맞힌 사람을 골라 주세요' };
         // 끝나는 순간에 엇갈려 왔다
         if (st.phase === 'review' && a.type === 'hit' && a.n === st.n && now - st.phaseAt <= LATE_MS) return { ...st, done: st.done.map((d) => (d.last ? { ...d, ok: true, who } : d)) };
@@ -259,7 +259,7 @@ export const bodytalk: GameRules<BodyState, BodyAction, Partial<BodySettings>> =
       }
       case 'fix': {
         const d = st.done[a.i]; if (st.phase !== 'review' || !d) return st;
-        const who = a.ok && !isTeam(st) ? String(a.who ?? '') : ''; if (a.ok && !isTeam(st) && !guessersOf(st).includes(who)) return { error: '맞힌 사람을 골라 주세요' };
+        const who = a.ok && !isTeam(st) ? String(a.seat ?? '') : ''; if (a.ok && !isTeam(st) && !guessersOf(st).includes(who)) return { error: '맞힌 사람을 골라 주세요' };
         return { ...st, done: st.done.map((x, i) => (i === a.i ? { ...x, ok: !!a.ok, who } : x)), deadline: Math.max(st.deadline, now + 10_000) };
       }
       case 'next': return st.phase === 'review' ? startTurn(settle(st, now), ctx) : st;

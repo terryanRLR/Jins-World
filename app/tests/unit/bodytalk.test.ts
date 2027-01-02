@@ -26,7 +26,7 @@ class Body {
   team() { if (this.st.phase === 'team') expect(this.act(this.st.participants[0], { type: 'begin' })).toBeNull(); return this; }
   /** 몸짓을 시작한 데까지 */
   play(level: Level = 1) { this.team(); expect(this.act(this.st.actor, { type: 'go', level })).toBeNull(); return this.until('play', 5_000); }
-  hit(seat = this.st.judge || this.st.actor, who = this.st.s.side === 'each' ? guessersOf(this.st)[0] : undefined) { return this.act(seat, { type: 'hit', n: this.st.n, ...(who ? { who } : {}) }); }
+  hit(seat = this.st.judge || this.st.actor, who = this.st.s.side === 'each' ? guessersOf(this.st)[0] : undefined) { return this.act(seat, { type: 'hit', n: this.st.n, ...(who ? { seat: who } : {}) }); }
   next() { this.until('review'); expect(this.act(this.st.actor, { type: 'next' })).toBeNull(); return this; }
 }
 
@@ -91,7 +91,7 @@ describe('누르기', () => {
 describe('점수', () => {
   it('저마다: 몸짓한 사람과 맞힌 사람이 같이 받고, 어려울수록 많이 받는다', () => {
     const b = new Body(P('ABC')); expect(b.st.s.side).toBe('each'); const turns: number[] = [];
-    for (const lv of [0, 1, 2] as const) { b.play(lv); const me = b.st.actor; const [x, y] = guessersOf(b.st); const was = { ...b.st.points }; b.hit(me, x); b.hit(me, x); b.hit(me, y); expect(b.act(me, { type: 'hit', n: b.st.n, who: me })).toMatch(/골라/); expect(b.act(me, { type: 'hit', n: b.st.n })).toMatch(/골라/); b.next(); const p = LEVELS[lv].pts; expect([b.st.points[me] - was[me], b.st.points[x] - was[x], b.st.points[y] - was[y]]).toEqual([3 * p, 2 * p, p]); turns.push(lv); }
+    for (const lv of [0, 1, 2] as const) { b.play(lv); const me = b.st.actor; const [x, y] = guessersOf(b.st); const was = { ...b.st.points }; b.hit(me, x); b.hit(me, x); b.hit(me, y); expect(b.act(me, { type: 'hit', n: b.st.n, seat: me })).toMatch(/골라/); expect(b.act(me, { type: 'hit', n: b.st.n })).toMatch(/골라/); b.next(); const p = LEVELS[lv].pts; expect([b.st.points[me] - was[me], b.st.points[x] - was[x], b.st.points[y] - was[y]]).toEqual([3 * p, 2 * p, p]); turns.push(lv); }
     expect(b.st.phase).toBe('final'); expect(b.st.log.at(-1)).toMatchObject({ kind: 'btwin' });
   });
   it('두 편: 이긴 편이 모두 1등이다. 비기면 모두 비긴다', () => {
@@ -145,7 +145,7 @@ describe('드나드는 사람', () => {
       for (; i < 9_000 && b.st.phase !== 'final'; i++) {
         b.run(500); const x = 'ABCDEFG'[rnd(7)]; const k = rnd(60);
         if (k === 0) b.seats = b.seats.some((s) => s.id === x) ? b.seats.filter((s) => s.id !== x) : [...b.seats, human(x)]; if (k === 1) b.seats = b.seats.map((s) => (s.id === x ? { ...s, awayMs: s.awayMs ? 0 : 60_000 } : s));
-        if (k > 40) b.act(x, ([{ type: 'go', level: rnd(3) }, { type: 'hit', n: b.st.n, who: 'ABCDEFG'[rnd(7)] }, { type: 'pass', n: b.st.n }, { type: 'next' }, { type: 'begin' }, { type: 'mix' }, { type: 'move', seat: x }, { type: 'fix', i: rnd(4), ok: !!rnd(2), who: 'A' }] as BodyAction[])[rnd(8)]);
+        if (k > 40) b.act(x, ([{ type: 'go', level: rnd(3) }, { type: 'hit', n: b.st.n, seat: 'ABCDEFG'[rnd(7)] }, { type: 'pass', n: b.st.n }, { type: 'next' }, { type: 'begin' }, { type: 'mix' }, { type: 'move', seat: x }, { type: 'fix', i: rnd(4), ok: !!rnd(2), seat: 'A' }] as BodyAction[])[rnd(8)]);
         if (b.st.phase === 'play') { expect(b.st.word).toBeGreaterThanOrEqual(0); if (b.st.s.side === 'team') for (const g of guessersOf(b.st)) expect(bodytalk.privateView(b.st, g)).toBeNull(); }
         if (b.seats.filter((s) => s.role === 'player').length < 2 && b.st.phase === 'wait') b.seats = P('ABCDEF');
       }
@@ -171,7 +171,7 @@ describe('폰 하나 모드', () => {
     for (let i = 0; i < 5_000 && (s.full as Any).phase !== 'final'; i++) {
       const st = s.full as unknown as BodyState; const who = pendingHumans(s)[0];
       if (who) { const t = s.clock; stood.add(st.phase); s = advance(s, 60_000); expect(s.clock).toBe(t); s = ok(act(s, who, st.phase === 'team' ? { type: 'begin' } : st.phase === 'ready' ? { type: 'go', level: i % 3 } : { type: 'next' })); continue; }
-      if (st.phase === 'play' && i % 7 === 0) { const g = guessersOf(st)[0]; s = ok(act(s, st.actor, { type: 'hit', n: st.n, ...(st.s.side === 'each' ? { who: g } : {}) })); hits++; } else s = advance(s, 1_000);
+      if (st.phase === 'play' && i % 7 === 0) { const g = guessersOf(st)[0]; s = ok(act(s, st.actor, { type: 'hit', n: st.n, ...(st.s.side === 'each' ? { seat: g } : {}) })); hits++; } else s = advance(s, 1_000);
       if ((s.full as Any).phase === 'play') { const v = viewOf(s, (s.full as Any).actor) as Any; expect(v.mine?.word ?? v.word ?? (s.full as Any).word).toBe((s.full as Any).word); }
     }
     expect((s.full as Any).phase).toBe('final'); expect(hits).toBeGreaterThan(n); expect([...stood].sort()).toEqual(n >= 4 ? ['ready', 'review', 'team'] : ['ready', 'review']);

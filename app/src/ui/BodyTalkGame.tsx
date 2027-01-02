@@ -180,7 +180,7 @@ export function BodyTalkGame(props: {
         <ul>{st.done.map((d, i) => { const w = bodyWord(d.w); return w && (
           <li key={i} class={d.ok ? 'ok' : ''}>
             <button onClick={() => pickWho(i)} disabled={!iPlay && !one} aria-label={`${w.text}, ${d.ok ? '맞힘' : '못 맞힘'}, 눌러서 고치기`}><i>{w.emoji}</i><b>{w.text}</b><em>{d.ok ? (team ? '⭕' : `⭕ ${call(d.who)}`) : d.last ? '⌛ 시간 끝' : '⏭ 통과'}</em></button>
-            {fix === i && <div class="bt-fix">{gs.map((x) => <button key={x} class="btn small" onClick={() => { setFix(-1); send({ type: 'fix', i, ok: true, who: x }); }}>{call(x)}</button>)}<button class="btn small ghost" onClick={() => { setFix(-1); send({ type: 'fix', i, ok: false }); }}>못 맞혔어요</button></div>}
+            {fix === i && <div class="bt-fix">{gs.map((x) => <button key={x} class="btn small" onClick={() => { setFix(-1); send({ type: 'fix', i, ok: true, seat: x }); }}>{call(x)}</button>)}<button class="btn small ghost" onClick={() => { setFix(-1); send({ type: 'fix', i, ok: false }); }}>못 맞혔어요</button></div>}
           </li>); })}</ul>
         <small>잘못 눌렀으면 낱말을 눌러서 고쳐요</small>
       </div>
@@ -199,7 +199,7 @@ export function BodyTalkGame(props: {
       </div>
     ) : (
       <div class="bt-press each">
-        <div class={`bt-who n${Math.min(8, gs.length)}`}>{gs.map((x) => players[x] && <button key={x} class="btn bt-hit" disabled={!live} onClick={() => props.onAction({ type: 'hit', n: st.n, who: x })} aria-label={`${iga(nm(x))} 맞혔어요`}><Avatar avatar={players[x].avatar} size={44} ring={players[x].color} /><b>{nm(x)}</b></button>)}</div>
+        <div class={`bt-who n${Math.min(8, gs.length)}`}>{gs.map((x) => players[x] && <button key={x} class="btn bt-hit" disabled={!live} onClick={() => props.onAction({ type: 'hit', n: st.n, seat: x })} aria-label={`${iga(nm(x))} 맞혔어요`}><Avatar avatar={players[x].avatar} size={44} ring={players[x].color} /><b>{nm(x)}</b></button>)}</div>
         <button class="btn bt-pass" disabled={!live || passesLeft(st) <= 0} onClick={() => props.onAction({ type: 'pass', n: st.n })}>통과</button>
       </div>
     );

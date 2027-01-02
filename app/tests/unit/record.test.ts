@@ -147,7 +147,7 @@ describe('배틀칩이 없는 게임도 적는다', () => {
     const r = GAMES.bodytalk;
     for (const ids of ['abc', 'abcd']) {
       const seats = [...ids].map((id) => ({ id, isNpc: false, role: 'player' as const, awayMs: 0, brb: false })); let st = r.init(r.defaultSettings, { now: 0, seats }, 5) as St & { phase: string; round: number; actor: string; judge: string; n: number };
-      for (let now = 500; st.phase !== 'final' && now < 3_600_000; now += 500) { st = ((r.tick(st, { now, seats }) as St | null) ?? st) as typeof st; if (st.phase === 'play' && st.round === 1 && st.n === 1) st = r.apply(st, st.judge || st.actor, { type: 'hit', n: 1, who: [...ids].find((x) => x !== st.actor) }, { now, seats }) as typeof st; }
+      for (let now = 500; st.phase !== 'final' && now < 3_600_000; now += 500) { st = ((r.tick(st, { now, seats }) as St | null) ?? st) as typeof st; if (st.phase === 'play' && st.round === 1 && st.n === 1) st = r.apply(st, st.judge || st.actor, { type: 'hit', n: 1, seat: [...ids].find((x) => x !== st.actor) }, { now, seats }) as typeof st; }
       const e = gameEntry(st, 1)!; expect(e.game).toBe('bodytalk'); expect(Object.keys(e.pts!).sort()).toEqual([...ids]); expect(e.win).toHaveLength(2); // 몸짓한 사람과 맞힌 사람 · 이긴 편 둘
     }
   });
