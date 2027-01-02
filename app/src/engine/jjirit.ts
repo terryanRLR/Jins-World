@@ -1,7 +1,7 @@
 // 찌릿! 통했다 (오빠가 고름 2027-01-02, 후보 4번): 주제를 보고 짝이랑 같은 낱말을 몰래 쓰면 둘 사이에 실이 이어진다.
 // 바닐라 = 여섯 판, 30초. 첫 번에 통하면 3점. 안 통한 짝은 서로 쓴 것을 보고 한 번 더 써서, 통하면 1점. 온 가족 실이 다 이어지면 모두 3점 더!
 // 짝은 판마다 바뀐다: 가장 적게 만난 사람끼리. 홀수면 한 팀은 셋이고, 셋 가운데 둘만 통하면 남은 한 사람은 첫소리만 보고 따라온다.
-// 띄어쓰기 · 잘못 친 글자 · 「티비와 텔레비전」은 같은 말로 본다 (sameWord). 그래도 놓친 것은 가족이 「같은 말!」로 이어 준다 (짝이 아닌 사람 하나를 넣어 둘이 누르면).
+// 띄어쓰기 · 잘못 친 글자 · 「티비와 텔레비전」은 같은 말로 본다 (sameWord). 그래도 놓친 것은 가족이 「봐주자!」로 이어 준다 (짝이 아닌 사람 하나를 넣어 둘이 누르면).
 // 폰 하나 모드(one)는 쓰지 않고 외친다: 「하나, 둘, 셋」 하고 둘이 같이 말한 다음, 통했는지 누른다.
 // 숨은 정보: 열기 전에 쓴 낱말. NPC 도 짝이 쓴 것은 공개된 다음에만 안다.
 import { FACE_TOPICS, HEART_TOPICS, canon, known } from '../data/heartTopics';
@@ -29,7 +29,7 @@ export const OPEN_MS = 950;
 export const LEAD_MS = 500;
 export const SHOW_MS = 3_600;
 export const RESULT_MS = 8_200;
-/** 「같은 말!」을 누가 눌렀으면 적어도 이만큼 더 보여 준다 */
+/** 「봐주자!」를 누가 눌렀으면 적어도 이만큼 더 보여 준다 */
 export const VOTE_MS = 4_000;
 /** 폰 하나 모드: 생각할 시간과 하나 둘 셋 */
 export const THINK_MS = 6_000;
@@ -73,7 +73,7 @@ export interface JjiritState extends BaseState {
   hit: Record<string, number>;
   /** 팀마다 통한 말 ('' 이면 아직) */
   said: string[];
-  /** 팀 번호 → 「같은 말!」을 누른 사람 */
+  /** 팀 번호 → 「봐주자!」를 누른 사람 */
   votes: Record<string, string[]>;
   /** NPC 와 자리 비운 사람이 쓸 때 (시작부터 ms, 숨은 정보) */
   npcDue: Record<string, number>;
@@ -81,7 +81,7 @@ export interface JjiritState extends BaseState {
   wrap: number;
   gain: Record<string, number>;
   points: Record<string, number>;
-  /** 「같은 말!」로 첫 번에 다 이어져서 바로 결과로 왔다: 벌써 다 열어 봤으니 다시 안 연다 */
+  /** 「봐주자!」로 첫 번에 다 이어져서 바로 결과로 왔다: 벌써 다 열어 봤으니 다시 안 연다 */
   quick: boolean;
   /** 이번 판에 온 가족 실이 다 이어졌나 */
   all: boolean;
@@ -260,7 +260,7 @@ function link(st: JjiritState): JjiritState {
   });
   return { ...st, hit, said };
 }
-/** 점수를 (다시) 셈한다. 「같은 말!」로 뒤늦게 이어져도 처음부터 다시 셈하니 두 번 더해지지 않는다 */
+/** 점수를 (다시) 셈한다. 「봐주자!」로 뒤늦게 이어져도 처음부터 다시 셈하니 두 번 더해지지 않는다 */
 function score(st: JjiritState, now: number): JjiritState {
   const points = { ...st.points }; for (const [x, n] of Object.entries(st.gain)) points[x] = (points[x] ?? 0) - n;
   const all = st.participants.length >= ALL_MIN && st.s.one !== 'on' && st.groups.every((g) => groupDone(g, st.hit)); const gain: Record<string, number> = {};
@@ -293,7 +293,7 @@ function finish(st: JjiritState, now: number): JjiritState {
   return { ...st, phase: 'final', phaseAt: now, deadline: 0, log: pushLog(st.log, { at: now, kind: 'jjwin', seats: top.length < list.length ? top : [], n: best }) };
 }
 
-/** 「같은 말!」을 누를 수 있는 팀인가: 쓴 말이 둘 이상이고, 아직 다 안 이어졌고, 말이 다 보인다 (셋 가운데 둘만 통해서 한 번 더 할 팀은 말을 가려 두었다) */
+/** 「봐주자!」를 누를 수 있는 팀인가: 쓴 말이 둘 이상이고, 아직 다 안 이어졌고, 말이 다 보인다 (셋 가운데 둘만 통해서 한 번 더 할 팀은 말을 가려 두었다) */
 export function canVote(st: Pick<JjiritState, 'phase' | 'kind' | 'groups' | 'hit' | 'words' | 's'>, g: number): boolean {
   const list = st.groups[g] ?? [];
   if (st.kind === 'face' || st.s.one === 'on' || groupDone(list, st.hit)) return false;

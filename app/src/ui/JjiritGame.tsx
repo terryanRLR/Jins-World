@@ -41,13 +41,13 @@ export function rulesText(st: Pick<JjiritView, 's' | 'total'>): string[] {
     `짝도 같은 낱말을 썼으면 실이 찌릿! 첫 번에 통하면 ${POINTS[0]}점이에요.`,
     ...(again ? [`안 통했으면 서로 쓴 것을 보고 한 번 더 써요. 이때 통하면 ${POINTS[1]}점이에요.`] : []),
     `온 가족 실이 다 이어지면 모두 ${ALL_BONUS}점 더! (네 명부터)`,
-    '띄어쓰기나 글자 하나 틀린 것은 같은 말로 봐요. 그래도 놓쳤으면 「같은 말!」을 둘이 눌러요. 짝이 아닌 사람이 한 명은 눌러야 해요.',
+    '띄어쓰기나 글자 하나 틀린 것은 같은 말로 봐요. 그래도 놓쳤으면 「봐주자!」를 둘이 눌러요. 짝이 아닌 사람이 한 명은 눌러야 해요.',
     '사람이 홀수면 한 팀은 셋이에요. 둘만 통하면 남은 한 사람이 첫소리를 보고 따라와요.',
     '글자 쓰기가 어려우면 「보기에서 고르기」를 눌러요.',
   ];
 }
 
-const CARDS_KEY = 'jw-jj-cards';
+const CARDS_KEY = 'jw.jjcards';
 const loadCards = () => { try { return localStorage.getItem(CARDS_KEY) === '1'; } catch { return false; } };
 const saveCards = (on: boolean) => { try { localStorage.setItem(CARDS_KEY, on ? '1' : '0'); } catch { /* 못 적어도 된다 */ } };
 
@@ -74,7 +74,7 @@ interface Table {
   players: Record<string, Player>; names: Record<string, string>; away: Record<string, boolean>; bubbles: Record<string, ChatMsg>; mySeat: string; hostSeat?: string;
 }
 /** 한 사람: 얼굴과 이름. id 를 붙여 두어 던지기 · 말풍선 · 승자 연출이 이 자리를 찾는다 */
-function Who(props: { t: Table; seat: string; size: number; mark?: string; ring?: boolean; sub?: ComponentChildren; children?: ComponentChildren; plain?: boolean }) {
+function Who(props: { t: Table; seat: string; size: number; mark?: string; ring?: boolean; plus?: number; children?: ComponentChildren; plain?: boolean }) {
   const { t, seat, size } = props; const p = t.players[seat]; const press = useLongPress(seat);
   if (!p) return <div class="jj-who gone"><Avatar avatar={{ face: '👋', bg: '#868e96', acc: '' }} size={size} dim /><b>나간 사람</b>{props.children}</div>;
   const off = t.away[seat] || p.brb;
@@ -83,10 +83,10 @@ function Who(props: { t: Table; seat: string; size: number; mark?: string; ring?
       <Bubble msg={t.bubbles[seat]} deco={p.deco} color={p.color} />
       <span class="jj-face" {...press}>
         {!props.plain && <SeatFire seat={seat} />}
-        <Avatar avatar={p.avatar} size={size} dim={off} ring={props.ring ? '#ffe066' : p.color} badge={p.brb ? '🚽' : off ? '💤' : p.isNpc ? '🤖' : undefined} />
-        {props.mark && <i class="jj-mark">{props.mark}</i>}
+        <Avatar avatar={p.avatar} size={size} dim={off} ring={props.ring ? '#ffe066' : p.color} badge={p.brb ? '🚽' : off ? '💤' : p.isNpc && !props.plain ? '🤖' : undefined} />
+        {props.plus ? <em class="jj-plus">+{props.plus}</em> : props.mark && <i class="jj-mark">{props.mark}</i>}
       </span>
-      <b style={{ color: p.color }}>{t.hostSeat === seat && <span title="방장">👑</span>}{seat === t.mySeat ? '나' : shortName(t.names[seat] ?? '?')}{props.sub}</b>
+      <b style={{ color: p.color }}>{t.hostSeat === seat && <span title="방장">👑</span>}{seat === t.mySeat ? '나' : shortName(t.names[seat] ?? '?')}</b>
       {props.children}
     </div>
   );
@@ -97,7 +97,7 @@ function Word(props: { t: Table; face: boolean; text: string; open: boolean; on?
   const { t, text, open } = props; const p = props.face ? t.players[text] : undefined; const long = text.length > 8 ? ' s' : text.length > 5 ? ' m' : '';
   if (!open) return <span class="jj-word back" aria-label="아직 안 열었어요">?</span>;
   if (!text) return <span class="jj-word none">못 썼어요</span>;
-  return <span class={`jj-word${props.on ? ' on' : ''}${p ? '' : long}`}>{p ? <><Avatar avatar={p.avatar} size={24} /> {text === t.mySeat ? '나' : shortName(t.names[text] ?? '?')}</> : text}</span>;
+  return <span class={`jj-word${props.on ? ' on' : ''}${p ? ' m' : long}`}>{p ? <><Avatar avatar={p.avatar} size={24} /> {text === t.mySeat ? '나' : shortName(t.names[text] ?? '?')}</> : text}</span>;
 }
 
 /** 통한 사람끼리 붙게 줄을 세운다 */
@@ -111,12 +111,13 @@ function Row(props: { st: JjiritView; t: Table; g: string[]; words: Record<strin
   return (
     <li class={`jj-row n${list.length}${open ? ' open' : ''}${props.fresh ? ' fresh' : ''}${done ? ' hit' : ''}${props.g.includes(t.mySeat) ? ' mine' : ''}`}>
       {list.flatMap((x, i) => [
-        i > 0 && <Thread key={`y${i}`} state={yarn(list[i - 1], x)}>{i === 1 && props.vote}</Thread>,
-        <Who key={x} t={t} seat={x} size={list.length > 2 ? 36 : 40} ring={open && !!st.hit[x]} mark={props.waiting && !st.hit[x] ? (st.done[x] ? '✅' : '✍️') : undefined}
-          sub={props.gain && st.gain[x] ? <em class="jj-plus">+{st.gain[x]}</em> : null}>
+        i > 0 && <Thread key={`y${i}`} state={yarn(list[i - 1], x)}>{list.length === 2 && props.vote}</Thread>,
+        <Who key={x} t={t} seat={x} size={list.length > 2 || st.groups.length > 3 ? 34 : 40} ring={open && !!st.hit[x]} mark={props.waiting && !st.hit[x] ? (st.done[x] ? '✅' : '✍️') : undefined}
+          plus={props.gain ? st.gain[x] : undefined}>
           <Word t={t} face={face} text={words[x] ?? ''} open={open} on={!!st.hit[x]} />
         </Who>,
       ])}
+      {list.length > 2 && props.vote && <div class="jj-vote">{props.vote}</div>}
     </li>
   );
 }
@@ -218,7 +219,7 @@ export function JjiritGame(props: Table & {
     const left = st.deadline - now; const hs = [3, 2, 1].map((n) => playLater(() => { S.count(n); buzz(30); }, left - (n * COUNT_MS) / 3)); hs.push(playLater(() => { S.count(0); buzz(90); }, left)); return () => hs.forEach(stopLater);
   }, [phase, key]);
   const opened = useOpened(st, now, mySeat);
-  // 온 가족이 다 이어졌다: 마지막 실까지 열린 다음에, 또는 「같은 말!」로 마지막 실이 이어졌을 때
+  // 온 가족이 다 이어졌다: 마지막 실까지 열린 다음에, 또는 「봐주자!」로 마지막 실이 이어졌을 때
   const tied = !!st && phase === 'result' && st.all && opened >= openGroups(st).length; const met = useRef(tied);
   useEffect(() => { if (tied && !met.current) { Z.allTied(); buzz([60, 50, 60, 50, 160]); } met.current = tied; }, [tied]);
 
@@ -244,7 +245,7 @@ export function JjiritGame(props: Table & {
     ])}</div>
   );
   const rest = (marks: boolean) => { const list = st.groups.filter((_, i) => i !== gi); return list.length > 0 && (
-    <div class="jj-rest" aria-label="다른 짝">{list.map((g) => <div key={g.join()} class={`jj-pod n${g.length}`}>{g.flatMap((x, i) => [i > 0 && <Thread key={`y${i}`} state={st.hit[g[i - 1]] && st.hit[x] ? 'hit' : 'slack'} />, <Who key={x} t={t} seat={x} size={30} plain mark={marks && !st.hit[x] && st.done[x] ? '✅' : undefined} />])}</div>)}</div>
+    <div class={`jj-rest${list.length > 2 ? ' many' : ''}`} aria-label="다른 짝">{list.map((g) => <div key={g.join()} class={`jj-pod n${g.length}`}>{g.flatMap((x, i) => [i > 0 && <Thread key={`y${i}`} state={st.hit[g[i - 1]] && st.hit[x] ? 'hit' : 'slack'} />, <Who key={x} t={t} seat={x} size={30} plain mark={marks && !st.hit[x] && st.done[x] ? '✅' : undefined} />])}</div>)}</div>
   ); };
   const score = my && <span class="jj-me-pts">⭐ {st.points[mySeat] ?? 0}</span>;
 
@@ -255,7 +256,7 @@ export function JjiritGame(props: Table & {
     const count = phase === 'play' && left <= COUNT_MS ? Math.max(1, Math.ceil(left / (COUNT_MS / 3))) : 0; const over = phase === 'result';
     body = (
       <div class="jj-one">
-        <div class={`jj-pair big n${g.length}`}>{g.flatMap((x, i) => [i > 0 && <Thread key={`y${i}`} state={over ? (hit ? 'hit' : 'miss') : phase === 'ready' ? 'slack' : 'tight'} />, <Who key={x} t={{ ...t, mySeat: '' }} seat={x} size={72} sub={over && st.gain[x] ? <em class="jj-plus">+{st.gain[x]}</em> : null} />])}</div>
+        <div class={`jj-pair big n${g.length}`}>{g.flatMap((x, i) => [i > 0 && <Thread key={`y${i}`} state={over ? (hit ? 'hit' : 'miss') : phase === 'ready' ? 'slack' : 'tight'} />, <Who key={x} t={{ ...t, mySeat: '' }} seat={x} size={72} plus={over ? st.gain[x] : undefined} />])}</div>
         {phase === 'ready' ? <div class="jj-say"><b>이번 짝!</b><span>곧 주제가 나와요</span></div> : <>
           {topic}
           {phase === 'play' ? (count ? <div key={count} class="jj-count">{['', '셋!', '둘', '하나'][count]}</div> : <div class="jj-say"><b>{st.turn === 2 ? '한 번 더!' : '속으로 떠올려요'}</b><span>{st.turn === 2 ? '방금 들은 말을 생각하면서' : '「하나, 둘, 셋!」 하면 둘이 같이 크게!'}</span></div>)
@@ -291,7 +292,7 @@ export function JjiritGame(props: Table & {
     const list = openGroups(st); const end = st.phase === 'result'; const all = opened >= list.length; const people = st.participants.filter((x) => players[x] && !players[x].isNpc);
     const vote = (i: number) => {
       if (!canVote(st, i) || !st.participants.includes(mySeat)) return null; const v = st.votes[i] ?? []; const on = v.includes(mySeat); const need = Math.min(2, people.length);
-      return <button class={`jj-same${v.length ? ' some' : ''}`} disabled={on} onClick={() => { play('tap'); buzz(20); props.onAction({ type: 'same', g: i }); }}>{on ? `기다려요 ${v.length}/${need}` : v.length ? `같은 말! ${v.length}/${need}` : '같은 말!'}</button>;
+      return <button class={`jj-same${v.length ? ' some' : ''}`} disabled={on} onClick={() => { play('tap'); buzz(20); props.onAction({ type: 'same', g: i }); }}>{on ? `기다려요 ${v.length}/${need}` : v.length ? `봐주자! ${v.length}/${need}` : '봐주자!'}</button>;
     };
     body = (
       <div class={`jj-open${end && st.all && all ? ' all' : ''}`}>
@@ -299,14 +300,14 @@ export function JjiritGame(props: Table & {
         <ul class="jj-board">{st.groups.map((g, i) => { const k = list.indexOf(i); const open = k < 0 || k < opened; return <Row key={g.join()} st={st} t={t} g={g} words={st.words} open={open} fresh={k >= 0} gain={end && all} vote={open && all ? vote(i) : null} />; })}</ul>
       </div>
     );
-    ctrl = !all ? null : end ? (st.all ? <div class="jj-all" role="status"><b>⚡ 온 가족 실이 다 이어졌어요!</b><span>모두 {ALL_BONUS}점 더</span></div> : <div class="hint">{my && groupDone(my, st.hit) ? '우리 짝은 통했어요! 💘' : st.groups.some((g) => canVote(st, st.groups.indexOf(g))) ? '뜻이 같은데 안 이어졌으면 실 위의 「같은 말!」을 눌러요' : '다음 판에는 짝이 바뀌어요'}</div>)
+    ctrl = !all ? null : end ? (st.all ? <div class="jj-all" role="status"><b>⚡ 온 가족 실이 다 이어졌어요!</b><span>모두 {ALL_BONUS}점 더</span></div> : <div class="hint">{my && groupDone(my, st.hit) ? '우리 짝은 통했어요! 💘' : st.groups.some((g) => canVote(st, st.groups.indexOf(g))) ? '뜻이 같은데 안 이어졌으면 「봐주자!」를 눌러요' : '다음 판에는 짝이 바뀌어요'}</div>)
       : <div class="hint">{my && groupDone(my, st.hit) ? '통했다! 안 통한 짝은 한 번 더 써요' : '잘 봐 두세요. 안 통한 짝은 한 번 더!'}</div>;
   }
 
   return (
     <div class={`dice-game fit-game jj ${st.phase}${one ? ' one' : ''}`}>
       <div class="round-head g-head">
-        <b>{st.round}/{st.total}판 · <GameMark id="jjirit" />찌릿! 통했다</b>
+        <b>{st.round}/{st.total}{one ? '번째 짝' : '판'} · <GameMark id="jjirit" />찌릿! 통했다</b>
         <span class="head-right">
           {score}
           {phase === 'play' && !(one && left <= COUNT_MS) && <span class={`timer${sec <= 5 && !one ? ' hurry' : ''}`}>⏱ {one ? Math.max(0, Math.ceil((left - COUNT_MS) / 1000)) : sec}</span>}

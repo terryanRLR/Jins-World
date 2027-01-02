@@ -96,7 +96,7 @@ describe('한 판', () => {
   });
 });
 
-describe('「같은 말!」', () => {
+describe('「봐주자!」', () => {
   const at = (t: Table, g: string[]) => t.st.groups.findIndex((x) => x.join() === g.join());
   const miss = () => { const t = new Table(four, { again: 'on' }).play(); const [g1, g2] = t.st.groups; t.say({ [g1[0]]: '수학여행', [g1[1]]: '학교여행', [g2[0]]: '귤', [g2[1]]: '귤' }); t.until((s) => s.phase === 'show'); return { t, g1, g2 }; };
   it('짝끼리 눌러서는 안 되고, 다른 사람이 하나 끼어야 이어진다. 첫 번에 통한 것으로 친다', () => {
