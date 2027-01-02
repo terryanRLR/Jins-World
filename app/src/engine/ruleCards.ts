@@ -146,7 +146,7 @@ export function standings(st: Any): Record<string, number> {
     for (const [x, v] of Object.entries((st.total ?? {}) as Record<string, number>)) out[x] = v;
     return out;
   }
-  if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay' || st.game === 'mywords' || st.game === 'mafia' || st.game === 'kart' || st.game === 'bloom' || st.game === 'tank' || st.game === 'ring') {
+  if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay' || st.game === 'mywords' || st.game === 'mafia' || st.game === 'kart' || st.game === 'bloom' || st.game === 'tank' || st.game === 'ring' || st.game === 'trip') {
     for (const [x, v] of Object.entries((st.points ?? {}) as Record<string, number>)) out[x] = v;
     return out;
   }

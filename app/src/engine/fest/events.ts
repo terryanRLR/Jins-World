@@ -60,6 +60,7 @@ export const BIG: FestEvent[] = [
   { k: 'kong', game: 'kong', group: 'coop', sec: 370, from: 'long', set: () => ({ len: 'short' }), tip: '별을 모은 만큼 모두 점수!' },
 ];
 export const BIG_OUT: Record<string, string> = {
+  trip: '여러 미니게임을 묶은 큰 여행이라 종목 하나로는 너무 길다',
   practice: '연습용이라 겨루지 않는다',
   minigames: '한 가지씩 따로 종목이 된다 (아래 MINI)',
   kimjang: '한 마당만 해도 8분이 넘는다',

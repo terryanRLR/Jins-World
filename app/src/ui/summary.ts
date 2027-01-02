@@ -2,6 +2,7 @@
 import { iga } from '../engine/josa';
 import type { LogEntry } from '../engine/types';
 import { RULE_CARDS } from '../engine/ruleCards';
+import { EVS } from '../engine/trip/events';
 
 export function describe(e: LogEntry, names: Record<string, string>): string | null {
   const who = (e.seats ?? []).map((s) => names[s] ?? '나간 사람').join(', ');
@@ -146,6 +147,17 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return `🗳 ${e.n}일째 투표로 ${who} 떠남`;
     case 'mfnone':
       return `🗳 ${e.n}일째 투표는 표가 갈렸어요`;
+    case 'tday':
+      return `🗺️ ${e.n}일째 여행`;
+    case 'tgoal':
+      return `🎆 ${iga(who)} ${e.n}번째로 축제 섬에 도착`;
+    case 'tride':
+      return `🚀 ${iga(who)} 탈것을 탔어요`;
+    case 'tev': { const ev = EVS[e.n ?? -1]; return ev ? `${ev.e} ${who}: ${ev.t}` : null; }
+    case 'tplay':
+      return who ? `🎮 놀이 1등 ${who}` : '🎮 놀이 한 판 끝';
+    case 'tripwin':
+      return `🗺️ ${who} 우승! 사진 ${e.n}장`;
     case 'kartgoal':
       return `🏁 ${who} ${e.n}번째로 골인`;
     case 'blout':

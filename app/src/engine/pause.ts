@@ -186,6 +186,8 @@ export function spotOf(st: Any): Spot {
     case 'blackjack': return at(phase === 'bet');
     case 'minigames': return at(phase === 'intro');
     case 'practice': return at(phase === 'roll');
+    // 온 가족 말판 여행은 새 사람의 차례가 막 열렸을 때나 놀이를 소개할 때. 놀이 중에는 그 놀이가 멈추는 자리에서
+    case 'trip': { const sub = st.step === 'play' ? st.sub as Any | null : null; if (sub) { const x = spotOf(sub); return { key: `p${st.subNo}:${x.key}`, open: x.open, turn: x.turn }; } return at(st.step === 'turn' || st.step === 'next', st.step === 'turn' ? turn : '', st.turnNo, st.step === 'next' ? 'n' : ''); }
     default: return at(phase === 'play'); // 주사위 마당
   }
 }

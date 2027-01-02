@@ -21,10 +21,10 @@ import { makeShow } from './winCanvas';
 
 // ── 종목의 이름과 그림: 게임 고르기 목록에서 ──
 let all: Map<string, Entry> | null = null;
-const entryOf = (k: string): Entry | undefined => { all ??= new Map(gameEntries({ trial: true }).map((e) => [e.key, e])); return all.get(k); };
+export const entryOf = (k: string): Entry | undefined => { all ??= new Map(gameEntries({ trial: true }).map((e) => [e.key, e])); return all.get(k); };
 export const eventTitle = (k: string): string => entryOf(k)?.title ?? k;
-const Icon = (p: { k: string }) => { const e = entryOf(p.k); return e ? <EntryIcon e={e} /> : <>🏅</>; };
-const lasts = (sec: number) => { const m = Math.floor(sec / 60); const s = Math.round((sec % 60) / 30) * 30; return m === 0 ? (sec < 40 ? '30초쯤' : '1분쯤') : s === 60 ? `${m + 1}분쯤` : s ? `${m}분 ${s}초쯤` : `${m}분쯤`; };
+export const EventIcon = (p: { k: string }) => { const e = entryOf(p.k); return e ? <EntryIcon e={e} /> : <>🏅</>; };
+export const lasts = (sec: number) => { const m = Math.floor(sec / 60); const s = Math.round((sec % 60) / 30) * 30; return m === 0 ? (sec < 40 ? '30초쯤' : '1분쯤') : s === 60 ? `${m + 1}분쯤` : s ? `${m}분 ${s}초쯤` : `${m}분쯤`; };
 
 // ═══ 대기실 ═══
 /** 대기실의 한 줄 단추 (방장) */
@@ -65,7 +65,7 @@ export function FestSheet(props: { can: boolean; waiting: string; alone: boolean
             <input type="checkbox" checked={opts.d3} onChange={(e) => put({ d3: (e.target as HTMLInputElement).checked })} /></label>
           <div class="ft-off-head"><b>빼고 싶은 종목</b>{opts.off.length > 0 && <button class="chip ghost" onClick={() => put({ off: [] })}>↺ 모두 넣기</button>}</div>
           <div class="ft-offs">
-            {list.map((e) => <button key={e.k} class={`ft-ev${opts.off.includes(e.k) ? ' off' : ''}`} aria-pressed={!opts.off.includes(e.k)} onClick={() => flip(e.k)}><span aria-hidden="true"><Icon k={e.k} /></span>{eventTitle(e.k)}</button>)}
+            {list.map((e) => <button key={e.k} class={`ft-ev${opts.off.includes(e.k) ? ' off' : ''}`} aria-pressed={!opts.off.includes(e.k)} onClick={() => flip(e.k)}><span aria-hidden="true"><EventIcon k={e.k} /></span>{eventTitle(e.k)}</button>)}
           </div>
         </div>
       )}
@@ -87,7 +87,7 @@ const here = (f: Fest, players: Record<string, Player>) => { const l = counted(f
 /** 몇 번째 종목인지: 지난 것 · 지금 · 남은 것 · 마지막(별) */
 function Dots(p: { f: Fest }) {
   const { f } = p; const done = f.log.length;
-  return <div class="ft-dots" role="img" aria-label={`${f.plan.length}종목 가운데 ${Math.min(f.plan.length, f.i + 1)}번째`}>{f.plan.map((k, i) => <i key={i} class={`${i < done ? (f.log[i]?.skip ? 'skip' : 'done') : i === f.i ? 'now' : ''}${i === f.plan.length - 1 ? ' last' : ''}`}>{i < done && !f.log[i]?.skip ? <Icon k={k} /> : i === f.plan.length - 1 ? '★' : ''}</i>)}</div>;
+  return <div class="ft-dots" role="img" aria-label={`${f.plan.length}종목 가운데 ${Math.min(f.plan.length, f.i + 1)}번째`}>{f.plan.map((k, i) => <i key={i} class={`${i < done ? (f.log[i]?.skip ? 'skip' : 'done') : i === f.i ? 'now' : ''}${i === f.plan.length - 1 ? ' last' : ''}`}>{i < done && !f.log[i]?.skip ? <EventIcon k={k} /> : i === f.plan.length - 1 ? '★' : ''}</i>)}</div>;
 }
 
 export function FestScreen(p: ScreenProps) {
@@ -113,7 +113,7 @@ function Next(p: ScreenProps) {
         <Dots f={f} />
         <section class={`ft-card${last ? ' last' : ''}`} key={k} aria-live="polite">
           <div class="ft-card-top">
-            <span class="ft-ic" aria-hidden="true"><Icon k={k} /></span>
+            <span class="ft-ic" aria-hidden="true"><EventIcon k={k} /></span>
             <span class="ft-tt"><small>{last ? '마지막 종목' : `${f.i + 1}번째 종목`}</small><b>{e?.title ?? k}</b><em>{ev ? `${GROUP_NAME[ev.group]} · ${lasts(ev.sec)}` : ''}</em></span>
             {last && <span class="ft-x2">점수<b>두 배</b></span>}
           </div>
@@ -156,7 +156,7 @@ function Tally(p: ScreenProps) {
   return (
     <>
       <Dots f={f} />
-      <h2 class="ft-h"><span class="ft-ic sm" aria-hidden="true"><Icon k={l.k} /></span><span>{eventTitle(l.k)}{l.x ? <em>두 배!</em> : null}</span></h2>
+      <h2 class="ft-h"><span class="ft-ic sm" aria-hidden="true"><EventIcon k={l.k} /></span><span>{eventTitle(l.k)}{l.x ? <em>두 배!</em> : null}</span></h2>
       <p class="ft-sub">{star !== undefined ? <>다 같이 <b class="ft-stars">{'★'.repeat(star)}{'☆'.repeat(3 - star)}</b> 모두 {l.x ? 2 : 1}점에 별만큼 더!</> : npcToo ? 'NPC 는 등수에서 빼고 셌어요' : '이만큼 받았어요'}</p>
       <ol class="ft-rows" style={{ '--n': seats.length }}>
         {fresh.map((r) => {

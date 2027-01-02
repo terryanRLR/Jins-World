@@ -250,14 +250,22 @@ export function startGame(code: string, game: string, session: number) {
   return setMeta(code, { status: 'playing', game, session: session + 1, fest: null });
 }
 
+/** 혼자면 NPC 셋을 앉힌다 (난이도는 하나씩) */
+function fillNpcs(code: string, players: Record<string, Player>, flat: Record<string, unknown>) {
+  const seated = Object.values(players).filter((p) => p.role === 'player'); if (seated.length >= 2) return; const have = seated.map((p) => p.npc);
+  for (const level of ['easy', 'normal', 'hard'] as NpcLevel[]) { const pick = pickNpc(have, level); have.push(pick.npc); flat[`players/${newSeatId(code)}`] = npcRecord(pick); }
+}
+
+/** 🗺️ 온 가족 말판 여행을 떠난다. set 은 대기실에서 고른 길이와 스위치 */
+export function startTrip(code: string, players: Record<string, Player>, session: number, set: Record<string, string> = {}) {
+  const flat: Record<string, unknown> = { 'meta/status': 'playing', 'meta/game': 'trip', 'meta/session': session + 1, 'meta/fest': null }; for (const [k, v] of Object.entries(set)) flat[`settings/trip/${k}`] = v;
+  fillNpcs(code, players, flat); return update(r(room(code)), flat);
+}
+
 /** 🏅 온 가족 운동회를 연다. 혼자면 NPC 셋이 같이 뛴다. 종목의 순서는 심판이 짠다 (engine/fest.ts) */
 export async function startFest(code: string, players: Record<string, Player>, session: number, fest: Fest) {
   const flat: Record<string, unknown> = { 'meta/status': 'playing', 'meta/session': session + 1, 'meta/fest': fest };
-  const seated = Object.values(players).filter((p) => p.role === 'player');
-  if (seated.length < 2) {
-    const have = seated.map((p) => p.npc);
-    for (const level of ['easy', 'normal', 'hard'] as NpcLevel[]) { const pick = pickNpc(have, level); have.push(pick.npc); flat[`players/${newSeatId(code)}`] = npcRecord(pick); }
-  }
+  fillNpcs(code, players, flat);
   return update(r(room(code)), flat);
 }
 
