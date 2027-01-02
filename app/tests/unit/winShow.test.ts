@@ -66,8 +66,8 @@ const CASES: [string, Record<string, unknown>][] = [
 ];
 
 describe('승자 연출 · 모든 게임', () => {
-  it('폰 하나 모드 게임은 (사람만 하는 라이어 찾기 빼고) 빠짐없이 본다', () => {
-    expect(LOCAL_GAMES.filter((g) => g !== 'liarfind' && !CASES.some(([x]) => x === g))).toEqual([]);
+  it('폰 하나 모드 게임은 (사람만 하는 라이어 찾기 · 몸으로 말해요 빼고) 빠짐없이 본다', () => {
+    expect(LOCAL_GAMES.filter((g) => g !== 'liarfind' && g !== 'bodytalk' && !CASES.some(([x]) => x === g))).toEqual([]);
   });
   for (const [game, set] of CASES) {
     it(`${game} ${JSON.stringify(set)}: 판마다 승자 · 금액이 규칙 코드와 같다`, () => {
@@ -107,6 +107,10 @@ describe('승자 연출 · 모든 게임', () => {
     const base = { game: 'liarfind', phase: 'result', phaseAt: 0, round: 1, participants: ['a', 'b', 'c'], reveal: { liar: 'b', word: '사과', liarWord: '', votes: {} }, points: {}, log: [] };
     expect(winShow({ ...base, outcome: 'liar' }, 0)).toMatchObject({ stars: ['b'], unit: 'point', delta: { b: 3 } });
     expect(winShow({ ...base, outcome: 'citizens' }, 0)).toMatchObject({ stars: ['a', 'c'], delta: { a: 1, c: 1 } });
+  });
+  it('몸으로 말해요: 이긴 편이 모두 1등, 비기면 아무도', () => {
+    const base = { game: 'bodytalk', phase: 'final', phaseAt: 0, round: 4, s: { side: 'team' }, participants: ['a', 'b', 'c', 'd'], log: [] };
+    expect(winShow({ ...base, points: { a: 7, b: 4, c: 7, d: 4 } }, 0)).toMatchObject({ kind: 'final', stars: ['a', 'c'], unit: 'point' });
   });
   it('연습 주사위: 가장 높은 합', () => {
     const st = { game: 'practice', phase: 'result', phaseAt: 0, round: 1, participants: ['a', 'b'], winners: ['b'], rolls: { a: [1, 2], b: [5, 6] }, scores: { b: 1 }, log: [] };

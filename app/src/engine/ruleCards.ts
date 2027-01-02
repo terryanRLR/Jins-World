@@ -56,6 +56,9 @@ export const RULE_CARDS: RuleCard[] = [
   { id: 'in-ten', emoji: '🔟', title: 'A~10 카드만', text: '이번 판은 A(1)부터 10까지만 써요', games: ['indian'], apply: set({ deck: 'ten' }) },
   { id: 'lf-fool', emoji: '🤪', title: '바보 라이어', text: '라이어도 다른 낱말을 받아서 자기가 라이어인 줄 몰라요', games: ['liarfind'], apply: set({ mode: 'fool' }) },
   { id: 'lf-twice', emoji: '🔁', title: '두 바퀴 설명', text: '모두 두 번씩 설명해요', games: ['liarfind'], apply: set({ laps: 2 }) },
+  { id: 'bt-twist', emoji: '🎭', title: '몸짓 약속', text: '차례마다 「앉아서만」 「한 손만 써서」 같은 약속이 하나씩 붙어요', games: ['bodytalk'], apply: set({ twist: 'on' }) },
+  { id: 'bt-nopass', emoji: '🚫', title: '통과 없음', text: '이번 판은 모르는 낱말도 못 넘겨요', games: ['bodytalk'], apply: set({ pass: 0 }) },
+  { id: 'bt-fast', emoji: '⏩', title: '번개 몸짓', text: '이번 판은 한 차례가 30초예요', games: ['bodytalk'], apply: set({ time: 30 }) },
   { id: 'df-eight', emoji: '✂️', title: '8 자르기', text: '8 을 내면 판이 끊기고 낸 사람이 새로 내요', games: ['tycoon'], apply: set({ eight: 'on' }) },
   { id: 'df-norev', emoji: '🚫', title: '혁명 금지', text: '이번 판은 4장을 내도 혁명이 안 돼요', games: ['tycoon'], apply: set({ revolution: 'off' }) },
   { id: 'sv-pass1', emoji: '🚧', title: '패스 한 번', text: '이번 판은 패스를 한 번만 할 수 있어요', games: ['sevens'], apply: set({ passes: 1 }) },
@@ -146,7 +149,7 @@ export function standings(st: Any): Record<string, number> {
     for (const [x, v] of Object.entries((st.total ?? {}) as Record<string, number>)) out[x] = v;
     return out;
   }
-  if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay' || st.game === 'mywords' || st.game === 'mafia' || st.game === 'kart' || st.game === 'bloom' || st.game === 'tank' || st.game === 'ring' || st.game === 'trip') {
+  if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay' || st.game === 'mywords' || st.game === 'mafia' || st.game === 'bodytalk' || st.game === 'kart' || st.game === 'bloom' || st.game === 'tank' || st.game === 'ring' || st.game === 'trip') {
     for (const [x, v] of Object.entries((st.points ?? {}) as Record<string, number>)) out[x] = v;
     return out;
   }

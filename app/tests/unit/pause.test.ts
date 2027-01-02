@@ -34,19 +34,19 @@ class Table {
   untilRest(ms = 400_000) { for (let t = 0; t < ms && this.p.now?.stage === 'ask'; t += 500) this.tick(); }
 }
 const four = () => [human('A'), human('B'), npc('N1'), npc('N2')];
-/** 라이어 찾기는 사람만 한다 */
-const mates = (game: string) => (game === 'liarfind' ? ['A', 'B', 'C', 'D'].map((x) => human(x)) : four());
+/** 라이어 찾기와 몸으로 말해요는 사람만 한다 */
+const mates = (game: string) => (game === 'liarfind' || game === 'bodytalk' ? ['A', 'B', 'C', 'D'].map((x) => human(x)) : four());
 const solo = () => [human('A'), npc('N1'), npc('N2'), npc('N3')];
 
 const CASES: [string, string, Any][] = [
-  ...['chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'sevens', 'holdem', 'indian', 'liarfind', 'tycoon', 'yacht', 'yut', 'chosung', 'bingo', 'seotda', 'relay', 'mywords', 'mafia', 'dots', 'gostop', 'kart', 'bloom', 'bunsik', 'kimjang', 'cockpit', 'kong', 'tank', 'ring', 'raid', 'practice'].map((g) => [g, g, {}] as [string, string, Any]),
+  ...['chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'sevens', 'holdem', 'indian', 'liarfind', 'bodytalk', 'tycoon', 'yacht', 'yut', 'chosung', 'bingo', 'seotda', 'relay', 'mywords', 'mafia', 'dots', 'gostop', 'kart', 'bloom', 'bunsik', 'kimjang', 'cockpit', 'kong', 'tank', 'ring', 'raid', 'practice'].map((g) => [g, g, {}] as [string, string, Any]),
   ...['big', 'guess', 'hand', 'duel', 'greed'].map((mode) => [`dice:${mode}`, 'dice', { mode }] as [string, string, Any]),
   ...ALL_KINDS.map((k) => [`mini:${k}`, 'minigames', { pick: k, rounds: 3 }] as [string, string, Any]),
 ];
 
 describe('멈췄다 이어도 똑같다 (모든 게임)', () => {
   it.each(CASES)('%s: 아무 때나 혼자 멈춰도 안 멈춘 판과 글자 하나 안 다르다', (_n, game, settings) => {
-    const humanOnly = ['vote', 'balance', 'wordbomb'].includes(settings.pick);
+    const humanOnly = game === 'bodytalk' || ['vote', 'balance', 'wordbomb'].includes(settings.pick);
     if (humanOnly) return; // 사람이 둘 이상이어야 하는 게임은 혼자 못 한다
     const a = new Table(game, solo(), settings); const b = new Table(game, solo(), settings);
     let pauses = 0;

@@ -167,6 +167,7 @@ describe('새 칭호 (0.72.0)', () => {
     expect([2, 3, 4].map((n) => got('gostop', line('gsgo', [ME], n)))).toEqual([[], ['gogogo'], []]); // 4고까지 가도 3고는 한 번
     expect(got('holdem', line('pbig', [ME], 6))).toEqual(['pokerface']); expect(got('holdem', line('pbig', [ME], 5))).toEqual([]);
     expect(got('liarfind', line('fwin', [ME], 1))).toEqual(['actor']); expect(got('liarfind', line('fwin', [ME], 0))).toEqual([]);
+    expect(got('bodytalk', line('bttold', [ME], 5))).toEqual(['mime']); expect(got('bodytalk', line('bttold', [ME], 4))).toEqual([]); expect(got('bodytalk', line('bttold', ['s2'], 9))).toEqual([]); expect(got('bodytalk', line('btwin', ['s2'], 9))).toEqual([playedKey('bodytalk')]);
     expect(got('mafia', line('mfbad', [ME]))).toEqual(['shadow']); expect(got('mafia', line('mfgood', [ME, 's2']))).toEqual(['guard']);
     expect(got('gostop', line('gs:싹쓸이', [ME]))).toEqual(['broom']); expect(got('gostop', line('gs:뻑', [ME]))).toEqual([]);
   });

@@ -23,6 +23,7 @@ import { gostop } from './gostop';
 import { relay } from './relay';
 import { mywords } from './mywords';
 import { mafia } from './mafia';
+import { bodytalk } from './bodytalk';
 import { dots } from './dots';
 import { kart } from './kart';
 import { bloom } from './bloom';
@@ -68,6 +69,7 @@ export const GAMES: Record<string, AnyRules> = {
   relay: wrap(relay),
   mywords: wrap(mywords),
   mafia: wrap(mafia),
+  bodytalk: wrap(bodytalk),
   dots: wrap(dots),
   kart: wrap(kart),
   bloom: wrap(bloom),
@@ -127,6 +129,7 @@ export const GAME_LIST: GameTile[] = [
   { id: 'bunsik', title: '우당탕 분식집', emoji: '🍢', ready: true, cat: 'party', blurb: '온 가족이 한편! 바닷가부터 달나라까지, 밀려드는 주문을 쳐내요' },
   { id: 'kimjang', title: '김장독을 지켜라', emoji: '🏺', ready: true, cat: 'party', blurb: '온 가족이 한편! 여섯 마당에 무기를 세워서 김치 도둑 떼를 막아요' },
   { id: 'cockpit', title: '시끌벅적 조종실', emoji: '🚢', ready: true, cat: 'party', blurb: '온 가족이 한편! 내가 받은 명령의 단추는 남의 폰에. 소리쳐서 알려 주며 배를 몰아요' },
+  { id: 'bodytalk', title: '몸으로 말해요', emoji: '🤸', ready: true, cat: 'party', blurb: '한 명만 낱말을 보고 몸짓으로! 우리 편이 외쳐서 맞혀요. 폰 하나로도 돼요 (사람 2명부터)' },
   { id: 'trip', title: '온 가족 말판 여행', emoji: '🗺️', ready: true, cat: 'board', blurb: '주사위를 굴려 여행해요! 멈춘 칸마다 미니게임이나 깜짝 사건이 펑' },
   { id: 'dots', title: '땅따먹기', emoji: '🏡', ready: true, cat: 'board', blurb: '선을 하나씩 그어서 네모를 닫으면 내 땅' },
   { id: 'minigames', title: '미니게임 마당', emoji: '⚡', ready: true, cat: 'mini', blurb: '짧은 게임 모음. 섞어서 하거나 하나만 골라요' },

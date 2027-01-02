@@ -65,6 +65,7 @@ import { BloomGame } from './BloomGame';
 import { BunsikGame } from './BunsikGame';
 import { KimjangGame } from './KimjangGame';
 import { KongGame } from './KongGame';
+import { BodyTalkGame, type BodyView } from './BodyTalkGame';
 import { CockpitGame } from './CockpitGame';
 import { RaidGame } from './RaidGame';
 import { RingGame } from './RingGame';
@@ -111,7 +112,7 @@ import { RULE_CARDS } from '../engine/ruleCards';
 import { BLOCK_TEXT, THROW_COOLDOWN_MS, npcReaction, throwBlock, type Throwable } from '../engine/throwing';
 
 /** 소리 · 요약에 쓰는 게임 상태의 공통 부분 */
-type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | ThiefView | LiarView | HulaView | SevenView | HoldemView | IndianView | LiarFindView | TycoonView | SevensView | YachtView | YutView | ChosungView | BingoView | SeotdaView | RelayView | MyWordsView | MafiaView | DotsView | KartView | BloomView | BunsikView | KimjangView | KongView | CockpitView | RaidView | TankView | RingView | GostopView | MiniView) & { session?: number };
+type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | ThiefView | LiarView | HulaView | SevenView | HoldemView | IndianView | LiarFindView | TycoonView | SevensView | YachtView | YutView | ChosungView | BingoView | SeotdaView | RelayView | MyWordsView | MafiaView | DotsView | BodyView | KartView | BloomView | BunsikView | KimjangView | KongView | CockpitView | RaidView | TankView | RingView | GostopView | MiniView) & { session?: number };
 type MiniView = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue' | 'bots' | 'bellX' | 'picX'> & MiniMarks;
 type OnecardView = Omit<OnecardState, 'rng' | 'deck' | 'hands' | 'callNpc'>;
 type ThiefView = Omit<ThiefState, 'rng' | 'hands' | 'tag'>;
@@ -619,6 +620,10 @@ export function Room(props: {
             ) : shown === 'chosung' ? (
               <ChosungGame
                 state={st as ChosungView | null} priv={priv as never} {...table}
+              />
+            ) : shown === 'bodytalk' ? (
+              <BodyTalkGame
+                state={st as BodyView | null} priv={priv as never} {...table}
               />
             ) : shown === 'bingo' ? (
               <BingoGame

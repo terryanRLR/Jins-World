@@ -49,9 +49,9 @@ describe('오늘의 기록', () => {
   });
   it('배틀칩 게임을 NPC 끼리 끝까지 하면 판마다 한 줄씩 쌓이고, 배틀칩 합이 맞다', () => {
     const rec = emptyRecord(0);
-    // 라이어 찾기는 사람이 셋 있어야 해서 따로 (liarfind.test.ts). 달밤 마피아는 넷부터라 아래에서
+    // 라이어 찾기는 사람이 셋 있어야 해서 따로 (liarfind.test.ts). 몸으로 말해요도 사람만 해서 아래에서. 달밤 마피아는 넷부터라 아래에서
     // 배틀칩이 없는 게임은 아래 「배틀칩이 없는 게임도 적는다」에서
-    const games = LOCAL_GAMES.filter((g) => g !== 'liarfind' && g !== 'mafia' && g !== 'kart' && g !== 'bloom' && g !== 'bunsik' && g !== 'kimjang' && g !== 'cockpit' && g !== 'kong' && g !== 'tank' && g !== 'ring' && g !== 'raid');
+    const games = LOCAL_GAMES.filter((g) => g !== 'liarfind' && g !== 'bodytalk' && g !== 'mafia' && g !== 'kart' && g !== 'bloom' && g !== 'bunsik' && g !== 'kimjang' && g !== 'cockpit' && g !== 'kong' && g !== 'tank' && g !== 'ring' && g !== 'raid');
     games.forEach((g, i) => playAndRecord(g, 7 + i, rec, `s${i}`));
     expect(Object.keys(rec.games)).toHaveLength(games.length);
     for (const g of Object.values(rec.games)) {
@@ -141,6 +141,15 @@ describe('배틀칩이 없는 게임도 적는다', () => {
     for (let now = 500; st.phase !== 'final' && now < 3_600_000; now += 500) st = (r.tick(st, { now, seats }) as St | null) ?? st;
     expect(st.phase).toBe('final');
     const e = gameEntry(st, 1)!; expect(e.game).toBe('liarfind'); expect(Object.keys(e.pts!).sort()).toEqual(['a', 'b', 'c']); expect(e.win.length).toBeLessThan(3);
+  });
+
+  it('몸으로 말해요: 셋이면 저마다, 넷이면 두 편으로 한 판이 적힌다. 이긴 편은 모두 1등', () => {
+    const r = GAMES.bodytalk;
+    for (const ids of ['abc', 'abcd']) {
+      const seats = [...ids].map((id) => ({ id, isNpc: false, role: 'player' as const, awayMs: 0, brb: false })); let st = r.init(r.defaultSettings, { now: 0, seats }, 5) as St & { phase: string; round: number; actor: string; judge: string; n: number };
+      for (let now = 500; st.phase !== 'final' && now < 3_600_000; now += 500) { st = ((r.tick(st, { now, seats }) as St | null) ?? st) as typeof st; if (st.phase === 'play' && st.round === 1 && st.n === 1) st = r.apply(st, st.judge || st.actor, { type: 'hit', n: 1, seat: [...ids].find((x) => x !== st.actor) }, { now, seats }) as typeof st; }
+      const e = gameEntry(st, 1)!; expect(e.game).toBe('bodytalk'); expect(Object.keys(e.pts!).sort()).toEqual([...ids]); expect(e.win).toHaveLength(2); // 몸짓한 사람과 맞힌 사람 · 이긴 편 둘
+    }
   });
 
   it('고를 수 있는 게임은 연습 주사위 말고 모두 적히는 게임이다', () => {
