@@ -19,7 +19,8 @@ export interface PlayerLite {
 /** 자리를 비운 시간(ms). 접속해서 화면을 보고 있으면 0. 기록이 없으면 아주 큰 값. */
 export function awayMs(p: Presence | undefined, now: number): number {
   if (!p) return Number.MAX_SAFE_INTEGER;
-  if (!p.online) return Math.max(0, now - (p.at ?? 0));
+  // 화면을 끈 폰은 조금 뒤에 연결도 끊긴다: 끊긴 때가 아니라 화면을 끈 때부터 센다 (안 그러면 그 순간 돌아온 것처럼 보인다)
+  if (!p.online) return Math.max(0, now - Math.min(p.at ?? 0, p.awayAt ?? Infinity));
   if (typeof p.awayAt === 'number') return Math.max(0, now - p.awayAt);
   return 0;
 }
