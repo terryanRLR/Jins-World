@@ -48,6 +48,7 @@ export const BIG: FestEvent[] = [
   { k: 'liar', game: 'liar', group: 'table', sec: 260, min: 3, from: 'long', set: () => ({ rounds: 1, time: 15, callTime: 3 }), tip: '딱 한 판이에요' },
   { k: 'yacht', game: 'yacht', group: 'table', sec: 300, from: 'long', set: () => ({ time: 30 }), tip: '한 차례에 30초예요' },
   { k: 'chosung', game: 'chosung', group: 'talk', sec: 130, set: () => ({ rounds: 5 }), tip: '다섯 문제예요' },
+  { k: 'jjirit', game: 'jjirit', group: 'talk', sec: 125, min: 4, set: () => ({ rounds: 3, time: 20 }), tip: '세 판만 해요. 짝은 판마다 바뀌어요' },
   { k: 'liarfind', game: 'liarfind', group: 'talk', sec: 330, humans: 4, from: 'long', set: () => ({ rounds: 3, talk: 15 }), tip: '세 판만 해요' },
   { k: 'relay', game: 'relay', group: 'talk', sec: 270, min: 4, humans: 3, from: 'long', set: () => ({ steps: 4, time: 45 }), tip: '네 번만 이어요' },
   { k: 'kart', game: 'kart', group: 'big', sec: 90, fin: true, set: () => ({ laps: 2, rounds: 1 }), tip: '두 바퀴예요' },

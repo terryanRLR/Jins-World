@@ -32,6 +32,7 @@ import { TycoonGame } from './TycoonGame';
 import { SevensGame } from './SevensGame';
 import { YutGame } from './YutGame';
 import { ChosungGame } from './ChosungGame';
+import { JjiritGame } from './JjiritGame';
 import { BingoGame } from './BingoGame';
 import { SeotdaGame } from './SeotdaGame';
 import { RelayGame } from './RelayGame';
@@ -206,6 +207,7 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
             <p class="hint lb-note">{game === 'minigames'
               ? '한 명씩 할 수 있는 게임만 나와요. 차례가 오면 「시작」을 눌러요.'
               : game === 'chosung' ? '폰을 가운데 놓고, 아는 사람이 먼저 외쳐요!'
+              : game === 'jjirit' ? '폰을 가운데 놓고, 짝끼리 「하나, 둘, 셋!」 하면 같이 외쳐요!'
               : game === 'relay' ? '한 명씩 몰래 그리거나 쓰고 다음 사람에게 건네요. 펼쳐 볼 때는 다 같이!'
               : game === 'kart' ? '폰 하나로는 한 명이 NPC와 달려요. 다 같이 하려면 방을 만들어요.'
               : game === 'bloom' ? '폰 하나로는 한 명이 NPC와 겨뤄요. 다 같이 하려면 방을 만들어요.'
@@ -323,7 +325,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
   // 욕심 주사위는 숨길 것이 없다: 가림 화면 없이 차례인 사람 버튼만 바로 (확장안 2-2 폰 하나 모드)
   // 윷놀이도 모두 보이는 판이라 폰을 가운데 놓고 한다. 사람 차례가 아닐 때도 마지막 사람 자리를 그대로 둬서 판이 안 흔들리게
   // 초성 퀴즈는 폰을 가운데 놓고 다 같이 외친다. 땅따먹기도 숨길 것이 없다. 이어 그리기는 그림책을 펼쳐 볼 때만 다 같이 본다
-  const board = sess.game === 'yut' || sess.game === 'chosung' || sess.game === 'dots' || REALTIME_GAMES.includes(sess.game) || (sess.game === 'relay' && ['show', 'final'].includes((sess.full as unknown as { phase: string }).phase)); const held = useRef('');
+  const board = sess.game === 'yut' || sess.game === 'chosung' || sess.game === 'jjirit' || sess.game === 'dots' || REALTIME_GAMES.includes(sess.game) || (sess.game === 'relay' && ['show', 'final'].includes((sess.full as unknown as { phase: string }).phase)); const held = useRef('');
   if (want) held.current = want;
   const open = board || sess.game === 'dice' && (sess.full as unknown as { s?: { mode?: string } }).s?.mode === 'greed';
   const cover = !open && want !== '' && want !== viewer && humans.length > 1;
@@ -394,6 +396,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
           : sess.game === 'sevens' ? <SevensGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'yut' ? <YutGame {...common} state={state as never} />
           : sess.game === 'chosung' ? <ChosungGame {...common} state={state as never} priv={priv as never} />
+          : sess.game === 'jjirit' ? <JjiritGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'bingo' ? <BingoGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'seotda' ? <SeotdaGame {...common} state={state as never} priv={priv as never} />
           : sess.game === 'gostop' ? <GostopGame {...common} state={state as never} priv={priv as never} />

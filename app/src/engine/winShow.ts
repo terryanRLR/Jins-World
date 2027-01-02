@@ -22,6 +22,7 @@ import { RESULT_MS as TH_MS } from './thief';
 import { RESULT_MS as DF_MS } from './tycoon';
 import { RESULT_MS as YU_MS } from './yut';
 import { RESULT_MS as CQ_MS } from './chosung';
+import { RESULT_MS as JJ_MS } from './jjirit';
 import { RESULT_MS as BG_MS } from './bingo';
 import { RESULT_MS as SD_MS } from './seotda';
 import { RESULT_MS as DT_MS } from './dots';
@@ -126,7 +127,7 @@ export function lossText(lost: number): string {
 
 const RESULT: Record<string, number> = {
   dice: DICE_MS, chuiniu: REVEAL_STEP_MS + REVEAL_END_MS + CH_MS, blackjack: BJ_MS, onecard: OC_MS, thief: TH_MS, liar: LC_MS,
-  hula: HL_MS, sevenpoker: SP_MS, holdem: HD_MS, indian: IN_MS, liarfind: LF_MS, mafia: MF_MS, tycoon: DF_MS, sevens: SV_MS, yut: YU_MS, chosung: CQ_MS, bingo: BG_MS, seotda: SD_MS, dots: DT_MS, kart: KT_MS, bloom: BL_MS, bunsik: BS_MS, kimjang: KJ_MS, cockpit: CK_MS, kong: KG_MS, tank: TK_MS, ring: RG_MS, raid: RD_MS, gostop: GS_MS,
+  hula: HL_MS, sevenpoker: SP_MS, holdem: HD_MS, indian: IN_MS, liarfind: LF_MS, mafia: MF_MS, tycoon: DF_MS, sevens: SV_MS, yut: YU_MS, chosung: CQ_MS, jjirit: JJ_MS, bingo: BG_MS, seotda: SD_MS, dots: DT_MS, kart: KT_MS, bloom: BL_MS, bunsik: BS_MS, kimjang: KJ_MS, cockpit: CK_MS, kong: KG_MS, tank: TK_MS, ring: RG_MS, raid: RD_MS, gostop: GS_MS,
   minigames: MG_MS, practice: PR_MS,
 };
 
@@ -281,6 +282,12 @@ function roundOf(st: Raw, now: number): Part | null {
       if (!w) return { ...nobody(`정답은 「${String(st.answer ?? '')}」`), unit: 'point' };
       return { kind: 'win', stars: [w], winners: [w], delta: gain, unit: 'point', why: `「${String(st.answer ?? '')}」 가장 먼저!`, level: 1 };
     }
+    case 'jjirit': {
+      // 누가 이긴 것이 아니라 통한 것: 온 가족이 다 이어졌을 때만 크게
+      const hit = obj<number>(st.hit); const on = P.filter((x) => hit[x]); const gain = obj<number>(st.gain);
+      if (!on.length) return { ...nobody('이번에는 아무도 안 통했어요'), unit: 'point' };
+      return st.all ? { kind: 'win', stars: on, winners: on, delta: gain, unit: 'point', why: '온 가족 실이 다 이어졌어요!', level: FINAL_MIN, team: true } : { kind: 'win', stars: on, winners: on, delta: gain, unit: 'point', why: '찌릿! 통했다', level: 1 };
+    }
     case 'bingo':
       return winners.length ? { kind: winOrSplit(winners, pay), stars: winners, winners, delta: pay, unit: 'chip', why: `${Math.max(...winners.map((x) => obj<number>(st.count)[x] ?? 0))}줄 빙고!` } : null;
     case 'seotda': {
@@ -386,7 +393,7 @@ function finalOf(st: Raw): Part | null {
   };
   if (st.game === 'yacht') return make(arr<string>(st.winners), obj<number>(st.payout), 'chip');
   if (st.game === 'minigames') return make(top(obj<number>(st.total)), obj<number>(st.total), 'point', FINAL_MIN);
-  if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay' || st.game === 'mywords' || st.game === 'mafia' || st.game === 'kart' || st.game === 'bloom' || st.game === 'tank' || st.game === 'ring') return make(top(obj<number>(st.points)), obj<number>(st.points), 'point', FINAL_MIN);
+  if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'jjirit' || st.game === 'relay' || st.game === 'mywords' || st.game === 'mafia' || st.game === 'kart' || st.game === 'bloom' || st.game === 'tank' || st.game === 'ring') return make(top(obj<number>(st.points)), obj<number>(st.points), 'point', FINAL_MIN);
   if (st.game === 'bunsik') { const n = arr<{ stars: number }>(st.days).reduce((x, d) => x + d.stars, 0); const all = Object.keys(obj<number[]>(st.did)); const part = n > 0 ? make(all, {}, 'none', n >= daysOf(st as never).length * 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }
   if (st.game === 'kimjang') { const n = arr<{ stars: number }>(st.bouts).reduce((x, d) => x + d.stars, 0); const all = Object.keys(obj<number[]>(st.did)); const part = n > 0 ? make(all, {}, 'none', n >= yardsOf(st as never).length * 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }
   if (st.game === 'cockpit') { const n = arr<{ stars: number }>(st.legs).reduce((x, d) => x + d.stars, 0); const all = Object.keys(obj<number[]>(st.did)); const part = n > 0 ? make(all, {}, 'none', n >= LEGS * 3 ? 4 : FINAL_MIN) : null; return part && { ...part, team: true }; }

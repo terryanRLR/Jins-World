@@ -110,6 +110,14 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return who ? `💡 ${e.n}번 문제: ${iga(who)} 먼저 맞힘` : `💡 ${e.n}번 문제: 아무도 못 맞힘`;
     case 'cqwin':
       return who ? `🏆 ${who} 초성 퀴즈 1등 (${e.n}점)` : null;
+    case 'jjround':
+      return null;
+    case 'jjhit':
+      return `💘 ${iga(who)} ${e.n === 1 ? '첫 번에' : '한 번 더 해서'} 통함`;
+    case 'jjall':
+      return `⚡ ${e.n}번째 판에서 온 가족 실이 다 이어짐`;
+    case 'jjwin':
+      return who ? `🏆 ${who} 찌릿! 통했다 1등 (${e.n}점)` : null;
     case 'mw':
       return who ? `🤫 ${iga(who)} 가장 먼저 맞힘 (모두 ${e.n}명)` : '🤫 아무도 못 맞힌 그림';
     case 'mwwin':

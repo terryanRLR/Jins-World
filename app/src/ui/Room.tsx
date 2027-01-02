@@ -45,6 +45,7 @@ import { TycoonGame } from './TycoonGame';
 import type { SevensState } from '../engine/sevens';
 import type { YutState } from '../engine/yut';
 import type { ChosungState } from '../engine/chosung';
+import type { JjiritView } from '../engine/jjirit';
 import type { BingoState } from '../engine/bingo';
 import type { SeotdaState } from '../engine/seotda';
 import type { OpenBook, RelayState } from '../engine/relay';
@@ -55,6 +56,7 @@ import type { GostopState } from '../engine/gostop';
 import { SevensGame } from './SevensGame';
 import { YutGame } from './YutGame';
 import { ChosungGame } from './ChosungGame';
+import { JjiritGame } from './JjiritGame';
 import { BingoGame } from './BingoGame';
 import { SeotdaGame } from './SeotdaGame';
 import { RelayGame } from './RelayGame';
@@ -604,6 +606,10 @@ export function Room(props: {
             ) : d.meta.game === 'chosung' ? (
               <ChosungGame
                 state={st as ChosungView | null} priv={priv as never} {...table}
+              />
+            ) : d.meta.game === 'jjirit' ? (
+              <JjiritGame
+                state={st as JjiritView | null} priv={priv as never} {...table}
               />
             ) : d.meta.game === 'bingo' ? (
               <BingoGame

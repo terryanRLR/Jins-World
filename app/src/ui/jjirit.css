@@ -1,0 +1,82 @@
+/* ═══ 💘 찌릿! 통했다 (ui/JjiritGame.tsx) ═══ 나와 짝 사이의 실. 쓰는 동안은 주제 · 둘 · 쓰는 칸, 열 때는 온 가족의 짝이 한 줄씩.
+   자판이 올라오면 주제와 쓰는 칸만 남는다 (.typing). 눕힌 화면은 왼쪽에 주제와 둘, 오른쪽에 쓰는 칸 */
+.fit-game.jj, .wide .fit-game.jj { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: 'head' 'mid' 'ctrl'; }
+.wide .jj > .g-ctrl { padding: 0; background: none; overflow: visible; } .wide .jj > .g-ctrl:empty { display: none; } .jj > .g-ctrl > .hint { margin: 0; font-size: 16px; font-weight: 700; word-break: keep-all; min-height: 22px; }
+.jj > .g-mid { border-radius: 24px; padding: 10px; background: radial-gradient(ellipse at 50% 30%, rgba(255,143,177,.16), rgba(0,0,0,.2) 78%); box-shadow: inset 0 0 0 2px rgba(255,143,177,.22); overflow: hidden auto; justify-content: safe center; }
+.jj > .g-mid > * { width: 100%; }
+.jj-me-pts { font-weight: 800; font-size: 15px; white-space: nowrap; }
+
+/* 주제 */
+.jj-topic { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 auto; padding: 8px 16px; max-width: 520px; border-radius: 18px; background: #fffdf7; color: #2b1d33; box-shadow: 0 4px 0 rgba(0,0,0,.28); text-align: left; animation: pop-in .3s ease-out; }
+.jj-topic i { font-style: normal; font-size: 34px; line-height: 1; flex: none; } .jj-topic p { margin: 0; min-width: 0; } .jj-topic b { display: block; font-size: clamp(20px, 5.6vw, 26px); font-weight: 900; line-height: 1.22; word-break: keep-all; } .jj-topic small { display: block; font-size: 14px; font-weight: 800; color: #b0265f; }
+.jj-topic.face { background: #fff0f6; }
+.jj-again { font-size: 17px; font-weight: 800; color: #ffd6e4; word-break: keep-all; } .jj-again b { color: var(--gold); font-size: 21px; letter-spacing: 2px; }
+
+/* 사람 */
+.jj-who { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; } .jj-face { position: relative; display: inline-flex; }
+.jj-who > b { max-width: 100%; font-size: 14px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .jj-who.me > b { color: var(--gold) !important; }
+.jj-who .bubble { bottom: auto; top: -2px; max-width: 150px; } .jj-mark { position: absolute; right: -9px; top: -7px; font-style: normal; font-size: 17px; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+.jj-plus { font-style: normal; color: #8ce99a; margin-left: 4px; font-weight: 900; }
+
+/* 실 */
+.jj-yarn { position: relative; display: block; min-width: 24px; height: 34px; flex: 1 1 0; align-self: center; } .jj-yarn svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; } .jj-yarn path { vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.jj-yarn.slack .line { transform-origin: 50% 30%; animation: jj-sway 2.4s ease-in-out infinite alternate; } .jj-yarn.tight .line { animation: jj-hum .09s linear infinite alternate; }
+.jj-yarn.hit path { stroke-dasharray: 100; animation: jj-run .34s ease-out; } .jj-yarn.hit .core { filter: drop-shadow(0 0 5px #ffd43b); }
+.jj-yarn .spark { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.95), rgba(255,212,59,.5) 38%, transparent 68%); pointer-events: none; opacity: 0; animation: jj-spark .6s .22s ease-out; }
+.jj-yarn.miss .end.a { transform-origin: 0 40%; animation: jj-drop-a .45s ease-in; } .jj-yarn.miss .end.b { transform-origin: 100% 40%; animation: jj-drop-b .45s ease-in; } .jj-yarn.miss path { opacity: .6; }
+@keyframes jj-sway { from { transform: skewX(-7deg) scaleY(.9); } to { transform: skewX(7deg) scaleY(1.08); } }
+@keyframes jj-hum { from { transform: translateY(-1px); } to { transform: translateY(1px); } }
+@keyframes jj-run { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes jj-spark { 0% { opacity: 0; transform: scale(.2); } 30% { opacity: 1; transform: scale(1.5); } 100% { opacity: 0; transform: scale(2.3); } }
+@keyframes jj-drop-a { from { transform: rotate(-24deg) scaleX(1.5); } to { transform: none; } } @keyframes jj-drop-b { from { transform: rotate(24deg) scaleX(1.5); } to { transform: none; } }
+
+/* 나와 짝 */
+.jj-pair { display: flex; align-items: center; justify-content: center; width: min(100%, 400px); margin: 0 auto; gap: 8px; } .jj-pair > .jj-who { flex: 0 1 32%; } .jj-pair.n3 > .jj-who { flex-basis: 27%; } .jj-pair > .jj-yarn { margin-bottom: 20px; } .jj-pair .jj-who > b { font-size: 16px; }
+.jj-play, .jj-open, .jj-ready, .jj-left, .jj-right { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; } .jj-left, .jj-right, .jj-left > *, .jj-right > * { width: 100%; }
+.jj-left > .jj-topic { width: auto; } .jj-big { font-size: clamp(24px, 7vw, 32px); font-weight: 900; word-break: keep-all; animation: pop-in .3s ease-out; }
+.jj-ready { gap: 16px; } .jj-ready > .hint { font-size: 16px; }
+
+/* 쓰는 칸 */
+.jj-ask { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 460px; margin: 0 auto; } .jj-ask > * { width: 100%; } .jj .mini-ask input { width: 0; min-width: 0; min-height: 56px; font-size: 22px; font-weight: 800; } .jj .mini-ask .btn { flex: none; min-height: 56px; font-size: 19px; white-space: nowrap; }
+.jj-note { margin: 0; font-size: 16px; font-weight: 700; min-height: 22px; word-break: keep-all; } .jj-ask > .jj-flip { width: auto; min-height: 44px; font-size: 16px; }
+.jj-sent { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 12px; border-radius: 16px; background: rgba(255,255,255,.12); } .jj-sent b { font-size: 25px; font-weight: 900; overflow-wrap: anywhere; } .jj-sent .btn { min-height: 44px; font-size: 16px; flex: none; }
+.jj-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .jj-cards .btn { min-height: 52px; padding: 6px; font-size: 19px; background: #fffdf7; color: #2b1d33; box-shadow: 0 3px 0 rgba(0,0,0,.3); word-break: keep-all; } .jj-ask .btn.on { background: var(--gold); color: #2b1d33; box-shadow: 0 0 0 3px #fff; }
+.jj-faces { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } .jj-faces .btn { display: flex; flex-direction: column; align-items: center; gap: 5px; min-height: 80px; padding: 8px 3px 5px; } .jj-faces b { max-width: 100%; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 다른 짝: 작게 */
+.jj-rest { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; } .jj-pod { display: flex; align-items: center; gap: 2px; padding: 7px 9px 4px; border-radius: 14px; background: rgba(0,0,0,.24); } .jj-pod .jj-who { width: 44px; } .jj-pod .jj-who > b { font-size: 12px; } .jj-pod .jj-yarn { flex: 0 0 24px; height: 20px; margin-bottom: 14px; } .jj-pod .jj-mark { font-size: 14px; }
+
+/* 여는 판 */
+.jj-board { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; width: 100%; max-width: 560px; }
+.jj-row { position: relative; display: flex; align-items: center; gap: 5px; padding: 7px 8px; border-radius: 16px; background: rgba(0,0,0,.26); transition: background .3s; } .jj-row.mine { box-shadow: inset 0 0 0 2px rgba(255,224,102,.7); } .jj-row.hit { background: rgba(255,212,59,.17); } .jj-row.hit.fresh { animation: jj-jolt .32s linear; }
+.jj-row > .jj-who { flex: 0 1 38%; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'f b' 'f w'; column-gap: 8px; align-items: center; justify-items: start; } .jj-row > .jj-who > .jj-face { grid-area: f; } .jj-row > .jj-who > b { grid-area: b; } .jj-row > .jj-who > .jj-word { grid-area: w; }
+.jj-row:not(.n3) > .jj-who:last-child { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'b f' 'w f'; justify-items: end; }
+.jj-row.n3 > .jj-who { flex-basis: 28%; display: flex; }
+.jj-word { max-width: 100%; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 9px; background: #fffdf7; color: #2b1d33; font-size: 18px; font-weight: 900; line-height: 1.15; overflow-wrap: anywhere; text-align: center; } .jj-word.m { font-size: 15px; } .jj-word.s { font-size: 13px; } .jj-word.on { background: var(--gold); } .jj-word.none { background: none; color: var(--muted); font-size: 14px; padding: 3px 0; } .jj-word.back { background: #b0265f; color: #ffd6e4; min-width: 46px; justify-content: center; }
+.jj-row.fresh.open .jj-word { animation: jj-flip .24s ease-out; }
+.jj-same { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 74px; min-height: 40px; padding: 4px 9px; border: none; border-radius: 999px; background: #fff; color: #b0265f; font-size: 14px; font-weight: 900; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.4); } .jj-same.some { background: var(--gold); color: #2b1d33; } .jj-same:disabled { opacity: .8; }
+.jj-all { display: flex; flex-direction: column; align-items: center; padding: 9px 12px; border-radius: 16px; background: linear-gradient(90deg, #ffa94d, #ffe066, #ffa94d); color: #2b1d33; animation: pop-in .35s ease-out; word-break: keep-all; } .jj-all b { font-size: 20px; font-weight: 900; } .jj-all span { font-size: 16px; font-weight: 800; }
+.jj-open.all .jj-row { background: rgba(255,212,59,.28); }
+@keyframes jj-flip { from { transform: rotateX(90deg); } to { transform: none; } }
+@keyframes jj-jolt { 0%, 100% { transform: none; } 20% { transform: translate(3px, -2px); } 40% { transform: translate(-3px, 2px); } 60% { transform: translate(2px, 1px); } 80% { transform: translate(-2px, -1px); } }
+
+/* 폰 하나 모드 */
+.jj-one { display: flex; flex-direction: column; align-items: center; gap: 16px; } .jj-one .jj-who > b { font-size: 19px; } .jj-say { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 84px; justify-content: center; } .jj-say b { font-size: 26px; font-weight: 900; } .jj-say span { font-size: 17px; word-break: keep-all; } .jj-say.hit b { color: var(--gold); font-size: 32px; } .jj-say .jj-word { display: inline-flex; vertical-align: middle; }
+.jj-count { min-height: 84px; font-size: 72px; line-height: 84px; font-weight: 900; color: var(--gold); animation: jj-beat .9s ease-out; } @keyframes jj-beat { from { transform: scale(1.7); opacity: .2; } 25% { transform: scale(1); opacity: 1; } }
+.jj-judge { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; } .jj-judge .btn { font-size: 22px; } .jj-tally { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; } .jj-tally span { display: inline-flex; align-items: center; gap: 6px; font-size: 17px; font-weight: 800; }
+
+/* 끝 화면 */
+.jj-end { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; } .jj-tele, .jj-duo { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 16px; background: rgba(255,143,177,.16); text-align: left; } .jj-end p { margin: 0; min-width: 0; } .jj-end small { display: block; font-size: 14px; color: #ffc2d6; font-weight: 700; } .jj-end p b { font-size: 18px; word-break: keep-all; } .jj-end em { display: block; font-style: normal; font-size: 15px; color: var(--gold); font-weight: 700; }
+.jj-ring { flex: none; display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; background: radial-gradient(closest-side, #3b1f2c 78%, transparent 80%), conic-gradient(#ff6b9d var(--p), rgba(255,255,255,.18) 0); } .jj-ring b { font-size: 24px; font-weight: 900; } .jj-duo { gap: 6px; } .jj-duo .jj-yarn { flex: 0 0 44px; height: 24px; } .jj-duo p { margin-left: 8px; }
+
+/* 눕힌 화면 */
+.wide .jj-play { flex-direction: row; gap: 18px; } .wide .jj-left, .wide .jj-right { flex: 1 1 0; min-width: 0; } .wide .jj-board { max-width: 900px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .wide .jj-board:has(> :only-child) { grid-template-columns: minmax(0, 560px); justify-content: center; }
+.wide .jj-topic b { font-size: 24px; } .wide .jj-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.short .jj > .g-mid { padding: 6px 10px; } .short .jj-play, .short .jj-open, .short .jj-left, .short .jj-right { gap: 7px; } .short .jj-ready { gap: 8px; } .short .jj-topic { padding: 4px 14px; } .short .jj-topic i { font-size: 25px; } .short .jj-topic b { font-size: 19px; } .short .jj-topic small { font-size: 12px; } .short .jj-row { padding: 4px 8px; } .short .jj-row.n3 .avatar { width: 30px !important; height: 30px !important; }
+.short .jj .mini-ask :is(input, .btn) { min-height: 46px; } .short .jj-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .short .jj-cards .btn { min-height: 42px; font-size: 16px; } .short .jj-faces .btn { min-height: 64px; padding: 5px 3px 3px; } .short .jj-faces .avatar { width: 32px !important; height: 32px !important; } .short .jj-note { font-size: 14px; min-height: 18px; } .short .jj-ask { gap: 5px; } .short .jj-ask > .jj-flip { min-height: 38px; font-size: 14px; } .short .jj-big { font-size: 24px; }
+.short .jj-all { flex-direction: row; justify-content: center; gap: 12px; padding: 5px 12px; } .short .jj-all b { font-size: 17px; } .short .jj-one { gap: 7px; } .short .jj-pair.big .avatar { width: 50px !important; height: 50px !important; } .short .jj-say, .short .jj-count { min-height: 54px; } .short .jj-count { font-size: 50px; line-height: 54px; } .short .jj-say b { font-size: 21px; } .short .jj-say span { font-size: 15px; } .short .jj-judge .btn { min-height: 50px; }
+
+/* 자판이 올라왔을 때 */
+.typing .fit-game.jj > :not(.g-mid) { display: none; } .typing .fit-game.jj, .wide.typing .fit-game.jj { grid-template-rows: minmax(0, 1fr); grid-template-areas: 'mid'; } .typing .jj > .g-mid { padding: 6px 10px; }
+.typing .jj-play { gap: 7px; } .typing .jj-left, .typing .jj-right { gap: 6px; } .typing .jj-right > .jj-rest, .typing .jj-flip, .typing .jj-pair:not(:has(.jj-word)) { display: none; } .typing .jj-pair .jj-yarn { margin-bottom: 0; } .typing .jj-pair .avatar { width: 26px !important; height: 26px !important; } .typing .jj-topic { padding: 4px 14px; } .typing .jj-topic i { font-size: 24px; } .typing .jj-topic b { font-size: 19px; } .wide.typing .jj-pair { display: none; }
+@media (prefers-reduced-motion: reduce) { .jj *, .jj-duo * { animation: none !important; } }

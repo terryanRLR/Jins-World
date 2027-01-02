@@ -31,7 +31,7 @@ const CASES: [string, Any][] = [
   ['dice', { mode: 'big', dice: 3 }], ['dice', { mode: 'greed' }], ['dice', { mode: 'duel' }], ['dice', { mode: 'guess' }], ['dice', { mode: 'target' }], ['yacht', {}],
   ['chuiniu', { pi: 'on' }], ['chuiniu', { lose: 'dice' }], ['blackjack', { split: 3, surrender: 'on', insurance: 'on' }], ['onecard', { call: 'on' }], ['onecard', { multi: 'on', call: 'off' }],
   ['thief', {}], ['liar', {}], ['hula', { stop: 'on' }], ['sevenpoker', {}], ['holdem', {}], ['indian', {}], ['tycoon', { eight: 'on' }], ['sevens', {}],
-  ['yut', {}], ['yut', { mode: 'team', nak: 'on', again: 'off' }], ['chosung', {}], ['chosung', { win: 'first', hint: 'off' }], ['bingo', {}], ['bingo', { size: 3, lines: 2, rounds: 3 }], ['seotda', {}], ['seotda', { deal: 'one' }], ['relay', {}], ['mywords', {}], ['mywords', { who: 'mix', rounds: 1 }], ['mafia', {}], ['mafia', { reveal: 'off', first: 'on' }], ['dots', { star: 'on' }], ['gostop', {}], ['gostop', { seats: 2, bak: 'off' }],
+  ['yut', {}], ['yut', { mode: 'team', nak: 'on', again: 'off' }], ['jjirit', {}], ['jjirit', { topic: 'face' }], ['chosung', {}], ['chosung', { win: 'first', hint: 'off' }], ['bingo', {}], ['bingo', { size: 3, lines: 2, rounds: 3 }], ['seotda', {}], ['seotda', { deal: 'one' }], ['relay', {}], ['mywords', {}], ['mywords', { who: 'mix', rounds: 1 }], ['mafia', {}], ['mafia', { reveal: 'off', first: 'on' }], ['dots', { star: 'on' }], ['gostop', {}], ['gostop', { seats: 2, bak: 'off' }],
 ];
 /** 규칙이 숨기는 것을 아무거나로 바꾼다 (장수는 그대로) */
 const scramble = (f: Any): Any => {
@@ -43,6 +43,7 @@ const scramble = (f: Any): Any => {
   if (g.game === 'indian') for (const x of Object.keys(g.cards)) g.cards[x] = 0;
   if (g.game === 'blackjack' && !g.holeShown && g.dealer.length > 1) g.dealer[1] = 9;
   if (g.game === 'chosung') { g.word = '바꿈'; g.npcDue = {}; g.open = [0]; g.used = ['바꿈']; }
+  if (g.game === 'jjirit') { if (g.phase === 'play') for (const x of Object.keys(g.words)) if (!g.hit[x]) g.words[x] = '바꿈'; g.npcDue = {}; g.used = { word: [1], face: [2] }; g.wrap = 5; }
   if (g.game === 'seotda') { for (const x of Object.keys(g.hands)) g.hands[x] = g.hands[x].map((_: number, i: number) => i); g.deck = []; }
   if (g.game === 'relay') { g.words = g.words.map(() => '바꿈'); g.books = g.books.map((b: Any[]) => b.map((p) => ({ ...p, text: '바꿈', ink: ['005050'], ok: true }))); g.npcDue = {}; g.claps = {}; }
   if (g.game === 'mywords') { for (const x of Object.keys(g.words)) g.words[x] = '바꿈'; g.plan = []; g.picX = { ...g.picX, words: ['바꿈'], word: '바꿈', near: {}, plan: [], say: {} }; if (g.pic.step !== 'show') g.author = 'x'; g.npcDue = {}; }

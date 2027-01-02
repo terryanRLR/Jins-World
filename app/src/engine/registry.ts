@@ -16,6 +16,7 @@ import { liarfind } from './liarfind';
 import { tycoon } from './tycoon';
 import { yut } from './yut';
 import { chosung } from './chosung';
+import { jjirit } from './jjirit';
 import { bingo } from './bingo';
 import { seotda } from './seotda';
 import { gostop } from './gostop';
@@ -61,6 +62,7 @@ export const GAMES: Record<string, AnyRules> = {
   tycoon: wrap(tycoon),
   yut: wrap(yut),
   chosung: wrap(chosung),
+  jjirit: wrap(jjirit),
   bingo: wrap(bingo),
   seotda: wrap(seotda),
   gostop: wrap(gostop),
@@ -112,6 +114,7 @@ export const GAME_LIST: GameTile[] = [
   { id: 'liarfind', title: '라이어 찾기', emoji: '🕵️', ready: true, cat: 'party', blurb: '한 명만 낱말을 몰라요. 설명 듣고 투표로 찾기 (3명부터)' },
   { id: 'sevens', title: '세븐', emoji: '7️⃣', ready: true, cat: 'card', blurb: '7부터 이어 내기, 패스는 세 번까지' },
   { id: 'yut', title: '윷놀이', emoji: '🐴', ready: true, cat: 'board', blurb: '업고 잡고 지름길로! 편을 나눠도 돼요' },
+  { id: 'jjirit', title: '찌릿! 통했다', emoji: '💘', ready: true, cat: 'party', blurb: '짝이랑 같은 낱말을 쓰면 실이 찌릿! 온 가족이 다 이어질까요?' },
   { id: 'chosung', title: '초성 퀴즈', emoji: '💡', ready: true, cat: 'party', blurb: 'ㄱㅂ이 뭘까? 빨리 맞힐수록 점수가 커요' },
   { id: 'bingo', title: '빙고', emoji: '🎱', ready: true, cat: 'board', blurb: '돌아가며 부르고 지워서 세 줄 먼저!' },
   { id: 'seotda', title: '섯다', emoji: '🎴', ready: true, cat: 'card', blurb: '화투 두 장으로 족보 겨루기, 한 판이 짧아요' },
