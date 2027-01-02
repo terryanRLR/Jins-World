@@ -250,13 +250,13 @@ export function startGame(code: string, game: string, session: number) {
   return setMeta(code, { status: 'playing', game, session: session + 1, fest: null });
 }
 
-/** 🏅 온 가족 운동회를 연다. 혼자면 NPC 셋이 같이 뛴다. 종목의 순서는 심판이 짠다 (engine/fest.ts) */
-export async function startFest(code: string, players: Record<string, Player>, session: number, fest: Fest) {
+/** 🏅 온 가족 운동회를 연다. 혼자면 NPC 셋이 같이 뛴다 (away = 자리를 비운 사람, 안 센다). 종목의 순서는 심판이 짠다 (engine/fest.ts) */
+export async function startFest(code: string, players: Record<string, Player>, session: number, fest: Fest, away: Record<string, boolean> = {}) {
   const flat: Record<string, unknown> = { 'meta/status': 'playing', 'meta/session': session + 1, 'meta/fest': fest };
   const seated = Object.values(players).filter((p) => p.role === 'player');
-  if (seated.length < 2) {
+  if (Object.entries(players).filter(([seat, p]) => p.role === 'player' && !away[seat]).length < 2) {
     const have = seated.map((p) => p.npc);
-    for (const level of ['easy', 'normal', 'hard'] as NpcLevel[]) { const pick = pickNpc(have, level); have.push(pick.npc); flat[`players/${newSeatId(code)}`] = npcRecord(pick); }
+    for (const level of (['easy', 'normal', 'hard'] as NpcLevel[]).slice(0, MAX_PLAYERS - seated.length)) { const pick = pickNpc(have, level); have.push(pick.npc); flat[`players/${newSeatId(code)}`] = npcRecord(pick); }
   }
   return update(r(room(code)), flat);
 }

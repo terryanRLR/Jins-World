@@ -15,6 +15,10 @@ describe('자리 비움', () => {
     expect(awayMs({ online: false, at: 70 }, 100)).toBe(30);
     expect(awayMs(undefined, 100)).toBeGreaterThan(1e12);
   });
+  it('화면을 끈 뒤에 연결이 끊겨도, 화면을 끈 때부터 이어서 센다', () => {
+    expect(awayMs({ online: false, at: 70, awayAt: 10 }, 100)).toBe(90);
+    expect(awayMs({ online: false, at: 70, awayAt: 80 }, 100)).toBe(30);
+  });
 });
 
 describe('심판 · 방장 넘겨받기', () => {

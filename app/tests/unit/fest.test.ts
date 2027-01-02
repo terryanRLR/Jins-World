@@ -148,7 +148,7 @@ describe('처음부터 시상식까지', () => {
     const g = new Sim(family, 'long'); g.tick(); const big = EVENTS.find((e) => (e.min ?? 2) >= 3 && e.group === 'battle')!; g.f = { ...g.f, plan: g.f.plan.map((k, i) => (i === 1 ? big.k : k === big.k ? 'kart' : k)) }; g.act('a', 'go', true); g.final({ a: 1, b: 2 }); g.p = { ...person('a'), ...person('b') }; g.until(() => g.f.step === 'next' && g.f.i === 1, 60_000); expect(g.f.plan[1]).not.toBe(big.k); expect(fits(eventOf(g.f.plan[1])!, { n: 2, humans: 2, len: 'long', opts: DEFAULT_OPTS })).toBe(true);
   });
   it('혼자면 NPC 와 겨루고, 둘부터는 NPC 를 등수에서 뺀다', () => {
-    const one = new Sim({ ...person('a'), ...robot('n'), ...robot('m') }, 'short'); one.tick(); expect(one.f.npc).toBe(true); expect(counted(one.f).length).toBe(3); const g = new Sim(family, 'short'); g.tick(); expect(counted(g.f)).toEqual(['a', 'b', 'c']);
+    const one = new Sim({ ...person('a'), ...robot('n'), ...robot('m') }, 'short'); one.tick(); expect(one.f.npc).toBe(true); expect(counted(one.f).length).toBe(3); const left = new Sim({ ...family, ...robot('n'), ...robot('m') }, 'short'); left.away = Object.keys(family).slice(1); left.tick(); expect(left.f.npc).toBe(true); const g = new Sim(family, 'short'); g.tick(); expect(counted(g.f)).toEqual(['a', 'b', 'c']);
   });
   it('방에 저장한 난이도와 돌발 규칙은 따르고, 방해는 운동회에서 고른 대로', () => {
     const f = { ...newFest('short', { ...DEFAULT_OPTS, hinder: 'off' }, 'dice', 1), plan: ['minigames:golf', 'yut'] }; const seats = seatsOf(family);
