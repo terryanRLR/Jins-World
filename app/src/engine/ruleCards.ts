@@ -23,7 +23,7 @@ export const RULE_CARDS: RuleCard[] = [
   // ── 공통 ──
   { id: 'emoji', emoji: '😶', title: '이모지로만 말하기', text: '이번 판은 채팅에 이모지만 쓸 수 있어요', games: 'all', apply: (s) => s },
   {
-    id: 'halftime', emoji: '⏩', title: '제한시간 절반', text: '생각할 시간이 반으로 줄어요', games: ['chuiniu', 'onecard', 'thief', 'liar', 'yacht', 'hula', 'sevenpoker', 'sevens', 'holdem', 'indian', 'tycoon', 'yut', 'chosung', 'bingo', 'seotda', 'relay', 'mywords', 'dots', 'gostop'],
+    id: 'halftime', emoji: '⏩', title: '제한시간 절반', text: '생각할 시간이 반으로 줄어요', games: ['chuiniu', 'onecard', 'thief', 'liar', 'yacht', 'hula', 'sevenpoker', 'sevens', 'holdem', 'indian', 'tycoon', 'yut', 'chosung', 'jjirit', 'bingo', 'seotda', 'relay', 'mywords', 'dots', 'gostop'],
     apply: (s) => (typeof s.time === 'number' ? { ...s, time: Math.max(5, Math.round(s.time / 2)) } : null),
   },
   // ── 블랙잭 ──
@@ -67,6 +67,8 @@ export const RULE_CARDS: RuleCard[] = [
   { id: 'cq-first', emoji: '🥇', title: '한 명만 점수', text: '이번 판은 가장 먼저 맞힌 사람만 점수를 받아요', games: ['chosung'], apply: set({ win: 'first' }) },
   { id: 'cq-nohint', emoji: '🙊', title: '힌트 없음', text: '이번 판은 글자가 안 열려요', games: ['chosung'], apply: set({ hint: 'off' }) },
   { id: 'cq-hard', emoji: '🔥', title: '어려운 낱말', text: '이번 판은 길고 어려운 낱말이 나와요', games: ['chosung'], apply: set({ level: 'hard' }) },
+  { id: 'jj-once', emoji: '☝️', title: '딱 한 번', text: '이번 게임은 안 통해도 한 번 더가 없어요', games: ['jjirit'], apply: set({ again: 'off' }) },
+  { id: 'jj-face', emoji: '😊', title: '가족 얼굴만', text: '이번 게임은 「누구일까?」 하고 가족 얼굴을 골라요', games: ['jjirit'], apply: set({ topic: 'face' }) },
   { id: 'bg-one', emoji: '☝️', title: '한 줄 빙고', text: '이번 판은 한 줄만 먼저 만들면 이겨요', games: ['bingo'], apply: set({ lines: 1 }) },
   { id: 'bg-nodiag', emoji: '📐', title: '대각선 없음', text: '이번 판은 가로와 세로 줄만 세요', games: ['bingo'], apply: set({ diag: 'off' }) },
   { id: 'sd-one', emoji: '🎴', title: '한 장씩 쪼기', text: '이번 게임은 한 장 받고 걸고, 또 한 장 받고 걸어요', games: ['seotda'], apply: set({ deal: 'one' }) },
@@ -149,7 +151,7 @@ export function standings(st: Any): Record<string, number> {
     for (const [x, v] of Object.entries((st.total ?? {}) as Record<string, number>)) out[x] = v;
     return out;
   }
-  if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'relay' || st.game === 'mywords' || st.game === 'mafia' || st.game === 'bodytalk' || st.game === 'kart' || st.game === 'bloom' || st.game === 'tank' || st.game === 'ring' || st.game === 'trip') {
+  if (st.game === 'liarfind' || st.game === 'chosung' || st.game === 'jjirit' || st.game === 'relay' || st.game === 'mywords' || st.game === 'mafia' || st.game === 'bodytalk' || st.game === 'kart' || st.game === 'bloom' || st.game === 'tank' || st.game === 'ring' || st.game === 'trip') {
     for (const [x, v] of Object.entries((st.points ?? {}) as Record<string, number>)) out[x] = v;
     return out;
   }

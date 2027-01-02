@@ -45,6 +45,7 @@ export function roundWinners(e: LogEntry): string[] | null {
     case 'swin':
     case 'uwin':
     case 'cqwin':
+    case 'jjwin':
     case 'bgwin':
     case 'rlwin':
     case 'mwwin':

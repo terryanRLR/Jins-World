@@ -6,6 +6,7 @@ import { isJoker, rankOf, suitOf, SUIT_LABEL, type Card } from './cards';
 import { REVEAL_STEP_MS } from './chuiniu';
 import type { BaseState, Chips, LogEntry } from './types';
 import { R as SEOTDA_RANK, SPECIAL_NAME, type Special } from './seotdaMath';
+import { openMs } from './jjirit';
 import { STEP_MS, THROW_MS } from './yut';
 
 // ═══ 순간의 종류 ═══
@@ -126,6 +127,7 @@ function roundStart(st: Raw): Moment[] {
     return st.op || st.dir || st.question ? [{ cue: 'spin', loud: 1, at: 0, to: 'mid' }] : [];
   }
   if (st.game === 'liarfind') return [{ cue: 'flip', loud: 1, at: 0, to: 'mid' }];
+  if (st.game === 'jjirit') return [{ cue: 'spin', loud: 1, at: 0, to: 'mid' }];
   if (st.game === 'chosung') return [{ cue: 'spin', loud: 1, at: 0, to: 'mid' }];
   if (st.game === 'bodytalk') return [{ cue: 'spin', loud: 1, at: 0, to: 'mid' }];
   if (st.game === 'bingo') return [{ cue: 'shuffle', loud: 1, at: 0, to: 'mid' }];
@@ -454,6 +456,13 @@ const DIFF: Record<string, Diff> = {
     return out;
   },
 
+  // 실이 이어지고 끊기는 것은 화면(ui/JjiritGame.tsx)이 한 팀씩 차례로 보여 준다. 여기서는 누가 다 썼나만
+  jjirit(a, b) {
+    if (b.phase !== 'play') return [];
+    if (a.phase !== 'play' || a.turn !== b.turn) return [{ cue: 'flip', loud: 1, at: 0, to: 'mid' }];
+    return Object.keys(obj(b.done)).filter((x) => !obj<boolean>(a.done)[x]).map((x) => ({ cue: 'knock', loud: 1, at: 0, seat: x, from: at(x) }));
+  },
+
   bingo(a, b) {
     const out: Moment[] = []; type L = { seat: string; item: number; at: number } | null; const l = b.last as L;
     if (a.phase === 'set' && b.phase === 'set') for (const x of Object.keys(obj(b.ready))) if (!obj<boolean>(a.ready)[x]) out.push({ cue: 'knock', loud: 1, at: 0, seat: x, from: at(x) });
@@ -559,6 +568,7 @@ export function holdMs(state: unknown): number {
   if (st.game === 'yut') return arr((st.moved as { path?: number[] } | null)?.path).length * STEP_MS + 450;
   if (st.game === 'bingo') return SHOUT_MS + 100;
   if (st.game === 'seotda') return seatsOf(st).filter((x) => !obj<boolean>(st.folded)[x]).length < 2 ? 0 : st.by || Object.values(obj<{ rank: number }>(st.shown)).some((h) => h.rank >= SEOTDA_RANK.jang) ? 1_300 : 700;
+  if (st.game === 'jjirit') return st.s?.one === 'on' ? 400 : openMs(st as never);
   if (st.game === 'dots') return 500;
   if (st.game === 'gostop') return 700;
   if (st.game === 'hula') return st.how === 'hula' || st.how === 'stop' ? SHOUT_MS - 100 : 0;

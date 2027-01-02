@@ -36,7 +36,7 @@ export const playedKey = (game: string) => `p${game}`;
 /** 서로 다른 게임을 몇 가지 끝까지 해 봤나 */
 export const playedKinds = (p: Counted, games: string[]) => games.filter((g) => (p.c[playedKey(g)] ?? 0) > 0).length;
 /** 끝이 있는 게임들 (연습 주사위는 끝이 없어서 뺀다). registry.ts 와 맞는지는 시험이 본다 */
-export const PLAY_GAMES = ['dice', 'yacht', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'indian', 'tycoon', 'sevens', 'seotda', 'gostop', 'yut', 'bingo', 'dots', 'liarfind', 'chosung', 'relay', 'mafia', 'mywords', 'bodytalk', 'minigames', 'kart', 'bloom', 'bunsik', 'kimjang', 'cockpit', 'kong', 'tank', 'ring', 'raid', 'trip'];
+export const PLAY_GAMES = ['dice', 'yacht', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'indian', 'tycoon', 'sevens', 'seotda', 'gostop', 'yut', 'bingo', 'dots', 'liarfind', 'chosung', 'jjirit', 'relay', 'mafia', 'mywords', 'bodytalk', 'minigames', 'kart', 'bloom', 'bunsik', 'kimjang', 'cockpit', 'kong', 'tank', 'ring', 'raid', 'trip'];
 
 // id 는 서버에 저장된다: 한 번 내보낸 id 는 바꾸거나 다른 뜻으로 쓰지 않는다
 export const ACHIEVEMENTS: AchDef[] = [
@@ -78,6 +78,7 @@ export const ACHIEVEMENTS: AchDef[] = [
   // 파티
   { id: 'insider', title: '척하면 척', emoji: '🤫', how: '내 낱말을 그려 줘에서 가장 먼저 맞히기 5번', need: 5, tier: 1, shelf: 'party' },
   { id: 'telepath', title: '이심전심', emoji: '💞', how: '이어 그리기에서 그림이 통하기 10번', need: 10, tier: 1, shelf: 'party' },
+  { id: 'soulmate', title: '찰떡궁합', emoji: '💘', how: '찌릿! 통했다에서 짝이랑 첫 번에 통하기 15번', need: 15, tier: 2, shelf: 'party' },
   { id: 'guard', title: '마을 지킴이', emoji: '🏮', how: '달밤 마피아에서 시민 편으로 이기기 5번', need: 5, tier: 2, shelf: 'party' },
   { id: 'sejong', title: '세종대왕 수제자', emoji: '📜', how: '초성 퀴즈에서 가장 먼저 맞히기 20번', need: 20, tier: 2, shelf: 'party' },
   { id: 'actor', title: '연기 대상', emoji: '🎭', how: '라이어 찾기에서 라이어로 이기기 3번', need: 3, tier: 2, shelf: 'party' },
@@ -128,7 +129,7 @@ export const newTracker = (): Tracker => ({ started: false, seen: new Set(), str
 type AnyState = { game?: string; log?: LogEntry[]; [k: string]: any };
 
 /** 이 줄이 남으면 게임 하나가 다 끝난 것 */
-const DONE = new Set(['final', 'cqwin', 'rlwin', 'mwwin', 'mfinal', 'btwin']);
+const DONE = new Set(['final', 'cqwin', 'jjwin', 'rlwin', 'mwwin', 'mfinal', 'btwin']);
 /** 포커 족보: 풀하우스부터 (pokerMath.ts 의 cat) */
 const FULL_HOUSE = 6;
 
@@ -160,6 +161,7 @@ function byLine(e: LogEntry, me: string): string | null {
     case 'bttold': return first && (e.n ?? 0) >= 5 ? 'mime' : null;
     case 'rlhit': return mine ? 'telepath' : null;
     case 'cq': return first ? 'sejong' : null;
+    case 'jjhit': return mine && e.n === 1 ? 'soulmate' : null;
     case 'mfgood': return mine ? 'guard' : null;
     case 'mfbad': return mine ? 'shadow' : null;
     case 'fwin': return e.n && first ? 'actor' : null; // n = 1 이면 라이어가 이긴 것
