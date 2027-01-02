@@ -4,7 +4,7 @@ import { CARD_MS, DICE_MS, FLY_MS, HELLO_MS, HOP_MS, LAST_MS, REVEAL_MS, RIDE_MS
 import { LANDS, walk, type Board } from '../../engine/trip/map';
 import { EVS, ITEMS, SKIES, TRAPS, evOf } from '../../engine/trip/events';
 import { RH, RW, ptsOf, type Pt } from './lay';
-import { TAU, disc, edge, emo, landSprite, oval, rr, star, tile, type G, type Sheet } from './land';
+import { TAU, TONE, disc, edge, emo, landSprite, oval, rr, star, tile, type G, type Sheet } from './land';
 import { paintShow, rider, type Cast } from './shows';
 
 export type View = Omit<TripState, 'rng' | 'q' | 'used' | 'gone' | 'uid' | 'games'> & { session: number };
@@ -42,7 +42,7 @@ export const hopOf = (v: View, now: number): number => { if (v.step !== 'move' |
 /** 같은 칸에 있는 말끼리 비켜서기. 지금 움직이는 사람은 가운데 */
 function offsets(v: View): Record<string, Pt> {
   const by = new Map<number, string[]>(); for (const s of v.participants) { const l = by.get(v.pos[s]) ?? []; l.push(s); by.set(v.pos[s], l); } const out: Record<string, Pt> = {}; const star0 = v.sc.s ?? v.turn;
-  for (const l of by.values()) { const rest = l.filter((s) => s !== star0); if (l.includes(star0)) out[star0] = { x: 0, y: rest.length ? 7 : 0 }; rest.forEach((s, i) => { const n = rest.length; const a = Math.PI + ((i + 0.5) / n) * Math.PI; const R = n > 3 ? 40 : 32; out[s] = l.length === 1 ? { x: 0, y: 0 } : { x: Math.cos(a) * R, y: Math.sin(a) * R * 0.62 - 2 }; }); } return out;
+  for (const l of by.values()) { const rest = l.filter((s) => s !== star0); if (l.includes(star0)) out[star0] = { x: 0, y: rest.length ? 7 : 0 }; rest.forEach((s, i) => { const n = rest.length; const a = Math.PI + ((i + 0.5) / n) * Math.PI; const R = n > 3 ? 50 : 42; out[s] = l.length === 1 ? { x: 0, y: 0 } : { x: Math.cos(a) * R, y: Math.sin(a) * R * 0.62 - 2 }; }); } return out;
 }
 
 // ═══ 주사위 (그림판 위의 네모 상자를 직접 돌린다) ═══
@@ -65,17 +65,17 @@ const bigText = (g: G, t: string, x: number, y: number, s: number, c = '#fff', o
 /** 주사위가 날아와 구르고, 멈추면 합이 튀어나온다 */
 function dice(g: G, w: number, h: number, t: number, l: number[], plus: number, ms: number, tint: string[], sum: boolean) {
   const r = Math.min(w, h) * (l.length > 1 ? 0.13 : 0.16); const roll = Math.min(1, t / (ms * 0.58)); const out = cl((ms - t) / 220); if (out <= 0) return; g.save(); g.globalAlpha = out; const gap = r * 1.5;
-  l.forEach((n, i) => { const x1 = w / 2 + (i - (l.length - 1) / 2) * gap * 1.5; const k = ease(roll); const x = -r * 2 + (x1 + r * 2) * k; const b = Math.abs(Math.sin(roll * Math.PI * 3)) * (1 - roll) * h * 0.34; const y = h * 0.52; oval(g, x, y + r * 1.15, r * (1 - b / h), r * 0.26, 'rgba(0,0,0,.3)'); die(g, x, y - b, r, n, roll, i + 1, tint[i] ?? '#fff'); });
-  if (roll >= 1) { const q = cl((t - ms * 0.58) / 160); const s = Math.min(w, h) * 0.17 * (q < 1 ? q * 1.25 : 1); if (sum) bigText(g, `${l.reduce((a, b) => a + b, 0) + plus}칸!`, w / 2, h * 0.25, s, '#ffe066'); if (plus && sum) bigText(g, `${l.reduce((a, b) => a + b, 0)} 에 ${plus} 더`, w / 2, h * 0.25 + s * 0.85, s * 0.36); }
+  l.forEach((n, i) => { const x1 = w / 2 + (i - (l.length - 1) / 2) * gap * 1.5; const k = ease(roll); const x = -r * 2 + (x1 + r * 2) * k; const b = Math.abs(Math.sin(roll * Math.PI * 3)) * (1 - roll) * h * 0.34; const y = h * 0.46; oval(g, x, y + r * 1.15, r * (1 - b / h), r * 0.26, 'rgba(0,0,0,.3)'); die(g, x, y - b, r, n, roll, i + 1, tint[i] ?? '#fff'); });
+  if (roll >= 1) { const q = cl((t - ms * 0.58) / 160); const s = Math.min(w, h) * 0.17 * (q < 1 ? q * 1.25 : 1); if (sum) bigText(g, `${l.reduce((a, b) => a + b, 0) + plus}칸!`, w / 2, h * 0.2, s, '#ffe066'); if (plus && sum) bigText(g, `${l.reduce((a, b) => a + b, 0)} 에 ${plus} 더`, w / 2, h * 0.2 + s * 0.85, s * 0.36); }
   g.restore();
 }
 /** 그림이 따로 없는 일: 커다란 그림글자가 햇살과 함께 튀어나온다 */
 function popEmo(g: G, w: number, h: number, t: number, ms: number, e: string, c: string, full: boolean) {
-  const q = cl(t / 260); const k = q < 1 ? q * 1.15 : 1 + Math.sin(t / 170) * 0.035; const out = cl((ms - t) / 260); const s = Math.min(w, h) * 0.34; if (out <= 0) return; g.save(); g.globalAlpha = out; g.translate(w / 2, h * 0.44);
-  g.globalAlpha = out * 0.5; for (let i = 0; i < (full ? 14 : 8); i++) { const a = (i / (full ? 14 : 8)) * TAU + t / 1600; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, s * 1.35 * k, a, a + TAU / (full ? 28 : 16)); g.closePath(); g.fillStyle = c; g.fill(); } g.globalAlpha = out; disc(g, 0, 0, s * 0.74 * k, 'rgba(255,255,255,.94)'); edge(g, c, s * 0.05); emo(g, e, 0, 0, s * k); g.restore();
+  const q = cl(t / 260); const k = q < 1 ? q * 1.15 : 1 + Math.sin(t / 170) * 0.035; const out = cl((ms - t) / 260); const s = Math.min(w * 0.3, h * 0.26); if (out <= 0) return; g.save(); g.globalAlpha = out; g.translate(w / 2, h * 0.27);
+  g.globalAlpha = out * 0.5; for (let i = 0; i < (full ? 14 : 8); i++) { const a = (i / (full ? 14 : 8)) * TAU + t / 1600; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, s * 1.25 * k, a, a + TAU / (full ? 28 : 16)); g.closePath(); g.fillStyle = c; g.fill(); } g.globalAlpha = out; disc(g, 0, 0, s * 0.74 * k, 'rgba(255,255,255,.94)'); edge(g, c, s * 0.05); emo(g, e, 0, 0, s * k); g.restore();
 }
 
-const SNACK_C = '#ff8fab'; const TONE_C = { good: '#ffd43b', bad: '#74a0ff', wild: '#cc8bff' } as const;
+const SNACK_C = '#ff8fab'; const SNACK_E: Record<keyof typeof LANDS, string[]> = { town: ['🐟', '🍢', '🥤'], sea: ['🍉', '🌽', '🐚'], dino: ['🥚', '🍖', '🍪'], sky: ['🍭', '🧃', '🍬'], snow: ['🍠', '🥟', '☕'], night: ['🍮', '🍢', '🥞'], star: ['⭐', '🧀', '🍜'], candy: ['🍪', '🍬', '🍫'], goal: ['🍭', '🍭', '🍭'] }; const TONE_C = { good: '#ffd43b', bad: '#74a0ff', wild: '#cc8bff' } as const;
 
 
 /** 한 장면을 그린다 */
@@ -85,19 +85,19 @@ export function drawTrip(g: G, w: number, h: number, now: number, v: View, b: Bo
   let fx = 0; let fy = 0; let s = k0;
   if (v.step === 'hello') { const q = ease(cl((t - 400) / (HELLO_MS * 0.72))); s = Math.max(0.42, k0 * 0.66); fx = (1 - q) * (b.lands.length * RW - 300) + q * pts[0].x; fy = RH / 2; } else {
     const look = star0 && v.pos[star0] !== undefined ? [star0] : sc.mv ? Object.keys(sc.mv) : v.participants; const ps = look.map((x) => pieceAt(v, pts, x, now)); const n = Math.max(1, ps.length); fx = ps.reduce((a, p) => a + p.x, 0) / n; fy = ps.reduce((a, p) => a + p.y - p.lift * 0.3, 0) / n;
-    if (v.step === 'ask' && sc.k === 'fork') s = k0 * 0.82; if (!star0) { const lo = Math.min(...ps.map((p) => p.x)); const hi = Math.max(...ps.map((p) => p.x)); s = Math.max(0.45, Math.min(k0, w / (hi - lo + 320))); fx = (lo + hi) / 2; } else if (v.step === 'turn' || v.step === 'ask') fx += 46;
+    if (v.step === 'ask' && sc.k === 'fork') s = k0 * 0.82; if (!star0) { const lo = Math.min(...ps.map((p) => p.x)); const hi = Math.max(...ps.map((p) => p.x)); s = Math.max(0.45, Math.min(k0, w / (hi - lo + 320))); fx = (lo + hi) / 2; } else { if (v.step === 'turn' || v.step === 'ask') fx += 46; fy -= Math.min(120, h * (v.step === 'card' || v.step === 'ask' ? 0.2 : 0.06) / s); }
   }
   const dt = Math.min(200, Math.max(0, now - m.last)); m.last = now; const g1 = m.on ? 1 - Math.exp(-dt / (v.step === 'hello' ? 90 : 190)) : 1; if (m.on && Math.abs(fx - m.x) > RW * 1.3 && v.step !== 'hello') { m.x = fx; m.y = fy; } m.on = true; m.x += (fx - m.x) * g1; m.y += (fy - m.y) * g1; m.s += (s - m.s) * g1;
-  const S = m.s; const W = b.lands.length * RW; const vw = w / S; const vh = h / S; let cx = Math.max(vw / 2, Math.min(W - vw / 2, m.x)); if (vw > W) cx = W / 2; const cy = vh >= RH ? RH / 2 : Math.max(vh / 2, Math.min(RH - vh / 2, m.y)); const X = (x: number) => (x - cx) * S + w / 2; const Y = (y: number) => (y - cy) * S + h / 2;
+  const S = m.s; const W = b.lands.length * RW; const vw = w / S; const vh = h / S; let cx = Math.max(vw / 2, Math.min(W - vw / 2, m.x)); if (vw > W) cx = W / 2; const cy = vh >= RH ? RH / 2 + (star0 ? Math.max(-60, Math.min(60, m.y - RH / 2)) : 0) : Math.max(vh / 2 - 120, Math.min(RH - vh / 2 + 30, m.y)); const X = (x: number) => (x - cx) * S + w / 2; const Y = (y: number) => (y - cy) * S + h / 2;
   // ── 땅 ── 그려 둔 그림 석 장까지만 들고 있는다
   const key = `${v.seed}:${v.s.len}:${v.crowd}`; if (m.key !== key) { m.key = key; m.sheets.clear(); } const first = Math.max(0, Math.floor((cx - vw / 2) / RW)); const last = Math.min(b.lands.length - 1, Math.floor((cx + vw / 2) / RW)); const q = Math.min(1.7, Math.max(0.6, Math.ceil(k0 * o.k * 5) / 5)); g.fillStyle = '#1b2340'; g.fillRect(0, 0, w, h);
   for (let r = first; r <= last; r++) {
     const id = `${r}:${q}`; let sh = m.sheets.get(id); if (!sh) { sh = landSprite(b, r, q, (a, z) => { const c = document.createElement('canvas'); c.width = a; c.height = z; return c; }); } else m.sheets.delete(id); m.sheets.set(id, sh); while (m.sheets.size > 3) m.sheets.delete(m.sheets.keys().next().value!);
-    const y0 = Y(0); const hh = RH * S; if (y0 > 0) { g.drawImage(sh.c, 0, 0, sh.c.width, 2, X(r * RW), 0, RW * S + 1, y0 + 1); g.drawImage(sh.c, 0, sh.c.height - 2, sh.c.width, 2, X(r * RW), y0 + hh - 1, RW * S + 1, h - y0 - hh + 2); } g.drawImage(sh.c, X(r * RW), y0, RW * S + 1, hh);
+    const y0 = Y(0); const hh = RH * S; const T = TONE[b.lands[r]]; if (y0 > 0) { g.fillStyle = T.top; g.fillRect(X(r * RW), 0, RW * S + 1, y0 + 1); } if (y0 + hh < h) { g.fillStyle = T.low; g.fillRect(X(r * RW), y0 + hh - 1, RW * S + 1, h - y0 - hh + 2); } g.drawImage(sh.c, X(r * RW), y0, RW * S + 1, hh);
   }
   const seen = (p: Pt) => X(p.x) > -60 && X(p.x) < w + 60; const R = 27 * S;
   // 오늘 놀이를 했으면 놀이 칸은 쉰다
-  if (v.played && v.step !== 'day') for (const x of b.spots) if ((x.k === 'play' || x.k === 'duel') && seen(pts[x.i])) tile(g, x.k, X(pts[x.i].x), Y(pts[x.i].y), R, { shut: true });
+  if (v.played && v.step !== 'day' && !(v.step === 'ask' && sc.k !== 'event')) for (const x of b.spots) if ((x.k === 'play' || x.k === 'duel') && seen(pts[x.i])) tile(g, x.k, X(pts[x.i].x), Y(pts[x.i].y), R, { shut: true });
   // 내 차례: 어디까지 갈 수 있나
   if (v.step === 'turn' && v.turn === me && v.pos[me] !== b.goal) { const n = o.aim ? [o.aim] : v.sky === 'slow' ? [1, 2, 3] : [1, 2, 3, 4, 5, 6]; for (const i of n) for (const way of [0, 1] as const) { const p = walk(b, v.pos[me], i, way).path; const z = p.length === i ? pts[p[p.length - 1]] : null; if (!z || !seen(z)) continue; const bob = Math.sin(now / 260 - i * 0.7) * 3 * S; disc(g, X(z.x), Y(z.y) - R * 1.25 + bob, R * 0.44, o.aim === i ? '#e8590c' : '#ffe066'); edge(g, '#3b2a00', Math.max(1, S * 1.6)); g.fillStyle = o.aim === i ? '#fff' : '#3b2a00'; g.font = `900 ${R * 0.58}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i), X(z.x), Y(z.y) - R * 1.23 + bob); } }
   // 갈림길: 두 길에 화살표
@@ -105,7 +105,7 @@ export function drawTrip(g: G, w: number, h: number, now: number, v: View, b: Bo
   // ── 말 ──
   const off = offsets(v); const list = v.participants.map((x) => { const p = pieceAt(v, pts, x, now); const d = off[x] ?? { x: 0, y: 0 }; const moving = p.lift > 0 || p.rot !== 0; return { x, p, px: X(p.x + (moving ? 0 : d.x)), py: Y(p.y + (moving ? 0 : d.y)) }; }).filter((l) => !l.p.hide && l.px > -80 && l.px < w + 80).sort((a, z) => a.py - z.py + (a.x === star0 ? 40 : 0) - (z.x === star0 ? 40 : 0)); const crowd = list.length > 5;
   for (const l of list) {
-    const c = who(l.x); const act = l.x === star0; const z = (act ? 50 : crowd ? 36 : 42) * S; const hop = act && v.step === 'turn' ? Math.abs(Math.sin(now / 240)) * 9 : 0; const y = l.py - (l.p.lift + hop) * S; oval(g, l.px, l.py + 2 * S, z * 0.42 * (1 - Math.min(0.5, l.p.lift / 200)), z * 0.16, 'rgba(20,15,40,.38)');
+    const c = who(l.x); const act = l.x === star0; const z = (act ? 66 : crowd ? 42 : 50) * S; const hop = act && v.step === 'turn' ? Math.abs(Math.sin(now / 240)) * 9 : 0; const y = l.py - (l.p.lift + hop) * S; oval(g, l.px, l.py + 2 * S, z * 0.42 * (1 - Math.min(0.5, l.p.lift / 200)), z * 0.16, 'rgba(20,15,40,.38)');
     if (act && v.step !== 'move') { g.strokeStyle = c.color; g.lineWidth = 3.5 * S; g.globalAlpha = 0.6 + 0.4 * Math.sin(now / 200); g.beginPath(); g.ellipse(l.px, l.py + 2 * S, z * 0.58, z * 0.24, 0, 0, TAU); g.stroke(); g.globalAlpha = 1; }
     // 여행 가방을 타고 다닌다
     g.save(); g.translate(l.px, y); g.rotate(l.p.rot); rr(g, -z * 0.33, -z * 0.3, z * 0.66, z * 0.3, z * 0.07, c.color); edge(g, 'rgba(0,0,0,.45)', z * 0.03); g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(-z * 0.2, -z * 0.3, z * 0.06, z * 0.3); g.fillRect(z * 0.14, -z * 0.3, z * 0.06, z * 0.3); disc(g, -z * 0.22, z * 0.02, z * 0.055, '#343a40'); disc(g, z * 0.22, z * 0.02, z * 0.055, '#343a40'); rider(g, 0, -z * 0.78, z * 0.78, c.face, c.color, c.acc, 0, l.p.lift > 4 ? now / 1000 : 0); g.restore();
@@ -124,7 +124,7 @@ export function drawTrip(g: G, w: number, h: number, now: number, v: View, b: Bo
     if (sc.dice && t < wait + 350) dice(g, w, h, t, sc.dice, 0, wait + 350, sc.dice.length > 1 ? ['#ffffff', '#ffdeeb'] : [], false);
     else if (ev && (sc.r ?? 0) >= 0 && ev.show) paintShow(g, ev.show, w, h, t / (ev.opts ? CARD_MS - 1_200 : CARD_MS), cast(now));
     else if (sc.k === 'goal') paintShow(g, 'burst', w, h, t / CARD_MS, cast(now));
-    else { const e = ev ? ((sc.r ?? 0) < 0 ? '☂️' : ev.e) : sc.k === 'snack' ? LANDS[sc.id as keyof typeof LANDS]?.snack[sc.r ?? 0]?.split(' ')[0] ?? '🍡' : sc.k === 'gift' ? (sc.item ? ITEMS[sc.item]?.e : '🎁') : sc.k === 'trap' ? TRAPS[sc.id as keyof typeof TRAPS]?.[sc.r ?? 0]?.e : sc.k === 'umb' ? '☂️' : sc.k === 'cheer' ? '📣' : sc.k === 'fair' ? '🎁' : sc.k === 'closed' ? '💤' : sc.k === 'sign' ? '📷' : ''; if (e) popEmo(g, w, h, t, v.until - v.at, e, ev ? TONE_C[ev.tone] : sc.k === 'trap' ? '#ff8787' : SNACK_C, o.full); }
+    else { const e = ev ? ((sc.r ?? 0) < 0 ? '☂️' : ev.e) : sc.k === 'snack' ? SNACK_E[sc.id as keyof typeof LANDS]?.[sc.r ?? 0] ?? '🍡' : sc.k === 'gift' ? (sc.item ? ITEMS[sc.item]?.e : '🎁') : sc.k === 'trap' ? TRAPS[sc.id as keyof typeof TRAPS]?.[sc.r ?? 0]?.e : sc.k === 'umb' ? '☂️' : sc.k === 'cheer' ? '📣' : sc.k === 'fair' ? '🎁' : sc.k === 'closed' ? '💤' : sc.k === 'sign' ? '📷' : ''; if (e) popEmo(g, w, h, t, v.until - v.at, e, ev ? TONE_C[ev.tone] : sc.k === 'trap' ? '#ff8787' : SNACK_C, o.full); }
   } else if (v.step === 'ask' && sc.k === 'event') { const ev = EVS.find((x) => x.id === sc.id); if (ev) popEmo(g, w, h, t, Infinity, ev.e, TONE_C[ev.tone], o.full); }
   else if (v.step === 'day') { const sk = SKIES[v.sky]; popEmo(g, w, h, t, v.until - v.at, sk.e, '#ffe066', o.full); }
   // ── 찰칵! 명소 사진 ──

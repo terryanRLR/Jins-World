@@ -38,7 +38,10 @@ interface Props {
 const act = (p: Props, a: TripAction) => { buzz(15); p.onAction(a); };
 const nameOf = (p: Pick<Props, 'names'>, s: string) => shortName(p.names[s] ?? '나간 사람');
 const faceOf = (p: Pick<Props, 'players'>, s: string): AvatarT => p.players[s]?.avatar ?? { face: '🙂', bg: '#dee2e6', acc: '' };
-const whoOf = (p: Pick<Props, 'players' | 'names'>, s: string): Who => { const a = faceOf(p, s); return { face: a.face, acc: a.acc ?? '', color: p.players[s]?.color ?? '#adb5bd', name: nameOf(p, s) }; };
+const PAINT = ['#ff8787', '#4dabf7', '#69db7c', '#ffd43b', '#da77f2', '#ff922b', '#3bc9db', '#f783ac'];
+/** 말의 색: 사람은 고른 색, NPC 는 차례대로 */
+const colorOf = (p: Pick<Props, 'players'>, s: string): string => { const a = p.players[s]; return a && !a.isNpc && a.color ? a.color : PAINT[Math.max(0, Object.keys(p.players).sort().indexOf(s)) % PAINT.length]; };
+const whoOf = (p: Pick<Props, 'players' | 'names'>, s: string): Who => { const a = faceOf(p, s); return { face: a.face, acc: a.acc ?? '', color: colorOf(p, s), name: nameOf(p, s) }; };
 
 export function rulesText(v: Pick<View, 's'>): string[] {
   return [
@@ -114,7 +117,7 @@ function Map(p: In & { onHelp: () => void }) {
       <div class="tr-view" onClick={skip}><Canvas {...p} aim={aim} /></div>
       <section class={`tr-side${w.tone ? ` ${w.tone}` : ''}`}>
         <div class="tr-say" aria-live="polite" key={`${v.at}:${v.sc.k}`}>
-          {who && p.players[who] ? <Avatar avatar={faceOf(p, who)} size={46} ring={p.players[who]?.color} /> : w.e ? <span class="tr-e" aria-hidden="true">{w.e}</span> : null}
+          {who && p.players[who] ? <Avatar avatar={faceOf(p, who)} size={46} ring={colorOf(p, who)} /> : w.e ? <span class="tr-e" aria-hidden="true">{w.e}</span> : null}
           <div><b>{w.t}</b>{w.say && <p class={w.res ? 'dim' : ''}>{w.say}</p>}{w.res && <p class="tr-res">{w.res}</p>}{v.step === 'turn' && v.turn !== p.mySeat && <p>{v.pos[v.turn] === b.goal ? '축제장에서 뽑기를 해요' : sightOf(v, b)}</p>}</div>
         </div>
         <div class="tr-act"><Actions {...p} now={now} setAim={setAim} atGoal={v.pos[p.mySeat] === b.goal} />
@@ -149,7 +152,7 @@ function Bar(p: In & { len: number; left: (s: string) => number; lands: { e: str
     <div class="tr-bar">
       <div class="tr-road" role="img" aria-label={`${v.round}일째`}>
         <span class="tr-day">{v.round > 0 ? <>{v.round}일째 <i>{sky.e}</i></> : '출발'}</span>
-        <div class="tr-line">{p.lands.map((l, i) => <i key={i} style={{ left: `${at(l.at)}%` }}>{l.e}</i>)}{v.participants.map((s) => { const x = Math.round(at(p.left(s))); const n = (stack[x] = (stack[x] ?? -1) + 1); return <span key={s} class={s === p.mySeat ? 'me' : ''} style={{ left: `calc(${x}% + ${n * 6}px)`, zIndex: s === v.turn ? 9 : 5 - n }}><Avatar avatar={faceOf(p, s)} size={22} ring={p.players[s]?.color} /></span>; })}</div>
+        <div class="tr-line">{p.lands.map((l, i) => <i key={i} style={{ left: `${at(l.at)}%` }}>{l.e}</i>)}{v.participants.map((s) => { const x = Math.round(at(p.left(s))); const n = (stack[x] = (stack[x] ?? -1) + 1); return <span key={s} class={s === p.mySeat ? 'me' : ''} style={{ left: `calc(${x}% + ${n * 6}px)`, zIndex: s === v.turn ? 9 : 5 - n }}><Avatar avatar={faceOf(p, s)} size={22} ring={colorOf(p, s)} /></span>; })}</div>
       </div>
       <div class={`tr-chips${rows.length > 5 ? ' many' : ''}`} aria-label="모은 사진">{rows.map((r) => <span key={r.seat} class={`${r.seat === p.mySeat ? 'me' : ''}${r.seat === v.turn ? ' now' : ''}${r.place === 1 && r.n > 0 ? ' top' : ''}`}><Avatar avatar={faceOf(p, r.seat)} size={26} /><b>{r.n}</b></span>)}</div>
     </div>
@@ -204,7 +207,7 @@ function Intro(p: In) {
           <div class="ft-card-top"><span class="ft-ic" aria-hidden="true"><EventIcon k={g.k} /></span>
             <span class="ft-tt"><small>{HOW[g.how]}{g.by && g.how === 'all' ? `, ${nameOf(p, g.by)} 골랐어요` : ''}</small><b>{e?.title ?? g.k}</b><em>{ev ? `${GROUP_NAME[ev.group]} · ${lasts(ev.sec)}` : ''}</em></span>
             {(g.how === 'fin' || two) && <span class="ft-x2">사진<b>두 배</b></span>}</div>
-          {duel && <div class="tr-vs">{g.duo.map((s, i) => <span key={s}>{i > 0 && <i>VS</i>}<Avatar avatar={faceOf(p, s)} size={56} ring={p.players[s]?.color} /><b>{nameOf(p, s)}</b></span>)}</div>}
+          {duel && <div class="tr-vs">{g.duo.map((s, i) => <span key={s}>{i > 0 && <i>VS</i>}<Avatar avatar={faceOf(p, s)} size={56} ring={colorOf(p, s)} /><b>{nameOf(p, s)}</b></span>)}</div>}
           <div class="ft-how">{e?.about && <p>{e.about.play}</p>}
             <p class="ab-win"><span aria-hidden="true">📷</span> {duel ? '이기면 6장, 져도 2장! 구경하는 사람은 누가 이길지 맞히면 2장' : g.how === 'coop' ? '모두 한편이에요. 별을 많이 모을수록 모두 사진을 많이 받아요' : `1등이 사진을 가장 많이 받아요${g.by ? `. ${nameOf(p, g.by)} 1등 하면 2장 더!` : ''}`}</p>
             {ev?.tip && <p class="ft-tip"><span aria-hidden="true">✂️</span> {ev.tip}</p>}</div>
@@ -232,7 +235,7 @@ function Tally(p: In) {
       <p class="ft-sub">{sc.star !== undefined ? <>다 같이 <b class="ft-stars">{'★'.repeat(sc.star)}{'☆'.repeat(Math.max(0, 3 - sc.star))}</b></> : '놀이에서 받은 사진이에요'}</p>
       <ol class="ft-rows" style={{ '--n': seats.length }}>{fresh.map((r) => { const i = rows.findIndex((x) => x.seat === r.seat); const row = rows[i]; const rank = sc.rk?.[r.seat]; const hit = g.how === 'duel' && !g.duo.includes(r.seat); return (
         <li key={r.seat} class={`${r.seat === p.mySeat ? 'me' : ''}${row.place === 1 ? ' top' : ''}`} style={{ transform: `translateY(calc(${i} * (var(--rh) + 6px)))` }}>
-          <span class="ft-pl">{row.place}</span><Avatar avatar={faceOf(p, r.seat)} size={34} ring={p.players[r.seat]?.color} />
+          <span class="ft-pl">{row.place}</span><Avatar avatar={faceOf(p, r.seat)} size={34} ring={colorOf(p, r.seat)} />
           <span class="ft-nm"><b>{nameOf(p, r.seat)}</b><small>{hit ? (got(r.seat) ? '딱 맞혔어요!' : g.bet[r.seat] ? '아깝게 못 맞혔어요' : '구경했어요') : rank ? `${PLACE[rank - 1] ?? ''} ${rank}등` : sc.star !== undefined ? '함께했어요' : '비겼어요'}</small></span>
           <span class={`ft-plus${on ? ' in' : ''}`}>+{got(r.seat)}</span><span class="ft-tot">{on ? r.n : r.n - got(r.seat)}</span>
         </li>); })}</ol>
@@ -250,7 +253,7 @@ function Album(p: In) {
   useEffect(() => {
     if (stage <= was.current) return; was.current = stage; if (!live) return; if (stage === 1 && third.length) play('pop'); else if (stage === 2 && second.length) play('ding'); else if (stage === 3) { const lead = champ.find((r) => p.players[r.seat] && !p.players[r.seat].isNpc)?.seat ?? p.hostSeat; stop.current = playWin(5, { main: iWon || lead === p.mySeat ? 'mine' : p.together ? 'none' : 'other', lose: false }); buzzWin(5, iWon, false); }
   }, [stage]);
-  const block = (l: typeof rows, n: 1 | 2 | 3, from: number) => <div class={`ft-pod p${n}${stage >= from ? ' in' : ''}`}><div class="ft-pod-who">{l.slice(0, 4).map((r) => <span key={r.seat} class="ft-pod-one"><Avatar avatar={faceOf(p, r.seat)} size={n === 1 ? (l.length > 2 ? 46 : 68) : l.length > 2 ? 34 : 48} ring={p.players[r.seat]?.color} /><b>{nameOf(p, r.seat)}</b></span>)}</div><div class="ft-pod-box"><i>{PLACE[n - 1]}</i><span>📷 {l[0]?.n ?? 0}</span></div></div>;
+  const block = (l: typeof rows, n: 1 | 2 | 3, from: number) => <div class={`ft-pod p${n}${stage >= from ? ' in' : ''}`}><div class="ft-pod-who">{l.slice(0, 4).map((r) => <span key={r.seat} class="ft-pod-one"><Avatar avatar={faceOf(p, r.seat)} size={n === 1 ? (l.length > 2 ? 46 : 68) : l.length > 2 ? 34 : 48} ring={colorOf(p, r.seat)} /><b>{nameOf(p, r.seat)}</b></span>)}</div><div class="ft-pod-box"><i>{PLACE[n - 1]}</i><span>📷 {l[0]?.n ?? 0}</span></div></div>;
   return (
     <div class="ft trip tr-end">
       <div class="tr-book">

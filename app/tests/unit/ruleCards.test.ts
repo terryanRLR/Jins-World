@@ -147,10 +147,10 @@ describe('룰 카드 · 게임 흐름 (설계안 7-2)', () => {
     expect(back).toEqual(BJ.normalize(st));
     expect((back as unknown as { cardOffer: unknown }).cardOffer).toBeNull();
   });
-  it('대기실의 진짜 게임은 모두 룰 카드로 감쌌다 (연습 주사위만 빼고)', () => {
+  it('대기실의 진짜 게임은 모두 룰 카드로 감쌌다 (연습 주사위와 말판 여행만 빼고)', () => {
     for (const g of GAME_LIST) {
       const st = GAMES[g.id].init({ ...GAMES[g.id].defaultSettings }, ctx(0, humans), 1) as unknown as Record<string, unknown>;
-      if (g.id === 'practice') expect(st.ruleCard).toBeUndefined();
+      if (g.id === 'practice' || g.id === 'trip') expect(st.ruleCard).toBeUndefined();
       else expect(st.ruleCard).toBe('');
     }
   });

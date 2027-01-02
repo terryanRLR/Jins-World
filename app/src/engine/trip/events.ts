@@ -53,7 +53,7 @@ export const EVS: Ev[] = [
   { id: 'family', e: '📷', t: '가족사진', say: '하나, 둘, 셋, 김치!', res: ['모두 나란히 서서 2장씩 찍었어요'], tone: 'good', show: 'flash', do: (w) => ({ d: all(w, 2) }) },
   { id: 'granny', e: '💌', t: '할머니의 편지', say: '「우리 강아지들, 꼴찌도 잘 챙겨서 다녀라」', res: ['사진이 가장 적은 {to이} 4장과 선물을 받았어요'], tone: 'good', do: (w) => ({ to: w.low, d: { [w.low]: 4 }, ops: [{ o: 'item', s: w.low }] }) },
   { id: 'whirl', e: '🌀', t: '장난꾸러기 회오리', say: '회오리가 두 사람을 휙 감아올려요.', res: ['{me와} {to} 자리가 바뀌었어요!'], tone: 'wild', hinder: true, show: 'whirl', can: (w) => w.road.length > 1 && w.road.some((s) => w.pos[s] !== w.pos[w.me]), do: (w) => { const to = w.rnd.of(w.road.filter((s) => s !== w.me && w.pos[s] !== w.pos[w.me])); return { to, hit: w.pos[to] > w.pos[w.me] ? to : undefined, ops: [{ o: 'swap', a: w.me, b: to }] }; } },
-  { id: 'crow', e: '🐦', t: '심술 까마귀', say: '까마귀가 반짝이는 것만 보면 물어 가요.', res: ['{to} 사진 3장을 물어다 꼴찌에게 줬어요'], tone: 'wild', hinder: true, can: (w) => w.top !== w.low && w.ph[w.top] >= 3, do: (w) => ({ to: w.top, hit: w.top, d: { [w.top]: -3, [w.low]: 3 } }) },
+  { id: 'crow', e: '🐦', t: '반짝이를 좋아하는 새', say: '저 새는 반짝이는 것만 보면 물어 가요.', res: ['{to} 사진 3장을 물어다 꼴찌에게 줬어요'], tone: 'wild', hinder: true, can: (w) => w.top !== w.low && w.ph[w.top] >= 3, do: (w) => ({ to: w.top, hit: w.top, d: { [w.top]: -3, [w.low]: 3 } }) },
   { id: 'bubble', e: '🎈', t: '커다란 비눗방울', say: '비눗방울이 몸을 쏙 감싸고 둥실 떠올라요.', res: ['바로 앞에 가던 {to} 옆에 톡 내려앉았어요'], tone: 'good', show: 'bubble', can: (w) => w.ahead.length > 0 && w.b.spots[w.pos[w.me]].left - w.b.spots[w.pos[w.ahead[0]]].left <= 12, do: (w) => ({ to: w.ahead[0], ops: [{ o: 'to', s: w.me, i: w.pos[w.ahead[0]] }] }) },
   { id: 'rain', e: '🌧️', t: '갑자기 소나기', say: '후드득! 우산이 어디 있더라?', res: ['사진 2장이 젖어서 못 쓰게 됐어요'], tone: 'bad', show: 'rain', can: (w) => w.ph[w.me] >= 2, do: (w) => ({ d: { [w.me]: -2 }, bad: true }) },
   { id: 'nap', e: '😪', t: '꾸벅꾸벅', say: '벤치에 앉았더니 눈이 스르르…', res: ['자다 보니 세 칸 뒤였어요. 쿨쿨'], tone: 'bad', do: (w) => ({ ops: back(w, 3), bad: true }) },
@@ -66,7 +66,7 @@ export const EVS: Ev[] = [
   { id: 'lunch', e: '🍱', t: '꿀맛 도시락', say: '도시락이 딱 하나 있어요. 어떻게 할까요?', opts: ['다 같이 나눠 먹기', '몰래 혼자 먹기'], res: ['모두 배부르게 2장씩!', '냠냠. 혼자 4장! 입가에 밥풀이 붙었어요'], tone: 'good', do: (w, p) => (p === 0 ? { r: 0, d: all(w, 2) } : { r: 1, d: { [w.me]: 4 } }) },
   { id: 'fox', e: '🦊', t: '사진 좋아하는 여우', say: '여우가 사진첩을 뒤적뒤적해요.', res: ['{to} 사진 2장을 {me}에게 물어다 줬어요'], tone: 'wild', hinder: true, can: (w) => w.top !== w.me && w.ph[w.top] >= 2, do: (w) => ({ to: w.top, hit: w.top, d: { [w.top]: -2, [w.me]: 2 } }) },
   { id: 'sign', e: '🔄', t: '거꾸로 선 표지판', say: '어? 이 길이 아닌가 봐요.', res: ['두 칸 되돌아갔지만 멋진 풍경을 찾았어요. 사진 3장'], tone: 'wild', do: (w) => ({ d: { [w.me]: 3 }, ops: back(w, 2) }) },
-  { id: 'twins', e: '👯', t: '쌍둥이 주사위', say: '주사위가 둘로 쪼개졌어요!', res: ['다음 차례에는 주사위 두 개를 굴려요'], tone: 'good', do: (w) => ({ ops: [{ o: 'buff', s: w.me }] }) },
+  { id: 'twins', e: '✌️', t: '쌍둥이 주사위', say: '주사위가 둘로 쪼개졌어요!', res: ['다음 차례에는 주사위 두 개를 굴려요'], tone: 'good', do: (w) => ({ ops: [{ o: 'buff', s: w.me }] }) },
   { id: 'rock', e: '⛰️', t: '길을 막은 바위', say: '혼자서는 꿈쩍도 안 해요. 온 가족이 힘을 합쳐요!', res: ['다 같이 한편! 별을 모은 만큼 모두 사진을 받아요'], tone: 'good', can: (w) => w.canCoop, do: (w) => ({ ops: [{ o: 'play', how: 'coop', by: w.me }] }) },
   // ── 우리 동네 ──
   { id: 'aunt', e: '👵', t: '옆집 할머니', say: '「어머, 여행 가니? 이것 좀 가져가렴」', res: ['주머니가 두둑해졌어요. 선물 하나와 사진 1장'], tone: 'good', only: 'town', do: (w) => ({ d: { [w.me]: 1 }, ops: [{ o: 'item', s: w.me }] }) },
@@ -121,7 +121,7 @@ export const TRAPS: Record<LandId, [Trap, Trap]> = {
 // ── 여행 도구 ──
 export interface Item { e: string; t: string; say: string; hinder?: true; /** 쓰기 전에 사람을 고른다 · 숫자를 고른다 · 저절로 쓰인다 */ ask?: 'who' | 'num'; auto?: true }
 export const ITEMS: Record<string, Item> = {
-  twin: { e: '👯', t: '쌍둥이 주사위', say: '주사위 두 개를 굴려요' },
+  twin: { e: '✌️', t: '쌍둥이 주사위', say: '주사위 두 개를 굴려요' },
   pick: { e: '🎯', t: '콕 주사위', say: '1부터 6까지 내가 정해요', ask: 'num' },
   wing: { e: '👟', t: '날개 신발', say: '굴린 수에 세 칸 더 가요' },
   lens: { e: '🔭', t: '큰 렌즈', say: '이번 차례에 받는 사진이 두 배' },
