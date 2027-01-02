@@ -323,7 +323,8 @@ export function Room(props: {
   const shown = (st as { game?: string } | null)?.game ?? d.meta?.game ?? '';
   const trip = useMemo(() => (st && d.meta?.status === 'playing' && d.meta.game === 'trip' ? GAMES.trip.normalize(d.state) as unknown as TripView : null), [st, d.state, d.meta?.status, d.meta?.game]);
   const [tripMenu, setTripMenu] = useState(false);
-  useEffect(() => setTripMenu(false), [trip?.step, trip?.subNo]);
+  // 지도에서는 장면이 몇 초마다 바뀐다: 놀이가 열리거나 닫힐 때, 끝났을 때만 저절로 닫는다
+  useEffect(() => setTripMenu(false), [['play', 'over', 'next'].includes(trip?.step ?? ''), trip?.step === 'end', trip?.subNo]);
   // 폰에서 혼자 도는 미니게임도 같이 세운다
   // 하던 중에 멈추면 서기 바로 전 시각에 맞추고, 멈춘 뒤에 들어온 폰은 선 시계에 맞춘다
   const ran = useRef(false);

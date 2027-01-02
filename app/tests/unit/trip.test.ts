@@ -1,4 +1,5 @@
 // 온 가족 말판 여행: 말판 · 사건 · 도구 · 흐름 · 나갔다 오기 · 놀이를 안에서 돌리기
+import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { GAMES } from '../../src/engine/registry';
 import { boardOf, innerOf, lateTrip, ranks, setSubs, trip, type TripState } from '../../src/engine/trip';
@@ -111,6 +112,12 @@ describe('가짜 놀이로 여행 전체', () => {
   it('한 사람이면 기다리고, 둘이 되면 떠난다', () => { const g = new Sim([seat('a')]); g.step(); expect(g.st.phase).toBe('wait'); g.seats = [seat('a'), seat('b', true)]; g.step(); expect(g.st.step).toBe('hello'); g.act('a', { type: 'trip', do: 'ok' }); g.step(); expect(g.st.step).toBe('day'); });
   it('같은 씨앗이면 똑같이 흘러간다', () => { const run = () => { const g = new Sim(npcs(4), {}, 99); g.until((s) => s.phase === 'final'); return g.st.ph; }; expect(run()).toEqual(run()); });
   it('등수: 같으면 나란히', () => expect(ranks({ a: 3, b: 5, c: 3 }, ['a', 'b', 'c']).map((x) => x.place)).toEqual([1, 2, 2]));
+});
+
+// 화면 뿌리에 붙는 이름은 `tr-${단계}` 다. 안쪽 것이 단계와 같은 이름을 쓰면 그 모양이 화면 전체에 먹는다 (날짜 글의 tr-day 때문에 날이 바뀔 때 지도가 사라졌다)
+it('화면 안쪽의 이름이 단계 이름과 겹치지 않는다', () => {
+  const src = readFileSync(new URL('../../src/ui/TripGame.tsx', import.meta.url), 'utf8'); const css = readFileSync(new URL('../../src/ui/trip/trip.css', import.meta.url), 'utf8');
+  for (const step of ['hello', 'day', 'turn', 'ask', 'move', 'card', 'next', 'play', 'over', 'tally', 'last', 'wait']) { expect(src, step).not.toMatch(new RegExp(`class=["{\`]+[^"\`]*\\btr-${step}\\b`)); if (!['next', 'tally', 'wait'].includes(step)) expect(css, step).not.toMatch(new RegExp(`\\.tr-${step}\\b`)); }
 });
 
 void trip;

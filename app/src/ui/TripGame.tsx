@@ -3,6 +3,7 @@
 // 화면은 셋: 지도(위) + 이야기와 단추(아래, 가로는 오른쪽) · 놀이 소개와 놀이 결과 · 끝나면 여행 사진첩.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { iga } from '../engine/josa';
 import { LEN } from '../engine/trip/map';
 import { LANDS, SPOT, type SpotKind, type TripLen } from '../engine/trip/map';
 import { ITEMS, SKIES, evOf } from '../engine/trip/events';
@@ -151,7 +152,7 @@ function Bar(p: In & { len: number; left: (s: string) => number; lands: { e: str
   return (
     <div class="tr-bar">
       <div class="tr-road" role="img" aria-label={`${v.round}일째`}>
-        <span class="tr-day">{v.round > 0 ? <>{v.round}일째 <i>{sky.e}</i></> : '출발'}</span>
+        <span class="tr-date">{v.round > 0 ? <>{v.round}일째 <i>{sky.e}</i></> : '출발'}</span>
         <div class="tr-line">{p.lands.map((l, i) => <i key={i} style={{ left: `${at(l.at)}%` }}>{l.e}</i>)}{v.participants.map((s) => { const x = Math.round(at(p.left(s))); const n = (stack[x] = (stack[x] ?? -1) + 1); return <span key={s} class={s === p.mySeat ? 'me' : ''} style={{ left: `calc(${x}% + ${n * 6}px)`, zIndex: s === v.turn ? 9 : 5 - n }}><Avatar avatar={faceOf(p, s)} size={22} ring={colorOf(p, s)} /></span>; })}</div>
       </div>
       <div class={`tr-chips${rows.length > 5 ? ' many' : ''}`} aria-label="모은 사진">{rows.map((r) => <span key={r.seat} class={`${r.seat === p.mySeat ? 'me' : ''}${r.seat === v.turn ? ' now' : ''}${r.place === 1 && r.n > 0 ? ' top' : ''}`}><Avatar avatar={faceOf(p, r.seat)} size={26} /><b>{r.n}</b></span>)}</div>
@@ -205,11 +206,11 @@ function Intro(p: In) {
       <div class="ft-main">
         <section class={`ft-card${g.how === 'fin' ? ' last' : ''}`} aria-live="polite">
           <div class="ft-card-top"><span class="ft-ic" aria-hidden="true"><EventIcon k={g.k} /></span>
-            <span class="ft-tt"><small>{HOW[g.how]}{g.by && g.how === 'all' ? `, ${nameOf(p, g.by)} 골랐어요` : ''}</small><b>{e?.title ?? g.k}</b><em>{ev ? `${GROUP_NAME[ev.group]} · ${lasts(ev.sec)}` : ''}</em></span>
+            <span class="ft-tt"><small>{HOW[g.how]}{g.by && g.how === 'all' ? `, ${iga(nameOf(p, g.by))} 골랐어요` : ''}</small><b>{e?.title ?? g.k}</b><em>{ev ? `${GROUP_NAME[ev.group]} · ${lasts(ev.sec)}` : ''}</em></span>
             {(g.how === 'fin' || two) && <span class="ft-x2">사진<b>두 배</b></span>}</div>
           {duel && <div class="tr-vs">{g.duo.map((s, i) => <span key={s}>{i > 0 && <i>VS</i>}<Avatar avatar={faceOf(p, s)} size={56} ring={colorOf(p, s)} /><b>{nameOf(p, s)}</b></span>)}</div>}
           <div class="ft-how">{e?.about && <p>{e.about.play}</p>}
-            <p class="ab-win"><span aria-hidden="true">📷</span> {duel ? '이기면 5장, 져도 2장! 구경하는 사람은 누가 이길지 맞히면 2장' : g.how === 'coop' ? '모두 한편이에요. 별을 많이 모을수록 모두 사진을 많이 받아요' : `1등이 사진을 가장 많이 받아요${g.by ? `. ${nameOf(p, g.by)} 1등 하면 2장 더!` : ''}`}</p>
+            <p class="ab-win"><span aria-hidden="true">📷</span> {duel ? '이기면 5장, 져도 2장! 구경하는 사람은 누가 이길지 맞히면 2장' : g.how === 'coop' ? '모두 한편이에요. 별을 많이 모을수록 모두 사진을 많이 받아요' : `1등이 사진을 가장 많이 받아요${g.by ? `. ${iga(nameOf(p, g.by))} 1등 하면 2장 더!` : ''}`}</p>
             {ev?.tip && <p class="ft-tip"><span aria-hidden="true">✂️</span> {ev.tip}</p>}</div>
         </section>
       </div>
