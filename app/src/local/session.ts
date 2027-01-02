@@ -9,7 +9,7 @@ import { callersOf, type LiarState } from '../engine/liar';
 import { mergeSeen, type Seen } from '../engine/fresh';
 
 /** 폰 하나 모드로 할 수 있는 게임. 미니게임 마당은 한 명씩 해도 되는 것만 */
-export const LOCAL_GAMES = ['dice', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'sevens', 'tycoon', 'liarfind', 'mafia', 'yacht', 'minigames', 'yut', 'chosung', 'bingo', 'seotda', 'relay', 'dots', 'gostop', 'kart', 'bloom', 'bunsik', 'kimjang', 'cockpit', 'kong', 'tank', 'ring', 'raid'];
+export const LOCAL_GAMES = ['dice', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'sevens', 'tycoon', 'liarfind', 'mafia', 'yacht', 'minigames', 'yut', 'chosung', 'bingo', 'seotda', 'relay', 'bodytalk', 'dots', 'gostop', 'kart', 'bloom', 'bunsik', 'kimjang', 'cockpit', 'kong', 'tank', 'ring', 'raid'];
 /** 차례 없이 저마다 폰으로 바로 움직이는 게임: 폰 하나로는 한 명과 NPC 만, 시계는 진짜 시간대로 */
 export const REALTIME_GAMES = ['kart', 'bloom', 'bunsik', 'kimjang', 'cockpit', 'kong', 'tank', 'ring', 'raid'];
 
@@ -133,6 +133,8 @@ export function pendingSeats(full: BaseState, clock?: number): string[] {
     case 'relay': {
       const done = (st.done ?? {}) as Record<string, boolean>; return phase === 'work' ? ((st.order ?? []) as string[]).filter((x) => !done[x]) : [];
     }
+    // 몸으로 말해요: 낱말을 고르고 결과를 볼 때만 서고, 몸짓하는 동안은 흐른다
+    case 'bodytalk': return phase === 'team' ? P.slice(0, 1) : phase === 'ready' || phase === 'review' ? [st.actor as string] : [];
     case 'hula':
       return phase === 'draw' || phase === 'meld' ? [st.turn as string] : [];
     case 'holdem':

@@ -158,6 +158,10 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return `🏺 장독대 지키기 끝! 별 ${e.n ?? 0}개`;
     case 'ckleg':
       return `🚢 항해 끝! 별 ${e.n ?? 0}개`;
+    case 'bttold':
+      return e.n ? `🤸 ${who} 몸짓이 ${e.n}개 통했다!` : null;
+    case 'btwin':
+      return who ? `🏆 ${(e.seats ?? []).map((x) => names[x] ?? '?').join(' · ')} 몸으로 말해요 승리 (${e.n}점)` : null;
     case 'kgwave':
       return `🌱 물결 ${e.n ?? 0} 막았다!`;
     case 'kghold':

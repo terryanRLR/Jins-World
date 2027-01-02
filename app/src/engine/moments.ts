@@ -127,6 +127,7 @@ function roundStart(st: Raw): Moment[] {
   }
   if (st.game === 'liarfind') return [{ cue: 'flip', loud: 1, at: 0, to: 'mid' }];
   if (st.game === 'chosung') return [{ cue: 'spin', loud: 1, at: 0, to: 'mid' }];
+  if (st.game === 'bodytalk') return [{ cue: 'spin', loud: 1, at: 0, to: 'mid' }];
   if (st.game === 'bingo') return [{ cue: 'shuffle', loud: 1, at: 0, to: 'mid' }];
   if (st.game === 'mafia') return [{ cue: 'flip', loud: 1, at: 0, to: 'mid' }];
   if (st.game === 'mywords') return [{ cue: 'spin', loud: 1, at: 0, to: 'mid' }];

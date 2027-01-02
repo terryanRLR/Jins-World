@@ -36,6 +36,7 @@ import { BingoGame } from './BingoGame';
 import { SeotdaGame } from './SeotdaGame';
 import { RelayGame } from './RelayGame';
 import { GostopGame } from './GostopGame';
+import { BodyTalkGame } from './BodyTalkGame';
 import { DotsGame } from './DotsGame';
 import { KartGame } from './KartGame';
 import { BloomGame } from './BloomGame';
@@ -123,7 +124,7 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
   const [sheet, setSheet] = useState<'who' | 'game' | 'rules' | null>(null);
   const humans = seats.filter((x) => !x.isNpc).length;
   // 라이어 찾기는 사람끼리 이야기하는 게임이라 사람이 셋 있어야 한다 (NPC 는 쉰다)
-  const needHumans = game === 'liarfind' ? 3 : 1;
+  const needHumans = game === 'liarfind' ? 3 : game === 'bodytalk' ? 2 : 1;
   // 이어 그리기는 넘길 사람이 있어야 해서 NPC 까지 셋
   // 달밤 마피아는 NPC 까지 넷
   const needSeats = game === 'bunsik' || game === 'kimjang' || game === 'cockpit' || game === 'kong' || game === 'raid' ? 1 : game === 'mafia' ? 4 : game === 'relay' ? 3 : 2;
@@ -141,7 +142,7 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
   const setRule = (g: string, k: string, value: unknown) => setSettings((all) => ({ ...all, [g]: { ...(all[g] ?? {}), [k]: value } }));
   const pickEntry = (e: Entry) => { if (e.set) setRule(e.game, e.set.key, e.set.value); setGame(e.game); };
   const go = () => { unlockAudio(); play('join'); pushRecent(key); const s = { seats, game, settings }; save(s); props.onStart(s); };
-  const why = can ? '' : alone ? '사람은 한 명만' : needHumans > 1 ? '사람 셋 이상' : needSeats > 3 ? 'NPC까지 네 명 이상' : needSeats > 2 ? '세 명 이상' : '두 명 이상';
+  const why = can ? '' : alone ? '사람은 한 명만' : needHumans > 2 ? '사람 셋 이상' : needHumans > 1 ? '사람 둘 이상' : needSeats > 3 ? 'NPC까지 네 명 이상' : needSeats > 2 ? '세 명 이상' : '두 명 이상';
   const [person, setPerson] = useState<string | null>(null);
   const who = seats.find((x) => x.id === person);
   return (
@@ -216,6 +217,7 @@ function Setup(props: { profile: Profile; onStart: (s: Saved) => void; onExit: (
               : game === 'tank' ? '폰 하나로는 한 명이 NPC와 겨뤄요. 다 같이 하려면 방을 만들어요.'
               : game === 'raid' ? '폰 하나로는 한 명이 NPC와 대장을 잡아요. 다 같이 하려면 방을 만들어요.'
               : game === 'kong' ? '폰 하나로는 한 명이 NPC와 콩밭을 지켜요. 다 같이 하려면 방을 만들어요.'
+              : game === 'bodytalk' ? '차례인 사람만 낱말을 보고 몸짓해요. 넷부터는 두 편으로! NPC는 몸짓을 못 봐서 구경만 해요.'
               : game === 'dots' ? '폰을 가운데 놓고, 차례인 사람이 선을 그어요.'
               : '차례가 오면 「○○ 차례예요」가 나와요. 그 사람에게 폰을 건네주세요.'}</p>
             <div class="actions">
@@ -312,7 +314,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
     if (rest) return;
     beat.current = Date.now();
     // 장보기 카트와 펑펑 꽃밭은 폰의 시계와 나란히 가야 한다: 정해진 박자가 아니라 진짜 지난 시간만큼
-    const id = setInterval(() => { const t = Date.now(); const dt = Math.min(5_000, t - beat.current); beat.current = t; setSess((s) => advance(s, REALTIME_GAMES.includes(s.game) ? dt : TICK_MS)); }, TICK_MS);
+    const id = setInterval(() => { const t = Date.now(); const dt = Math.min(5_000, t - beat.current); beat.current = t; setSess((s) => advance(s, REALTIME_GAMES.includes(s.game) || s.game === 'bodytalk' ? dt : TICK_MS)); }, TICK_MS);
     return () => clearInterval(id);
   }, [rest]);
 
@@ -323,7 +325,8 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
   // 욕심 주사위는 숨길 것이 없다: 가림 화면 없이 차례인 사람 버튼만 바로 (확장안 2-2 폰 하나 모드)
   // 윷놀이도 모두 보이는 판이라 폰을 가운데 놓고 한다. 사람 차례가 아닐 때도 마지막 사람 자리를 그대로 둬서 판이 안 흔들리게
   // 초성 퀴즈는 폰을 가운데 놓고 다 같이 외친다. 땅따먹기도 숨길 것이 없다. 이어 그리기는 그림책을 펼쳐 볼 때만 다 같이 본다
-  const board = sess.game === 'yut' || sess.game === 'chosung' || sess.game === 'dots' || REALTIME_GAMES.includes(sess.game) || (sess.game === 'relay' && ['show', 'final'].includes((sess.full as unknown as { phase: string }).phase)); const held = useRef('');
+  // 몸으로 말해요는 낱말을 고르는 화면이 「폰을 받아요」를 겸한다: 그때까지는 숨길 것이 없다
+  const board = sess.game === 'yut' || sess.game === 'bodytalk' || sess.game === 'chosung' || sess.game === 'dots' || REALTIME_GAMES.includes(sess.game) || (sess.game === 'relay' && ['show', 'final'].includes((sess.full as unknown as { phase: string }).phase)); const held = useRef('');
   if (want) held.current = want;
   const open = board || sess.game === 'dice' && (sess.full as unknown as { s?: { mode?: string } }).s?.mode === 'greed';
   const cover = !open && want !== '' && want !== viewer && humans.length > 1;
@@ -407,6 +410,7 @@ function Game(props: { saved: Saved; onSetup: () => void }) {
           : sess.game === 'bunsik' ? <BunsikGame {...common} state={state as never} clock={() => ref.current.clock + (rest ? 0 : Date.now() - beat.current)} />
           : sess.game === 'kimjang' ? <KimjangGame {...common} state={state as never} clock={() => ref.current.clock + (rest ? 0 : Date.now() - beat.current)} />
           : sess.game === 'bloom' ? <BloomGame {...common} state={state as never} clock={() => ref.current.clock + (rest ? 0 : Date.now() - beat.current)} />
+          : sess.game === 'bodytalk' ? <BodyTalkGame {...common} one state={state as never} priv={priv as never} />
           : sess.game === 'dots' ? <DotsGame {...common} state={state as never} />
           : sess.game === 'yacht' ? <YachtGame {...common} state={state as never} />
             : soloTurn && !turnOn && kindInfo ? (
