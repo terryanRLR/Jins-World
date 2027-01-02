@@ -2,6 +2,7 @@
 import { iga } from '../engine/josa';
 import type { LogEntry } from '../engine/types';
 import { RULE_CARDS } from '../engine/ruleCards';
+import { EVS } from '../engine/trip/events';
 
 export function describe(e: LogEntry, names: Record<string, string>): string | null {
   const who = (e.seats ?? []).map((s) => names[s] ?? '나간 사람').join(', ');
@@ -110,6 +111,14 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return who ? `💡 ${e.n}번 문제: ${iga(who)} 먼저 맞힘` : `💡 ${e.n}번 문제: 아무도 못 맞힘`;
     case 'cqwin':
       return who ? `🏆 ${who} 초성 퀴즈 1등 (${e.n}점)` : null;
+    case 'jjround':
+      return null;
+    case 'jjhit':
+      return `💘 ${iga(who)} ${e.n === 1 ? '첫 번에' : '한 번 더 해서'} 통함`;
+    case 'jjall':
+      return `⚡ ${e.n}번째 판에서 온 가족 실이 다 이어짐`;
+    case 'jjwin':
+      return who ? `🏆 ${who} 찌릿! 통했다 1등 (${e.n}점)` : null;
     case 'mw':
       return who ? `🤫 ${iga(who)} 가장 먼저 맞힘 (모두 ${e.n}명)` : '🤫 아무도 못 맞힌 그림';
     case 'mwwin':
@@ -146,6 +155,17 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return `🗳 ${e.n}일째 투표로 ${who} 떠남`;
     case 'mfnone':
       return `🗳 ${e.n}일째 투표는 표가 갈렸어요`;
+    case 'tday':
+      return `🗺️ ${e.n}일째 여행`;
+    case 'tgoal':
+      return `🎆 ${iga(who)} ${e.n}번째로 축제 섬에 도착`;
+    case 'tride':
+      return `🚀 ${iga(who)} 탈것을 탔어요`;
+    case 'tev': { const ev = EVS[e.n ?? -1]; return ev ? `${ev.e} ${who}: ${ev.t}` : null; }
+    case 'tplay':
+      return who ? `🎮 놀이 1등 ${who}` : '🎮 놀이 한 판 끝';
+    case 'tripwin':
+      return `🗺️ ${who} 우승! 사진 ${e.n}장`;
     case 'kartgoal':
       return `🏁 ${who} ${e.n}번째로 골인`;
     case 'blout':
@@ -158,6 +178,10 @@ export function describe(e: LogEntry, names: Record<string, string>): string | n
       return `🏺 장독대 지키기 끝! 별 ${e.n ?? 0}개`;
     case 'ckleg':
       return `🚢 항해 끝! 별 ${e.n ?? 0}개`;
+    case 'bttold':
+      return e.n ? `🤸 ${who} 몸짓이 ${e.n}개 통했다!` : null;
+    case 'btwin':
+      return who ? `🏆 ${(e.seats ?? []).map((x) => names[x] ?? '?').join(' · ')} 몸으로 말해요 승리 (${e.n}점)` : null;
     case 'kgwave':
       return `🌱 물결 ${e.n ?? 0} 막았다!`;
     case 'kghold':

@@ -167,6 +167,7 @@ describe('새 칭호 (0.72.0)', () => {
     expect([2, 3, 4].map((n) => got('gostop', line('gsgo', [ME], n)))).toEqual([[], ['gogogo'], []]); // 4고까지 가도 3고는 한 번
     expect(got('holdem', line('pbig', [ME], 6))).toEqual(['pokerface']); expect(got('holdem', line('pbig', [ME], 5))).toEqual([]);
     expect(got('liarfind', line('fwin', [ME], 1))).toEqual(['actor']); expect(got('liarfind', line('fwin', [ME], 0))).toEqual([]);
+    expect(got('bodytalk', line('bttold', [ME], 5))).toEqual(['mime']); expect(got('bodytalk', line('bttold', [ME], 4))).toEqual([]); expect(got('bodytalk', line('bttold', ['s2'], 9))).toEqual([]); expect(got('bodytalk', line('btwin', ['s2'], 9))).toEqual([playedKey('bodytalk')]);
     expect(got('mafia', line('mfbad', [ME]))).toEqual(['shadow']); expect(got('mafia', line('mfgood', [ME, 's2']))).toEqual(['guard']);
     expect(got('gostop', line('gs:싹쓸이', [ME]))).toEqual(['broom']); expect(got('gostop', line('gs:뻑', [ME]))).toEqual([]);
   });
@@ -233,7 +234,7 @@ describe('진짜 게임을 돌려도 칭호가 세어진다 (NPC 끼리)', () =>
   const CASES: [string, object, string[]][] = [
     ['dice', { mode: 'greed' }, []], ['yacht', {}, []], ['chuiniu', {}, ['liedet']], ['blackjack', {}, []], ['onecard', {}, []], ['thief', {}, ['thiefreg']],
     ['liar', {}, ['wolfboy']], ['hula', {}, []], ['sevenpoker', {}, ['pokerface']], ['holdem', {}, ['pokerface']], ['indian', {}, ['dosa']], ['tycoon', {}, ['jaebeol']], ['sevens', {}, ['lucky7']],
-    ['seotda', {}, ['ddaeng']], ['gostop', {}, ['broom']], ['yut', {}, ['mo', 'hunter']], ['bingo', {}, ['bingo']], ['dots', {}, ['landlord']], ['chosung', {}, ['sejong']],
+    ['seotda', {}, ['ddaeng']], ['gostop', {}, ['broom']], ['yut', {}, ['mo', 'hunter']], ['bingo', {}, ['bingo']], ['dots', {}, ['landlord']], ['chosung', {}, ['sejong']], ['jjirit', {}, ['soulmate']],
     ['relay', {}, ['telepath']], ['mafia', {}, ['guard', 'shadow']], ['mywords', {}, ['insider']], ['minigames', { pick: 'mash', rounds: 3 }, ['minichamp']], ['kart', {}, ['racer']], ['bunsik', {}, ['boss']], ['kimjang', { yard: 'yard' }, ['jangdok']], ['cockpit', { time: 60 }, ['skipper']], ['kong', { len: 'short', taste: 'mild' }, ['kongking']], ['bloom', {}, ['gardener']], ['tank', { time: 120 }, ['tanker']], ['raid', { taste: 'easy' }, ['slayer']], ['ring', { time: 120 }, ['ringking']],
   ];
   it.each(CASES)('%s', (game, settings, want) => {

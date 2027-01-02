@@ -15,6 +15,8 @@ export interface SeatInfo {
   brb: boolean;
   /** NPC 난이도 (설계안 6-1). 사람 자리는 없음 */
   npcLevel?: NpcLevel;
+  /** 사람의 번호. 나갔다가 새 자리로 돌아온 사람을 알아볼 때 (온 가족 말판 여행) */
+  uid?: string;
 }
 
 export type NpcLevel = 'easy' | 'normal' | 'hard';
@@ -38,6 +40,8 @@ export interface Ctx {
   chips?: Record<string, Chips>;
   /** 이 방에서 요즘 나온 질문 · 낱말 · 판 (engine/fresh.ts). 숨은 정보라서 화면에는 안 보낸다 */
   seen?: Seen;
+  /** 방장의 자리 (온라인 심판만 안다) */
+  host?: string;
 }
 
 /** 게임 기록 한 줄. 이름은 화면에서 자리 id로 찾아 붙인다 (이름이 바뀌어도 맞게). */

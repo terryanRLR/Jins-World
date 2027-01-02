@@ -1,4 +1,5 @@
 import { practice } from './practice';
+import { setSubs, trip } from './trip';
 import { dice } from './dice';
 import { chuiniu } from './chuiniu';
 import { blackjack } from './blackjack';
@@ -16,12 +17,14 @@ import { liarfind } from './liarfind';
 import { tycoon } from './tycoon';
 import { yut } from './yut';
 import { chosung } from './chosung';
+import { jjirit } from './jjirit';
 import { bingo } from './bingo';
 import { seotda } from './seotda';
 import { gostop } from './gostop';
 import { relay } from './relay';
 import { mywords } from './mywords';
 import { mafia } from './mafia';
+import { bodytalk } from './bodytalk';
 import { dots } from './dots';
 import { kart } from './kart';
 import { bloom } from './bloom';
@@ -61,12 +64,14 @@ export const GAMES: Record<string, AnyRules> = {
   tycoon: wrap(tycoon),
   yut: wrap(yut),
   chosung: wrap(chosung),
+  jjirit: wrap(jjirit),
   bingo: wrap(bingo),
   seotda: wrap(seotda),
   gostop: wrap(gostop),
   relay: wrap(relay),
   mywords: wrap(mywords),
   mafia: wrap(mafia),
+  bodytalk: wrap(bodytalk),
   dots: wrap(dots),
   kart: wrap(kart),
   bloom: wrap(bloom),
@@ -77,8 +82,12 @@ export const GAMES: Record<string, AnyRules> = {
   tank: wrap(tank),
   ring: wrap(ring),
   raid: wrap(raid),
+  // 말판 여행은 안에서 다른 게임을 연다. 룰 카드는 안 붙인다 (꼴찌가 고른 카드가 다음 여행의 미니게임까지 바꾸지 않게)
+  trip: withPause(trip) as unknown as AnyRules,
   practice: withPause(practice) as unknown as AnyRules,
 };
+// 말판 여행에서 나올 수 있는 놀이: 감싸지 않은 규칙 그대로 (쉬는 시간은 말판 여행이 한 번에 맡는다)
+setSubs({ dice, onecard, thief, sevens, yut, chosung, bingo, dots, kart, bloom, bunsik, minigames } as unknown as Record<string, AnyRules>);
 
 /** 룰 카드 · 쉬는 시간(2) · 온 가족 운동회(3)처럼 모든 게임에 걸친 규칙이 바뀌면 올린다 */
 const SHARED_RULES_VERSION = 3;
@@ -112,6 +121,7 @@ export const GAME_LIST: GameTile[] = [
   { id: 'liarfind', title: '라이어 찾기', emoji: '🕵️', ready: true, cat: 'party', blurb: '한 명만 낱말을 몰라요. 설명 듣고 투표로 찾기 (3명부터)' },
   { id: 'sevens', title: '세븐', emoji: '7️⃣', ready: true, cat: 'card', blurb: '7부터 이어 내기, 패스는 세 번까지' },
   { id: 'yut', title: '윷놀이', emoji: '🐴', ready: true, cat: 'board', blurb: '업고 잡고 지름길로! 편을 나눠도 돼요' },
+  { id: 'jjirit', title: '찌릿! 통했다', emoji: '💘', ready: true, cat: 'party', blurb: '짝이랑 같은 낱말을 쓰면 둘 사이의 실이 찌릿!' },
   { id: 'chosung', title: '초성 퀴즈', emoji: '💡', ready: true, cat: 'party', blurb: 'ㄱㅂ이 뭘까? 빨리 맞힐수록 점수가 커요' },
   { id: 'bingo', title: '빙고', emoji: '🎱', ready: true, cat: 'board', blurb: '돌아가며 부르고 지워서 세 줄 먼저!' },
   { id: 'seotda', title: '섯다', emoji: '🎴', ready: true, cat: 'card', blurb: '화투 두 장으로 족보 겨루기, 한 판이 짧아요' },
@@ -122,6 +132,8 @@ export const GAME_LIST: GameTile[] = [
   { id: 'bunsik', title: '우당탕 분식집', emoji: '🍢', ready: true, cat: 'party', blurb: '온 가족이 한편! 바닷가부터 달나라까지, 밀려드는 주문을 쳐내요' },
   { id: 'kimjang', title: '김장독을 지켜라', emoji: '🏺', ready: true, cat: 'party', blurb: '온 가족이 한편! 여섯 마당에 무기를 세워서 김치 도둑 떼를 막아요' },
   { id: 'cockpit', title: '시끌벅적 조종실', emoji: '🚢', ready: true, cat: 'party', blurb: '온 가족이 한편! 내가 받은 명령의 단추는 남의 폰에. 소리쳐서 알려 주며 배를 몰아요' },
+  { id: 'bodytalk', title: '몸으로 말해요', emoji: '🤸', ready: true, cat: 'party', blurb: '한 명만 낱말을 보고 몸짓으로! 우리 편이 외쳐서 맞혀요. 폰 하나로도 돼요 (사람 2명부터)' },
+  { id: 'trip', title: '온 가족 말판 여행', emoji: '🗺️', ready: true, cat: 'board', blurb: '주사위를 굴려 여행해요! 멈춘 칸마다 미니게임이나 깜짝 사건이 펑' },
   { id: 'dots', title: '땅따먹기', emoji: '🏡', ready: true, cat: 'board', blurb: '선을 하나씩 그어서 네모를 닫으면 내 땅' },
   { id: 'minigames', title: '미니게임 마당', emoji: '⚡', ready: true, cat: 'mini', blurb: '짧은 게임 모음. 섞어서 하거나 하나만 골라요' },
   { id: 'kart', title: '장보기 카트', emoji: '🛒', ready: true, cat: 'mini', blurb: '장바구니 수레로 네 가지 길을 달리기! 사이다 터뜨리고 수박 굴리기' },

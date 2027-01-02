@@ -26,6 +26,7 @@ import { gameEntries, keyOf, type Entry } from './catalog';
 import { loadRecent, pushRecent, trialOn } from '../profile/store';
 import type { FestLen, FestOpts } from '../engine/fest';
 import { FestButton, FestSheet } from './Fest';
+import { TripButton, TripSheet } from './TripGame';
 
 export function Lobby(props: {
   meta: Meta;
@@ -47,6 +48,8 @@ export function Lobby(props: {
   onStart: () => void;
   /** 🏅 온 가족 운동회 (방장) */
   onFest?: (len: FestLen, opts: FestOpts) => void;
+  /** 🗺️ 온 가족 말판 여행 (방장) · 이 방에 저장된 그 게임의 설정 */
+  onTrip?: (set: Record<string, string>) => void; tripSet?: Record<string, unknown>;
   onSetting: (patch: Partial<Meta>) => void;
   onRequestSit: () => void;
   settings: Record<string, unknown>;
@@ -75,7 +78,7 @@ export function Lobby(props: {
   const [picking, setPicking] = useState(false);
   // 「👑 방장 주기」는 한 번 더 물어본다 (잘못 누름 막기)
   const [giving, setGiving] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<'game' | 'rules' | 'fest' | null>(null);
+  const [sheet, setSheet] = useState<'game' | 'rules' | 'fest' | 'trip' | null>(null);
   // 세로: 작은 칸을 한 줄로, 누르면 그 사람 창. 가로: 예전처럼 칸마다 다 보인다
   const wide = useWide();
   const [person, setPerson] = useState<string | null>(null);
@@ -178,7 +181,7 @@ export function Lobby(props: {
       <div class="side lb-side">
         <GameCard game={game.id} entry={phone ? entry : undefined} onChange={isHost ? () => setSheet('game') : undefined} />
         {phone && isHost && <RecentRow list={list} recent={recent} value={key} onPick={pickEntry} />}
-        {isHost && props.onFest && <FestButton onOpen={() => setSheet('fest')} />}
+        {isHost && props.onFest && <div class="ft-duo"><FestButton onOpen={() => setSheet('fest')} />{props.onTrip && <TripButton onOpen={() => setSheet('trip')} />}</div>}
         <RulesCard rows={phone ? rows.filter((r) => !picksGame(r.def)) : rows} canEdit={isHost} onOpen={() => setSheet('rules')}
           extra={[...cardFacts, ...(isHost && meta.approvalInLobby ? ['들어올 때 승인'] : [])]} />
         {rulesMismatch ? <div class="notice">{mismatchText}</div>
@@ -235,6 +238,11 @@ export function Lobby(props: {
         <FestSheet can={seated.length >= 1 && notReady.length === 0 && !rulesMismatch} alone={seated.length - gone.length < 2}
           waiting={rulesMismatch ? mismatchText : seated.length ? `${called(notReady)} 준비를 기다리고 있어요` : '한 사람은 앉아야 해요'}
           onStart={(len, opts) => { setSheet(null); props.onFest!(len, opts); }} onClose={() => setSheet(null)} />
+      )}
+      {sheet === 'trip' && isHost && props.onTrip && (
+        <TripSheet can={seated.length >= 1 && notReady.length === 0 && !rulesMismatch} alone={seated.length - gone.length < 2} saved={props.tripSet}
+          waiting={rulesMismatch ? mismatchText : seated.length ? `${called(notReady)} 준비를 기다리고 있어요` : '한 사람은 앉아야 해요'}
+          onStart={(set) => { setSheet(null); props.onTrip!(set); }} onClose={() => setSheet(null)} />
       )}
       {sheet === 'rules' && (
         <LobbySheet title={`${game.emoji} ${game.title} 규칙`} tall={isHost && !phone && rows.some((r) => picksGame(r.def))} grid={phone} onClose={() => setSheet(null)}>

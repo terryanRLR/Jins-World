@@ -49,7 +49,9 @@ export const BIG: FestEvent[] = [
   { k: 'liar', game: 'liar', group: 'table', sec: 260, min: 3, from: 'long', set: () => ({ rounds: 1, time: 15, callTime: 3 }), tip: '딱 한 판이에요' },
   { k: 'yacht', game: 'yacht', group: 'table', sec: 300, from: 'long', set: () => ({ time: 30 }), tip: '한 차례에 30초예요' },
   { k: 'chosung', game: 'chosung', group: 'talk', sec: 130, set: () => ({ rounds: 5 }), tip: '다섯 문제예요' },
+  { k: 'jjirit', game: 'jjirit', group: 'talk', sec: 125, min: 4, set: () => ({ rounds: 3, time: 20 }), tip: '세 판만 해요. 짝은 판마다 바뀌어요' },
   { k: 'liarfind', game: 'liarfind', group: 'talk', sec: 330, humans: 4, from: 'long', set: () => ({ rounds: 3, talk: 15 }), tip: '세 판만 해요' },
+  { k: 'bodytalk', game: 'bodytalk', group: 'talk', sec: 290, humans: 4, from: 'long', set: () => ({ side: 'team', time: 45, laps: 0 }), tip: '편마다 두 번씩 몸짓해요. 폰을 내려놓고 일어나요!' },
   { k: 'relay', game: 'relay', group: 'talk', sec: 270, min: 4, humans: 3, from: 'long', set: () => ({ steps: 4, time: 45 }), tip: '네 번만 이어요' },
   { k: 'kart', game: 'kart', group: 'big', sec: 90, fin: true, set: () => ({ laps: 2, rounds: 1 }), tip: '두 바퀴예요' },
   { k: 'bloom', game: 'bloom', group: 'big', sec: 110, fin: true, set: () => ({ time: 60, rounds: 1 }), tip: '1분 뒤부터 꽃밭이 좁아져요' },
@@ -61,6 +63,7 @@ export const BIG: FestEvent[] = [
   { k: 'kong', game: 'kong', group: 'coop', sec: 370, from: 'long', set: () => ({ len: 'short' }), tip: '별을 모은 만큼 모두 점수!' },
 ];
 export const BIG_OUT: Record<string, string> = {
+  trip: '여러 미니게임을 묶은 큰 여행이라 종목 하나로는 너무 길다',
   practice: '연습용이라 겨루지 않는다',
   minigames: '한 가지씩 따로 종목이 된다 (아래 MINI)',
   kimjang: '한 마당만 해도 8분이 넘는다',

@@ -57,7 +57,7 @@ async function newPhone(name) {
 }
 
 /** 게임 고르기: 묶음 탭을 누르고 게임 칸을 누른다 (registry 의 GAME_LIST cat 과 같게) */
-const GAME_CAT = { cockpit: 'party', raid: 'mini', ring: 'mini', tank: 'mini', kong: 'mini', kimjang: 'party', kart: 'mini', bloom: 'mini', bunsik: 'party', dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', tycoon: 'card', liarfind: 'party', mafia: 'party', sevens: 'card', yut: 'board', chosung: 'party', bingo: 'board', seotda: 'card', gostop: 'card', relay: 'party', mywords: 'party', dots: 'board', minigames: 'mini' };
+const GAME_CAT = { bodytalk: 'party', jjirit: 'party', cockpit: 'party', raid: 'mini', ring: 'mini', tank: 'mini', kong: 'mini', kimjang: 'party', kart: 'mini', bloom: 'mini', bunsik: 'party', dice: 'dice', yacht: 'dice', chuiniu: 'dice', practice: 'dice', blackjack: 'card', onecard: 'card', thief: 'card', liar: 'card', hula: 'card', sevenpoker: 'card', holdem: 'card', indian: 'card', tycoon: 'card', liarfind: 'party', mafia: 'party', sevens: 'card', yut: 'board', chosung: 'party', bingo: 'board', seotda: 'card', gostop: 'card', relay: 'party', mywords: 'party', dots: 'board', trip: 'board', minigames: 'mini' };
 async function pickGame(page, id) {
   // 폰은 고르기 창(.gp) 하나에 미니게임과 주사위 놀이까지 펼쳐져 있다 (0.85.0). id 는 'onecard' 또는 'minigames:golf'.
   // 고르면 창이 열린 채 설명이 나온다 → ✕ 로 닫는다
@@ -879,6 +879,27 @@ game('초성 퀴즈', async () => {
   await F.page.screenshot({ path: `${SHOTS}/22hd-초성-정답.png` });
   await E.page.locator('.ranking').waitFor({ timeout: 150_000 });
   log('초성 퀴즈: 글자 수 알림 · 정답 보기 · 순위 OK');
+});
+
+// ── 찌릿! 통했다 (사람 둘 + NPC 둘, 세 판). 한 명은 쓰고 한 명은 보기에서 고른다 ──
+game('찌릿! 통했다', async () => {
+  await home();
+  await pickGame(E.page, 'jjirit');
+  await setRule(E.page, ['주제', '🧸 아이도 쉬운 것'], ['판 수', '3판'], ['쓰는 시간', '20초']);
+  await fact(F.page, '판 수', '3판').waitFor();
+  await F.page.getByRole('button', { name: '준비 완료' }).click();
+  await E.page.getByRole('button', { name: '▶ 시작' }).click();
+  await E.page.getByLabel('낱말 쓰기').fill('사과');
+  await E.page.getByRole('button', { name: '정했다!' }).click();
+  await E.page.locator('.jj-sent', { hasText: '사과' }).waitFor({ timeout: 5000 });
+  await F.page.getByRole('button', { name: '보기에서 고르기' }).click();
+  await F.page.locator('.jj-cards .btn').first().click();
+  await E.page.screenshot({ path: `${SHOTS}/22he-통했다-쓰기.png` });
+  await E.page.locator('.jj-row.open').first().waitFor({ timeout: 30000 });
+  await F.page.screenshot({ path: `${SHOTS}/22hf-통했다-열기.png` });
+  await E.page.locator('.jj-end').waitFor({ timeout: 200_000 });
+  await E.page.screenshot({ path: `${SHOTS}/22hg-통했다-끝.png` });
+  log('찌릿! 통했다: 쓰기 · 보기에서 고르기 · 실 열기 · 끝 화면 OK');
 });
 
 // ── 빙고 (사람 둘 + NPC 둘, 3 × 3, 한 줄) ──

@@ -151,7 +151,8 @@ export function spotOf(st: Any): Spot {
     case 'tycoon': return at(phase === 'play' || phase === 'trade', turn, phase === 'play' ? turn : '');
     case 'yut': return at(phase === 'throw' && st.acts === 0, turn, st.turnNo);
     // 초성 퀴즈는 문제가 나오기 전에, 빙고는 판을 막 받았거나 막 부른 다음에
-    case 'chosung': return at(phase === 'ready');
+    case 'chosung':
+    case 'jjirit': return at(phase === 'ready');
     case 'bingo': return at(phase === 'set' || phase === 'play', phase === 'play' ? turn : '', phase === 'play' ? ((st.called ?? []) as unknown[]).length : 's');
     case 'seotda': return at(phase === 'bet', turn, st.redo, st.street, turn);
     case 'dots': return at(phase === 'play', turn, turn);
@@ -180,12 +181,16 @@ export function spotOf(st: Any): Spot {
     case 'mywords': return at(phase === 'topic' || (phase === 'write' && Object.keys((st.wrote ?? {}) as object).length === 0) || (phase === 'turn' && (st.pic as { step?: string } | undefined)?.step === 'pick'), phase === 'topic' ? String(st.chooser ?? '') : '', st.round, phase === 'turn' ? (st.pic as { turn?: number } | undefined)?.turn ?? 0 : phase);
     // 달밤 마피아는 맡은 일을 볼 때와 낮 이야기가 막 열렸을 때 (밤과 투표는 몰래 고르는 중이라 안 멈춘다)
     case 'mafia': return at(phase === 'role' || phase === 'day', '', st.day, phase);
+    // 몸으로 말해요는 몸짓하는 가운데는 안 멈춘다: 낱말을 고르기 전이나 결과를 볼 때
+    case 'bodytalk': return at(phase === 'team' || phase === 'ready' || phase === 'review', phase === 'ready' ? String(st.actor ?? '') : '', phase);
     case 'liarfind': return at(phase === 'talk' || phase === 'word', phase === 'talk' ? String(((st.order ?? []) as string[])[Number(st.speaker ?? 0) % Math.max(1, ((st.order ?? []) as string[]).length)] ?? '') : '', phase === 'talk' ? st.speaker : phase === 'word' ? 'w' : 'v');
     // 모두 같이
     case 'yacht': return at(phase === 'play', '', st.turn);
     case 'blackjack': return at(phase === 'bet');
     case 'minigames': return at(phase === 'intro');
     case 'practice': return at(phase === 'roll');
+    // 온 가족 말판 여행은 새 사람의 차례가 막 열렸을 때나 놀이를 소개할 때. 놀이 중에는 그 놀이가 멈추는 자리에서
+    case 'trip': { const sub = st.step === 'play' ? st.sub as Any | null : null; if (sub) { const x = spotOf(sub); return { key: `p${st.subNo}:${x.key}`, open: x.open, turn: x.turn }; } return at(st.step === 'turn' || st.step === 'next', st.step === 'turn' ? turn : '', st.turnNo, st.step === 'next' ? 'n' : ''); }
     default: return at(phase === 'play'); // 주사위 마당
   }
 }

@@ -45,6 +45,7 @@ import { TycoonGame } from './TycoonGame';
 import type { SevensState } from '../engine/sevens';
 import type { YutState } from '../engine/yut';
 import type { ChosungState } from '../engine/chosung';
+import type { JjiritView } from '../engine/jjirit';
 import type { BingoState } from '../engine/bingo';
 import type { SeotdaState } from '../engine/seotda';
 import type { OpenBook, RelayState } from '../engine/relay';
@@ -55,6 +56,7 @@ import type { GostopState } from '../engine/gostop';
 import { SevensGame } from './SevensGame';
 import { YutGame } from './YutGame';
 import { ChosungGame } from './ChosungGame';
+import { JjiritGame } from './JjiritGame';
 import { BingoGame } from './BingoGame';
 import { SeotdaGame } from './SeotdaGame';
 import { RelayGame } from './RelayGame';
@@ -65,10 +67,13 @@ import { BloomGame } from './BloomGame';
 import { BunsikGame } from './BunsikGame';
 import { KimjangGame } from './KimjangGame';
 import { KongGame } from './KongGame';
+import { BodyTalkGame, type BodyView } from './BodyTalkGame';
 import { CockpitGame } from './CockpitGame';
 import { RaidGame } from './RaidGame';
 import { RingGame } from './RingGame';
 import { TankGame } from './TankGame';
+import { TripGame, TripMenu, TripTag, type TripView } from './TripGame';
+import { innerOf, type TripAction } from '../engine/trip';
 import { openLive } from '../net/live';
 import type { KartState } from '../engine/kart';
 import type { BloomView } from '../engine/bloom/run';
@@ -109,7 +114,7 @@ import { RULE_CARDS } from '../engine/ruleCards';
 import { BLOCK_TEXT, THROW_COOLDOWN_MS, npcReaction, throwBlock, type Throwable } from '../engine/throwing';
 
 /** 소리 · 요약에 쓰는 게임 상태의 공통 부분 */
-type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | ThiefView | LiarView | HulaView | SevenView | HoldemView | IndianView | LiarFindView | TycoonView | SevensView | YachtView | YutView | ChosungView | BingoView | SeotdaView | RelayView | MyWordsView | MafiaView | DotsView | KartView | BloomView | BunsikView | KimjangView | KongView | CockpitView | RaidView | TankView | RingView | GostopView | MiniView) & { session?: number };
+type GameView = (PracticeState | Omit<DiceState, 'rng'> | Omit<ChuiniuState, 'rng'> | Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | OnecardView | ThiefView | LiarView | HulaView | SevenView | HoldemView | IndianView | LiarFindView | TycoonView | SevensView | YachtView | YutView | ChosungView | BingoView | SeotdaView | RelayView | MyWordsView | MafiaView | DotsView | BodyView | KartView | BloomView | BunsikView | KimjangView | KongView | CockpitView | RaidView | TankView | RingView | GostopView | MiniView) & { session?: number };
 type MiniView = Omit<MiniState, 'rng' | 'explodeAt' | 'votes' | 'npcDue' | 'bots' | 'bellX' | 'picX'> & MiniMarks;
 type OnecardView = Omit<OnecardState, 'rng' | 'deck' | 'hands' | 'callNpc'>;
 type ThiefView = Omit<ThiefState, 'rng' | 'hands' | 'tag'>;
@@ -311,8 +316,14 @@ export function Room(props: {
     if (d.meta.status === 'playing' && of !== undefined && of !== d.meta.session) return null;
     const view = { ...(d.state as object), ...(rules.normalize(d.state) as GameView), session: (d.state as { session?: number }).session };
     // 모두 동시에 하는 게임은 남의 것이 가려져 온다. 내 것만 도로 합친다
-    return mySeat && rules.withMine ? (rules.withMine(view, priv, mySeat) as typeof view) : view;
+    // 🗺️ 말판 여행의 놀이 중: 안에서 도는 게임을 꺼내서 그 게임의 화면으로 (engine/trip.ts)
+    return (innerOf(view, priv, mySeat, of ?? 0) as typeof view | null) ?? (mySeat && rules.withMine ? (rules.withMine(view, priv, mySeat) as typeof view) : view);
   }, [d.state, d.meta?.game, d.meta?.status, d.meta?.session, priv, mySeat, pz, festGap]);
+  /** 지금 화면에 그리는 게임 (말판 여행의 놀이 중이면 그 놀이) */
+  const shown = (st as { game?: string } | null)?.game ?? d.meta?.game ?? '';
+  const trip = useMemo(() => (st && d.meta?.status === 'playing' && d.meta.game === 'trip' ? GAMES.trip.normalize(d.state) as unknown as TripView : null), [st, d.state, d.meta?.status, d.meta?.game]);
+  const [tripMenu, setTripMenu] = useState(false);
+  useEffect(() => setTripMenu(false), [trip?.step, trip?.subNo]);
   // 폰에서 혼자 도는 미니게임도 같이 세운다
   // 하던 중에 멈추면 서기 바로 전 시각에 맞추고, 멈춘 뒤에 들어온 폰은 선 시계에 맞춘다
   const ran = useRef(false);
@@ -371,7 +382,7 @@ export function Room(props: {
   const myTitle = useProgress().progress.title;
 
   // ── 승자 연출: 누가 · 얼마 이겼는지 크게 (ui/WinShow.tsx) ──
-  const winNow = useWinShow(d.meta?.status === 'playing' ? st : null, gnow, {
+  const winNow = useWinShow(d.meta?.status === 'playing' && shown !== 'trip' ? st : null, gnow, {
     me: mySeat ?? '', players: d.players, names, together, away, hostSeat,
   });
 
@@ -461,7 +472,7 @@ export function Room(props: {
   /** 터진 연출은 다음 판에 다시 그려 본다 */
   const roundKey = `${status}:${d.meta.session}:${st?.round}`;
   // 꽉 찬 판: 게임 중(끝 화면 말고)에는 스크롤 없이 화면 높이에 맞춘다. 아래 도구들은 위 줄로 접는다.
-  const fit = status === 'playing' && FIT_GAMES.has(d.meta.game) && !!st && st.phase !== 'final';
+  const fit = status === 'playing' && FIT_GAMES.has(shown) && !!st && st.phase !== 'final';
   // 끝난 화면: 순위 · 룰 카드 · 버튼을 한 화면에 (FinalBoard)
   const ended = status === 'playing' && !!st && st.phase === 'final';
   const festAct = (a: FestAct) => { void R.sendAction(code, mySeat, uid, { type: 'fest', do: a }).catch(() => {}); };
@@ -476,11 +487,11 @@ export function Room(props: {
   const table = {
     players: d.players, names, away, bubbles, mySeat, hostSeat, isHost, now: gnow,
     onAction: (a: unknown) => { buzz(15); void R.sendAction(code, mySeat, uid, a as Record<string, unknown>); },
-    onAgain: () => { void R.startGame(code, d.meta!.game, d.meta!.session ?? 0); },
+    onAgain: () => { void (d.meta!.game === 'trip' ? R.startTrip(code, d.players, d.meta!.session ?? 0, away) : R.startGame(code, d.meta!.game, d.meta!.session ?? 0)); },
     onLobby: () => { void R.backToLobby(code, d.players, fest?.was); },
   };
   /** 게임 중에 모두를 대기실로: 잘못 눌러서 판이 날아가지 않게 한 번 묻는다 */
-  const stopAll = () => { if (fest) { play('tap'); return setFestMenu(true); } if (confirm('게임을 그만두고 모두 대기실로 갈까요?')) void R.backToLobby(code, d.players); };
+  const stopAll = () => { if (fest) { play('tap'); return setFestMenu(true); } if (trip && trip.phase !== 'final') { play('tap'); return setTripMenu(true); } if (confirm('게임을 그만두고 모두 대기실로 갈까요?')) void R.backToLobby(code, d.players); };
   const leave = () => { if (confirm('방에서 나갈까요?')) { void R.leaveRoom(code, mySeat, uid); saveLast(null); props.onLeave(); } };
   const brb = () => {
     const v = !me.brb;
@@ -492,10 +503,10 @@ export function Room(props: {
     <StreakCtx.Provider value={fireState.streak}>
     <WinCtx.Provider value={winNow}>
     <ThrowProvider canTarget={(s) => s !== mySeat && !!d.players[s] && !d.players[s].noThrow} open={(s) => setThrowAt(s)}>
-    <div class={`screen room${fit ? ' fit' : ''}${status === 'lobby' ? ' waiting' : ''}${ended ? ' ended' : ''}${festGap ? ' festing' : ''}${fest ? ' fest-on' : ''}${resting ? ' resting' : ''}`}>
+    <div class={`screen room${fit ? ' fit' : ''}${status === 'lobby' ? ' waiting' : ''}${ended ? ' ended' : ''}${festGap ? ' festing' : ''}${fest || (trip && shown !== 'trip') ? ' fest-on' : ''}${resting ? ' resting' : ''}`}>
       <header class="room-head">
         <button class="chip ghost" aria-label="나가기" onClick={leave}>{fit ? '←' : '← 나가기'}</button>
-        <div class="room-code">{fest && fest.plan.length > 0 && !festGap ? <FestTag f={fest} /> : <>방 <b>{code}</b></>}</div>
+        <div class="room-code">{fest && fest.plan.length > 0 && !festGap ? <FestTag f={fest} /> : trip ? <TripTag v={trip} /> : <>방 <b>{code}</b></>}</div>
         {!fit && <button class="chip share" aria-label="카톡 부르기" onClick={share}>📣 <span class="share-long">카톡 </span>부르기</button>}
         {fit && me.role === 'player' && (me.brb
           ? <button class="chip on" onClick={brb} aria-label="다시 참가">🚽</button>
@@ -523,7 +534,7 @@ export function Room(props: {
       )}
 
       <main class="room-main">
-        <Guard name={status === 'lobby' ? '대기실' : festGap ? '운동회' : d.meta.game} on={`${status}:${d.meta.game}:${d.meta.session}:${st?.round}:${st?.phase}:${fest?.step}:${fest?.i}`}>
+        <Guard name={status === 'lobby' ? '대기실' : festGap ? '운동회' : shown} on={`${status}:${shown}:${trip?.subNo ?? ''}:${d.meta.session}:${st?.round}:${st?.phase}:${fest?.step}:${fest?.i}`}>
         {status === 'lobby' ? (
           <Lobby
             meta={d.meta} players={d.players} names={names} away={away} bubbles={bubbles}
@@ -534,8 +545,9 @@ export function Room(props: {
             onRemoveSeat={(seat) => R.removeSeat(code, seat)}
             onGiveHost={(seat) => { const to = d.players[seat]; if (to?.uid) void R.giveHost(code, mySeat, seat, to.uid); }}
             onPickGame={(id, set) => { if (set) void R.setGameSetting(code, id, set.key, set.value); void R.setMeta(code, { game: id }); }}
-            onStart={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
+            onStart={() => (d.meta!.game === 'trip' ? R.startTrip(code, d.players, d.meta!.session ?? 0, away) : R.startGame(code, d.meta!.game, d.meta!.session ?? 0))}
             onFest={(len, opts) => { void R.startFest(code, d.players, d.meta!.session ?? 0, newFest(len, opts, d.meta!.game, serverNow()), away); }}
+            onTrip={(set) => { void R.startTrip(code, d.players, d.meta!.session ?? 0, away, set); }} tripSet={d.settings.trip}
             onSetting={(patch) => R.setMeta(code, patch)}
             settings={d.settings[d.meta.game] ?? {}}
             chips={d.chips} card={lobbyCard}
@@ -550,92 +562,100 @@ export function Room(props: {
         ) : (
           <>
             {st?.phase !== 'final' && <RuleBadge id={(st as { ruleCard?: string } | null)?.ruleCard} />}
-            <FinalExtra.Provider value={ended && !fest ? finalExtra : null}>
-            {d.meta.game === 'dice' ? (
+            <FinalExtra.Provider value={ended && !fest && !trip ? finalExtra : null}>
+            {shown === 'dice' ? (
               <DiceGame
                 state={st as Omit<DiceState, 'rng'> | null} priv={priv as never} {...table}
               />
-            ) : d.meta.game === 'chuiniu' ? (
+            ) : shown === 'chuiniu' ? (
               <ChuiniuGame
                 state={st as Omit<ChuiniuState, 'rng'> | null} priv={priv as never} {...table}
               />
-            ) : d.meta.game === 'blackjack' ? (
+            ) : shown === 'blackjack' ? (
               <BlackjackGame
                 state={st as Omit<BlackjackState, 'rng' | 'shoe' | 'rc'> | null} {...table}
               />
-            ) : d.meta.game === 'onecard' ? (
+            ) : shown === 'onecard' ? (
               <OnecardGame
                 state={st as OnecardView | null} priv={priv as never} {...table}
               />
-            ) : d.meta.game === 'thief' ? (
+            ) : shown === 'thief' ? (
               <ThiefGame
                 state={st as ThiefView | null} priv={priv as never} {...table}
               />
-            ) : d.meta.game === 'liar' ? (
+            ) : shown === 'liar' ? (
               <LiarGame
                 state={st as LiarView | null} priv={priv as never} {...table}
               />
-            ) : d.meta.game === 'hula' ? (
+            ) : shown === 'hula' ? (
               <HulaGame
                 state={st as HulaView | null} priv={priv as never} {...table}
               />
-            ) : d.meta.game === 'sevenpoker' ? (
+            ) : shown === 'sevenpoker' ? (
               <SevenPokerGame
                 state={st as SevenView | null} priv={priv as never} {...table}
               />
-            ) : d.meta.game === 'holdem' ? (
+            ) : shown === 'holdem' ? (
               <HoldemGame
                 state={st as HoldemView | null} priv={priv as never} {...table}
               />
-            ) : d.meta.game === 'indian' ? (
+            ) : shown === 'indian' ? (
               <IndianGame
                 state={st as IndianView | null} priv={priv as never} {...table}
               />
-            ) : d.meta.game === 'liarfind' ? (
+            ) : shown === 'liarfind' ? (
               <LiarFindGame
                 state={st as LiarFindView | null} priv={priv as never} {...table}
               />
-            ) : d.meta.game === 'tycoon' ? (
+            ) : shown === 'tycoon' ? (
               <TycoonGame
                 state={st as TycoonView | null} priv={priv as never} {...table}
               />
-            ) : d.meta.game === 'sevens' ? (
+            ) : shown === 'sevens' ? (
               <SevensGame
                 state={st as SevensView | null} priv={priv as never} {...table}
               />
-            ) : d.meta.game === 'yut' ? (
+            ) : shown === 'yut' ? (
               <YutGame
                 state={st as YutView | null} {...table}
               />
-            ) : d.meta.game === 'chosung' ? (
+            ) : shown === 'chosung' ? (
               <ChosungGame
                 state={st as ChosungView | null} priv={priv as never} {...table}
               />
-            ) : d.meta.game === 'bingo' ? (
+            ) : shown === 'jjirit' ? (
+              <JjiritGame
+                state={st as JjiritView | null} priv={priv as never} {...table}
+              />
+            ) : shown === 'bodytalk' ? (
+              <BodyTalkGame
+                state={st as BodyView | null} priv={priv as never} {...table}
+              />
+            ) : shown === 'bingo' ? (
               <BingoGame
                 state={st as BingoView | null} priv={priv as never} {...table}
               />
-            ) : d.meta.game === 'seotda' ? (
+            ) : shown === 'seotda' ? (
               <SeotdaGame
                 state={st as SeotdaView | null} priv={priv as never} {...table}
               />
-            ) : d.meta.game === 'gostop' ? (
+            ) : shown === 'gostop' ? (
               <GostopGame
                 state={st as GostopView | null} priv={priv as never} {...table}
               />
-            ) : d.meta.game === 'relay' ? (
+            ) : shown === 'relay' ? (
               <RelayGame
                 state={st as RelayView | null} priv={priv as never} {...table}
               />
-            ) : d.meta.game === 'mywords' ? (
+            ) : shown === 'mywords' ? (
               <MyWordsGame
                 state={st as MyWordsView | null} priv={priv as never} {...table}
               />
-            ) : d.meta.game === 'mafia' ? (
+            ) : shown === 'mafia' ? (
               <MafiaGame
                 state={st as MafiaView | null} priv={priv as never} {...table}
               />
-            ) : d.meta.game === 'kart' ? (
+            ) : shown === 'kart' ? (
               // 자리는 자주 보내서 떨림 없이. 화면 시계는 쉬는 시간을 뺀 게임 시계
               <KartGame
                 state={st as KartView | null} {...table}
@@ -643,71 +663,77 @@ export function Room(props: {
                 live={(on) => openLive(code, mySeat, on)}
                 onAction={(a) => { void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
               />
-            ) : d.meta.game === 'bloom' ? (
+            ) : shown === 'bloom' ? (
               <BloomGame
                 state={st as BloomView | null} {...table}
                 clock={() => gameClock(pzRef.current, serverNow())}
                 live={(on) => openLive(code, mySeat, on)}
                 onAction={(a) => { void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
               />
-            ) : d.meta.game === 'bunsik' ? (
+            ) : shown === 'bunsik' ? (
               <BunsikGame
                 state={st as BunsikView | null} {...table}
                 clock={() => gameClock(pzRef.current, serverNow())}
                 live={(on) => openLive(code, mySeat, on)}
                 onAction={(a) => { void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
               />
-            ) : d.meta.game === 'kimjang' ? (
+            ) : shown === 'kimjang' ? (
               <KimjangGame
                 state={st as KimjangView | null} {...table}
                 clock={() => gameClock(pzRef.current, serverNow())}
                 live={(on) => openLive(code, mySeat, on)}
                 onAction={(a) => { void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
               />
-            ) : d.meta.game === 'raid' ? (
+            ) : shown === 'raid' ? (
               <RaidGame
                 state={st as RaidView | null} {...table}
                 clock={() => gameClock(pzRef.current, serverNow())}
                 live={(on) => openLive(code, mySeat, on)}
                 onAction={(a) => { void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
               />
-            ) : d.meta.game === 'cockpit' ? (
+            ) : shown === 'cockpit' ? (
               // 빠른 길(net/live.ts)은 안 쓴다: 다 누른 것만 보내서 심판의 답으로 넉넉하다
               <CockpitGame
                 state={st as CockpitView | null} {...table}
                 clock={() => gameClock(pzRef.current, serverNow())}
                 onAction={(a) => { void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
               />
-            ) : d.meta.game === 'kong' ? (
+            ) : shown === 'kong' ? (
               <KongGame
                 state={st as KongView | null} {...table}
                 clock={() => gameClock(pzRef.current, serverNow())}
                 live={(on) => openLive(code, mySeat, on)}
                 onAction={(a) => { void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
               />
-            ) : d.meta.game === 'ring' ? (
+            ) : shown === 'ring' ? (
               <RingGame
                 state={st as RingView | null} {...table}
                 clock={() => gameClock(pzRef.current, serverNow())}
                 live={(on) => openLive(code, mySeat, on)}
                 onAction={(a) => { void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
               />
-            ) : d.meta.game === 'tank' ? (
+            ) : shown === 'tank' ? (
               <TankGame
                 state={st as TankView | null} {...table}
                 clock={() => gameClock(pzRef.current, serverNow())}
                 live={(on) => openLive(code, mySeat, on)}
                 onAction={(a) => { void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>); }}
               />
-            ) : d.meta.game === 'dots' ? (
+            ) : shown === 'trip' ? (
+              <TripGame
+                state={st as TripView | null} {...table} together={together}
+                clock={() => gameClock(pzRef.current, serverNow())}
+                onAction={(a: TripAction) => { void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>).catch(() => {}); }}
+              />
+            ) : shown === 'dots' ? (
               <DotsGame
                 state={st as DotsView | null} {...table}
               />
-            ) : d.meta.game === 'yacht' ? (
+            ) : shown === 'yacht' ? (
               <YachtGame
                 state={st as YachtView | null} {...table}
               />
-            ) : d.meta.game === 'minigames' ? (
+            ) : shown === 'minigames' ? (
               <MiniGame clock={() => gameClock(pzRef.current, serverNow())}
                 state={st as MiniView | null} priv={priv as never} {...table}
               />
@@ -719,6 +745,7 @@ export function Room(props: {
               />
             )}
             </FinalExtra.Provider>
+            {trip?.step === 'over' && <p class="ft-soon" role="status">🗺️ 잠시 뒤 지도로 돌아가요</p>}
             {fest?.step === 'over' && <p class="ft-soon" role="status">🏅 잠시 뒤 점수를 모아요</p>}
             {st?.phase !== 'final' && !fit && !resting && <div class="game-tools">
               {me.role === 'player' && (
@@ -856,6 +883,7 @@ export function Room(props: {
           fileName={fileName('result', resultEntry.at)} onClose={() => setPhotoOpen(false)} />
       )}
       {festPhoto && fest && <SharePhoto card={festCard(fest, names, festSeats(fest, d.players))} fileName={fileName('fest', fest.id)} onClose={() => setFestPhoto(false)} />}
+      {tripMenu && trip && isHost && <TripMenu step={trip.step} onAct={(a) => { void R.sendAction(code, mySeat, uid, a as unknown as Record<string, unknown>).catch(() => {}); }} onLobby={table.onLobby} onClose={() => setTripMenu(false)} />}
       {festMenu && fest && isHost && <FestMenu f={fest} onAct={festAct} onLobby={table.onLobby} onClose={() => setFestMenu(false)} />}
       {recordOpen && <DayRecordSheet code={code} names={names} mySeat={mySeat} onClose={() => setRecordOpen(false)} />}
       {toast && <div class="toast">{toast}</div>}

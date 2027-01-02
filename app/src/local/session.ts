@@ -9,7 +9,7 @@ import { callersOf, type LiarState } from '../engine/liar';
 import { mergeSeen, type Seen } from '../engine/fresh';
 
 /** 폰 하나 모드로 할 수 있는 게임. 미니게임 마당은 한 명씩 해도 되는 것만 */
-export const LOCAL_GAMES = ['dice', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'sevens', 'tycoon', 'liarfind', 'mafia', 'yacht', 'minigames', 'yut', 'chosung', 'bingo', 'seotda', 'relay', 'dots', 'gostop', 'kart', 'bloom', 'bunsik', 'kimjang', 'cockpit', 'kong', 'tank', 'ring', 'raid'];
+export const LOCAL_GAMES = ['dice', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'sevens', 'tycoon', 'liarfind', 'mafia', 'yacht', 'minigames', 'yut', 'chosung', 'jjirit', 'bingo', 'seotda', 'relay', 'bodytalk', 'dots', 'gostop', 'kart', 'bloom', 'bunsik', 'kimjang', 'cockpit', 'kong', 'tank', 'ring', 'raid'];
 /** 차례 없이 저마다 폰으로 바로 움직이는 게임: 폰 하나로는 한 명과 NPC 만, 시계는 진짜 시간대로 */
 export const REALTIME_GAMES = ['kart', 'bloom', 'bunsik', 'kimjang', 'cockpit', 'kong', 'tank', 'ring', 'raid'];
 
@@ -40,6 +40,7 @@ export interface LocalSession {
  * 거짓말 카드는 다음 사람만 외친다 (폰을 받은 다음 사람이 외치거나 넘긴다)
  * 훌라는 땡큐를 끈다 (남 차례에 폰을 돌릴 수 없어서)
  * 이어 그리기는 한 명씩 그리고 다음 사람에게 넘긴다. 펼쳐 볼 때는 다 같이 보니 👏 는 뺀다
+ * 찌릿! 통했다도 가운데 놓고 짝끼리 「하나 둘 셋」에 같이 외친다
  * 초성 퀴즈는 폰을 가운데 놓고 입으로 외친다. 맞힌 사람 얼굴을 누르니 점수는 한 명만
  */
 export function localSettings(game: string, settings: Record<string, unknown>): Record<string, unknown> {
@@ -48,6 +49,7 @@ export function localSettings(game: string, settings: Record<string, unknown>): 
   if (game === 'liar') return { ...settings, callers: 'next' };
   if (game === 'hula') return { ...settings, thanks: 'off' };
   if (game === 'chosung') return { ...settings, one: 'on', win: 'first' };
+  if (game === 'jjirit') return { ...settings, one: 'on' };
   if (game === 'relay') return { ...settings, one: 'on', cheer: 'off' };
   if (game === 'minigames') {
     const pick = settings.pick as MiniKind | 'series' | undefined;
@@ -120,6 +122,11 @@ export function pendingSeats(full: BaseState, clock?: number): string[] {
       if ((st.s as Any | undefined)?.one === 'on') return phase === 'judge' ? [st.buzzer as string] : [];
       const got = (st.got ?? {}) as Record<string, number>; return phase === 'play' ? P.filter((x) => got[x] === undefined) : [];
     }
+    case 'jjirit': {
+      // 폰 하나 모드에서는 통했는지 누를 때만 선다
+      if ((st.s as Any | undefined)?.one === 'on') return phase === 'judge' ? ((st.groups as string[][])[0] ?? []) : [];
+      const done = (st.done ?? {}) as Record<string, boolean>; return phase === 'play' ? P.filter((x) => !done[x] && !((st.hit ?? {}) as Any)[x]) : [];
+    }
     case 'bingo': {
       if (phase === 'set') { const ready = (st.ready ?? {}) as Record<string, boolean>; return P.filter((x) => !ready[x]); }
       return phase === 'play' && (clock === undefined || clock >= Number(st.readyAt ?? 0)) ? [st.turn as string] : [];
@@ -133,6 +140,8 @@ export function pendingSeats(full: BaseState, clock?: number): string[] {
     case 'relay': {
       const done = (st.done ?? {}) as Record<string, boolean>; return phase === 'work' ? ((st.order ?? []) as string[]).filter((x) => !done[x]) : [];
     }
+    // 몸으로 말해요: 낱말을 고르고 결과를 볼 때만 서고, 몸짓하는 동안은 흐른다
+    case 'bodytalk': return phase === 'team' ? P.slice(0, 1) : phase === 'ready' || phase === 'review' ? [st.actor as string] : [];
     case 'hula':
       return phase === 'draw' || phase === 'meld' ? [st.turn as string] : [];
     case 'holdem':

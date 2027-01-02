@@ -45,6 +45,7 @@ export function roundWinners(e: LogEntry): string[] | null {
     case 'swin':
     case 'uwin':
     case 'cqwin':
+    case 'jjwin':
     case 'bgwin':
     case 'rlwin':
     case 'mwwin':
@@ -54,6 +55,7 @@ export function roundWinners(e: LogEntry): string[] | null {
     case 'blwin':
     case 'tkwin':
     case 'rgwin':
+    case 'btwin':
       return e.seats ?? [];
     case 'carry':
       return [];

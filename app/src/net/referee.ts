@@ -19,8 +19,9 @@ import { isHidden, pauseOf } from '../engine/pause';
 import {
   type DayRecord, addGame, endedAt, gameEntry, newLines, normalizeRecord, tally, tallyThrow,
 } from '../engine/record';
-import { awayMs, type Presence } from './takeover';
+import { awayMs, hostSeatOf, type Presence } from './takeover';
 import { type Fest, type FestAct, type FestCtx, type FestMove, actFest, board, festSettings, normalizeFest, tickFest } from '../engine/fest';
+import { lateTrip, type TripState } from '../engine/trip';
 import type { Meta, Player } from './room';
 
 export interface RoomView {
@@ -44,6 +45,7 @@ export function seatInfos(view: RoomView, now: number): SeatInfo[] {
     role: p.role,
     awayMs: p.isNpc ? 0 : awayMs(view.presence[p.uid], now),
     brb: !!p.brb,
+    ...(p.isNpc ? {} : { uid: p.uid }),
     ...(p.isNpc ? { npcLevel: p.npcLevel ?? 'normal' } : {}),
   }));
 }
@@ -90,7 +92,7 @@ export class Referee {
 
   private ctx(): Ctx {
     const now = serverNow();
-    return { now, seats: seatInfos(this.view(), now), chips: this.view().chips, seen: this.seen };
+    return { now, seats: seatInfos(this.view(), now), chips: this.view().chips, seen: this.seen, host: hostSeatOf(this.view().meta?.host, this.view().players) };
   }
 
   private enqueue(job: () => Promise<void>) {
@@ -253,6 +255,7 @@ export class Referee {
       await this.commit(rules.init(settings, ctx, newSeed()));
       return;
     }
+    if (meta.game === 'trip') { const late = lateTrip(this.full as unknown as TripState, this.view().players, meta.approvalInLobby); if (late.length) await update(ref(getDb(), this.base), Object.fromEntries(late.map((s) => [`players/${s}/role`, 'player']))); }
     const next = rules.tick(this.full, ctx);
     if (next) await this.commit(next);
     else if (this.held.length) await this.commit(this.full);

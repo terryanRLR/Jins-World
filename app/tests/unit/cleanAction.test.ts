@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { cleanForDb, packAction, unpackAction } from '../../src/net/clean';
 import { liarfind } from '../../src/engine/liarfind';
+import { bodytalk } from '../../src/engine/bodytalk';
 import { mafia } from '../../src/engine/mafia';
 import { sevenpoker } from '../../src/engine/sevenpoker';
 import { isError, type Ctx, type SeatInfo } from '../../src/engine/types';
@@ -37,6 +38,11 @@ describe('사람을 고르는 행동이 방을 거쳐도 그대로다', () => {
   it('보낸 사람과 고른 사람이 따로 간다', () => {
     expect(packAction({ type: 'vote', seat: 'b', x: undefined }, 'a', 'u')).toEqual({ type: 'vote', who: 'b', seat: 'a', uid: 'u' });
     for (const a of [{ type: 'vote', seat: 'b' }, { type: 'say', k: 'cop', seat: 'c', bad: false }, { type: 'done' }, { type: 'vote', seat: '-' }]) expect(sent(a, 'a')).toEqual(a);
+  });
+  it('몸으로 말해요: 맞힌 사람 고르기와 고치기', () => {
+    const seats: SeatInfo[] = ['a', 'b', 'c'].map((id) => ({ id, isNpc: false, role: 'player', awayMs: 0, brb: false })); const ctx: Ctx = { now: 0, seats };
+    const st = { ...bodytalk.init({}, ctx, 5), phase: 'play' as const, actor: 'a', word: 1, n: 1, deadline: 9_000 }; const r = bodytalk.apply(st, 'a', sent({ type: 'hit', n: 1, seat: 'b' }, 'a') as never, ctx); if (isError(r)) throw new Error(r.error); expect(r.done).toMatchObject([{ ok: true, who: 'b' }]);
+    const f = bodytalk.apply({ ...r, phase: 'review' }, 'b', sent({ type: 'fix', i: 0, ok: true, seat: 'c' }, 'b') as never, ctx); if (isError(f)) throw new Error(f.error); expect(f.done[0].who).toBe('c');
   });
   it('라이어 찾기 투표 · 달밤 마피아 밤과 투표', () => {
     const seats: SeatInfo[] = ['a', 'b', 'c', 'd'].map((id) => ({ id, isNpc: false, role: 'player', awayMs: 0, brb: false })); const ctx: Ctx = { now: 0, seats };

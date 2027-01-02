@@ -36,7 +36,7 @@ export const playedKey = (game: string) => `p${game}`;
 /** 서로 다른 게임을 몇 가지 끝까지 해 봤나 */
 export const playedKinds = (p: Counted, games: string[]) => games.filter((g) => (p.c[playedKey(g)] ?? 0) > 0).length;
 /** 끝이 있는 게임들 (연습 주사위는 끝이 없어서 뺀다). registry.ts 와 맞는지는 시험이 본다 */
-export const PLAY_GAMES = ['dice', 'yacht', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'indian', 'tycoon', 'sevens', 'seotda', 'gostop', 'yut', 'bingo', 'dots', 'liarfind', 'chosung', 'relay', 'mafia', 'mywords', 'minigames', 'kart', 'bloom', 'bunsik', 'kimjang', 'cockpit', 'kong', 'tank', 'ring', 'raid'];
+export const PLAY_GAMES = ['dice', 'yacht', 'chuiniu', 'blackjack', 'onecard', 'thief', 'liar', 'hula', 'sevenpoker', 'holdem', 'indian', 'tycoon', 'sevens', 'seotda', 'gostop', 'yut', 'bingo', 'dots', 'liarfind', 'chosung', 'jjirit', 'relay', 'mafia', 'mywords', 'bodytalk', 'minigames', 'kart', 'bloom', 'bunsik', 'kimjang', 'cockpit', 'kong', 'tank', 'ring', 'raid', 'trip'];
 
 // id 는 서버에 저장된다: 한 번 내보낸 id 는 바꾸거나 다른 뜻으로 쓰지 않는다
 export const ACHIEVEMENTS: AchDef[] = [
@@ -73,10 +73,12 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'hunter', title: '말 사냥꾼', emoji: '🏹', how: '윷놀이에서 남의 말 잡기 30번', need: 30, tier: 1, shelf: 'board' },
   { id: 'mo', title: '모 아니면 도', emoji: '🐴', how: '윷놀이에서 모 던지기 10번', need: 10, tier: 2, shelf: 'board' },
   { id: 'bingo', title: '빙고 요정', emoji: '🎱', how: '빙고에서 이기기 3번', need: 3, tier: 2, shelf: 'board' },
+  { id: 'tripper', title: '우리 집 여행 대장', emoji: '🗺️', how: '온 가족 말판 여행에서 우승 3번', need: 3, tier: 2, shelf: 'board' },
   { id: 'landlord', title: '건물주', emoji: '🏢', how: '땅따먹기에서 이기기 3번', need: 3, tier: 2, shelf: 'board' },
   // 파티
   { id: 'insider', title: '척하면 척', emoji: '🤫', how: '내 낱말을 그려 줘에서 가장 먼저 맞히기 5번', need: 5, tier: 1, shelf: 'party' },
   { id: 'telepath', title: '이심전심', emoji: '💞', how: '이어 그리기에서 그림이 통하기 10번', need: 10, tier: 1, shelf: 'party' },
+  { id: 'soulmate', title: '찰떡궁합', emoji: '💘', how: '찌릿! 통했다에서 짝이랑 첫 번에 통하기 15번', need: 15, tier: 2, shelf: 'party' },
   { id: 'guard', title: '마을 지킴이', emoji: '🏮', how: '달밤 마피아에서 시민 편으로 이기기 5번', need: 5, tier: 2, shelf: 'party' },
   { id: 'sejong', title: '세종대왕 수제자', emoji: '📜', how: '초성 퀴즈에서 가장 먼저 맞히기 20번', need: 20, tier: 2, shelf: 'party' },
   { id: 'actor', title: '연기 대상', emoji: '🎭', how: '라이어 찾기에서 라이어로 이기기 3번', need: 3, tier: 2, shelf: 'party' },
@@ -84,6 +86,7 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'boss', title: '분식집 사장님', emoji: '🍢', how: '우당탕 분식집에서 하루에 별 셋 받기 3번', need: 3, tier: 2, shelf: 'party' },
   { id: 'jangdok', title: '장독대 지킴이', emoji: '🏺', how: '김장독을 지켜라에서 한 마당 별 셋 받기 3번', need: 3, tier: 2, shelf: 'party' },
   { id: 'skipper', title: '솥단지 선장', emoji: '🚢', how: '시끌벅적 조종실에서 한 항해 별 셋 받기 3번', need: 3, tier: 2, shelf: 'party' },
+  { id: 'mime', title: '몸짓 장인', emoji: '🤸', how: '몸으로 말해요에서 한 차례에 다섯 개 이상 통하기 2번', need: 2, tier: 2, shelf: 'party' },
   // 미니게임
   { id: 'boomer', title: '폭탄 수집가', emoji: '💣', how: '폭탄 돌리기 · 폭탄 낱말에서 펑! 5번', need: 5, tier: 1, shelf: 'mini' },
   { id: 'flash', title: '번개손', emoji: '⚡', how: '반응속도 평균 230ms 미만', need: 1, tier: 2, shelf: 'mini' },
@@ -126,7 +129,7 @@ export const newTracker = (): Tracker => ({ started: false, seen: new Set(), str
 type AnyState = { game?: string; log?: LogEntry[]; [k: string]: any };
 
 /** 이 줄이 남으면 게임 하나가 다 끝난 것 */
-const DONE = new Set(['final', 'cqwin', 'rlwin', 'mwwin', 'mfinal']);
+const DONE = new Set(['final', 'cqwin', 'jjwin', 'rlwin', 'mwwin', 'mfinal', 'btwin']);
 /** 포커 족보: 풀하우스부터 (pokerMath.ts 의 cat) */
 const FULL_HOUSE = 6;
 
@@ -155,8 +158,10 @@ function byLine(e: LogEntry, me: string): string | null {
     case 'bgwin': return mine ? 'bingo' : null;
     case 'dtwin': return mine ? 'landlord' : null;
     case 'mw': return first ? 'insider' : null;
+    case 'bttold': return first && (e.n ?? 0) >= 5 ? 'mime' : null;
     case 'rlhit': return mine ? 'telepath' : null;
     case 'cq': return first ? 'sejong' : null;
+    case 'jjhit': return mine && e.n === 1 ? 'soulmate' : null;
     case 'mfgood': return mine ? 'guard' : null;
     case 'mfbad': return mine ? 'shadow' : null;
     case 'fwin': return e.n && first ? 'actor' : null; // n = 1 이면 라이어가 이긴 것
@@ -172,6 +177,7 @@ function byLine(e: LogEntry, me: string): string | null {
     case 'tkwin': return mine ? 'tanker' : null;
     case 'rgwin': return mine ? 'ringking' : null;
     case 'blwin': return mine ? 'gardener' : null;
+    case 'tripwin': return mine ? 'tripper' : null;
     default: return null;
   }
 }
