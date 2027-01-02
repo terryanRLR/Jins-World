@@ -265,7 +265,7 @@ export function tickFest(f0: Fest, c: FestCtx): FestMove | null {
   switch (f.step) {
     case 'open': {
       const crowd = crowdOf(c.seats); if (crowd.n < 2) return more(null); const plan = planFest(f, crowd, c.seen, c.seed);
-      return more({ f: toNext({ ...f, plan, npc: Object.values(c.players).filter((p) => p.role === 'player' && !p.isNpc).length < 2 }, c, 0) });
+      return more({ f: toNext({ ...f, plan, npc: present(c.seats).length < 2 }, c, 0) });
     }
     case 'next':
       if (f.hold) return more(null);

@@ -14,7 +14,7 @@ import { GamePicker } from './GamePicker';
 import { RuleCardPick } from './RuleCards';
 import { cardById, cardFits, type CardOffer } from '../engine/ruleCards';
 import { GameCard, LobbySheet, RuleReset, RuleRows, RulesCard } from './LobbyParts';
-import { picksGame, ruleRows } from './lobbyRules';
+import { lobbyReady, picksGame, ruleRows } from './lobbyRules';
 import { oppCols } from './Table';
 import { useMemo, useState } from 'preact/hooks';
 import { Avatar, Face } from './Avatar';
@@ -66,11 +66,12 @@ export function Lobby(props: {
   const me = players[mySeat];
   const crown = hostSeatOf(meta.host, players);
   const humans = seated.filter(([, p]) => !p.isNpc);
-  const notReady = humans.filter(([seat, p]) => seat !== mySeat && !p.ready);
-  const waiting = humans.filter(([seat, p]) => seat !== crown && !p.ready);
-  const rulesMismatch = humans.some(([, p]) => p.rulesVersion !== undefined && p.rulesVersion !== RULES_VERSION);
-  const old = rulesMismatch ? oldPhones(humans) : [];
-  const mismatchText = old.length ? `${old.map((seat) => shortName(names[seat] ?? '')).join(', ')} 폰이 예전 버전이에요. 그 폰을 새로고침하면 시작할 수 있어요.` : '앱 버전이 다른 폰이 있어요. 모두 새로고침한 뒤 시작해요.';
+  const called = (seats: string[]) => seats.map((seat) => shortName(names[seat] ?? '')).join(', ');
+  const { here, gone, notReady, waiting } = lobbyReady(humans, props.away, mySeat, crown);
+  const awake = humans.filter(([seat]) => here.includes(seat));
+  const rulesMismatch = awake.some(([, p]) => p.rulesVersion !== undefined && p.rulesVersion !== RULES_VERSION);
+  const old = rulesMismatch ? oldPhones(awake) : [];
+  const mismatchText = old.length ? `${called(old)} 폰이 예전 버전이에요. 그 폰을 새로고침하면 시작할 수 있어요.` : '앱 버전이 다른 폰이 있어요. 모두 새로고침한 뒤 시작해요.';
   const game = GAME_LIST.find((g) => g.id === meta.game) ?? GAME_LIST[0];
   const canStart = isHost && seated.length >= 1 && notReady.length === 0 && !rulesMismatch && game.ready;
   // 「＋ NPC」를 누르면 난이도 고르기가 나온다
@@ -102,7 +103,7 @@ export function Lobby(props: {
         {!wide ? (
           <>
             <StripHead count={seated.length} max={MAX_PLAYERS}
-              ready={{ ok: humans.length - waiting.length, all: humans.length, waiting: waiting.map(([seat]) => shortName(names[seat] ?? '')) }}
+              ready={{ ok: here.length - waiting.length, all: here.length, waiting: called(waiting), gone: called(gone) }}
               addLabel="＋ NPC 넣기" onAdd={isHost && seated.length < MAX_PLAYERS ? () => setPicking(true) : undefined} />
             <SeatStrip class={`lb-row${seated.length > 4 ? ' over' : ''}`} scroll
               says={{ seats: seated.map(([seat]) => seat), bubbles: props.bubbles, names, players }}>
@@ -111,10 +112,10 @@ export function Lobby(props: {
                 const ok = p.isNpc || hostSeat || !!p.ready;
                 const lv = p.npcLevel ?? 'normal';
                 const chips = props.chips[seat];
-                const state = p.isNpc ? `NPC ${LEVEL_LABEL[lv]}` : hostSeat ? '방장' : p.ready ? '준비됨' : '아직 준비 안 함';
+                const state = p.isNpc ? `NPC ${LEVEL_LABEL[lv]}` : hostSeat ? '방장' : gone.includes(seat) ? '자리 비움' : p.ready ? '준비됨' : '아직 준비 안 함';
                 return (
                   <MiniSeat key={seat} ok={ok} label={`${names[seat]}, ${state}`} onOpen={() => setPerson(seat)}
-                    mark={p.isNpc ? LEVEL_EMOJI[lv] : hostSeat ? '👑' : p.ready ? '✔' : '⏳'}>
+                    mark={p.isNpc ? LEVEL_EMOJI[lv] : hostSeat ? '👑' : gone.includes(seat) ? '💤' : p.ready ? '✔' : '⏳'}>
                     <Seat id={seat} player={p} name={shortName(names[seat] ?? '')} me={seat === mySeat} away={props.away[seat]} size={42} />
                     {chips && <div class={`score${chips.debt > 0 ? ' debt' : ''}`}>🪙 {chips.n}</div>}
                   </MiniSeat>
@@ -145,7 +146,7 @@ export function Lobby(props: {
                     </button>
                   ) : (
                     <div class={`ready ${ok ? 'yes' : ''}`}>
-                      {p.isNpc ? `${LEVEL_EMOJI[lv]} ${LEVEL_LABEL[lv]}` : hostSeat ? '방장' : p.ready ? '✔ 준비' : '⏳ 아직'}
+                      {p.isNpc ? `${LEVEL_EMOJI[lv]} ${LEVEL_LABEL[lv]}` : hostSeat ? '방장' : gone.includes(seat) ? '💤 비움' : p.ready ? '✔ 준비' : '⏳ 아직'}
                     </div>
                   )}
                   {isHost && p.isNpc && (
@@ -183,7 +184,8 @@ export function Lobby(props: {
         {isHost && props.onFest && <div class="ft-duo"><FestButton onOpen={() => setSheet('fest')} />{props.onTrip && <TripButton onOpen={() => setSheet('trip')} />}</div>}
         <RulesCard rows={phone ? rows.filter((r) => !picksGame(r.def)) : rows} canEdit={isHost} onOpen={() => setSheet('rules')}
           extra={[...cardFacts, ...(isHost && meta.approvalInLobby ? ['들어올 때 승인'] : [])]} />
-        {rulesMismatch && <div class="notice">{mismatchText}</div>}
+        {rulesMismatch ? <div class="notice">{mismatchText}</div>
+          : isHost && gone.length > 0 && notReady.length === 0 && <div class="notice">💤 {called(gone)} 자리 비움. 먼저 시작해도 돼요. 돌아오면 제자리예요.</div>}
         <div class="actions">
           {me?.role === 'spectator' ? (
             <button class="btn big" disabled={props.requested} onClick={props.onRequestSit}>
@@ -213,7 +215,7 @@ export function Lobby(props: {
               lines={[
                 p.isNpc ? '' : titleText(p.title),
                 chips ? `🪙 배틀칩 ${chips.n}${chips.debt > 0 ? ` (빚 ${chips.debt})` : ''}` : '',
-                p.isNpc ? (isHost ? '' : `${LEVEL_EMOJI[p.npcLevel ?? 'normal']} ${LEVEL_LABEL[p.npcLevel ?? 'normal']}`) : hostSeat ? '👑 방장' : p.ready ? '✔ 준비됐어요' : '⏳ 아직 준비 안 했어요',
+                p.isNpc ? (isHost ? '' : `${LEVEL_EMOJI[p.npcLevel ?? 'normal']} ${LEVEL_LABEL[p.npcLevel ?? 'normal']}`) : hostSeat ? '👑 방장' : gone.includes(person) ? '' : p.ready ? '✔ 준비됐어요' : '⏳ 아직 준비 안 했어요',
                 p.brb ? '🚽 잠깐 자리를 비웠어요' : props.away[person] ? '💤 연결이 끊겼어요' : '',
               ].filter(Boolean)}
               level={p.isNpc ? p.npcLevel ?? 'normal' : undefined}
@@ -233,13 +235,13 @@ export function Lobby(props: {
         </LobbySheet>
       )}
       {sheet === 'fest' && isHost && props.onFest && (
-        <FestSheet can={seated.length >= 1 && notReady.length === 0 && !rulesMismatch} alone={seated.length < 2}
-          waiting={rulesMismatch ? mismatchText : seated.length ? `${notReady.map(([seat]) => shortName(names[seat] ?? '')).join(', ')} 준비를 기다리고 있어요` : '한 사람은 앉아야 해요'}
+        <FestSheet can={seated.length >= 1 && notReady.length === 0 && !rulesMismatch} alone={seated.length - gone.length < 2}
+          waiting={rulesMismatch ? mismatchText : seated.length ? `${called(notReady)} 준비를 기다리고 있어요` : '한 사람은 앉아야 해요'}
           onStart={(len, opts) => { setSheet(null); props.onFest!(len, opts); }} onClose={() => setSheet(null)} />
       )}
       {sheet === 'trip' && isHost && props.onTrip && (
-        <TripSheet can={seated.length >= 1 && notReady.length === 0 && !rulesMismatch} alone={seated.length < 2} saved={props.tripSet}
-          waiting={rulesMismatch ? '앱 버전이 다른 폰이 있어요. 모두 새로고침해 주세요.' : `${notReady.length}명이 준비하면 시작할 수 있어요`}
+        <TripSheet can={seated.length >= 1 && notReady.length === 0 && !rulesMismatch} alone={seated.length - gone.length < 2} saved={props.tripSet}
+          waiting={rulesMismatch ? mismatchText : seated.length ? `${called(notReady)} 준비를 기다리고 있어요` : '한 사람은 앉아야 해요'}
           onStart={(set) => { setSheet(null); props.onTrip!(set); }} onClose={() => setSheet(null)} />
       )}
       {sheet === 'rules' && (

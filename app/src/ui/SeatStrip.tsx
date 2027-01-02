@@ -98,14 +98,14 @@ export function MiniSeat(props: { label: string; ok: boolean; mark: string; onOp
 }
 
 /** 줄 위 한 줄: 몇 명 · 누구를 기다리는지 (옆으로 넘어가 안 보여도 알 수 있게) + 늘 보이는 더하기 단추 */
-export function StripHead(props: { count: number; max: number; ready?: { ok: number; all: number; waiting: string[] }; addLabel?: string; onAdd?: () => void }) {
+export function StripHead(props: { count: number; max: number; ready?: { ok: number; all: number; /** 아직 준비 안 한 사람 · 자리를 비운 사람의 이름 */ waiting: string; gone?: string }; addLabel?: string; onAdd?: () => void }) {
   const r = props.ready;
   return (
     <div class="strip-head">
       <b>{props.count}/{props.max}명</b>
       {r && (
-        <span class={`strip-ready${r.waiting.length ? '' : ' yes'}`}>
-          {r.waiting.length ? <>준비 {r.ok}/{r.all} <small>⏳ {r.waiting.join(', ')}</small></> : '✔ 모두 준비됐어요'}
+        <span class={`strip-ready${r.waiting ? '' : ' yes'}`}>
+          {r.waiting ? <>준비 {r.ok}/{r.all} <small>⏳ {r.waiting}</small></> : r.gone ? <>✔ 준비됐어요 <small>💤 {r.gone}</small></> : '✔ 모두 준비됐어요'}
         </span>
       )}
       {props.onAdd && <button class="chip add-npc" onClick={() => { play('tap'); props.onAdd!(); }}>{props.addLabel}</button>}

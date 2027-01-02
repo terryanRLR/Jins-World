@@ -46,3 +46,13 @@ export function ruleRows(game: string, saved: Record<string, unknown>): RuleRow[
       };
     });
 }
+
+/**
+ * 대기실에서 누구를 기다리나. 자리를 비운 사람(폰을 껐거나 끊김, 💤)은 기다리지 않는다: 안 그러면 「나가기」를 안 누르고 간 사람 때문에 시작을 못 한다.
+ * 자리는 그대로 남는다. 게임에서는 NPC 가 대신하다가(오래 비우면 쉬고) 돌아오면 다시 그 사람 차례다.
+ */
+export function lobbyReady(humans: [seat: string, p: { ready?: boolean }][], away: Record<string, boolean>, me: string, crown: string | undefined) {
+  const here = humans.filter(([seat]) => seat === me || !away[seat]).map(([seat]) => seat);
+  const not = humans.filter(([seat, p]) => here.includes(seat) && !p.ready).map(([seat]) => seat);
+  return { here, gone: humans.map(([seat]) => seat).filter((seat) => !here.includes(seat)), notReady: not.filter((seat) => seat !== me), waiting: not.filter((seat) => seat !== crown) };
+}
