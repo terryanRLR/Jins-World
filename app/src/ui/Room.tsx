@@ -11,7 +11,7 @@ import * as R from '../net/room';
 import { displayNames } from '../profile/name';
 import { loadLast, loadSettings, saveLast, saveSettings, type Profile } from '../profile/store';
 import { SettingsSheet } from './SettingsSheet';
-import { APP_VERSION, compareVersion } from '../version';
+import { APP_VERSION, compareVersion, versionFix } from '../version';
 import { buzz, play } from '../sound/sfx';
 import { Lobby } from './Lobby';
 import { PracticeGame } from './PracticeGame';
@@ -132,7 +132,7 @@ type RelayView = Omit<RelayState, 'rng' | 'words' | 'books' | 'npcDue' | 'claps'
 type DotsView = Omit<DotsState, 'rng' | 'npcAt'>;
 type KartView = Omit<KartState, 'rng'>;
 type GostopView = Omit<GostopState, 'rng' | 'npcAt' | 'deck' | 'hands'>;
-import { GAMES, gameTitleOf } from '../engine/registry';
+import { GAMES, RULES_VERSION, gameTitleOf } from '../engine/registry';
 
 function useNow(ms = 500) {
   const [now, setNow] = useState(serverNow());
@@ -188,6 +188,12 @@ export function Room(props: {
     saveLast({ ...(loadLast() ?? {}), code, at: Date.now() });
     return startPresence(code, uid, mySeat);
   }, [code, uid, mySeat]);
+  // 새로고침하고 제자리로 돌아오면 이 폰의 버전을 자리에 다시 적는다. 안 적으면 「앱 버전이 다른 폰이 있어요」가 안 풀려서 그 방은 시작을 못 한다.
+  // 자리를 잡을 때 한 번만: 한 사람이 창을 둘 열어도 서로 고쳐 쓰지 않게
+  useEffect(() => {
+    const fix = me && versionFix(me, RULES_VERSION);
+    if (mySeat && fix) void R.updateMyPlayer(code, mySeat, fix).catch(() => {});
+  }, [code, mySeat]);
   useEffect(() => {
     const t = setInterval(() => {
       const l = loadLast();
