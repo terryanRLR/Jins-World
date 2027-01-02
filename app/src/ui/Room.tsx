@@ -535,7 +535,7 @@ export function Room(props: {
             onGiveHost={(seat) => { const to = d.players[seat]; if (to?.uid) void R.giveHost(code, mySeat, seat, to.uid); }}
             onPickGame={(id, set) => { if (set) void R.setGameSetting(code, id, set.key, set.value); void R.setMeta(code, { game: id }); }}
             onStart={() => R.startGame(code, d.meta!.game, d.meta!.session ?? 0)}
-            onFest={(len, opts) => { void R.startFest(code, d.players, d.meta!.session ?? 0, newFest(len, opts, d.meta!.game, serverNow())); }}
+            onFest={(len, opts) => { void R.startFest(code, d.players, d.meta!.session ?? 0, newFest(len, opts, d.meta!.game, serverNow()), away); }}
             onSetting={(patch) => R.setMeta(code, patch)}
             settings={d.settings[d.meta.game] ?? {}}
             chips={d.chips} card={lobbyCard}
@@ -546,7 +546,7 @@ export function Room(props: {
         ) : fest && festGap ? (
           <FestScreen fest={fest} now={now} mySeat={mySeat} isHost={isHost} hostSeat={hostSeat} together={together} players={d.players} names={names} seats={seatInfos(viewRef.current, now)}
             onAct={festAct} onPhoto={() => setFestPhoto(true)} onMenu={() => setFestMenu(true)} onLobby={table.onLobby}
-            onAgain={() => { void R.startFest(code, d.players, d.meta!.session ?? 0, newFest(fest.len, fest.opts, fest.was, serverNow())); }} />
+            onAgain={() => { void R.startFest(code, d.players, d.meta!.session ?? 0, newFest(fest.len, fest.opts, fest.was, serverNow()), away); }} />
         ) : (
           <>
             {st?.phase !== 'final' && <RuleBadge id={(st as { ruleCard?: string } | null)?.ruleCard} />}
