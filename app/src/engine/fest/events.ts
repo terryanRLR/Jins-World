@@ -3,6 +3,7 @@
 // 넣지 않을 큰 게임은 BIG_OUT 에 까닭을 적는다. 둘 다 없으면 시험(fest.test.ts)이 알려 준다.
 import { HUMAN_ONLY, KINDS, KIND_SHELVES, type MiniKind } from '../miniMath';
 import { courseMs, isCourse } from '../miniCourse';
+import { MINI_ABOUT } from '../../data/gameAbout';
 
 /** 종목의 갈래: 순서를 짤 때 비슷한 것이 이어지지 않게, 시상식에서 「무엇을 잘했나」에 쓴다 */
 export type FestGroup = 'quick' | 'arcade' | 'brain' | 'battle' | 'light' | 'table' | 'talk' | 'big' | 'coop';
@@ -99,6 +100,9 @@ const MINI: FestEvent[] = KINDS.filter((k) => !MINI_OUT[k]).map((k) => {
 
 export const EVENTS: FestEvent[] = [...BIG, ...MINI];
 export const eventOf = (k: string): FestEvent | undefined => EVENTS.find((e) => e.k === k);
+
+/** 소개에 나오는 이기는 법. 게임 고르기 목록의 글에는 「시간과 목숨제를 고를 수 있다」가 붙어 있는데, 운동회에서는 못 고르니 뺀다 */
+export const winText = (k: string, listed: string): string => (k.startsWith('minigames:') ? MINI_ABOUT[k.slice(10) as MiniKind]?.win ?? listed : listed);
 
 // ── 길이 ──
 /** 사이 화면(결과 · 다음 소개)에 드는 시간 (초) */
