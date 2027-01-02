@@ -21,6 +21,7 @@ import {
 } from '../engine/record';
 import { awayMs, hostSeatOf, type Presence } from './takeover';
 import { type Fest, type FestAct, type FestCtx, type FestMove, actFest, board, festSettings, normalizeFest, tickFest } from '../engine/fest';
+import { lateTrip, type TripState } from '../engine/trip';
 import type { Meta, Player } from './room';
 
 export interface RoomView {
@@ -254,6 +255,7 @@ export class Referee {
       await this.commit(rules.init(settings, ctx, newSeed()));
       return;
     }
+    if (meta.game === 'trip') { const late = lateTrip(this.full as unknown as TripState, this.view().players, meta.approvalInLobby); if (late.length) await update(ref(getDb(), this.base), Object.fromEntries(late.map((s) => [`players/${s}/role`, 'player']))); }
     const next = rules.tick(this.full, ctx);
     if (next) await this.commit(next);
     else if (this.held.length) await this.commit(this.full);

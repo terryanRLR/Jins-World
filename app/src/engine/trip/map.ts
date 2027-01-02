@@ -55,7 +55,7 @@ export interface Board { lands: LandId[]; spots: Spot[]; goal: number; /** 고�
 export const LEN: Record<TripLen, { lands: number; days: number; per: number; title: string; min: string }> = {
   short: { lands: 2, days: 7, per: 9, title: '짧게', min: '15분쯤' },
   normal: { lands: 4, days: 11, per: 9, title: '보통', min: '25분쯤' },
-  long: { lands: 5, days: 15, per: 11, title: '길게', min: '40분쯤' },
+  long: { lands: 5, days: 15, per: 11, title: '길게', min: '35분쯤' },
 };
 /** 빠른 길 · 구경 길의 칸 */
 const FAST: SpotKind[] = ['trap', 'boom', 'boom'];

@@ -13,7 +13,7 @@ export const OVER_MS = overMs;
 /** 둘이 겨루는 놀이: 짧고, 구경해도 재미있는 것 */
 const DUELS = ['minigames:flick', 'minigames:siege', 'dice:duel', 'dice:big', 'minigames:reaction', 'minigames:mash', 'minigames:stopwatch', 'minigames:stack'];
 /** 이긴 사람 · 진 사람 · 비김 */
-export const DUEL_PTS = { win: 6, lose: 2, draw: 4 };
+export const DUEL_PTS = { win: 5, lose: 2, draw: 3 };
 /** 말판 여행에는 안 어울리는 것: 오래 걸리거나 글로 겨룬다 */
 const LONGEST: Record<TripLen, number> = { short: 95, normal: 115, long: 135 };
 
@@ -39,7 +39,8 @@ export function subSettings(k: string, seats: SeatInfo[], s: TripSettings, rnd: 
 /** 등수를 사진으로. 마지막 놀이는 두 배 */
 export function scorePlay(g: Play, sub: BaseState, seats: string[]): { l: FestLog } {
   const on = g.duo.length ? g.duo : seats; const l = scoreEvent(g.k, sub, on, g.how === 'fin');
-  if (g.how !== 'duel') return { l };
+  // 사진은 사건과 명소에서도 나오니, 놀이 1등은 운동회보다 한 장 적게 (5 → 4). 놀이를 못해도 여행은 이길 수 있다
+  if (g.how !== 'duel') { const x = g.how === 'fin' ? 2 : 1; return { l: l.r && l.star === undefined ? { ...l, p: Object.fromEntries(Object.entries(l.p).map(([s, n]) => [s, n === 5 * x ? 4 * x : n])) } : l }; }
   const p: Record<string, number> = {}; const even = !l.r || g.duo.every((s) => l.r![s] === l.r![g.duo[0]]); for (const s of g.duo) p[s] = even ? DUEL_PTS.draw : l.r![s] === 1 ? DUEL_PTS.win : DUEL_PTS.lose; return { l: { ...l, p } };
 }
 export { eventOf } from '../fest';

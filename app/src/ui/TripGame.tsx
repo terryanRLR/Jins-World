@@ -64,7 +64,7 @@ type In = Props & { state: View };
 function Trip(p: In) {
   const v = p.state; const [help, setHelp] = useState(false);
   useSounds(p);
-  const body = v.step === 'next' && v.g ? <Intro {...p} /> : v.step === 'tally' && v.g ? <Tally {...p} key={v.subNo} /> : v.step === 'wait' ? <div class="ft-wait"><span class="ft-wait-ic" aria-hidden="true">🧳</span><b>한 사람 더 오면 떠나요</b></div> : <Map {...p} onHelp={() => setHelp(true)} />;
+  const body = v.step === 'next' && v.g ? <Intro {...p} /> : v.step === 'tally' && v.g ? <Tally {...p} key={v.subNo} /> : v.step === 'wait' ? <div class="ft-wait"><span class="ft-wait-ic" aria-hidden="true">🧳</span><b>한 사람 더 오면 떠나요</b></div> : <MapView {...p} onHelp={() => setHelp(true)} />;
   return <div class={`trip tr-${v.step}`}>{body}{help && <HelpSheet title="🗺️ 온 가족 말판 여행" lines={rulesText(v)} onClose={() => setHelp(false)} />}</div>;
 }
 
@@ -104,7 +104,7 @@ function useSounds(p: In) {
 // ═══ 지도 화면 ═══
 /** 나중에 바뀌는 글(결과 · 늘어난 사진)이 제때 보이게 */
 const openAt = (v: View) => (v.step === 'card' && v.sc.k === 'event' ? REVEAL_MS : paidAt(v));
-function Map(p: In & { onHelp: () => void }) {
+function MapView(p: In & { onHelp: () => void }) {
   const v = p.state; const b = useMemo(() => boardOf(v.seed, v.s.len, v.crowd), [v.seed, v.s.len, v.crowd]); const [aim, setAim] = useState(0); const [, tick] = useState(0);
   useEffect(() => setAim(0), [v.at]);
   useEffect(() => { const ms = openAt(v) - (p.clock() - v.at); if (ms <= 0) return; const t = setTimeout(() => tick((x) => x + 1), ms + 20); return () => clearTimeout(t); }, [v.at]);
@@ -209,7 +209,7 @@ function Intro(p: In) {
             {(g.how === 'fin' || two) && <span class="ft-x2">사진<b>두 배</b></span>}</div>
           {duel && <div class="tr-vs">{g.duo.map((s, i) => <span key={s}>{i > 0 && <i>VS</i>}<Avatar avatar={faceOf(p, s)} size={56} ring={colorOf(p, s)} /><b>{nameOf(p, s)}</b></span>)}</div>}
           <div class="ft-how">{e?.about && <p>{e.about.play}</p>}
-            <p class="ab-win"><span aria-hidden="true">📷</span> {duel ? '이기면 6장, 져도 2장! 구경하는 사람은 누가 이길지 맞히면 2장' : g.how === 'coop' ? '모두 한편이에요. 별을 많이 모을수록 모두 사진을 많이 받아요' : `1등이 사진을 가장 많이 받아요${g.by ? `. ${nameOf(p, g.by)} 1등 하면 2장 더!` : ''}`}</p>
+            <p class="ab-win"><span aria-hidden="true">📷</span> {duel ? '이기면 5장, 져도 2장! 구경하는 사람은 누가 이길지 맞히면 2장' : g.how === 'coop' ? '모두 한편이에요. 별을 많이 모을수록 모두 사진을 많이 받아요' : `1등이 사진을 가장 많이 받아요${g.by ? `. ${nameOf(p, g.by)} 1등 하면 2장 더!` : ''}`}</p>
             {ev?.tip && <p class="ft-tip"><span aria-hidden="true">✂️</span> {ev.tip}</p>}</div>
         </section>
       </div>

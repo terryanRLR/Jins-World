@@ -397,6 +397,12 @@ function hurry(w: W) { const { st } = w; const g = st.g!; if (humansHere(st, w.c
 /** NPC 도 가끔 응원권을 쓴다 */
 function npcCheer(w: W) { const { st } = w; for (const s of w.seats) if (s !== st.turn && w.info(s)?.isNpc && (st.tk[s] ?? 0) > 0 && !st.cheer[s] && w.rnd.chance(0.1)) { st.tk[s] -= 1; st.cheer[s] = true; } }
 
+/** 여행을 떠난 뒤에 온 사람은 부탁하지 않아도 다음 날 아침부터 같이 간다 (심판이 지도 화면일 때 앉힌다). 처음부터 구경하던 사람은 그대로 */
+export function lateTrip(st: Pick<TripState, 'phase' | 'step' | 'phaseAt'>, players: Record<string, { role: string; isNpc?: boolean; joinedAt?: number }>, approval?: boolean): string[] {
+  if (approval || st.phase !== 'play' || ['play', 'over', 'next'].includes(st.step)) return []; const all = Object.entries(players); const room = MAX_SEATS - all.filter(([, p]) => p.role === 'player').length;
+  return all.filter(([, p]) => !p.isNpc && p.role === 'spectator' && (p.joinedAt ?? 0) > st.phaseAt).map(([s]) => s).slice(0, Math.max(0, room));
+}
+
 // ═══ 화면과 같이 쓰는 셈 ═══
 /** 놀이 중이면 그 놀이의 화면 상태 (방 화면이 그 게임인 것처럼 그린다). session 은 놀이마다 다르게 */
 export function innerOf(view: unknown, priv: unknown, seat: string | null, session: number): (BaseState & { session: number }) | null {

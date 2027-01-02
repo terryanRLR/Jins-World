@@ -1,7 +1,7 @@
 // 온 가족 말판 여행: 말판 · 사건 · 도구 · 흐름 · 나갔다 오기 · 놀이를 안에서 돌리기
 import { beforeAll, describe, expect, it } from 'vitest';
 import { GAMES } from '../../src/engine/registry';
-import { boardOf, innerOf, ranks, setSubs, trip, type TripState } from '../../src/engine/trip';
+import { boardOf, innerOf, lateTrip, ranks, setSubs, trip, type TripState } from '../../src/engine/trip';
 import { tripAwards } from '../../src/engine/trip/awards';
 import { EVS, ITEMS, SKIES, TRAPS, evOf, fillText } from '../../src/engine/trip/events';
 import { LANDS, LEN, MIDDLE, back, walk, type TripLen } from '../../src/engine/trip/map';
@@ -105,6 +105,7 @@ describe('가짜 놀이로 여행 전체', () => {
     const g = family(); g.until((s) => s.round >= 3); const was = { pos: g.st.pos.b, ph: g.st.ph.b }; const r = g.st.round; g.until((s) => s.round > r && s.step === 'day', 20_000, () => { was.pos = g.st.pos.b; was.ph = g.st.ph.b; }); g.seats = g.seats.filter((x) => x.id !== 'b'); let last = { pos: 0, ph: 0 }; g.until((s) => !s.participants.includes('b'), 20_000, () => { last = { pos: g.st.pos.b, ph: g.st.ph.b }; }); if (ended(g)) return; expect(g.st.gone.b).toMatchObject(last);
     g.seats = [...g.seats, seat('z', false, { uid: 'u-b' }), seat('n')]; g.until((s) => s.participants.includes('z') || s.phase === 'final'); if (ended(g)) return; expect(g.st.participants).toContain('n'); expect(g.st.gone.b).toBeUndefined(); expect(g.st.ph.z).toBeGreaterThanOrEqual(last.ph);
   });
+  it('떠난 뒤에 온 사람만 저절로 앉는다', () => { const st = { phase: 'play', step: 'turn', phaseAt: 100 } as const; const P = { a: { role: 'player', joinedAt: 1 }, b: { role: 'spectator', joinedAt: 50 }, c: { role: 'spectator', joinedAt: 200 } }; expect(lateTrip(st, P)).toEqual(['c']); expect(lateTrip(st, P, true)).toEqual([]); expect(lateTrip({ ...st, step: 'play' }, P)).toEqual([]); });
   it('자리를 비운 사람의 차례는 얼른 대신 굴린다 · 모두 나가도 안 터진다', () => { const g = family(); g.until((s) => s.step === 'day'); g.seats = g.seats.map((x) => (x.id === 'a' ? { ...x, awayMs: 120_000, brb: true } : x)); myTurn(g, 'a'); const at = g.now; const no = g.st.turnNo; g.until((s) => s.step !== 'turn' || s.turnNo !== no); expect(g.now - at).toBeLessThan(4_500); g.seats = []; expect(g.until((s) => s.phase === 'final', 3_000)).toBe(true); });
   it('방장의 「여기까지」: 바로 사진첩', () => { const g = family(); g.until((s) => s.round === 2); expect(g.act('b', { type: 'trip', do: 'finish' })).not.toBe(''); expect(g.act('a', { type: 'trip', do: 'finish' })).toBe(''); expect(g.st.phase as string).toBe('final'); expect(G.tick(g.st, g.ctx())).toBeNull(); });
   it('한 사람이면 기다리고, 둘이 되면 떠난다', () => { const g = new Sim([seat('a')]); g.step(); expect(g.st.phase).toBe('wait'); g.seats = [seat('a'), seat('b', true)]; g.step(); expect(g.st.step).toBe('hello'); g.act('a', { type: 'trip', do: 'ok' }); g.step(); expect(g.st.step).toBe('day'); });
