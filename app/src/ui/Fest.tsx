@@ -7,6 +7,7 @@ import {
 import type { SeatInfo } from '../engine/types';
 import type { CardData, CardLine } from '../engine/shareCard';
 import { dateText, shortName as cut } from '../engine/shareCard';
+import { winText } from '../engine/fest/events';
 import type { Player } from '../net/room';
 import { play, buzz } from '../sound/sfx';
 import { buzzWin, playWin } from '../sound/winSound';
@@ -119,7 +120,7 @@ function Next(p: ScreenProps) {
           </div>
           <div class="ft-how">
             {e?.about && <p>{e.about.play}</p>}
-            {e?.about && <p class="ab-win"><span aria-hidden="true">🏆</span> {ev?.group === 'coop' ? '이기고 지는 사람이 없어요. 별을 많이 모을수록 모두 점수를 많이 받아요.' : e.about.win}</p>}
+            {e?.about && <p class="ab-win"><span aria-hidden="true">🏆</span> {ev?.group === 'coop' ? '이기고 지는 사람이 없어요. 별을 많이 모을수록 모두 점수를 많이 받아요.' : winText(k, e.about.win)}</p>}
             {ev?.tip && <p class="ft-tip"><span aria-hidden="true">✂️</span> {ev.tip}</p>}
           </div>
         </section>
